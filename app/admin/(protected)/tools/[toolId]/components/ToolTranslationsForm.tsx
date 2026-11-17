@@ -518,6 +518,18 @@ function TranslationFields({
     }
   }, [state]); // The action response owns this notification, not subsequent local edits.
 
+  // Whatever opens a file (nav click, Add, error jump) must reveal it in the left tree.
+  useEffect(() => {
+    if (!selectedGroupPath) return;
+    // Ancestors only: the chosen folder itself is opened or closed by its own click.
+    const parts = selectedGroupPath.split(".").slice(0, -1);
+    const ids = parts
+      .map((_, index) => parts.slice(0, index + 1).join("."))
+      .filter((path) => navigationGroups.some((group) => group.path === path))
+      .map((path) => `group:${path}`);
+    setExpandedNavigation((current) => new Set([...current, `section:${section}`, ...ids]));
+  }, [section, selectedGroupPath]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (fieldsPane.current) fieldsPane.current.scrollTop = 0;
     if (fieldsBody.current) fieldsBody.current.scrollTop = 0;
@@ -1094,7 +1106,8 @@ function TranslationFields({
                     key={kind}
                     onClick={() => {
                       onListAdd(kind);
-                      setSelectedGroupPath(null);
+                      const prefix = LIST_KINDS[kind].prefix;
+                      setSelectedGroupPath(navigationGroups.some((group) => group.path === prefix) ? prefix : null);
                       setSearch("");
                       setSearchResults(null);
                       setUntranslated(null);
