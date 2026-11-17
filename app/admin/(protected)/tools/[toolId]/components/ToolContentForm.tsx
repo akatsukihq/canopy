@@ -36,8 +36,7 @@ export interface ToolContentFormProps {
   /** Related tool ids currently in effect, in display order. */
   readonly relatedToolIds: readonly string[];
   readonly relatedTools: readonly { readonly id: string; readonly name: string }[];
-  readonly section: "catalog" | "content";
-  /** Catalog only: the icon panel shown beside the fields. */
+  /** The icon panel shown beside the fields. */
   readonly leading?: ReactNode;
   readonly toolId: string;
 }
@@ -182,27 +181,31 @@ function SaveButton({ dirty, formId, pending }: { dirty: boolean; formId: string
   );
 }
 
-function CatalogForm({
+export function ToolContentForm({
   category: savedCategory,
   leading,
   relatedToolIds,
+  relatedTools,
   toolId,
-}: Omit<ToolContentFormProps, "relatedTools" | "section">) {
+}: ToolContentFormProps): ReactElement {
   const formId = useId();
   const [, action, pending] = useContentSave(formId);
   const [category, setCategory] = useState(savedCategory);
+  const [related, setRelated] = useState<TextItem[]>(relatedToolIds.map((value) => ({ id: itemId("related"), value })));
+  const relatedValue = related.map((item) => item.value).join("\n");
+  const dirty = category !== savedCategory || relatedValue !== relatedToolIds.join("\n");
 
   return (
     <div className="grid items-start gap-x-6 gap-y-4 md:grid-cols-[11rem_minmax(0,1fr)]">
       {leading ?? <div className="hidden md:block" />}
-      <form action={action} className="grid min-w-0 gap-4" id={formId}>
+      <form action={action} className="grid min-w-0 gap-5" id={formId}>
         <input name="toolId" type="hidden" value={toolId} />
-        <input name="relatedToolIds" type="hidden" value={relatedToolIds.join("\n")} />
+        <input name="relatedToolIds" type="hidden" value={relatedValue} />
         <div>
           <H3>Catalog</H3>
           <Muted className="mt-1">
-            Where the tool is listed. Titles, descriptions, keywords and page content are edited per language in
-            Translations. Changes here go live when saved.
+            Where the tool is listed and what it links to. Titles, descriptions, keywords and page content are edited
+            per language in Translations. Changes here go live when saved.
           </Muted>
         </div>
         <div className="grid max-w-md gap-1.5">
@@ -220,56 +223,12 @@ function CatalogForm({
             ))}
           </Select>
         </div>
+        <section className="grid gap-2 border-t border-border pt-4">
+          <H3>Related tools</H3>
+          <RelatedToolsEditor items={related} onChange={setRelated} tools={relatedTools} />
+        </section>
       </form>
-      <SaveButton dirty={category !== savedCategory} formId={formId} pending={pending} />
-    </div>
-  );
-}
-
-function RelatedForm({
-  category,
-  relatedToolIds,
-  relatedTools,
-  toolId,
-}: Omit<ToolContentFormProps, "leading" | "section">) {
-  const formId = useId();
-  const [, action, pending] = useContentSave(formId);
-  const [related, setRelated] = useState<TextItem[]>(relatedToolIds.map((value) => ({ id: itemId("related"), value })));
-  const dirty = related.map((item) => item.value).join("\n") !== relatedToolIds.join("\n");
-
-  return (
-    <form action={action} className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden" id={formId}>
-      <input name="toolId" type="hidden" value={toolId} />
-      <input name="category" type="hidden" value={category} />
-      <input name="relatedToolIds" type="hidden" value={related.map((item) => item.value).join("\n")} />
-      <div className="shrink-0 border-b border-border pb-4">
-        <H3>Related tools</H3>
-        <Muted className="mt-1 text-muted-foreground">
-          Tools suggested below this one. Changes go live when saved.
-        </Muted>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <RelatedToolsEditor items={related} onChange={setRelated} tools={relatedTools} />
-      </div>
       <SaveButton dirty={dirty} formId={formId} pending={pending} />
-    </form>
-  );
-}
-
-export function ToolContentForm(props: ToolContentFormProps): ReactElement {
-  return props.section === "catalog" ? (
-    <CatalogForm
-      category={props.category}
-      leading={props.leading}
-      relatedToolIds={props.relatedToolIds}
-      toolId={props.toolId}
-    />
-  ) : (
-    <RelatedForm
-      category={props.category}
-      relatedToolIds={props.relatedToolIds}
-      relatedTools={props.relatedTools}
-      toolId={props.toolId}
-    />
+    </div>
   );
 }

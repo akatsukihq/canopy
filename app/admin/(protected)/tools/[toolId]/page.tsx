@@ -13,7 +13,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/index.tsx";
-import { ExternalLink, FileText, Braces, Languages, LayoutDashboard, type LucideIcon } from "lucide-react";
+import { ExternalLink, Braces, Languages, LayoutDashboard, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePagePermission } from "../../../../../lib/admin/access";
@@ -32,7 +32,7 @@ import { ToolDefinitionEditor } from "./components/ToolDefinitionEditor";
 import { ToolAssistantDock, ToolAssistantProvider, ToolAssistantToggle } from "./components/ToolAssistantContext";
 import { listSectionAgents } from "@/lib/agents/store";
 
-type ConfigurationSection = "overview" | "content" | "translations" | "definition";
+type ConfigurationSection = "overview" | "translations" | "definition";
 
 const SECTIONS: readonly {
   readonly key: ConfigurationSection;
@@ -40,7 +40,6 @@ const SECTIONS: readonly {
   readonly icon: LucideIcon;
 }[] = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
-  { key: "content", label: "Related tools", icon: FileText },
   { key: "translations", label: "Translations", icon: Languages },
   { key: "definition", label: "Definition", icon: Braces },
 ];
@@ -172,24 +171,13 @@ export default async function ToolContentPage({
                     />
                   }
                   relatedToolIds={relatedToolIds}
-                  relatedTools={[]}
-                  section="catalog"
+                  relatedTools={tools
+                    .filter((candidate) => candidate.id !== tool.id)
+                    .map((candidate) => ({ id: candidate.id, name: candidate.name }))}
                   toolId={tool.id}
                 />
                 {!spec ? <DeveloperHandoff command={scaffoldCommand} /> : null}
               </div>
-            ) : null}
-
-            {section === "content" ? (
-              <ToolContentForm
-                category={category}
-                relatedToolIds={relatedToolIds}
-                relatedTools={tools
-                  .filter((candidate) => candidate.id !== tool.id)
-                  .map((candidate) => ({ id: candidate.id, name: candidate.name }))}
-                section="content"
-                toolId={tool.id}
-              />
             ) : null}
 
             {section === "translations" && managedRow ? (
