@@ -2,7 +2,7 @@
 
 import { Fragment, useActionState, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, FileText, Folder, FolderOpen } from "lucide";
-import { ArrowDown, ArrowUp, Braces, Filter, Plus, Search, Trash2, X } from "lucide-react";
+import { Braces, Filter, GripVertical, Plus, Search, Trash2, X } from "lucide-react";
 import { MorphIcon } from "morphicons/react";
 import { CodeEditor, type CodeEditorHandle } from "@/components/content/CodeEditor.tsx";
 import {
@@ -26,6 +26,7 @@ import {
   H3,
   Input,
   Muted,
+  OrderableList,
   Select,
   StatusBadge,
   Textarea,
@@ -856,7 +857,60 @@ function TranslationFields({
             {caption}
           </FieldLegend>
           {group.messageKey ? renderMessage(group.messageKey) : null}
-          {array ? (
+          {array && listKind && locale === "en" ? (
+            <OrderableList
+              ariaLabel={caption}
+              disabled={pending}
+              getId={(child) => child.segment}
+              getLabel={(child) => `Item ${Number(child.segment) + 1}`}
+              items={children}
+              onReorder={(next) => {
+                const before = children.map((child) => child.segment);
+                const after = next.map((child) => child.segment);
+                const changed = after.flatMap((id, index) => (id !== before[index] ? [index] : []));
+                if (!changed.length) return;
+                const first = changed[0]!;
+                const last = changed[changed.length - 1]!;
+                onListOp(
+                  after[first] === before[last]
+                    ? { kind: listKind, type: "move", from: last, to: first }
+                    : { kind: listKind, type: "move", from: first, to: last },
+                );
+              }}
+              renderItem={(child, drag) => (
+                <div
+                  className={`grid grid-cols-[2rem_1.25rem_minmax(0,1fr)_2rem] items-start gap-2 py-1 ${drag.isDragging ? "bg-accent shadow-sm" : "bg-background"}`}
+                >
+                  <Button
+                    aria-label={`Reorder item ${Number(child.segment) + 1}`}
+                    className="cursor-grab text-muted-foreground active:cursor-grabbing"
+                    ref={drag.setActivatorNodeRef}
+                    size="icon-sm"
+                    type="button"
+                    variant="ghost"
+                    {...drag.attributes}
+                    {...drag.listeners}
+                  >
+                    <GripVertical aria-hidden="true" />
+                  </Button>
+                  <span aria-hidden="true" className="pt-2 text-sm tabular-nums text-muted-foreground">
+                    {Number(child.segment) + 1}.
+                  </span>
+                  <div className="min-w-0">{renderGroup(child, Number(child.segment) + 1)}</div>
+                  <Button
+                    aria-label={`Delete item ${Number(child.segment) + 1}`}
+                    disabled={pending}
+                    onClick={() => onListOp({ kind: listKind, type: "remove", index: Number(child.segment) })}
+                    size="icon-sm"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <Trash2 aria-hidden="true" />
+                  </Button>
+                </div>
+              )}
+            />
+          ) : array ? (
             <ol aria-label={caption} role="list" className="grid gap-4">
               {children.map((child) => (
                 <li
@@ -868,54 +922,6 @@ function TranslationFields({
                     {Number(child.segment) + 1}.
                   </span>
                   <div className="min-w-0">{renderGroup(child, Number(child.segment) + 1)}</div>
-                  {listKind && locale === "en" ? (
-                    <div className="col-start-2 flex gap-1">
-                      <Button
-                        aria-label={`Move item ${Number(child.segment) + 1} up`}
-                        disabled={pending || Number(child.segment) === 0}
-                        onClick={() =>
-                          onListOp({
-                            kind: listKind,
-                            type: "move",
-                            from: Number(child.segment),
-                            to: Number(child.segment) - 1,
-                          })
-                        }
-                        size="icon-sm"
-                        type="button"
-                        variant="ghost"
-                      >
-                        <ArrowUp aria-hidden="true" />
-                      </Button>
-                      <Button
-                        aria-label={`Move item ${Number(child.segment) + 1} down`}
-                        disabled={pending || Number(child.segment) === children.length - 1}
-                        onClick={() =>
-                          onListOp({
-                            kind: listKind,
-                            type: "move",
-                            from: Number(child.segment),
-                            to: Number(child.segment) + 1,
-                          })
-                        }
-                        size="icon-sm"
-                        type="button"
-                        variant="ghost"
-                      >
-                        <ArrowDown aria-hidden="true" />
-                      </Button>
-                      <Button
-                        aria-label={`Delete item ${Number(child.segment) + 1}`}
-                        disabled={pending}
-                        onClick={() => onListOp({ kind: listKind, type: "remove", index: Number(child.segment) })}
-                        size="icon-sm"
-                        type="button"
-                        variant="ghost"
-                      >
-                        <Trash2 aria-hidden="true" />
-                      </Button>
-                    </div>
-                  ) : null}
                 </li>
               ))}
             </ol>

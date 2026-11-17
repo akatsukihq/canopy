@@ -116,7 +116,7 @@ test("frontend navigation and browser tests use one origin with scoped paths", a
     readText("playwright.config.ts"),
   ]);
 
-  expect(environment).toMatch(/^APP_URL=http:\/\/localhost:3000$/m);
+  expect(environment).toMatch(/^APP_URL=http:\/\/localhost:5000$/m);
   expect(environment).not.toMatch(/(?:PLATFORM|PAPERWORK|DEVTOOLS|MEDIA)_URL=/);
   for (const source of [platformPage, authPage]) {
     expect(source).not.toMatch(/http:\/\/localhost:300[1-9]/);
@@ -128,7 +128,7 @@ test("frontend navigation and browser tests use one origin with scoped paths", a
   expect(adminTools).toMatch(/app:\s*["']media["']/);
   expect(devtoolsPage).toMatch(/Web & Markup Tools/);
   expect(devtoolsPage).not.toMatch(/PDF & Document Tools/);
-  expect(playwright).toMatch(/APP_URL:\s*["']http:\/\/localhost:3000["']/);
+  expect(playwright).toMatch(/APP_URL:\s*["']http:\/\/localhost:5000["']/);
   expect(playwright).toMatch(/webServer:\s*\{/);
   expect(playwright).toMatch(/command:\s*["']pnpm dev["']/);
   expect(playwright).not.toMatch(/@canopy\/platform/);
