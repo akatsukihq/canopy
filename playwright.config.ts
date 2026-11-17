@@ -14,7 +14,7 @@ if (!/^\d+$/.test(appPort)) {
 }
 
 const e2eEnvironment = {
-  APP_URL: "http://localhost:3000",
+  APP_URL: "http://localhost:5000",
   BETTER_AUTH_SECRET: config.auth.secret ?? "e2e-only-secret-that-is-at-least-32-characters",
   EMAIL_PROVIDER: "cloudflare",
   CLOUDFLARE_EMAIL_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
@@ -69,11 +69,11 @@ export default defineConfig({
   ],
   webServer: {
     command: "pnpm dev",
-    url: "http://localhost:3000",
+    url: "http://localhost:5000",
     env: appEnvironment,
     reuseExistingServer: config.playwright.reuseServer,
     timeout: 180_000,
-    ...(appPort === "3000"
+    ...(appPort === "5000"
       ? null
       : {
           command: `pnpm exec next dev -p ${appPort}`,

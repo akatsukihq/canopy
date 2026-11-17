@@ -17,7 +17,7 @@ Do not reorganize unrelated existing files during feature or bug work. New code 
 
 This is one Next.js application managed with pnpm:
 
-- `app`, `lib`, `db`, and `public` — the root SmartTools application, including `/paperwork`, `/devtools`, `/media`, `/auth`, and `/admin` route scopes (port 3000).
+- `app`, `lib`, `db`, and `public` — the root SmartTools application, including `/paperwork`, `/devtools`, `/media`, `/auth`, and `/admin` route scopes (port 5000 in development).
 - `tools/*` — flat, application-owned tool definitions, execution adapters, and optional tool-owned workspaces keyed by stable definition key.
 - `components/ui` — the shared application design system.
 - `tests/*` — repository-level regression and architecture tests.

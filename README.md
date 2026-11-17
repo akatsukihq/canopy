@@ -11,7 +11,7 @@ SmartTools is a single Next.js application managed with pnpm.
 - `/admin/*` — permission-gated tools, templates, flags, users, roles, and audit control plane.
 - `/auth/*` — authentication and account management with Better Auth.
 
-All routes are served by the root Next.js application on port 3000. Public tools remain anonymous. Authentication reads sessions in-process through `@/lib/auth/index.ts`; Admin additionally requires `admin.enter` and the exact permission for each page or mutation.
+All routes are served by the root Next.js application on port 5000 in development (the container still listens on 3000). Public tools remain anonymous. Authentication reads sessions in-process through `@/lib/auth/index.ts`; Admin additionally requires `admin.enter` and the exact permission for each page or mutation.
 
 ## Code layout
 
@@ -324,12 +324,12 @@ an admin save, logout on both hosts, and a public-page link from admin.
 
 ### Local development
 
-Keep `APP_URL=http://localhost:3000` in `.env.local`, then start or restart
-`pnpm dev`. The public site runs at `http://localhost:3000` and admin at
-`http://admin.localhost:3000`, with clean paths such as `/users` and `/tools`.
+Keep `APP_URL=http://localhost:5000` in `.env.local`, then start or restart
+`pnpm dev`. The public site runs at `http://localhost:5000` and admin at
+`http://admin.localhost:5000`, with clean paths such as `/users` and `/tools`.
 
 For Google login, register this local OAuth callback:
-`http://localhost:3000/api/auth/callback/google`. Google sign-in starts and
+`http://localhost:5000/api/auth/callback/google`. Google sign-in starts and
 returns on `localhost`, including when initiated from `admin.localhost`.
 Local development uses a session handoff to establish host-only cookies on both
 hosts because browsers do not reliably share `Domain=localhost` cookies. The
@@ -337,13 +337,13 @@ cookies refer to the same backend session, so logout invalidates access on both
 hosts. Production domains continue to use shared-domain cookies and callbacks
 on the host where Google sign-in began.
 
-To check the flow, sign in at `http://localhost:3000` with a verified account that
+To check the flow, sign in at `http://localhost:5000` with a verified account that
 has admin access. If needed, grant that existing account access with
 `pnpm admin:promote you@example.com`. Open the account menu's admin link and
-confirm it reaches `http://admin.localhost:3000` without another login. Check
+confirm it reaches `http://admin.localhost:5000` without another login. Check
 `/users`, return to the public site, and confirm that logging out signs out both
-hosts. Opening `http://localhost:3000/admin/users` should redirect to
-`http://admin.localhost:3000/users`. Also verify the deployed flow on the real
+hosts. Opening `http://localhost:5000/admin/users` should redirect to
+`http://admin.localhost:5000/users`. Also verify the deployed flow on the real
 HTTPS domain.
 
 ### Register another subdomain
