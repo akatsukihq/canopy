@@ -1098,7 +1098,7 @@ function TranslationFields({
                       setSearch("");
                       setSearchResults(null);
                       setUntranslated(null);
-                      setSection(kind === "keywords" ? "details" : "messages");
+                      setSection(kind === "keywords" ? "seo" : "content");
                     }}
                     size="xs"
                     type="button"
