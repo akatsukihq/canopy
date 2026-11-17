@@ -93,7 +93,7 @@ function isVisible(tool: AdminTool) {
 function matchesVisibility(tool: AdminTool, filter: VisibilityFilter) {
   if (filter === "visible") return isVisible(tool);
   if (filter === "hidden") return Boolean(tool.slug && !tool.enabled && !tool.archived);
-  if (filter === "draft") return tool.hasDraftContent && !tool.archived;
+  if (filter === "draft") return tool.hasSpecDraft && !tool.archived;
   if (filter === "setup") return !tool.slug && !tool.archived;
   if (filter === "archived") return tool.archived;
   return true;

@@ -32,6 +32,7 @@ import { getCommonMessages } from "../i18n/messages.ts";
 import {
   applyToolMessages,
   extractToolMessages,
+  overlayEnglishLists,
   resolveToolTranslation,
   formatToolMessage,
   escapeToolText,
@@ -168,14 +169,17 @@ async function resolveToolSource(row: ManagedToolRow & { slug: string }, content
   // The admin-authored name/description are the live ones, so they, not the
   // shipped strings, are what the SEO fields fall back to.
   const resolved = resolveContent({ ...spec, name: row.name, description: row.description }, contentRow);
-  const sourceSpec = {
-    ...spec,
-    name: row.name,
-    description: row.description,
-    category: resolved.category,
-    keywords: resolved.keywords,
-    content: resolved.content,
-  };
+  const sourceSpec = overlayEnglishLists(
+    {
+      ...spec,
+      name: row.name,
+      description: row.description,
+      category: resolved.category,
+      keywords: resolved.keywords,
+      content: resolved.content,
+    },
+    row.translations?.en?.messages,
+  );
   return { definitionKey, spec, resolved, sourceSpec };
 }
 

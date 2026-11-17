@@ -137,7 +137,7 @@ export async function loadToolAssistantData(toolId: string): Promise<ToolAssista
     db.select({ id: managedToolsTable.toolId, name: managedToolsTable.name }).from(managedToolsTable),
   ]);
   const english = Object.fromEntries(
-    Object.entries(toolTranslationSource(spec, row, content)).map(([key, source]) => [
+    Object.entries(toolTranslationSource(spec, row)).map(([key, source]) => [
       key,
       row.translations.en?.messages[key] ?? source,
     ]),

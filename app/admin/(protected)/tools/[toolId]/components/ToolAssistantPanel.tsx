@@ -147,6 +147,18 @@ const ENGLISH_STARTERS: AssistantIntegrationUI["launchActions"] = [
     instruction: "Check the English text for inconsistent terms or tone and suggest fixes.",
     icon: ListChecks,
   },
+  {
+    label: "Improve the SEO title and description",
+    description: "Clearer, within length limits",
+    instruction: "Suggest a better seoTitle and seoDescription for this tool, within the length limits.",
+    icon: Search,
+  },
+  {
+    label: "Write FAQs",
+    description: "Questions first-time users ask",
+    instruction: "Suggest FAQs a first-time user of this tool would ask, with short answers.",
+    icon: MessageCircleQuestion,
+  },
 ];
 
 /** The form's value for a proposal, as the proposal would replace it. */

@@ -15,7 +15,6 @@ import {
   MAX_TOOL_ICON_BYTES,
   removeToolIcon,
   saveToolIcon,
-  setToolContentPublished,
   updateToolContent,
   saveToolTranslation,
   ToolTranslationValidationError,
@@ -125,6 +124,15 @@ export type ToolTranslationActionState = ToolContentActionState & {
   readonly sourceChanged?: boolean;
 };
 
+function parseListOps(value: string): unknown {
+  if (!value) return undefined;
+  try {
+    return JSON.parse(value);
+  } catch {
+    throw new Error("The list changes could not be read. Reload the page and try again.");
+  }
+}
+
 export async function saveToolTranslationAction(
   _previous: ToolTranslationActionState,
   formData: FormData,
@@ -146,6 +154,7 @@ export async function saveToolTranslationAction(
         status,
         messages,
         updatedAt: text(formData, "updatedAt"),
+        listOps: parseListOps(text(formData, "listOps")),
       });
       revalidate(toolId);
       revalidatePath("/", "layout");
@@ -180,26 +189,6 @@ function lines(formData: FormData, key: string): string[] {
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
-}
-
-function keywords(formData: FormData, key: string): string[] {
-  return text(formData, key)
-    .split(/[\n,]/)
-    .map((keyword) => keyword.trim())
-    .filter((keyword) => keyword.length > 0);
-}
-
-function jsonList(formData: FormData, key: string, label: string): unknown[] {
-  const raw = text(formData, key);
-  if (!raw) return [];
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    throw new Error(`${label} must be valid JSON.`);
-  }
-  if (!Array.isArray(parsed)) throw new Error(`${label} must be a JSON array.`);
-  return parsed;
 }
 
 function failure(error: unknown): ToolContentActionState {
@@ -253,46 +242,12 @@ export async function saveToolContentAction(
   return measureServerAction<ToolContentActionState>("admin.tools.saveToolContentAction", async () => {
     const toolId = text(formData, "toolId");
     try {
-      // "inherit" clears the whole document, which is how the resolver reads it:
-      // a stored document replaces the shipped one wholesale or not at all.
-      const overrideDoc = text(formData, "contentDocMode") === "override";
       await updateToolContent(await getActorUserId(), toolId, {
         category: text(formData, "category"),
-        keywords: keywords(formData, "keywords"),
-        seoTitle: text(formData, "seoTitle"),
-        seoDescription: text(formData, "seoDescription"),
-        contentDoc: overrideDoc
-          ? {
-              howToUse: lines(formData, "howToUse"),
-              limitations: lines(formData, "limitations"),
-              faq: jsonList(formData, "faq", "FAQ"),
-              examples: jsonList(formData, "examples", "Examples"),
-              relatedToolIds: lines(formData, "relatedToolIds"),
-            }
-          : null,
+        relatedToolIds: lines(formData, "relatedToolIds"),
       });
       revalidate(toolId);
       return { status: "success", message: "Content saved." };
-    } catch (error) {
-      return failure(error);
-    }
-  });
-}
-
-export async function publishToolContentAction(
-  _previous: ToolContentActionState,
-  formData: FormData,
-): Promise<ToolContentActionState> {
-  return measureServerAction<ToolContentActionState>("admin.tools.publishToolContentAction", async () => {
-    const toolId = text(formData, "toolId");
-    const published = text(formData, "published") === "true";
-    try {
-      await setToolContentPublished(await getActorUserId(), toolId, published);
-      revalidate(toolId);
-      return {
-        status: "success",
-        message: published ? "Stored content is live." : "Stored content is back to draft; the code values are live.",
-      };
     } catch (error) {
       return failure(error);
     }

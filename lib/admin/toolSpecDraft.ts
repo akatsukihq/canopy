@@ -69,16 +69,10 @@ export async function publishToolSpecDraft(
 
       let translations = current.translations;
       if (translations?.en) {
-        const [content] = await transaction
-          .select()
-          .from(toolContentTable)
-          .where(eq(toolContentTable.toolId, toolId))
-          .limit(1)
-          .for("update");
         translations = synchronizeEnglishSource(
           translations,
-          toolTranslationSource(await specFromRow(current), current, content ?? null),
-          toolTranslationSource(next, current, content ?? null),
+          toolTranslationSource(await specFromRow(current), current),
+          toolTranslationSource(next, current),
         );
       }
 

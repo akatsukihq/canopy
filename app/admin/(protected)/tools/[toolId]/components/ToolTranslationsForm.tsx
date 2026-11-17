@@ -2,7 +2,7 @@
 
 import { Fragment, useActionState, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, FileText, Folder, FolderOpen } from "lucide";
-import { Braces, Filter, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Braces, Filter, Plus, Search, Trash2, X } from "lucide-react";
 import { MorphIcon } from "morphicons/react";
 import { CodeEditor, type CodeEditorHandle } from "@/components/content/CodeEditor.tsx";
 import {
@@ -44,9 +44,23 @@ import {
 } from "@/lib/tool-framework/translations.ts";
 import { PlaceholderMenu } from "./PlaceholderMenu.tsx";
 import { useAssistantTarget } from "./ToolAssistantContext.tsx";
+import {
+  applyListOp,
+  LIST_KINDS,
+  LIST_KIND_NAMES,
+  type ListKind,
+  type ListOp,
+} from "@/lib/tool-framework/messageLists.ts";
 import { saveToolTranslationAction, type ToolTranslationActionState } from "../../actions";
 
 const PLACEHOLDER = /\{([A-Za-z_][\w.]*)\}/g;
+const LIST_ADD_LABELS: readonly (readonly [ListKind, string])[] = [
+  ["keywords", "Keyword"],
+  ["howToUse", "How-to step"],
+  ["limitations", "Limitation"],
+  ["faq", "FAQ"],
+];
+
 const IDLE: ToolTranslationActionState = { status: "idle", message: "" };
 const SECTIONS = {
   details: "Tool details",
@@ -402,7 +416,13 @@ function TranslationFields({
   onReplace,
   onSaved,
   onPendingChange,
+  listOps,
+  onListOp,
+  onListAdd,
 }: {
+  listOps: readonly ListOp[];
+  onListOp: (op: ListOp) => void;
+  onListAdd: (kind: ListKind) => void;
   toolId: string;
   locale: Locale;
   englishMessages: ToolMessages;
@@ -444,6 +464,7 @@ function TranslationFields({
   const availableSections = (Object.keys(SECTIONS) as (keyof typeof SECTIONS)[]).filter((id) =>
     entries.some(([key]) => messageSection(key) === id),
   );
+  const structureUnsaved = locale !== "en" && listOps.length > 0;
   const missing = entries.filter(([key]) => !messages[key]?.trim()).length;
   const errors = new Map(state.issues?.map((issue) => [issue.key, issue.message]));
   const query = search.trim().toLowerCase();
@@ -782,6 +803,7 @@ function TranslationFields({
         ? [...group.children].sort((a, b) => Number(a.segment === "a") - Number(b.segment === "a"))
         : group.children;
     const caption = itemNumber === undefined ? groupLabel(group.path, englishMessages) : `Item ${itemNumber}`;
+    const listKind = LIST_KIND_NAMES.find((kind) => LIST_KINDS[kind].prefix === group.path);
     if (!expanded && !filtered && section === "messages" && isMessageBranch(group) && itemNumber === undefined) {
       const keys = [...visible].filter((key) => key === group.path || key.startsWith(`${group.path}.`));
       const complete = keys.filter((key) => messages[key]?.trim()).length;
@@ -846,6 +868,54 @@ function TranslationFields({
                     {Number(child.segment) + 1}.
                   </span>
                   <div className="min-w-0">{renderGroup(child, Number(child.segment) + 1)}</div>
+                  {listKind && locale === "en" ? (
+                    <div className="col-start-2 flex gap-1">
+                      <Button
+                        aria-label={`Move item ${Number(child.segment) + 1} up`}
+                        disabled={pending || Number(child.segment) === 0}
+                        onClick={() =>
+                          onListOp({
+                            kind: listKind,
+                            type: "move",
+                            from: Number(child.segment),
+                            to: Number(child.segment) - 1,
+                          })
+                        }
+                        size="icon-sm"
+                        type="button"
+                        variant="ghost"
+                      >
+                        <ArrowUp aria-hidden="true" />
+                      </Button>
+                      <Button
+                        aria-label={`Move item ${Number(child.segment) + 1} down`}
+                        disabled={pending || Number(child.segment) === children.length - 1}
+                        onClick={() =>
+                          onListOp({
+                            kind: listKind,
+                            type: "move",
+                            from: Number(child.segment),
+                            to: Number(child.segment) + 1,
+                          })
+                        }
+                        size="icon-sm"
+                        type="button"
+                        variant="ghost"
+                      >
+                        <ArrowDown aria-hidden="true" />
+                      </Button>
+                      <Button
+                        aria-label={`Delete item ${Number(child.segment) + 1}`}
+                        disabled={pending}
+                        onClick={() => onListOp({ kind: listKind, type: "remove", index: Number(child.segment) })}
+                        size="icon-sm"
+                        type="button"
+                        variant="ghost"
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </Button>
+                    </div>
+                  ) : null}
                 </li>
               ))}
             </ol>
@@ -891,6 +961,7 @@ function TranslationFields({
       <input name="toolId" type="hidden" value={toolId} />
       <input name="locale" type="hidden" value={locale} />
       <input name="updatedAt" type="hidden" value={updatedAt} />
+      {locale === "en" ? <input name="listOps" type="hidden" value={JSON.stringify(listOps)} /> : null}
       <div
         className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1 lg:gap-6 lg:overflow-hidden"
         ref={fieldsPane}
@@ -1008,6 +1079,31 @@ function TranslationFields({
             className="shrink-0 pr-2 lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-y-auto lg:overscroll-contain"
             ref={fieldsBody}
           >
+            {locale === "en" ? (
+              <div className="mb-4 flex flex-wrap items-center gap-2">
+                <Caption className="text-muted-foreground">Add</Caption>
+                {LIST_ADD_LABELS.map(([kind, label]) => (
+                  <Button
+                    disabled={pending}
+                    key={kind}
+                    onClick={() => {
+                      onListAdd(kind);
+                      setSelectedGroupPath(null);
+                      setSearch("");
+                      setSearchResults(null);
+                      setUntranslated(null);
+                      setSection(kind === "keywords" ? "details" : "messages");
+                    }}
+                    size="xs"
+                    type="button"
+                    variant="secondary"
+                  >
+                    <Plus aria-hidden="true" />
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
             {[...visible].some((key) => englishMessages[key]?.includes("{")) ? (
               <Caption id="translation-variables" className="mb-4 block text-muted-foreground">
                 Keep variable names inside {"{braces}"} and plural rules unchanged. Translate the text in each form.
@@ -1069,6 +1165,11 @@ function TranslationFields({
                   ? "No translations yet"
                   : "All changes saved"}
           </p>
+          {structureUnsaved ? (
+            <Caption className="mt-1 block text-destructive">
+              English list changes are not saved yet. Publish English first so this language lines up.
+            </Caption>
+          ) : null}
           <Caption className="mt-1 block text-muted-foreground">
             {locale === "en"
               ? dirty
@@ -1089,7 +1190,7 @@ function TranslationFields({
         <div className="flex flex-wrap gap-2">
           {locale !== "en" || !enabled ? (
             <Button
-              disabled={!dirty && savedStatus === "draft"}
+              disabled={structureUnsaved || (!dirty && savedStatus === "draft")}
               loading={pending}
               name="status"
               type="submit"
@@ -1100,7 +1201,7 @@ function TranslationFields({
             </Button>
           ) : null}
           <Button
-            disabled={missing > 0 || (!dirty && savedStatus === "published")}
+            disabled={structureUnsaved || missing > 0 || (!dirty && savedStatus === "published")}
             loading={pending}
             name="status"
             type="submit"
@@ -1137,8 +1238,15 @@ export function ToolTranslationsForm({
   const [version, setVersion] = useState(updatedAt);
   const [source, setSource] = useState(englishMessages);
   const [saving, setSaving] = useState(false);
+  const [listOps, setListOps] = useState<ListOp[]>([]);
   const current = drafts[locale] ?? { status: "draft", messages: {} };
-  const dirty = Object.keys(source).some((key) => {
+  const dirty = [
+    ...new Set([
+      ...Object.keys(source),
+      ...Object.keys(current.messages),
+      ...Object.keys(saved[locale]?.messages ?? {}),
+    ]),
+  ].some((key) => {
     const value = current.messages[key];
     const previous = saved[locale]?.messages[key];
     return (value?.trim() ? value : "") !== (previous?.trim() ? previous : "");
@@ -1152,6 +1260,32 @@ export function ToolTranslationsForm({
         messages: { ...previous[locale]?.messages, [key]: value },
       },
     }));
+  function applyOp(op: ListOp) {
+    setListOps((previous) => [...previous, op]);
+    setSource((previous) => applyListOp(previous, op));
+    setDrafts((previous) =>
+      Object.fromEntries(
+        Object.entries(previous).map(([language, entry]) => [
+          language,
+          { ...entry, messages: applyListOp(entry.messages, op) },
+        ]),
+      ),
+    );
+  }
+  function addItem(kind: ListKind) {
+    const { prefix, fields } = LIST_KINDS[kind];
+    const index = new Set(
+      Object.keys(source)
+        .filter((key) => key.startsWith(`${prefix}.`))
+        .map((key) => key.slice(prefix.length + 1).split(".")[0]),
+    ).size;
+    const added = Object.fromEntries(fields.map((field) => [`${prefix}.${index}${field ? `.${field}` : ""}`, ""]));
+    setSource((previous) => ({ ...previous, ...added }));
+    setDrafts((previous) => ({
+      ...previous,
+      en: { status: previous.en?.status ?? "draft", messages: { ...previous.en?.messages, ...added } },
+    }));
+  }
   useAssistantTarget({
     section: "translations",
     values: current.messages,
@@ -1196,6 +1330,9 @@ export function ToolTranslationsForm({
           enabled={enabled}
           englishMessages={source}
           key={locale}
+          listOps={listOps}
+          onListAdd={addItem}
+          onListOp={applyOp}
           locale={locale}
           messages={current.messages}
           translations={drafts}
@@ -1223,7 +1360,10 @@ export function ToolTranslationsForm({
                 ]),
               ),
             );
-            if (locale === "en") setSource(current.messages);
+            if (locale === "en") {
+              setSource(current.messages);
+              setListOps([]);
+            }
           }}
           savedStatus={current.status}
           toolId={toolId}

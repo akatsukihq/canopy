@@ -645,7 +645,7 @@ test("stored tools toggle, and archiving disables them", async () => {
     spec: jsonFormatterSpec,
   };
   stored.translations = {
-    en: { status: "published", messages: toolTranslationSource(jsonFormatterSpec, stored, null) },
+    en: { status: "published", messages: toolTranslationSource(jsonFormatterSpec, stored) },
   };
   await withFakeDatabase(
     [permissionRows({ tools: { toggle: true } }), [{ ...stored, enabled: false }], []],

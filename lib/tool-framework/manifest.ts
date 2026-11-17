@@ -22,12 +22,11 @@
 
 import { cache } from "react";
 
-import { db, getToolContentRows, isDatabaseConfigured, managedToolsTable } from "../../db/index.ts";
+import { db, isDatabaseConfigured, managedToolsTable } from "../../db/index.ts";
 import { mergeToolManifest, type ResolvedTool, type ToolManifestEntry } from "../tool-catalog/index.ts";
 
 import { definitionKeyOf, specFromRow } from "./catalog";
 import { TOOL_CATEGORIES } from "./categories";
-import { hasDraftToolContent } from "./content.ts";
 
 type ManagedToolRow = typeof managedToolsTable.$inferSelect;
 
@@ -41,7 +40,6 @@ interface ManifestRecord {
 export interface AdminTool extends ResolvedTool {
   /** False when the row has no valid stored spec. */
   readonly hasDefinition: boolean;
-  readonly hasDraftContent: boolean;
   /** The raw stored spec, even when it does not validate. */
   readonly rawSpec: unknown | null;
   /** The raw unpublished spec edit; see `lib/admin/toolSpecDraft.ts`. */
@@ -109,12 +107,7 @@ export const getToolManifest = cache(async (): Promise<readonly ToolManifestEntr
  * drops any row without a valid stored spec.
  */
 export const getAdminTools = cache(async (): Promise<readonly AdminTool[]> => {
-  const [rows, records, contentRows] = await Promise.all([
-    loadRows(),
-    loadRecords(),
-    isDatabaseConfigured() ? getToolContentRows() : Promise.resolve([]),
-  ]);
-  const draftIds = new Set(contentRows.filter(hasDraftToolContent).map((row) => row.toolId));
+  const [rows, records] = await Promise.all([loadRows(), loadRecords()]);
   const shippedById = new Map(records.map((record) => [record.entry.id, record.hasDefinition] as const));
   const rowsById = new Map(rows.map((row) => [row.toolId, row] as const));
 
@@ -126,7 +119,6 @@ export const getAdminTools = cache(async (): Promise<readonly AdminTool[]> => {
     return {
       ...tool,
       hasDefinition: shippedById.get(tool.id) ?? false,
-      hasDraftContent: draftIds.has(tool.id),
       rawSpec: row?.spec ?? null,
       specDraft: row?.specDraft ?? null,
       hasSpecDraft: row?.specDraft != null,

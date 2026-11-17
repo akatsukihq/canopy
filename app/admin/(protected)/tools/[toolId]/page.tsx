@@ -25,6 +25,8 @@ import { DeveloperHandoff } from "../components/DeveloperHandoff";
 import { ToolIconPanel } from "./components/ToolIconPanel";
 import { inheritedContent } from "./toolSpec";
 import { loadSpec } from "@/lib/tool-framework/catalog";
+import { isCategoryKey } from "@/lib/tool-framework/categories";
+import { storedRelatedToolIds } from "@/lib/tool-framework/content";
 import { ToolTranslationsForm } from "./components/ToolTranslationsForm";
 import { ToolDefinitionEditor } from "./components/ToolDefinitionEditor";
 import { ToolAssistantDock, ToolAssistantProvider, ToolAssistantToggle } from "./components/ToolAssistantContext";
@@ -38,7 +40,7 @@ const SECTIONS: readonly {
   readonly icon: LucideIcon;
 }[] = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
-  { key: "content", label: "Content document", icon: FileText },
+  { key: "content", label: "Related tools", icon: FileText },
   { key: "translations", label: "Translations", icon: Languages },
   { key: "definition", label: "Definition", icon: Braces },
 ];
@@ -46,11 +48,6 @@ const SECTIONS: readonly {
 function selectedSection(value: string | string[] | undefined): ConfigurationSection {
   const section = Array.isArray(value) ? value[0] : value;
   return SECTIONS.some((candidate) => candidate.key === section) ? (section as ConfigurationSection) : "overview";
-}
-
-function publishedAtLabel(row: ToolContentRow | null): string | null {
-  if (!row?.publishedAt) return null;
-  return `${row.publishedAt.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 
 export default async function ToolContentPage({
@@ -83,23 +80,8 @@ export default async function ToolContentPage({
       ? await db.select().from(managedToolsTable).where(eq(managedToolsTable.toolId, toolId)).limit(1)
       : [];
   const inherited = inheritedContent(spec, tool.name, tool.description);
-  const inheritedView = {
-    category: inherited.category,
-    keywords: inherited.keywords,
-    seoTitle: inherited.seoTitle,
-    seoDescription: inherited.seoDescription,
-    contentDoc: inherited.content,
-  };
-  const stored = {
-    category: contentRow?.category ?? null,
-    keywords: contentRow?.keywords ?? null,
-    seoTitle: contentRow?.seoTitle ?? null,
-    seoDescription: contentRow?.seoDescription ?? null,
-    contentDoc: contentRow?.contentDoc ?? null,
-    published: Boolean(contentRow?.publishedAt),
-    publishedAtLabel: publishedAtLabel(contentRow),
-    hasRow: contentRow !== null,
-  };
+  const category = isCategoryKey(contentRow?.category) ? contentRow.category : inherited.category;
+  const relatedToolIds = storedRelatedToolIds(contentRow) ?? inherited.content?.relatedToolIds ?? [];
   const publicHref = tool.slug ? new URL(`/${tool.app}/${tool.slug}`, config.appUrl).href : null;
   const definitionKey = tool.id.split(".").slice(1).join(".");
   const scaffoldCommand = `pnpm tool:new ${definitionKey} --app ${tool.app} --category ${(contentRow?.category ?? inherited.category) || "<category>"}`;
@@ -180,8 +162,7 @@ export default async function ToolContentPage({
             {section === "overview" ? (
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 <ToolContentForm
-                  hasDraftContent={tool.hasDraftContent}
-                  inherited={inheritedView}
+                  category={category}
                   leading={
                     <ToolIconPanel
                       icon={tool.icon}
@@ -190,9 +171,9 @@ export default async function ToolContentPage({
                       uploadsEnabled={await iconUploadsConfigured()}
                     />
                   }
+                  relatedToolIds={relatedToolIds}
                   relatedTools={[]}
                   section="catalog"
-                  stored={stored}
                   toolId={tool.id}
                 />
                 {!spec ? <DeveloperHandoff command={scaffoldCommand} /> : null}
@@ -201,12 +182,12 @@ export default async function ToolContentPage({
 
             {section === "content" ? (
               <ToolContentForm
-                inherited={inheritedView}
+                category={category}
+                relatedToolIds={relatedToolIds}
                 relatedTools={tools
                   .filter((candidate) => candidate.id !== tool.id)
                   .map((candidate) => ({ id: candidate.id, name: candidate.name }))}
                 section="content"
-                stored={stored}
                 toolId={tool.id}
               />
             ) : null}
@@ -215,7 +196,7 @@ export default async function ToolContentPage({
               <ToolTranslationsForm
                 enabled={managedRow.enabled}
                 englishMessages={Object.fromEntries(
-                  Object.entries(toolTranslationSource(spec, managedRow, contentRow)).map(([key, source]) => [
+                  Object.entries(toolTranslationSource(spec, managedRow)).map(([key, source]) => [
                     key,
                     managedRow.translations.en?.messages[key] ?? source,
                   ]),

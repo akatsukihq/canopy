@@ -412,38 +412,29 @@ test("listing publication and withdrawals are fresh without catalog snapshots", 
   expect(await catalog.getPublicToolListings("hi", "devtools")).toEqual([]);
 });
 
-test("published content contract changes leave listings visible and are validated on the exact detail page", async () => {
+test("saved category and English list text go live without a publish step", async () => {
   const tool = row("devtools", "markdown-previewer");
   const content = {
     toolId: tool.toolId,
-    category: "text-tools",
+    category: "json-tools",
     keywords: null,
     seoTitle: null,
     seoDescription: null,
-    contentDoc: { version: 1, howToUse: ["One published instruction"] },
+    contentDoc: null,
     docVersion: 1,
-    publishedAt: new Date(),
+    publishedAt: null,
     updatedAt: new Date(),
   };
   state.rows = [tool];
   state.content = [content];
-  const listing = (await catalog.getToolListings("devtools", "en"))[0];
-  expect(listing.name).toBe(tool.name);
-  expect(listing.category).toBe("text-tools");
-  expect(await resolveToolPage("devtools", "markdown-previewer", "en")).toBeNull();
-  tool.translations.en.messages = extractToolMessages({
-    ...markdownDefinition,
-    name: "Published copy update",
-    description: tool.description,
-    content: { howToUse: content.contentDoc.howToUse },
-  });
-  expect((await catalog.getToolListings("devtools", "en"))[0].name).toBe("Published copy update");
-  expect((await resolveToolPage("devtools", "markdown-previewer", "en")).content.howToUse).toEqual([
-    "One published instruction",
-  ]);
-  content.publishedAt = null;
-  expect((await catalog.getToolListings("devtools", "en"))[0].category).toBe(markdownDefinition.category);
-  expect(await resolveToolPage("devtools", "markdown-previewer", "en")).toBeNull();
+  expect((await catalog.getToolListings("devtools", "en"))[0].category).toBe("json-tools");
+  tool.translations.en.messages = {
+    ...extractToolMessages({ ...markdownDefinition, name: tool.name, description: tool.description }),
+    "content.howToUse.0": "One English instruction",
+  };
+  const page = await resolveToolPage("devtools", "markdown-previewer", "en");
+  expect(page.content.howToUse[0]).toBe("One English instruction");
+  expect(page.category).toBe("json-tools");
 });
 
 test("detail resolution reads its custom slug only and retains complete valid locale alternates", async () => {

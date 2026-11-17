@@ -1,6 +1,7 @@
 import { parse, TYPE, type MessageFormatElement } from "@formatjs/icu-messageformat-parser";
 import { createTranslator, type AbstractIntlMessages } from "use-intl/core";
 import { isLocale, locales, type Locale } from "../i18n/config.ts";
+import { readList } from "./messageLists.ts";
 import type { ToolSpec } from "./spec.ts";
 
 export type ToolMessages = Record<string, string>;
@@ -170,6 +171,30 @@ export function extractToolMessages(
   messages.seoDescription = escapeToolText(metadata?.seoDescription ?? spec.description);
   for (const [key, value] of Object.entries(spec.messages ?? {})) messages[`runtime.${key}`] = value;
   return messages;
+}
+
+/**
+ * English decides how many keywords, how-to steps, limitations and FAQs a tool has; the spec only
+ * seeds them. Once English has been seeded (it always has `seoTitle`), those lists come from its
+ * messages. Examples keep the spec's structure: only their labels are text.
+ */
+export function overlayEnglishLists(spec: ToolSpec, english: ToolMessages | undefined): ToolSpec {
+  if (!english || !Object.hasOwn(english, "seoTitle")) return spec;
+  const texts = (kind: Parameters<typeof readList>[1]) =>
+    readList(english, kind).map((item) => formatToolMessage("en", item[0] ?? ""));
+  return {
+    ...spec,
+    keywords: texts("keywords"),
+    content: {
+      ...spec.content,
+      howToUse: texts("howToUse"),
+      limitations: texts("limitations"),
+      faq: readList(english, "faq").map(([q, a]) => ({
+        q: formatToolMessage("en", q ?? ""),
+        a: formatToolMessage("en", a ?? ""),
+      })),
+    },
+  };
 }
 
 export function applyToolMessages(spec: ToolSpec, messages: ToolMessages, locale: string): ToolSpec {

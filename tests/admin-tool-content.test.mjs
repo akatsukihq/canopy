@@ -26,12 +26,7 @@ vi.mock("@/lib/tool-framework/cloudinary.ts", () => ({
 
 import { ADMIN_ACCESS } from "../lib/authorization/index.ts";
 import { auditEventsTable, db, managedToolsTable, toolContentTable } from "../db/index.ts";
-import {
-  removeToolIcon,
-  saveToolIcon,
-  setToolContentPublished,
-  updateToolContent,
-} from "../lib/admin/adminMutations.ts";
+import { removeToolIcon, saveToolIcon, updateToolContent } from "../lib/admin/adminMutations.ts";
 import { TOOL_CONTENT_DOC_VERSION, resolveContent } from "../lib/tool-framework/content.ts";
 import { TOOL_CATEGORIES } from "../lib/tool-framework/categories.ts";
 import { renderIdenticon } from "../lib/tool-framework/identicon.ts";
@@ -170,20 +165,13 @@ function pngBytes() {
   return new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
 }
 
-const EMPTY_EDIT = {
-  category: null,
-  keywords: null,
-  seoTitle: null,
-  seoDescription: null,
-  contentDoc: null,
-};
+const EMPTY_EDIT = { category: CATEGORY, relatedToolIds: [] };
 
 // -- authorization ----------------------------------------------------------
 
 test("every tool content mutation checks its exact permission", async () => {
   const cases = [
     ["tools.edit", () => updateToolContent("actor", TOOL_ID, EMPTY_EDIT)],
-    ["tools.toggle", () => setToolContentPublished("actor", TOOL_ID, true)],
     [
       "tools.edit",
       () =>
@@ -221,64 +209,28 @@ test("a category outside the registry is rejected on write", async () => {
   );
 });
 
-test("blank text and empty lists clear the override instead of storing empties", async () => {
+test("saving without related tools stores the category and no document", async () => {
   await withFakeDatabase(
     [permissionRows({ tools: { view: true, edit: true } }), TOOL_ROW, TOOL_ROSTER],
     async (state) => {
-      await updateToolContent("actor", TOOL_ID, {
-        category: "   ",
-        keywords: ["", "   "],
-        seoTitle: "",
-        seoDescription: "   ",
-        contentDoc: {
-          howToUse: [],
-          limitations: [],
-          faq: [],
-          examples: [],
-          relatedToolIds: [],
-        },
-      });
-
+      await updateToolContent("actor", TOOL_ID, EMPTY_EDIT);
       const write = contentWrite(state);
       expect(write.values.toolId).toBe(TOOL_ID);
-      expect(write.values.category).toBe(null);
-      expect(write.values.keywords).toBe(null);
-      expect(write.values.seoTitle).toBe(null);
-      expect(write.values.seoDescription).toBe(null);
+      expect(write.values.category).toBe(CATEGORY);
       expect(write.values.contentDoc).toBe(null);
-      // The conflict branch clears the same columns, so re-saving a row that
-      // already had overrides really does drop them.
-      expect(write.set.category).toBe(null);
       expect(write.set.contentDoc).toBe(null);
       expect(auditWrite(state).values.action).toBe("tool.content-edit");
     },
   );
 });
 
-test("a stored content document is written at the version the resolver reads", async () => {
+test("related tools are written where the resolver reads them, live without publishing", async () => {
   await withFakeDatabase(
     [permissionRows({ tools: { view: true, edit: true } }), TOOL_ROW, TOOL_ROSTER],
     async (state) => {
-      await updateToolContent("actor", TOOL_ID, {
-        ...EMPTY_EDIT,
-        category: CATEGORY,
-        keywords: ["one", " two "],
-        seoTitle: " Stored title ",
-        contentDoc: {
-          howToUse: ["Paste the input", "Read the output"],
-          faq: [{ q: "Is it stored?", a: "No." }],
-          relatedToolIds: [RELATED_TOOL_ID],
-        },
-      });
-
+      await updateToolContent("actor", TOOL_ID, { category: CATEGORY, relatedToolIds: [RELATED_TOOL_ID] });
       const { values } = contentWrite(state);
       expect(values.docVersion).toBe(TOOL_CONTENT_DOC_VERSION);
-      expect(values.contentDoc.version).toBe(TOOL_CONTENT_DOC_VERSION);
-      expect(values.keywords).toEqual(["one", "two"]);
-      expect(values.seoTitle).toBe("Stored title");
-
-      // The written row must survive the read path rather than silently
-      // falling back to the shipped content.
       const spec = {
         toolId: TOOL_ID,
         app: "devtools",
@@ -288,13 +240,10 @@ test("a stored content document is written at the version the resolver reads", a
         description: "Shipped description.",
         content: { howToUse: ["Shipped step"] },
       };
-      const resolved = resolveContent(spec, {
-        ...values,
-        publishedAt: new Date(),
-      });
-      expect(resolved.content.howToUse).toEqual(["Paste the input", "Read the output"]);
-      expect(resolved.keywords).toEqual(["one", "two"]);
-      expect(resolved.seoTitle).toBe("Stored title");
+      const resolved = resolveContent(spec, values);
+      expect(resolved.content.relatedToolIds).toEqual([RELATED_TOOL_ID]);
+      expect(resolved.content.howToUse).toEqual(["Shipped step"]);
+      expect(resolved.keywords).toEqual(["shipped"]);
     },
   );
 });
@@ -304,72 +253,11 @@ test("related tools must be tool ids, never slugs", async () => {
     [permissionRows({ tools: { view: true, edit: true } }), TOOL_ROW, TOOL_ROSTER],
     async (state) => {
       await expect(
-        updateToolContent("actor", TOOL_ID, {
-          ...EMPTY_EDIT,
-          contentDoc: {
-            howToUse: ["Paste the input"],
-            relatedToolIds: [RELATED_TOOL_ID.split(".")[1]],
-          },
-        }),
+        updateToolContent("actor", TOOL_ID, { ...EMPTY_EDIT, relatedToolIds: [RELATED_TOOL_ID.split(".")[1]] }),
       ).rejects.toThrow(/must be tool ids, not slugs/);
       expect(state.inserts).toEqual([]);
     },
   );
-});
-
-// -- draft and publish ------------------------------------------------------
-
-test("publishing sets published_at and unpublishing clears it", async () => {
-  await withFakeDatabase(
-    [permissionRows({ tools: { view: true, toggle: true } }), TOOL_ROW, [{ toolId: TOOL_ID }]],
-    async (state) => {
-      await setToolContentPublished("actor", TOOL_ID, true);
-      expect(state.updates[0].values.publishedAt instanceof Date).toBeTruthy();
-      expect(auditWrite(state).values.action).toBe("tool.content-publish");
-    },
-  );
-
-  await withFakeDatabase(
-    [permissionRows({ tools: { view: true, toggle: true } }), TOOL_ROW, [{ toolId: TOOL_ID }]],
-    async (state) => {
-      await setToolContentPublished("actor", TOOL_ID, false);
-      expect(state.updates[0].values.publishedAt).toBe(null);
-    },
-  );
-});
-
-test("content that was never saved cannot be published", async () => {
-  await withFakeDatabase([permissionRows({ tools: { view: true, toggle: true } }), TOOL_ROW, []], async (state) => {
-    await expect(setToolContentPublished("actor", TOOL_ID, true)).rejects.toThrow(
-      /Save tool content before publishing/,
-    );
-    expect(state.updates).toEqual([]);
-  });
-});
-
-test("an unpublished row leaves the code values live", () => {
-  const spec = {
-    toolId: TOOL_ID,
-    app: "devtools",
-    category: CATEGORY,
-    keywords: ["shipped"],
-    name: "Shipped name",
-    description: "Shipped description.",
-    content: { howToUse: ["Shipped step"] },
-  };
-  const draftRow = {
-    toolId: TOOL_ID,
-    category: CATEGORY,
-    keywords: ["stored"],
-    seoTitle: "Stored title",
-    seoDescription: null,
-    contentDoc: { version: TOOL_CONTENT_DOC_VERSION, howToUse: ["Stored step"] },
-    docVersion: TOOL_CONTENT_DOC_VERSION,
-    publishedAt: null,
-    updatedAt: new Date(),
-  };
-  expect(resolveContent(spec, draftRow).keywords).toEqual(["shipped"]);
-  expect(resolveContent(spec, { ...draftRow, publishedAt: new Date() }).keywords).toEqual(["stored"]);
 });
 
 // -- icons ------------------------------------------------------------------
@@ -408,7 +296,9 @@ test("upload stores the media ref on its tool and records the existing audit eve
   const permissions = permissionRows({ tools: { view: true, edit: true } });
   await withFakeDatabase([permissions, TOOL_ROW, permissions, TOOL_ROW], async (state) => {
     const iconUrl = await saveToolIcon("actor", TOOL_ID, { bytes: pngBytes(), mimeType: "image/png" });
-    expect(iconUrl).toBe("https://res.cloudinary.com/demo/image/upload/f_png,c_fill,w_256,h_256,q_auto/v1/icons/stored-tool.png");
+    expect(iconUrl).toBe(
+      "https://res.cloudinary.com/demo/image/upload/f_png,c_fill,w_256,h_256,q_auto/v1/icons/stored-tool.png",
+    );
     expect(state.updates[0].table).toBe(managedToolsTable);
     expect(state.updates[0].values.icon.entry.publicId).toBe("icons/stored-tool");
     expect(state.updates[0].values.updatedAt instanceof Date).toBeTruthy();
@@ -442,33 +332,4 @@ test("removing an icon clears it and falls back to the identicon", async () => {
   // With no URL, `resolveIcon` returns `renderIdenticon(toolId, name)`, so the
   // fallback a removal lands on is this generated SVG.
   expect(renderIdenticon(TOOL_ID, "Some Tool")).toMatch(/<svg/);
-});
-
-test("saving configured examples preserves their settings through content resolution", async () => {
-  const example = {
-    label: "Two colours",
-    text: "#2563eb",
-    secondary: "#7c3aed",
-    settings: { angle: 135, stops: "", enabled: true },
-  };
-  await withFakeDatabase(
-    [permissionRows({ tools: { view: true, edit: true } }), TOOL_ROW, TOOL_ROSTER],
-    async (state) => {
-      await updateToolContent("actor", TOOL_ID, {
-        ...EMPTY_EDIT,
-        contentDoc: { howToUse: ["Load the example"], examples: [example] },
-      });
-      const values = state.inserts.find((write) => write.table === toolContentTable).values;
-      expect(values.contentDoc.examples).toEqual([example]);
-      const spec = {
-        toolId: TOOL_ID,
-        category: CATEGORY,
-        keywords: [],
-        name: "Tool",
-        description: "Description",
-        content: { howToUse: ["Fallback"] },
-      };
-      expect(resolveContent(spec, { ...values, publishedAt: new Date() }).content.examples).toEqual([example]);
-    },
-  );
 });

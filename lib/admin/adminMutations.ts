@@ -55,12 +55,7 @@ import { z } from "zod";
 import { Cache, CACHE_NAMESPACES } from "../cache/index.ts";
 import { catalogCache } from "../tool-framework/catalogCache.ts";
 import { isCategoryKey, TOOL_CATEGORIES, type CategoryKey } from "../tool-framework/categories.ts";
-import {
-  hasDraftToolContent,
-  resolveContent,
-  TOOL_CONTENT_DOC_VERSION,
-  type ToolContentRow,
-} from "../tool-framework/content.ts";
+import { resolveContent, TOOL_CONTENT_DOC_VERSION, type ToolContentRow } from "../tool-framework/content.ts";
 import { uploadToolIcon } from "../tool-framework/cloudinary.ts";
 import { cloudinaryCredentials } from "../config/integrations.ts";
 import { definitionKeyOf, specFromRow } from "../tool-framework/catalog.ts";
@@ -71,9 +66,11 @@ import {
   escapeToolText,
   extractToolMessages,
   formatToolMessage,
+  overlayEnglishLists,
   validateToolTranslation,
   type ToolTranslations,
 } from "../tool-framework/translations.ts";
+import { applyListOp, LIST_KIND_NAMES, listProblem, type ListOp } from "../tool-framework/messageLists.ts";
 import { isLocale } from "../i18n/config.ts";
 import type { ToolSpec } from "../tool-framework/spec.ts";
 import { toolIconUrl } from "../tool-framework/icons.ts";
@@ -293,8 +290,7 @@ async function saveTool(
 /** Existing content controls remain the owner of source structure and ordering. */
 export function toolTranslationSource(
   spec: ToolSpec | null,
-  tool: Pick<ToolRow, "name" | "description"> & Partial<Pick<ToolRow, "app" | "toolId">>,
-  content: ToolContentRow | null,
+  tool: Pick<ToolRow, "name" | "description"> & Partial<Pick<ToolRow, "app" | "toolId" | "translations">>,
 ): Record<string, string> {
   if (!spec)
     return {
@@ -304,10 +300,8 @@ export function toolTranslationSource(
         ? getPaperworkToolMessages(definitionKeyOf(tool.toolId) ?? tool.toolId)
         : {}),
     };
-  const resolved = resolveContent({ ...spec, name: tool.name, description: tool.description }, content);
   return extractToolMessages(
-    { ...spec, name: tool.name, description: tool.description, keywords: resolved.keywords, content: resolved.content },
-    { seoTitle: resolved.seoTitle, seoDescription: resolved.seoDescription },
+    overlayEnglishLists({ ...spec, name: tool.name, description: tool.description }, tool.translations?.en?.messages),
   );
 }
 
@@ -336,25 +330,6 @@ export function synchronizeEnglishSource(
   return replaceEnglishMessages(translations, messages);
 }
 
-async function syncContentEnglish(
-  transaction: Transaction,
-  tool: ToolRow,
-  previous: ToolContentRow | null,
-  next: ToolContentRow | null,
-): Promise<void> {
-  if (!tool.translations?.en) return;
-  const spec = await specFromRow(tool);
-  const before = toolTranslationSource(spec, tool, previous);
-  const after = toolTranslationSource(spec, tool, next);
-  await transaction
-    .update(managedToolsTable)
-    .set({
-      translations: synchronizeEnglishSource(tool.translations, before, after),
-      updatedAt: new Date(),
-    })
-    .where(eq(managedToolsTable.toolId, tool.toolId));
-}
-
 export class ToolSpecValidationError extends Error {
   constructor(readonly issues: readonly string[]) {
     super(`Tool spec needs attention: ${issues[0] ?? "invalid spec"}`);
@@ -380,11 +355,36 @@ export class ToolTranslationValidationError extends Error {
   }
 }
 
+const listOpSchema = z.discriminatedUnion("type", [
+  z.object({ kind: z.enum(LIST_KIND_NAMES), type: z.literal("remove"), index: z.number().int().min(0) }),
+  z.object({
+    kind: z.enum(LIST_KIND_NAMES),
+    type: z.literal("move"),
+    from: z.number().int().min(0),
+    to: z.number().int().min(0),
+  }),
+]);
+
+function listOpsFrom(value: unknown): ListOp[] {
+  if (value === undefined || value === null) return [];
+  const parsed = z.array(listOpSchema).max(500).safeParse(value);
+  if (!parsed.success) throw new Error("The list changes could not be read. Reload the page and try again.");
+  return parsed.data;
+}
+
 export async function saveToolTranslation(
   actorUserId: string,
   toolId: string,
-  input: { locale: string; status: "draft" | "published"; messages: Record<string, string>; updatedAt: string },
+  input: {
+    locale: string;
+    status: "draft" | "published";
+    messages: Record<string, string>;
+    updatedAt: string;
+    /** English only: the removes and moves made since the page loaded, in order. */
+    listOps?: unknown;
+  },
 ): Promise<{ updatedAt: string; status: "draft" | "published"; sourceChanged: boolean }> {
+  const listOps = listOpsFrom(input?.listOps);
   return db
     .transaction(async (transaction) => {
       await requireTransactionPermission(transaction, actorUserId, "tools", "edit");
@@ -401,28 +401,29 @@ export async function saveToolTranslation(
       if (input.locale === "en" && current.enabled && input.status !== "published") {
         throw new Error("English must remain published while the tool is enabled.");
       }
-      let englishMessages = current.translations?.en?.messages;
       const spec = await specFromRow(current);
-      let contentRow: ToolContentRow | null = null;
-      if (spec || !englishMessages) {
-        const [content] = await transaction
-          .select()
-          .from(toolContentTable)
-          .where(eq(toolContentTable.toolId, toolId))
-          .limit(1)
-          .for("update");
-        contentRow = content ?? null;
-      }
-      const required = toolTranslationSource(spec, current, contentRow);
-      englishMessages =
+      // English decides the list structure, so its own messages define the keys it may use.
+      let englishMessages =
         input.locale === "en"
-          ? required
-          : Object.fromEntries(
-              Object.entries(required).map(([key, source]) => [key, englishMessages?.[key] ?? source]),
-            );
-      const issues = validateToolTranslation(input.locale, input.messages, englishMessages, {
-        publish: input.status === "published",
-      });
+          ? toolTranslationSource(spec, {
+              ...current,
+              translations: { ...current.translations, en: { status: input.status, messages: input.messages } },
+            })
+          : current.translations?.en?.messages;
+      if (input.locale !== "en") {
+        const required = toolTranslationSource(spec, current);
+        englishMessages = Object.fromEntries(
+          Object.entries(required).map(([key, source]) => [key, englishMessages?.[key] ?? source]),
+        );
+      }
+      const issues = [
+        ...(input.locale === "en" && listProblem(input.messages)
+          ? [{ key: "messages", message: listProblem(input.messages)! }]
+          : []),
+        ...validateToolTranslation(input.locale, input.messages, englishMessages!, {
+          publish: input.status === "published",
+        }),
+      ];
       if (issues.length) throw new ToolTranslationValidationError(issues);
       const messages = Object.fromEntries(Object.entries(input.messages).filter(([, value]) => value.trim()));
       const sourceChanged =
@@ -431,12 +432,18 @@ export async function saveToolTranslation(
           JSON.stringify(Object.entries(messages).sort());
       let translations: ToolTranslations = {
         ...current.translations,
-        en: current.translations?.en ?? { status: "published", messages: englishMessages },
+        en: current.translations?.en ?? { status: "published", messages: englishMessages! },
         [input.locale]: { status: input.status, messages },
       };
       if (input.locale === "en") {
+        // A removed or moved list item shifts positions, so every language moves it too.
+        const others = Object.fromEntries(
+          Object.entries(translations)
+            .filter(([locale]) => locale !== "en")
+            .map(([locale, entry]) => [locale, { ...entry, messages: listOps.reduce(applyListOp, entry.messages) }]),
+        );
         translations = replaceEnglishMessages(
-          { ...translations, en: current.translations?.en ?? { status: "published", messages: {} } },
+          { ...others, en: current.translations?.en ?? { status: "published", messages: {} } },
           messages,
         );
         translations.en = { status: input.status, messages };
@@ -455,31 +462,6 @@ export async function saveToolTranslation(
           updatedAt: now,
         })
         .where(eq(managedToolsTable.toolId, toolId));
-      // An authored content draft has its own publication workflow. The runtime
-      // reads English from translations, so mirroring must not consume that draft.
-      if (input.locale === "en" && spec && !hasDraftToolContent(contentRow)) {
-        const resolved = resolveContent({ ...spec, name: current.name, description: current.description }, contentRow);
-        const translated = applyToolMessages(
-          { ...spec, keywords: resolved.keywords, content: resolved.content },
-          messages,
-          "en",
-        );
-        const values = {
-          keywords: [...translated.keywords],
-          seoTitle: messages.seoTitle ? formatToolMessage("en", messages.seoTitle) : resolved.seoTitle,
-          seoDescription: messages.seoDescription
-            ? formatToolMessage("en", messages.seoDescription)
-            : resolved.seoDescription,
-          contentDoc: { version: TOOL_CONTENT_DOC_VERSION, ...translated.content },
-          docVersion: TOOL_CONTENT_DOC_VERSION,
-          publishedAt: input.status === "published" ? now : null,
-          updatedAt: now,
-        };
-        await transaction
-          .insert(toolContentTable)
-          .values({ toolId, ...values })
-          .onConflictDoUpdate({ target: toolContentTable.toolId, set: values });
-      }
       await writeAudit(transaction, actorUserId, "tool.translation-edit", "tool", toolId, {
         locale: input.locale,
         status: input.status,
@@ -650,16 +632,10 @@ export async function updateManagedTool(actorUserId: string, toolId: string, inp
       let translations = current.translations;
       if (translations?.en && (name !== current.name || description !== current.description)) {
         const spec = await specFromRow(current);
-        const [content] = await transaction
-          .select()
-          .from(toolContentTable)
-          .where(eq(toolContentTable.toolId, toolId))
-          .limit(1)
-          .for("update");
         translations = synchronizeEnglishSource(
           translations,
-          toolTranslationSource(spec, current, content ?? null),
-          toolTranslationSource(spec, { ...current, name, description }, content ?? null),
+          toolTranslationSource(spec, current),
+          toolTranslationSource(spec, { ...current, name, description }),
         );
       }
 
@@ -760,20 +736,9 @@ export async function setManagedToolEnabled(actorUserId: string, toolId: string,
           throw new Error("Publish English translations before enabling the tool.");
         }
         const spec = await specFromRow(current);
-        const [content] = spec
-          ? await transaction
-              .select()
-              .from(toolContentTable)
-              .where(eq(toolContentTable.toolId, toolId))
-              .limit(1)
-              .for("update")
-          : [];
-        const issues = validateToolTranslation(
-          "en",
-          english.messages,
-          toolTranslationSource(spec, current, content ?? null),
-          { publish: true },
-        );
+        const issues = validateToolTranslation("en", english.messages, toolTranslationSource(spec, current), {
+          publish: true,
+        });
         if (issues.length) throw new ToolTranslationValidationError(issues);
       }
 
@@ -843,13 +808,10 @@ export type ToolContentDocEdit = {
   readonly relatedToolIds?: readonly string[];
 };
 
+/** The only settings stored outside the translations: text lives in the tool's messages. */
 export type ToolContentEdit = {
   readonly category: string | null;
-  readonly keywords: readonly string[] | null;
-  readonly seoTitle: string | null;
-  readonly seoDescription: string | null;
-  /** Untrusted jsonb: validated against {@link ToolContentDocEdit} on write. */
-  readonly contentDoc: unknown;
+  readonly relatedToolIds: readonly string[];
 };
 
 export type ToolIconUpload = {
@@ -967,34 +929,6 @@ export function toolContentFieldError(
   }
 }
 
-function toolContentDoc(
-  value: unknown,
-  toolId: string,
-  knownToolIds: ReadonlySet<string>,
-): Record<string, unknown> | null {
-  if (value === null || value === undefined) return null;
-  if (!isRecord(value)) {
-    throw new Error("Tool content document must be an object.");
-  }
-
-  const isEmpty = CONTENT_DOC_KEYS.every((key) => {
-    const entry = value[key];
-    return entry === null || entry === undefined || (Array.isArray(entry) && entry.length === 0);
-  });
-  if (isEmpty) return null;
-
-  const parsed = contentDocEditSchema.safeParse(value);
-  if (!parsed.success) {
-    throw new Error(`Tool content document is invalid: ${parsed.error.issues[0]?.message ?? "unknown shape"}.`);
-  }
-
-  assertRelatedToolIds(parsed.data.relatedToolIds ?? [], toolId, knownToolIds);
-
-  // Stamped with the version the resolver understands; an unversioned or stale
-  // document falls back to the code content instead of going live.
-  return { version: TOOL_CONTENT_DOC_VERSION, ...parsed.data };
-}
-
 export async function updateToolContent(actorUserId: string, toolId: string, input: ToolContentEdit): Promise<void> {
   return db
     .transaction(async (transaction) => {
@@ -1009,26 +943,20 @@ export async function updateToolContent(actorUserId: string, toolId: string, inp
           (row) => row.toolId,
         ),
       );
+      const parsedRelated = z
+        .array(z.string().trim().min(1).max(200))
+        .max(20)
+        .safeParse(input.relatedToolIds ?? []);
+      if (!parsedRelated.success) throw new Error("Related tools must be a list of at most 20 tool ids.");
+      assertRelatedToolIds(parsedRelated.data, toolId, knownToolIds);
       const values = {
         category: toolContentCategory(input.category),
-        keywords: optionalTextList(input.keywords, "Tool keywords", 24, 60),
-        seoTitle: optionalText(input.seoTitle, "SEO title", 160),
-        seoDescription: optionalText(input.seoDescription, "SEO description", 320),
-        contentDoc: toolContentDoc(input.contentDoc, toolId, knownToolIds),
+        contentDoc: parsedRelated.data.length
+          ? { version: TOOL_CONTENT_DOC_VERSION, relatedToolIds: parsedRelated.data }
+          : null,
         docVersion: TOOL_CONTENT_DOC_VERSION,
         updatedAt: new Date(),
       };
-
-      let previousContent: ToolContentRow | null = null;
-      if (current.translations?.en) {
-        const [previous] = await transaction
-          .select()
-          .from(toolContentTable)
-          .where(eq(toolContentTable.toolId, toolId))
-          .limit(1)
-          .for("update");
-        previousContent = previous ?? null;
-      }
 
       // `tool_content.tool_id` references `managed_tools`, so the parent row has
       // to exist before the child row can.
@@ -1037,52 +965,10 @@ export async function updateToolContent(actorUserId: string, toolId: string, inp
         .insert(toolContentTable)
         .values({ toolId, ...values })
         .onConflictDoUpdate({ target: toolContentTable.toolId, set: values });
-      if (current.translations?.en) {
-        await syncContentEnglish(transaction, current, previousContent, {
-          toolId,
-          publishedAt: previousContent?.publishedAt ?? null,
-          ...values,
-        });
-      }
 
       await writeAudit(transaction, actorUserId, "tool.content-edit", "tool", toolId, {
-        overrides: CONTENT_FIELDS.filter((field) => values[field] !== null),
-      });
-    })
-    .then((result) => invalidateAfterCommit(CACHE_NAMESPACES.CATALOG, result));
-}
-
-/**
- * `published_at` is what makes the stored row live: while it is NULL the code
- * values are served no matter what else the row holds.
- */
-export async function setToolContentPublished(actorUserId: string, toolId: string, published: boolean): Promise<void> {
-  return db
-    .transaction(async (transaction) => {
-      await requireTransactionPermission(transaction, actorUserId, "tools", "toggle");
-      assertBoolean(published, "Tool content published state");
-      const current = await getToolForUpdate(transaction, toolId);
-
-      const [stored] = await transaction
-        .select()
-        .from(toolContentTable)
-        .where(eq(toolContentTable.toolId, toolId))
-        .limit(1)
-        .for("update");
-      if (!stored) throw new Error("Save tool content before publishing it.");
-
-      await syncContentEnglish(transaction, current, stored, {
-        ...stored,
-        publishedAt: published ? new Date() : null,
-      });
-
-      await transaction
-        .update(toolContentTable)
-        .set({ publishedAt: published ? new Date() : null, updatedAt: new Date() })
-        .where(eq(toolContentTable.toolId, toolId));
-
-      await writeAudit(transaction, actorUserId, "tool.content-publish", "tool", toolId, {
-        published,
+        category: values.category,
+        relatedToolCount: parsedRelated.data.length,
       });
     })
     .then((result) => invalidateAfterCommit(CACHE_NAMESPACES.CATALOG, result));

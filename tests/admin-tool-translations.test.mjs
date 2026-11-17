@@ -267,63 +267,89 @@ test("locale and placeholder validation prevent invalid stored translations", as
   }
 });
 
-test("editing published source content updates English and drafts translations without resetting custom labels", async () => {
-  specFixture.value = {
-    toolId: TOOL_ID,
-    app: "devtools",
-    name: "Text tool",
-    description: "Process text",
-    category: "encoding-decoding",
-    keywords: [],
-    input: { kind: "none" },
-    settings: { fields: {} },
-    trigger: { mode: "manual", actionLabel: "Run" },
-    labels: { empty: "Start", ready: "Ready", running: "Running" },
-    content: { howToUse: ["First step", "Second step"] },
-  };
-  const content = {
-    toolId: TOOL_ID,
-    category: null,
-    keywords: null,
-    seoTitle: null,
-    seoDescription: null,
-    contentDoc: null,
-    docVersion: 1,
-    publishedAt: UPDATED_AT,
-    updatedAt: UPDATED_AT,
-  };
-  const source = toolTranslationSource(specFixture.value, ROW, content);
-  const row = {
+const LIST_SPEC = () => ({
+  toolId: TOOL_ID,
+  app: "devtools",
+  name: "Text tool",
+  description: "Process text",
+  category: "encoding-decoding",
+  keywords: [],
+  input: { kind: "none" },
+  settings: { fields: {} },
+  trigger: { mode: "manual", actionLabel: "Run" },
+  labels: { empty: "Start", ready: "Ready", running: "Running" },
+  content: { howToUse: ["First step", "Second step"] },
+});
+
+function rowWithLists() {
+  const english = toolTranslationSource(LIST_SPEC(), ROW);
+  return {
     ...ROW,
     translations: {
-      ...ROW.translations,
-      en: {
+      en: { status: "published", messages: english },
+      fr: {
         status: "published",
-        messages: {
-          ...source,
-          "labels.ready": "Custom ready label",
-        },
+        messages: { name: "Texte", "content.howToUse.0": "Première", "content.howToUse.1": "Seconde" },
       },
     },
   };
-  await withDatabase(
-    row,
-    async (writes) => {
-      await updateToolContent("actor", TOOL_ID, {
-        category: null,
-        keywords: null,
-        seoTitle: null,
-        seoDescription: null,
-        contentDoc: { howToUse: ["Second step", "First step"] },
-      });
-      const saved = writes.filter((write) => write.table === managedToolsTable).at(-1).values;
-      expect(saved.translations.en.messages["content.howToUse.0"]).toBe("Second step");
-      expect(saved.translations.en.messages["labels.ready"]).toBe("Custom ready label");
-      expect(saved.translations.fr.status).toBe("draft");
-    },
-    undefined,
-    [[{ toolId: TOOL_ID }], [content]],
-  );
+}
+
+test("English can add a list item the shipped spec does not have", async () => {
+  specFixture.value = LIST_SPEC();
+  const row = rowWithLists();
+  const messages = { ...row.translations.en.messages, "content.howToUse.2": "Third step" };
+  await withDatabase(row, async (writes) => {
+    await saveToolTranslation("actor", TOOL_ID, edit(messages, { locale: "en", status: "published" }));
+    const saved = writes.find((write) => write.table === managedToolsTable).values;
+    expect(saved.translations.en.messages["content.howToUse.2"]).toBe("Third step");
+    expect(saved.translations.fr.status).toBe("draft");
+  });
+});
+
+test("removing an English list item moves the same item out of every other language", async () => {
+  specFixture.value = LIST_SPEC();
+  const row = rowWithLists();
+  const { "content.howToUse.1": _removed, ...rest } = row.translations.en.messages;
+  const messages = { ...rest, "content.howToUse.0": "Second step" };
+  await withDatabase(row, async (writes) => {
+    await saveToolTranslation("actor", TOOL_ID, {
+      ...edit(messages, { locale: "en", status: "published" }),
+      listOps: [{ kind: "howToUse", type: "remove", index: 0 }],
+    });
+    const saved = writes.find((write) => write.table === managedToolsTable).values;
+    expect(saved.translations.en.messages["content.howToUse.0"]).toBe("Second step");
+    expect(saved.translations.en.messages["content.howToUse.1"]).toBeUndefined();
+    expect(saved.translations.fr.messages["content.howToUse.0"]).toBe("Seconde");
+    expect(saved.translations.fr.messages["content.howToUse.1"]).toBeUndefined();
+    expect(saved.translations.fr.status).toBe("draft");
+  });
+});
+
+test("a gap in an English list is rejected without writing", async () => {
+  specFixture.value = LIST_SPEC();
+  const row = rowWithLists();
+  const { "content.howToUse.0": _first, ...gap } = row.translations.en.messages;
+  await withDatabase(row, async (writes) => {
+    await expect(
+      saveToolTranslation("actor", TOOL_ID, edit(gap, { locale: "en", status: "published" })),
+    ).rejects.toThrow(/howToUse\.0 is missing|translation/i);
+    expect(writes).toEqual([]);
+  });
+});
+
+test("malformed list operations are rejected without writing", async () => {
+  specFixture.value = LIST_SPEC();
+  const row = rowWithLists();
+  await withDatabase(row, async (writes) => {
+    await expect(
+      saveToolTranslation("actor", TOOL_ID, {
+        ...edit(row.translations.en.messages, { locale: "en", status: "published" }),
+        listOps: [{ kind: "nope", type: "remove", index: 0 }],
+      }),
+    ).rejects.toThrow(/list changes/i);
+    expect(writes).toEqual([]);
+  });
 });
 
 test("Paperwork admin translation source includes per-host interface and shared validation messages", () => {
@@ -342,84 +368,4 @@ test("Paperwork admin translation source includes per-host interface and shared 
   expect(source["runtime.shared.validation.contractorNameRequired"]).toBe("Contractor legal name is required.");
   expect(source["runtime.nec.validation.rulesUpdateRequired"]).toContain("{year}");
   expect(source).not.toHaveProperty("runtime.invoice.invoiceDetails");
-});
-
-test("English publication round-trips configured examples without changing their inputs or settings", async () => {
-  const gradient = await toolSpec("gradient-generator");
-  const { resolveContent } = await import("../lib/tool-framework/content.ts");
-  const { toolContentTable } = await import("../db/index.ts");
-  specFixture.value = { ...gradient, toolId: TOOL_ID };
-  const source = toolTranslationSource(specFixture.value, ROW, null);
-  const row = { ...ROW, translations: { ...ROW.translations, en: { status: "published", messages: source } } };
-  const messages = { ...source, "content.examples.0.label": "Saved blue-purple example" };
-  await withDatabase(
-    row,
-    async (writes) => {
-      await saveToolTranslation("actor", TOOL_ID, edit(messages, { locale: "en", status: "published" }));
-      const content = writes.find((write) => write.table === toolContentTable).values;
-      const example = resolveContent(specFixture.value, content).content.examples[0];
-      expect(example).toEqual({ ...gradient.content.examples[0], label: "Saved blue-purple example" });
-      expect(example.settings.angle).toBe(135);
-    },
-    undefined,
-    [permissionRows(), []],
-  );
-});
-
-test.each([
-  {
-    contentDoc: {
-      version: 1,
-      howToUse: ["Unpublished authored step"],
-      examples: [{ label: "Draft example", text: "Draft input", settings: { angle: 90 } }],
-    },
-  },
-  { contentDoc: null, seoTitle: "Unpublished SEO title", keywords: ["unpublished-keyword"] },
-])("English publication leaves an authored content draft unpublished and unchanged: %j", async (draft) => {
-  const gradient = await toolSpec("gradient-generator");
-  const { resolveContent } = await import("../lib/tool-framework/content.ts");
-  const { applyToolMessages } = await import("../lib/tool-framework/translations.ts");
-  const { toolContentTable } = await import("../db/index.ts");
-  specFixture.value = { ...gradient, toolId: TOOL_ID };
-  const content = {
-    toolId: TOOL_ID,
-    category: null,
-    keywords: null,
-    seoTitle: null,
-    seoDescription: null,
-    contentDoc: null,
-    docVersion: 1,
-    publishedAt: null,
-    updatedAt: UPDATED_AT,
-    ...draft,
-  };
-  const source = toolTranslationSource(specFixture.value, ROW, content);
-  const row = { ...ROW, translations: { ...ROW.translations, en: { status: "published", messages: source } } };
-  const messages = {
-    ...source,
-    "content.howToUse.0": "Published English instruction",
-    seoTitle: "Published English SEO",
-  };
-  await withDatabase(
-    row,
-    async (writes) => {
-      await saveToolTranslation("actor", TOOL_ID, edit(messages, { locale: "en", status: "published" }));
-      const contentWrite = writes.find((write) => write.table === toolContentTable);
-      const persistedContent = contentWrite ? { ...content, ...contentWrite.values } : content;
-      expect(persistedContent).toEqual(content);
-      expect(persistedContent.publishedAt).toBeNull();
-      const saved = writes.find((write) => write.table === managedToolsTable).values;
-      expect(saved.translations.en.messages.seoTitle).toBe("Published English SEO");
-      const resolved = resolveContent(specFixture.value, persistedContent);
-      const publicSpec = applyToolMessages(
-        { ...specFixture.value, content: resolved.content },
-        saved.translations.en.messages,
-        "en",
-      );
-      expect(publicSpec.content.howToUse[0]).toBe("Published English instruction");
-      expect(saved.translations.fr.status).toBe("draft");
-    },
-    undefined,
-    [permissionRows(), [content]],
-  );
 });
