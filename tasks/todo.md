@@ -33,3 +33,14 @@ Implement production-grade, Sentry-safe, zero-hardcoding Langfuse tracing via Op
 - **Key bugs caught during verification**:
   - AI SDK v7 calls `onLanguageModelCallEnd` / `onToolExecutionEnd` *after* `executeLanguageModelCall` / `executeTool` return; switched to manual `startObservation` + `otelContext.with` + `end()` in `on*End` (with `onEnd`/`onAbort`/`onError` safety cleanup) so usage/output/tool results attach before spans close and nested tools still inherit parent context.
   - `@langfuse/otel`'s `mask` covers `langfuse.observation.metadata.*` and exact `langfuse.trace.metadata`, but not propagated `langfuse.trace.metadata.*` keys; sanitized `params.metadata` inside `traceRun` before `propagateAttributes`.
+
+## Langfuse Skill Audit & Coolify Server Logging
+- [x] Installed official Langfuse skills (`langfuse`, `migrate-to-langfuse`) from `github.com/langfuse/skills`
+- [x] Added `serverExternalPackages` (`@opentelemetry/api`, `@opentelemetry/sdk-trace`, `@langfuse/otel`, `@langfuse/tracing`) in `next.config.ts` so Coolify standalone builds share a single OTel registry across `instrumentation.ts` and routes
+- [x] Applied Langfuse skill best practices: subagent dispatches typed as `agent` (no duplicate tool+agent wrapper, drives Agent Graphs), `load_skill` & `Load conversation context` typed as `retriever`, stable observation names in `generationMedia.ts` (no high-cardinality headings in span names), image `src` recorded in output
+- [x] Added Coolify structured JSON server logging:
+  - `proxy.ts`: `http.request` for all non-healthcheck requests (method, path only, host, status, action, durationMs)
+  - `lib/assistant/http.ts`: `assistant.http_request`, `assistant.http_rejected`, `assistant.http_error`
+  - `lib/assistant/runs.ts`: `assistant.run.started`, `assistant.run.stage_completed`, `assistant.run.paused_for_approval`, `assistant.run.completed` (all auto-correlated with `traceId` / `spanId`)
+  - `lib/observability/langfuse.ts`: `langfuse.initialized`, `langfuse.disabled`, `langfuse.flush_failed`
+  - `.env.example`: documented `LOG_LEVEL=info`

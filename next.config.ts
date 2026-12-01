@@ -75,6 +75,7 @@ const nextConfig: NextConfig = {
   // Only the public product URL is exposed; authentication secrets stay server-side.
   env: { APP_URL: config.appUrl },
   output: "standalone",
+  serverExternalPackages: ["@opentelemetry/api", "@opentelemetry/sdk-trace", "@langfuse/otel", "@langfuse/tracing"],
   outputFileTracingRoot: appRoot,
   outputFileTracingExcludes: {
     "/*": ["./scripts/seed-assets/**/*"],

@@ -4,7 +4,7 @@ import { AuthorizationError } from "../admin/index.ts";
 import { AIError } from "../ai/errors.ts";
 import { isSameOriginRequest } from "../routing/requestOrigin.ts";
 import { AssistantError } from "./validation.ts";
-import { log } from "../observability/logger.ts";
+import { log, logError } from "../observability/logger.ts";
 
 const headers = { "Cache-Control": "private, no-store" };
 export async function readAssistantJson(request: Request): Promise<unknown> {
@@ -47,10 +47,12 @@ async function boundedRequestBytes(request: Request, maximum: number): Promise<B
     reader.releaseLock();
   }
 }
-export function assistantErrorResponse(error: unknown): Response {
+type RequestMeta = { method?: string; path?: string; durationMs?: number };
+
+export function assistantErrorResponse(error: unknown, meta: RequestMeta = {}): Response {
   if (error instanceof z.ZodError) {
     const issues = error.issues.map(({ code, path, message }) => ({ code, path: path.join("."), message }));
-    log("warn", "assistant.validation", { issues });
+    log("warn", "assistant.validation", { ...meta, issues });
     return Response.json(
       {
         code: "VALIDATION",
@@ -60,24 +62,39 @@ export function assistantErrorResponse(error: unknown): Response {
       { status: 400, headers },
     );
   }
-  if (error instanceof AssistantError || error instanceof AIError)
+  if (error instanceof AssistantError || error instanceof AIError) {
+    log("warn", "assistant.http_rejected", { ...meta, status: error.status, code: error.code });
     return Response.json({ code: error.code, error: error.message }, { status: error.status, headers });
-  if (error instanceof AuthorizationError)
+  }
+  if (error instanceof AuthorizationError) {
+    log("warn", "assistant.http_rejected", { ...meta, status: 403, code: "FORBIDDEN" });
     return Response.json(
       { code: "FORBIDDEN", error: "You do not have permission for this operation." },
       { status: 403, headers },
     );
-  if (error instanceof AuthServiceError)
+  }
+  if (error instanceof AuthServiceError) {
+    logError("assistant.http_error", error, { ...meta, status: 503, code: "UNAVAILABLE" });
     return Response.json(
       { code: "UNAVAILABLE", error: "Authentication is temporarily unavailable." },
       { status: 503, headers },
     );
+  }
+  logError("assistant.http_error", error, { ...meta, status: 503, code: "UNAVAILABLE" });
   return Response.json(
     { code: "UNAVAILABLE", error: "The request could not be completed. Try again shortly." },
     { status: 503, headers },
   );
 }
 export async function assistantRoute(request: Request, action: (actor: string) => Promise<unknown>): Promise<Response> {
+  const startedAt = Date.now();
+  const path = (() => {
+    try {
+      return new URL(request.url).pathname;
+    } catch {
+      return request.url.split("?", 1)[0];
+    }
+  })();
   try {
     if (!["GET", "HEAD"].includes(request.method) && !isSameOriginRequest(request))
       throw new AssistantError("FORBIDDEN", "Invalid request origin.", 403);
@@ -86,8 +103,19 @@ export async function assistantRoute(request: Request, action: (actor: string) =
     if (session.user.status !== "active")
       throw new AssistantError("FORBIDDEN", "This account cannot use the assistant.", 403);
     const result = await action(session.user.id);
-    return result instanceof Response ? result : Response.json(result, { headers });
+    const response = result instanceof Response ? result : Response.json(result, { headers });
+    log("info", "assistant.http_request", {
+      method: request.method,
+      path,
+      status: response.status,
+      durationMs: Date.now() - startedAt,
+    });
+    return response;
   } catch (error) {
-    return assistantErrorResponse(error);
+    return assistantErrorResponse(error, {
+      method: request.method,
+      path,
+      durationMs: Date.now() - startedAt,
+    });
   }
 }

@@ -9,7 +9,7 @@ import {
   isSharedSubdomainPath,
 } from "./lib/routing/subdomains.ts";
 import appConfig from "./lib/config/config.ts";
-import { logError } from "./lib/observability/logger.ts";
+import { log, logError } from "./lib/observability/logger.ts";
 import createIntlMiddleware from "next-intl/middleware";
 import { routing } from "./lib/i18n/routing";
 import { isPublicPagePath } from "./lib/i18n/config";
@@ -64,14 +64,26 @@ async function checkAccountAccess(request: NextRequest, redirectOrigin: string):
 }
 
 export async function proxy(request: NextRequest) {
+  const startedAt = Date.now();
   const { pathname } = request.nextUrl;
   // Next.js can normalize request.nextUrl to its internal server hostname.
   // Match only the explicit Host, never a caller-supplied forwarded hostname.
   const host = (request.headers.get("host") ?? request.nextUrl.host).toLowerCase();
   const subdomain = getSubdomainForHost(host);
   const reading = request.method === "GET" || request.method === "HEAD";
-  const finish = (response: NextResponse) => {
+  const finish = (response: NextResponse, action: string) => {
     if (subdomain && !subdomain.indexable) response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    if (pathname !== "/api/health") {
+      // Path only: never log query strings, cookies, or authorization headers.
+      log("info", "http.request", {
+        method: request.method,
+        path: pathname,
+        host,
+        status: response.status,
+        action,
+        durationMs: Date.now() - startedAt,
+      });
+    }
     return response;
   };
   if (subdomain && !subdomain.indexable && pathname === "/robots.txt" && reading) {
@@ -79,14 +91,15 @@ export async function proxy(request: NextRequest) {
       new NextResponse("User-agent: *\nDisallow: /\n", {
         headers: { "Content-Type": "text/plain; charset=utf-8" },
       }),
+      "robots",
     );
   }
   if (subdomain && !subdomain.indexable && pathname === "/sitemap.xml") {
-    return finish(new NextResponse(null, { status: 404 }));
+    return finish(new NextResponse(null, { status: 404 }), "blocked");
   }
 
   const accountResponse = await checkAccountAccess(request, subdomain?.origin ?? request.url);
-  if (accountResponse) return finish(accountResponse);
+  if (accountResponse) return finish(accountResponse, "account_gate");
 
   const legacySubdomain = getSubdomainForPath(pathname);
   if (legacySubdomain) {
@@ -96,19 +109,20 @@ export async function proxy(request: NextRequest) {
           status: 308,
           headers: { "Cache-Control": "no-store" },
         }),
+        "redirect",
       );
     }
     // Never forward a legacy mutation body across origins. Current forms use clean URLs.
     if (subdomain?.name !== legacySubdomain.name) {
-      return finish(new NextResponse(null, { status: 404, headers: { "Cache-Control": "no-store" } }));
+      return finish(new NextResponse(null, { status: 404, headers: { "Cache-Control": "no-store" } }), "blocked");
     }
-    return finish(NextResponse.next());
+    return finish(NextResponse.next(), "next");
   }
 
   if (subdomain && !isSharedSubdomainPath(pathname)) {
     const destination = request.nextUrl.clone();
     destination.pathname = internalSubdomainPath(subdomain.name, pathname);
-    return finish(NextResponse.rewrite(destination));
+    return finish(NextResponse.rewrite(destination), "rewrite");
   }
   if (!subdomain && isPublicPagePath(pathname)) {
     const response = localizePublicRequest(request);
@@ -122,9 +136,9 @@ export async function proxy(request: NextRequest) {
       destination.host = host;
       response.headers.set("location", destination.toString());
     }
-    return response;
+    return finish(response, location ? "redirect" : "localize");
   }
-  return finish(NextResponse.next());
+  return finish(NextResponse.next(), "next");
 }
 
 export const config = {

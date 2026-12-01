@@ -17,15 +17,18 @@ import {
   startActiveObservation,
   startObservation,
   updateActiveObservation,
+  type LangfuseAgent,
   type LangfuseGeneration,
   type LangfuseGenerationAttributes,
   type LangfuseObservationType,
+  type LangfuseRetriever,
   type LangfuseSpanAttributes,
   type LangfuseTool,
 } from "@langfuse/tracing";
 import type { Telemetry } from "ai";
 import config from "../config/config.ts";
 import { errorMessage } from "../../utils/errorMessage.ts";
+import { log } from "./logger.ts";
 
 /**
  * Minimal Node.js AsyncLocalStorage ContextManager so nested async observations
@@ -202,7 +205,10 @@ export function isLangfuseEnabled(): boolean {
 export function initializeLangfuse(): boolean {
   if (runtime) return true;
   const settings = config.langfuse;
-  if (!settings.enabled || !settings.publicKey || !settings.secretKey) return false;
+  if (!settings.enabled || !settings.publicKey || !settings.secretKey) {
+    log("info", "langfuse.disabled", { reason: "missing_credentials" });
+    return false;
+  }
   ensureContextManager();
   const processor = new LangfuseSpanProcessor({
     publicKey: settings.publicKey,
@@ -216,6 +222,10 @@ export function initializeLangfuse(): boolean {
   const provider = new TracerProvider({ spanProcessors: [processor] });
   setLangfuseTracerProvider(provider);
   runtime = { provider, processor, baseUrl: settings.baseUrl };
+  log("info", "langfuse.initialized", {
+    baseUrl: settings.baseUrl,
+    environment: settings.environment,
+  });
   return true;
 }
 
@@ -238,8 +248,8 @@ export async function flushLangfuse(): Promise<void> {
   if (!runtime) return;
   try {
     await runtime.processor.forceFlush();
-  } catch {
-    /* Tracing must never break application requests. */
+  } catch (error) {
+    log("warn", "langfuse.flush_failed", { error: errorMessage(error, "Flush failed") });
   }
 }
 
@@ -415,7 +425,7 @@ export function recordTraceEvent(
 /** Enriches the currently active observation (no-op when disabled or outside a trace). */
 export function enrichActiveObservation(
   attributes: LangfuseSpanAttributes,
-  asType: "span" | "tool" | "agent" | "chain" = "span",
+  asType: "span" | "tool" | "agent" | "chain" | "retriever" = "span",
 ): void {
   if (!runtime || !getActiveSpanId()) return;
   switch (asType) {
@@ -427,6 +437,9 @@ export function enrichActiveObservation(
       break;
     case "chain":
       updateActiveObservation(attributes, { asType: "chain" });
+      break;
+    case "retriever":
+      updateActiveObservation(attributes, { asType: "retriever" });
       break;
     default:
       updateActiveObservation(attributes, { asType: "span" });
@@ -468,7 +481,7 @@ export function createLangfuseAITelemetry(options: {
   if (!runtime) return undefined;
 
   const activeCalls = new Map<string, LangfuseGeneration>();
-  const activeTools = new Map<string, LangfuseTool>();
+  const activeTools = new Map<string, LangfuseTool | LangfuseAgent | LangfuseRetriever>();
 
   const startGenerationForCall = (event: {
     callId: string;
@@ -511,28 +524,31 @@ export function createLangfuseAITelemetry(options: {
     toolCallId: string;
     toolName: string;
     input?: unknown;
-  }): LangfuseTool => {
+  }): LangfuseTool | LangfuseAgent | LangfuseRetriever => {
     const key = `${event.callId}:${event.toolCallId}`;
     const existing = activeTools.get(key);
     if (existing) return existing;
     const label = options.toolLabels?.[event.toolName];
     const obsName = formatToolObservationName(event.toolName, label, event.input);
-
-    const toolObs = startObservation(
-      obsName,
-      {
-        input: event.input,
-        metadata: {
-          toolName: event.toolName,
-          toolCallId: event.toolCallId,
-          ...(label?.kind ? { toolKind: label.kind } : {}),
-          ...(label?.serverName ? { mcpServer: label.serverName } : {}),
-          ...(label?.agentName ? { subagent: label.agentName } : {}),
-          ...(label?.metadata ?? {}),
-        },
+    const attrs = {
+      input: event.input,
+      metadata: {
+        toolName: event.toolName,
+        toolCallId: event.toolCallId,
+        ...(label?.kind ? { toolKind: label.kind } : {}),
+        ...(label?.serverName ? { mcpServer: label.serverName } : {}),
+        ...(label?.agentName ? { subagent: label.agentName } : {}),
+        ...(label?.metadata ?? {}),
       },
-      { asType: "tool" },
-    );
+    };
+    // Follow Langfuse observation-type best practices: subagent dispatches are `agent` nodes
+    // (driving Agent Graphs without duplicate tool+agent wrappers), skill lookups are `retriever`.
+    const toolObs: LangfuseTool | LangfuseAgent | LangfuseRetriever =
+      label?.kind === "delegate" || event.toolName.startsWith("delegate_")
+        ? startObservation(obsName, attrs, { asType: "agent" })
+        : label?.kind === "skill" || event.toolName === "load_skill"
+          ? startObservation(obsName, attrs, { asType: "retriever" })
+          : startObservation(obsName, attrs, { asType: "tool" });
     activeTools.set(key, toolObs);
     return toolObs;
   };

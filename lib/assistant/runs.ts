@@ -744,6 +744,18 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
           },
           async (runTrace) => {
             if (runTrace.traceId) getActiveSpan()?.setAttribute("langfuse.trace_id", runTrace.traceId);
+            const runStartedAt = Date.now();
+            log("info", "assistant.run.started", {
+              runId: run.id,
+              threadId: run.threadId,
+              integration: integration.key,
+              operation: run.operation,
+              agentId: run.request.agentId ?? null,
+              provider: run.provider,
+              model: run.model,
+              isResume,
+              fresh,
+            });
             let closed = false;
             const emit = (event: AssistantEvent) => {
               if (closed || requestSignal.aborted) return;
@@ -783,7 +795,7 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                 return;
               }
               abort.signal.throwIfAborted();
-              const context = await traceObservation("Load conversation context", { asType: "span" }, () =>
+              const context = await traceObservation("Load conversation context", { asType: "retriever" }, () =>
                 executionContext(run),
               );
               abort.signal.throwIfAborted();
@@ -866,6 +878,7 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                 const stageLabel = stage.stage || stage.trace?.label || `Stage ${index + 1}`;
                 stage.trace = { ...stage.trace, label: stage.trace?.label ?? stageLabel };
                 if (stage.stage) emit({ type: "step", index, label: stage.stage });
+                const stageStartedAt = Date.now();
                 await traceObservation(
                   stageLabel,
                   {
@@ -900,6 +913,18 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                       } else if (event.type === "completed") {
                         abort.signal.throwIfAborted();
                         receivedResult = event.result;
+                        log("info", "assistant.run.stage_completed", {
+                          runId: run.id,
+                          integration: integration.key,
+                          stage: stageLabel,
+                          stageIndex: index,
+                          model: event.result.model,
+                          status: event.result.status,
+                          durationMs: Date.now() - stageStartedAt,
+                          toolCalls: event.result.toolCalls.length,
+                          inputTokens: event.result.usage?.inputTokens,
+                          outputTokens: event.result.usage?.outputTokens,
+                        });
                         stageObs.update({
                           output: event.result.output != null ? event.result.output : event.result.text,
                           metadata: {
@@ -933,6 +958,13 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                             combinedUsage(stageUsage, event.result.usage, auxiliaryResult?.usage, titled?.usage),
                           );
                           runTrace.update({ metadata: { status: "awaiting-approval" } });
+                          log("info", "assistant.run.paused_for_approval", {
+                            runId: run.id,
+                            integration: integration.key,
+                            durationMs: Date.now() - runStartedAt,
+                            approvalCount: event.result.approval.requests.length,
+                            tools: event.result.approval.requests.map((req) => req.toolName),
+                          });
                           emit({ type: "completed", run: runView(paused) });
                           continue;
                         }
@@ -1001,6 +1033,24 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                             proposalCount: completedRun.response?.proposals.length ?? 0,
                           },
                           ...(toolFailures.length ? { level: "WARNING" } : {}),
+                        });
+                        const totalUsage = combinedUsage(
+                          stageUsage,
+                          finalResult.usage,
+                          auxiliaryResult?.usage,
+                          titled?.usage,
+                        );
+                        log("info", "assistant.run.completed", {
+                          runId: run.id,
+                          integration: integration.key,
+                          operation: run.operation,
+                          provider: run.provider,
+                          model: completedRun.model,
+                          durationMs: Date.now() - runStartedAt,
+                          inputTokens: totalUsage?.inputTokens,
+                          outputTokens: totalUsage?.outputTokens,
+                          proposals: completedRun.response?.proposals.length ?? 0,
+                          toolFailures: toolFailures.length,
                         });
                         for (const proposal of completedRun.response?.proposals ?? [])
                           emit({ type: "proposal", proposal });

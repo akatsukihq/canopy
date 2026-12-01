@@ -141,7 +141,7 @@ function loadSkillTool(skills: Skill[]): AITool {
           },
           ...(skill ? {} : { level: "WARNING", statusMessage: `Unknown skill "${key}"` }),
         },
-        "tool",
+        "retriever",
       );
       return skill
         ? skill.body
@@ -150,30 +150,51 @@ function loadSkillTool(skills: Skill[]): AITool {
   };
 }
 
-/** Runs a compiled chain to its last result inside a tool call. */
+/** Runs a compiled chain to its last result inside a subagent delegation. */
 async function runStages(ctx: Context, first: AssistantStageRequest, signal: AbortSignal): Promise<AIResult> {
+  const isPipeline = Boolean(first.next);
   for (let stage: AssistantStageRequest = first; ;) {
     const currentStage: AssistantStageRequest = stage;
-    const result: AIResult = await traceObservation(
-      currentStage.stage || currentStage.trace?.label || "Subagent stage",
-      {
-        asType: "agent",
-        metadata: {
-          ...(currentStage.trace?.metadata ?? {}),
-          model: currentStage.model ?? ctx.client.model,
-          effort: currentStage.effort,
-          webSearch: Boolean(currentStage.webSearch),
-        },
-      },
-      async (obs) => {
-        const res = await ctx.client.generate({ ...currentStage, signal });
-        obs.update({
-          output: res.output != null ? res.output : res.text,
-          metadata: { status: res.status, toolCallCount: res.toolCalls.length, citationCount: res.citations.length },
-        });
-        return res;
-      },
-    );
+    const stageMeta = {
+      ...(currentStage.trace?.metadata ?? {}),
+      model: currentStage.model ?? ctx.client.model,
+      effort: currentStage.effort,
+      webSearch: Boolean(currentStage.webSearch),
+    };
+    // Avoid duplicate dispatch+execution agent nodes for single-stage subagents:
+    // the parent `delegate_*` call is already typed as `agent` in Langfuse.
+    const result: AIResult = isPipeline
+      ? await traceObservation(
+          currentStage.stage || currentStage.trace?.label || "Subagent stage",
+          { asType: "agent", metadata: stageMeta },
+          async (obs) => {
+            const res = await ctx.client.generate({ ...currentStage, signal });
+            obs.update({
+              output: res.output != null ? res.output : res.text,
+              metadata: {
+                status: res.status,
+                toolCallCount: res.toolCalls.length,
+                citationCount: res.citations.length,
+              },
+            });
+            return res;
+          },
+        )
+      : await (async () => {
+          enrichActiveObservation({ metadata: stageMeta }, "agent");
+          const res = await ctx.client.generate({ ...currentStage, signal });
+          enrichActiveObservation(
+            {
+              metadata: {
+                status: res.status,
+                toolCallCount: res.toolCalls.length,
+                citationCount: res.citations.length,
+              },
+            },
+            "agent",
+          );
+          return res;
+        })();
     ctx.delegations.usage = addUsage(ctx.delegations.usage, result.usage);
     if (result.status !== "completed") throw new Error(result.error?.message ?? "The subagent did not finish.");
     const next: AssistantStageRequest | undefined = currentStage.next?.(result);

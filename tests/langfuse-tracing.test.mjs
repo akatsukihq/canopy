@@ -272,7 +272,7 @@ describe("Langfuse tracing — OpenTelemetry waterfall & AI SDK v7 integration",
               performance: { responseTimeMs: 412, effectiveOutputTokensPerSecond: 43.7 },
             });
 
-            // 2. Dynamic skill tool with active observation enrichment
+            // 2. Dynamic skill lookup (`retriever` per Langfuse best practices) with active observation enrichment
             const skillCall = { toolCallId: "tc-skill", toolName: "load_skill", input: { key: "seo-checklist" } };
             await telemetry.onToolExecutionStart({ callId: "call-1", toolCall: skillCall, messages: [] });
             await telemetry.executeTool({
@@ -280,7 +280,7 @@ describe("Langfuse tracing — OpenTelemetry waterfall & AI SDK v7 integration",
               toolCallId: "tc-skill",
               toolCall: skillCall,
               execute: async () => {
-                enrichActiveObservation({ metadata: { skillKey: "seo-checklist", found: true } }, "tool");
+                enrichActiveObservation({ metadata: { skillKey: "seo-checklist", found: true } }, "retriever");
                 return { found: true, body: "Checklist..." };
               },
             });
@@ -298,7 +298,7 @@ describe("Langfuse tracing — OpenTelemetry waterfall & AI SDK v7 integration",
               },
             });
 
-            // 3. Delegated subagent tool spawning a nested subagent observation + nested LLM + nested custom tool
+            // 3. Delegated subagent (`agent` node directly, no duplicate dispatch+execution wrapper)
             const delegateCall = {
               toolCallId: "tc-sub",
               toolName: "delegate_fact_checker",
@@ -309,78 +309,74 @@ describe("Langfuse tracing — OpenTelemetry waterfall & AI SDK v7 integration",
               callId: "call-1",
               toolCallId: "tc-sub",
               toolCall: delegateCall,
-              execute: async () =>
-                traceObservation(
-                  "Subagent · Fact Checker",
-                  { asType: "agent", metadata: { agentId: "ag-fact", depth: 1 } },
-                  async () => {
-                    const subTelemetry = createLangfuseAITelemetry({
-                      provider: "openai",
-                      stageLabel: "Fact Checker",
-                      toolLabels: {
-                        cs_verify_claim: { displayName: "Custom tool · Verify Claim", kind: "custom" },
-                      },
-                    });
-                    await subTelemetry.onLanguageModelCallStart({
-                      callId: "sub-call-1",
-                      provider: "openai",
-                      modelId: "gpt-5.4",
-                      instructions: "Verify claims.",
-                      messages: [{ role: "user", content: "Verify OTel spec version" }],
-                      tools: [],
-                    });
-                    await subTelemetry.executeLanguageModelCall({
-                      callId: "sub-call-1",
-                      provider: "openai",
-                      modelId: "gpt-5.4",
-                      execute: async () => "verified",
-                    });
-                    await subTelemetry.onLanguageModelCallEnd({
-                      callId: "sub-call-1",
-                      provider: "openai",
-                      modelId: "gpt-5.4",
-                      finishReason: "stop",
-                      responseId: "sub-resp-1",
-                      usage: { inputTokens: 300, outputTokens: 50, totalTokens: 350 },
-                      content: [{ type: "text", text: "Verified." }],
-                      performance: { responseTimeMs: 180 },
-                    });
-
-                    const customCall = {
-                      toolCallId: "tc-custom",
-                      toolName: "cs_verify_claim",
-                      input: { claim: "OTel 1.x" },
-                    };
-                    await subTelemetry.onToolExecutionStart({
-                      callId: "sub-call-1",
-                      toolCall: customCall,
-                      messages: [],
-                    });
-                    await subTelemetry.executeTool({
-                      callId: "sub-call-1",
-                      toolCallId: "tc-custom",
-                      toolCall: customCall,
-                      execute: async () => {
-                        enrichActiveObservation({ metadata: { httpStatus: 200, customToolKind: "http" } }, "tool");
-                        return { ok: true };
-                      },
-                    });
-                    await subTelemetry.onToolExecutionEnd({
-                      callId: "sub-call-1",
-                      toolCall: customCall,
-                      messages: [],
-                      toolExecutionMs: 35,
-                      toolOutput: {
-                        type: "tool-result",
-                        toolCallId: "tc-custom",
-                        toolName: "cs_verify_claim",
-                        input: { claim: "OTel 1.x" },
-                        output: { ok: true },
-                      },
-                    });
-                    return { summary: "Verified." };
+              execute: async () => {
+                enrichActiveObservation({ metadata: { agentId: "ag-fact", depth: 1 } }, "agent");
+                const subTelemetry = createLangfuseAITelemetry({
+                  provider: "openai",
+                  stageLabel: "Fact Checker",
+                  toolLabels: {
+                    cs_verify_claim: { displayName: "Custom tool · Verify Claim", kind: "custom" },
                   },
-                ),
+                });
+                await subTelemetry.onLanguageModelCallStart({
+                  callId: "sub-call-1",
+                  provider: "openai",
+                  modelId: "gpt-5.4",
+                  instructions: "Verify claims.",
+                  messages: [{ role: "user", content: "Verify OTel spec version" }],
+                  tools: [],
+                });
+                await subTelemetry.executeLanguageModelCall({
+                  callId: "sub-call-1",
+                  provider: "openai",
+                  modelId: "gpt-5.4",
+                  execute: async () => "verified",
+                });
+                await subTelemetry.onLanguageModelCallEnd({
+                  callId: "sub-call-1",
+                  provider: "openai",
+                  modelId: "gpt-5.4",
+                  finishReason: "stop",
+                  responseId: "sub-resp-1",
+                  usage: { inputTokens: 300, outputTokens: 50, totalTokens: 350 },
+                  content: [{ type: "text", text: "Verified." }],
+                  performance: { responseTimeMs: 180 },
+                });
+
+                const customCall = {
+                  toolCallId: "tc-custom",
+                  toolName: "cs_verify_claim",
+                  input: { claim: "OTel 1.x" },
+                };
+                await subTelemetry.onToolExecutionStart({
+                  callId: "sub-call-1",
+                  toolCall: customCall,
+                  messages: [],
+                });
+                await subTelemetry.executeTool({
+                  callId: "sub-call-1",
+                  toolCallId: "tc-custom",
+                  toolCall: customCall,
+                  execute: async () => {
+                    enrichActiveObservation({ metadata: { httpStatus: 200, customToolKind: "http" } }, "tool");
+                    return { ok: true };
+                  },
+                });
+                await subTelemetry.onToolExecutionEnd({
+                  callId: "sub-call-1",
+                  toolCall: customCall,
+                  messages: [],
+                  toolExecutionMs: 35,
+                  toolOutput: {
+                    type: "tool-result",
+                    toolCallId: "tc-custom",
+                    toolName: "cs_verify_claim",
+                    input: { claim: "OTel 1.x" },
+                    output: { ok: true },
+                  },
+                });
+                return { summary: "Verified." };
+              },
             });
             await telemetry.onToolExecutionEnd({
               callId: "call-1",
@@ -412,7 +408,7 @@ describe("Langfuse tracing — OpenTelemetry waterfall & AI SDK v7 integration",
     const spans = exporter.getFinishedSpans();
 
     // Every exported span belongs to the single traceId
-    expect(spans.length).toBeGreaterThanOrEqual(8);
+    expect(spans).toHaveLength(8);
     for (const span of spans) {
       expect(span.spanContext().traceId).toBe(rootTraceId);
     }
@@ -422,12 +418,8 @@ describe("Langfuse tracing — OpenTelemetry waterfall & AI SDK v7 integration",
     const stageSpan = byName("Stage 1 · Research Lead");
     const llmSpan = byName("LLM · Stage 1 · Research Lead (claude-sonnet-4-6)");
     const skillSpan = byName("Load skill · Seo checklist");
-    const delegateToolSpan = spans.find(
-      (s) => s.name === "Subagent · Fact Checker" && attr(s, "langfuse.observation.type") === "tool",
-    );
-    const subagentSpan = spans.find(
-      (s) => s.name === "Subagent · Fact Checker" && attr(s, "langfuse.observation.type") === "agent",
-    );
+    const subagentSpans = spans.filter((s) => s.name === "Subagent · Fact Checker");
+    const subagentSpan = subagentSpans[0];
     const subLlmSpan = byName("LLM · Fact Checker (gpt-5.4)");
     const customToolSpan = byName("Custom tool · Verify Claim");
     const eventSpan = byName("Pause for user approval");
@@ -436,8 +428,11 @@ describe("Langfuse tracing — OpenTelemetry waterfall & AI SDK v7 integration",
     expect(stageSpan).toBeDefined();
     expect(llmSpan).toBeDefined();
     expect(skillSpan).toBeDefined();
-    expect(delegateToolSpan).toBeDefined();
-    expect(subagentSpan).toBeDefined();
+    // Single `agent` node for subagent dispatch (no duplicate tool+agent wrapper)
+    expect(subagentSpans).toHaveLength(1);
+    expect(attr(subagentSpan, "langfuse.observation.type")).toBe("agent");
+    // Skill lookup typed as `retriever`
+    expect(attr(skillSpan, "langfuse.observation.type")).toBe("retriever");
     expect(subLlmSpan).toBeDefined();
     expect(customToolSpan).toBeDefined();
     expect(eventSpan).toBeDefined();
@@ -447,8 +442,7 @@ describe("Langfuse tracing — OpenTelemetry waterfall & AI SDK v7 integration",
     expect(parentSpanId(stageSpan)).toBe(rootSpan.spanContext().spanId);
     expect(parentSpanId(llmSpan)).toBe(stageSpan.spanContext().spanId);
     expect(parentSpanId(skillSpan)).toBe(stageSpan.spanContext().spanId);
-    expect(parentSpanId(delegateToolSpan)).toBe(stageSpan.spanContext().spanId);
-    expect(parentSpanId(subagentSpan)).toBe(delegateToolSpan.spanContext().spanId);
+    expect(parentSpanId(subagentSpan)).toBe(stageSpan.spanContext().spanId);
     expect(parentSpanId(subLlmSpan)).toBe(subagentSpan.spanContext().spanId);
     expect(parentSpanId(customToolSpan)).toBe(subagentSpan.spanContext().spanId);
     expect(parentSpanId(eventSpan)).toBe(stageSpan.spanContext().spanId);
@@ -826,9 +820,9 @@ describe("Langfuse tracing — dynamic agent, skill, builtin & custom tool metad
       rawName: "Fetch Pricing",
     });
 
-    // Running load_skill inside a tool span enriches that active span with skill metadata
+    // Running load_skill inside a retriever span enriches that active span with skill metadata
     await traceRun({ name: "Blog · Research Coordinator" }, async () =>
-      traceObservation("Load skill · Competitor matrix", { asType: "tool" }, async () => {
+      traceObservation("Load skill · Competitor matrix", { asType: "retriever" }, async () => {
         const body = await stage.tools.load_skill.execute({ key: "competitor-matrix" }, { toolCallId: "tc-1" });
         expect(body).toContain("Always compare pricing tiers.");
       }),
@@ -837,6 +831,7 @@ describe("Langfuse tracing — dynamic agent, skill, builtin & custom tool metad
 
     const skillSpan = exporter.getFinishedSpans().find((s) => s.name === "Load skill · Competitor matrix");
     expect(skillSpan).toBeDefined();
+    expect(attr(skillSpan, "langfuse.observation.type")).toBe("retriever");
     expect(metaAttr(skillSpan, "skillKey")).toBe("competitor-matrix");
     expect(metaAttr(skillSpan, "skillId")).toBe("sk-1");
     expect(metaAttr(skillSpan, "skillName")).toBe("Competitor Matrix");

@@ -91,7 +91,15 @@ export async function generateArticleImage(
     { asType: "tool", metadata: { mimeType: generated.mimeType, bytes: generated.data.byteLength } },
     async (obs) => {
       const stored = await storeGeneratedBlogImage(actorUserId, { ...generated, alt, caption });
-      obs.update({ output: { width: stored.media.width, height: stored.media.height, format: stored.media.format } });
+      obs.update({
+        output: {
+          publicId: stored.media.entry.publicId,
+          alt: stored.alt,
+          width: stored.media.width,
+          height: stored.media.height,
+          format: stored.media.format,
+        },
+      });
       return stored;
     },
   );
@@ -170,15 +178,17 @@ export function mediaFinalize({ actorUserId, provider, model, metadata, reportFa
         : [];
       const settled = await Promise.allSettled(
         wanted.map(async (item): Promise<GeneratedMedia> => {
-          const slotLabel =
-            item.placement === "cover"
-              ? "Generate cover image"
-              : `Generate section image · ${item.heading.slice(0, 60)}`;
+          const slotLabel = item.placement === "cover" ? "Generate cover image" : "Generate section image";
           return traceObservation(
             slotLabel,
-            { asType: "span", metadata: { placement: item.placement, heading: item.heading } },
-            async () => {
+            {
+              asType: "span",
+              input: { placement: item.placement, heading: item.heading, alt: item.alt },
+              metadata: { placement: item.placement, heading: item.heading },
+            },
+            async (obs) => {
               const image = await generateArticleImage(actorUserId, provider, item, signal);
+              obs.update({ output: { publicId: image.media.entry.publicId, alt: image.alt } });
               return { placement: item.placement, heading: item.placement === "cover" ? "" : item.heading, image };
             },
           );
