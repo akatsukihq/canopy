@@ -68,7 +68,7 @@ export default async function NewAdvancedTemplatePage() {
           </Label>
 
           <Link
-            className="group rounded-xl border border-border bg-card p-5 outline-none transition-[border-color,transform] hover:-translate-y-0.5 hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="group rounded-xl border border-border bg-card p-5 outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             href={appHref("/admin/templates")}
           >
             <span className="grid size-10 place-items-center rounded-lg bg-muted text-foreground group-hover:bg-primary/10 group-hover:text-primary">
@@ -81,7 +81,7 @@ export default async function NewAdvancedTemplatePage() {
           </Link>
 
           <Link
-            className="group rounded-xl border border-border bg-card p-5 outline-none transition-[border-color,transform] hover:-translate-y-0.5 hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="group rounded-xl border border-border bg-card p-5 outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             href={appHref("/admin/templates/import")}
           >
             <span className="grid size-10 place-items-center rounded-lg bg-muted text-foreground group-hover:bg-primary/10 group-hover:text-primary">

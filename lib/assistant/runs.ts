@@ -16,8 +16,18 @@ import {
 import { AIClient } from "../ai/client.ts";
 import { assistantModels, createAIClient } from "../config/integrations.ts";
 import { effortLevels } from "../ai/models.ts";
+import { getActiveSpan } from "@sentry/core";
 import { AIError } from "../ai/errors.ts";
 import { errorDetails, log, logError } from "../observability/logger.ts";
+import {
+  flushLangfuse,
+  formatRunTraceName,
+  humanizeName,
+  recordTraceEvent,
+  traceObservation,
+  traceRun,
+} from "../observability/langfuse.ts";
+import { errorMessage } from "../../utils/errorMessage.ts";
 import type { AIMessage, AIResult, AIToolCall } from "../ai/types.ts";
 import type { AssistantStageRequest } from "./integration.ts";
 import { ACTIVE_RUN_STATUSES, approvalView, privateExpiry, type AssistantThreads } from "./threads.ts";
@@ -651,16 +661,14 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
         })
         .returning();
       if (assistantMessageId)
-        await tx
-          .insert(messages)
-          .values({
-            id: assistantMessageId,
-            threadId: paused.threadId!,
-            runId,
-            role: "assistant",
-            parts: [],
-            meta: {},
-          });
+        await tx.insert(messages).values({
+          id: assistantMessageId,
+          threadId: paused.threadId!,
+          runId,
+          role: "assistant",
+          parts: [],
+          meta: {},
+        });
       // Like a retry, the continuation becomes the shown answer to the same question.
       if (paused.inputMessageId)
         await tx
@@ -707,303 +715,413 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
     const encoder = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({
       async start(controller) {
-        let closed = false;
-        const emit = (event: AssistantEvent) => {
-          if (closed || requestSignal.aborted) return;
-          try {
-            controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
-          } catch {
-            closed = true;
-          }
-        };
-        let auxiliaryWork: Promise<AuxiliaryResult | undefined> | undefined;
-        let titleWork: Promise<{ title?: string; usage?: AIResult["usage"] }> | undefined;
-        const auxiliaryAbort = new AbortController();
-        const cancelAuxiliary = () => auxiliaryAbort.abort();
-        abort.signal.addEventListener("abort", cancelAuxiliary, { once: true });
-        let completedRun: StoredRun | undefined;
-        let receivedResult: AIResult | undefined;
-        /** Usage of earlier completed stages of a multi-stage run. */
-        let stageUsage: AIResult["usage"];
-        const toolFailures: Array<{ toolName: string; error: Record<string, unknown> }> = [];
-        /** Sources and search outcome of earlier stages (e.g. a researching planner). */
-        let stageCitations: AIResult["citations"] = [];
-        let stageSearch: AIResult["searchStatus"];
-        try {
-          emit({
-            type: "run",
-            run: runView(run),
-            ...(inputAttachments.length ? { attachments: inputAttachments } : {}),
-          });
-          if (!fresh) {
-            if (active(run))
-              emit({
-                type: "error",
-                message: "This request already exists. Refresh its saved status; it was not submitted again.",
-                run: runView(run),
-              });
-            else emit({ type: "completed", run: runView(run) });
-            return;
-          }
-          abort.signal.throwIfAborted();
-          const context = await executionContext(run);
-          abort.signal.throwIfAborted();
-          await db
-            .update(runs)
-            .set({ status: "running", updatedAt: new Date() })
-            .where(and(eq(runs.id, run.id), eq(runs.status, "queued"), sql`${runs.expiresAt} > now()`));
-          // Optional enrichment must not interrupt or strand the primary execution.
-          auxiliaryWork = Promise.resolve()
-            .then(() =>
-              integration.auxiliary?.(run, auxiliaryAbort.signal, (tx) => authorizeRun(tx, run.ownerId, run.id)),
-            )
-            .catch(() => undefined);
-          // The title runs beside the reply on the fast model; it never fails or delays the run beyond its cap.
-          titleWork =
-            needsTitle && run.threadId
-              ? threadTitle(run, run.threadId, AbortSignal.any([abort.signal, AbortSignal.timeout(10_000)]))
-              : undefined;
-          const resume = resumeState(run);
-          // A continuation keeps the proposals its paused run already made.
-          const proposals: AssistantProposal[] = [...(resume?.proposals ?? [])];
-          let providerRequest: AssistantStageRequest | undefined = await integration.buildRequest({
-            run,
-            ...context,
-            proposals,
-            signal: abort.signal,
-            reportToolFailure: (toolName, error) => {
-              toolFailures.push({ toolName, error: errorDetails(error) });
-              logError("assistant.tool_failed", error, { runId: run.id, integration: integration.key, toolName });
+        const isResume = run.continuation.resume !== undefined;
+        const traceName = formatRunTraceName({
+          integrationKey: integration.key,
+          operation: run.operation,
+          agentName:
+            run.request.agentId && integration.operationLabel(run.operation, run.request.agentId) !== run.operation
+              ? integration.operationLabel(run.operation, run.request.agentId)
+              : undefined,
+          isResume,
+        });
+        await traceRun(
+          {
+            name: traceName,
+            sessionId: run.threadId,
+            userId: run.ownerId,
+            tags: [integration.key, run.operation, run.provider, ...(isResume ? ["approval-resume"] : [])],
+            metadata: {
+              runId: run.id,
+              integration: integration.key,
+              operation: run.operation,
+              provider: run.provider,
+              model: run.model,
+              ...(run.resourceId ? { resourceId: run.resourceId } : {}),
+              ...(run.request.agentId ? { agentId: run.request.agentId } : {}),
             },
-          });
-          // The tools come from a fresh build; the conversation is the one saved at the pause.
-          if (resume && providerRequest)
-            providerRequest = {
-              ...providerRequest,
-              messages: resume.messages,
-              resume: { messages: resume.providerMessages, responses: resume.responses },
-            };
-          const client = await createAIClient(run.provider);
-          /** A user cancel flips the stored status; later stages check it before starting. */
-          const stopIfCancelled = async () => {
-            const [current] = await db.select({ status: runs.status }).from(runs).where(eq(runs.id, run.id));
-            if (!current || !ACTIVE_RUN_STATUSES.some((status) => status === current.status)) abort.abort();
-            abort.signal.throwIfAborted();
-          };
-          // Multi-stage integrations chain agents; each stage's result builds the next, the last one finishes the run.
-          for (let index = 0; providerRequest; index++) {
-            const stage: AssistantStageRequest = providerRequest;
-            providerRequest = undefined;
-            if (index > 0) await stopIfCancelled();
-            stage.metadata = { ...stage.metadata, feature: integration.key, runId: run.id };
-            stage.model ??= run.model;
-            stage.signal ??= abort.signal;
-            const levels = effortLevels(run.provider, stage.model);
-            const wanted = run.request.effort ?? integration.agentEffort?.(run.request.agentId) ?? "medium";
-            // A level the model lacks (Max on Haiku) falls back to its highest one.
-            if (levels.length) stage.effort ??= levels.includes(wanted) ? wanted : levels.at(-1);
-            if (stage.stage) emit({ type: "step", index, label: stage.stage });
-            for await (const event of client.stream(stage)) {
-              if (event.type === "text-delta") {
-                if (!stage.schema && !stage.next) emit(event);
-              } else if (event.type === "reasoning-delta") {
-                emit(event);
-              } else if (event.type === "output") {
-                const text = stage.next ? undefined : integration.partialText?.(event.output, run.request);
-                if (text !== undefined) emit({ type: "text", text });
-              } else if (event.type === "response") {
-                await db
-                  .update(runs)
-                  .set({
-                    providerResponseId: event.response.id || null,
-                    model: event.response.model,
-                    updatedAt: new Date(),
-                    continuation: sql`${runs.continuation} || ${JSON.stringify({ handles: [event.response.id].filter(Boolean) })}::jsonb`,
-                  })
-                  .where(eq(runs.id, run.id));
-              } else if (event.type === "completed") {
-                abort.signal.throwIfAborted();
-                receivedResult = event.result;
-                if (event.result.approval) {
-                  // Only the top-level agent of an interactive section can wait for a person.
-                  if (index > 0 || stage.next || !integration.approvals?.(run.request))
-                    throw new AssistantError(
-                      "APPROVAL_UNSUPPORTED",
-                      "A tool here needs approval, but only the main agent of an assistant conversation can ask for it. Ask an admin to turn off approval for that tool or attach it to the main agent.",
-                    );
-                  providerComplete = true;
-                  auxiliaryAbort.abort();
-                  const [auxiliaryResult, titled] = await Promise.all([auxiliaryWork, titleWork]);
-                  if (titled?.title) emit({ type: "title", title: titled.title });
-                  const paused = await pauseRun(
-                    run.id,
-                    stage,
-                    event.result,
-                    proposals,
-                    combinedUsage(stageUsage, event.result.usage, auxiliaryResult?.usage, titled?.usage),
-                  );
-                  emit({ type: "completed", run: runView(paused) });
-                  continue;
-                }
-                if (event.result.status !== "completed") {
-                  const error = new AIError(
-                    event.result.status === "cancelled" ? "CANCELLED" : "INVALID_OUTPUT",
-                    event.result.error?.message ?? "The assistant did not finish its response. Try again.",
-                  );
-                  error.usage = event.result.usage;
-                  throw error;
-                }
-                providerRequest = stage.next?.(event.result);
-                if (providerRequest) {
-                  stageUsage = combinedUsage(stageUsage, event.result.usage);
-                  stageCitations = [...stageCitations, ...event.result.citations];
-                  if (event.result.searchStatus && event.result.searchStatus !== "not_requested")
-                    stageSearch = event.result.searchStatus;
-                  receivedResult = undefined;
-                  continue;
-                }
-                let finalResult = event.result;
-                if (stage.finalize) {
-                  await stopIfCancelled();
-                  emit({ type: "step", index: index + 1, label: stage.finalize.stage });
-                  await db.update(runs).set({ updatedAt: new Date() }).where(eq(runs.id, run.id));
-                  finalResult = await stage.finalize.run(event.result, abort.signal);
-                  abort.signal.throwIfAborted();
-                }
-                providerComplete = true;
-                await db
-                  .update(runs)
-                  .set({ continuation: sql`${runs.continuation} || '{"resultReceived":true}'::jsonb` })
-                  .where(eq(runs.id, run.id));
-                auxiliaryAbort.abort();
-                const [auxiliaryResult, titled] = await Promise.all([auxiliaryWork, titleWork]);
-                if (titled?.title) emit({ type: "title", title: titled.title });
-                completedRun = await finishRun(
-                  run.id,
-                  {
-                    ...finalResult,
-                    usage: combinedUsage(stageUsage, finalResult.usage),
-                    citations: [...stageCitations, ...finalResult.citations],
-                    searchStatus:
-                      finalResult.searchStatus && finalResult.searchStatus !== "not_requested"
-                        ? finalResult.searchStatus
-                        : (stageSearch ?? finalResult.searchStatus),
-                  },
-                  proposals,
-                  {
-                    ...auxiliaryResult,
-                    usage: combinedUsage(auxiliaryResult?.usage, titled?.usage),
-                  },
-                  toolFailures,
-                );
-                for (const proposal of completedRun.response?.proposals ?? []) emit({ type: "proposal", proposal });
-                emit({ type: "completed", run: runView(completedRun) });
+            input: { message: run.request.message, settings: run.request.settings },
+          },
+          async (runTrace) => {
+            if (runTrace.traceId) getActiveSpan()?.setAttribute("langfuse.trace_id", runTrace.traceId);
+            let closed = false;
+            const emit = (event: AssistantEvent) => {
+              if (closed || requestSignal.aborted) return;
+              try {
+                controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+              } catch {
+                closed = true;
               }
-            }
-          }
-          if (!providerComplete) throw new Error("The provider stream ended without a final result.");
-        } catch (error) {
-          auxiliaryAbort.abort();
-          const [auxiliaryResult, titled] = await Promise.all([auxiliaryWork, titleWork?.catch(() => undefined)]);
-          if (titled?.title) emit({ type: "title", title: titled.title });
-          const cancelled =
-            (abort.signal.aborted && !providerComplete) || (error instanceof AIError && error.code === "CANCELLED");
-          const failure = {
-            runId: run.id,
-            integration: integration.key,
-            operation: run.operation,
-            provider: run.provider,
-            model: receivedResult?.model ?? run.model,
-            providerResponseId: receivedResult?.id,
-          };
-          if (cancelled) log("info", "assistant.run_cancelled", failure);
-          else
-            logError("assistant.run_failed", error, {
-              ...failure,
-              aiCode: error instanceof AIError ? error.code : undefined,
-            });
-          const message =
-            abort.signal.aborted && !providerComplete
-              ? "Request cancelled."
-              : error instanceof AssistantError || error instanceof AIError
-                ? error.message
-                : "Generation was interrupted. Your input is saved; try again when ready.";
-          const usage = combinedUsage(
-            stageUsage,
-            receivedResult?.usage ?? (error instanceof AIError ? error.usage : undefined),
-            auxiliaryResult?.usage,
-            titled?.usage,
-          );
-          // A failed save must never swallow the error event: the client would only see a dropped stream.
-          let failed: typeof runs.$inferSelect | undefined;
-          try {
-            [failed] = await db
-              .update(runs)
-              .set({
-                status: cancelled ? "cancelled" : "failed",
-                ...(usage ? { usage } : {}),
-                errorMessage: message,
-                ...(cancelled
-                  ? {}
-                  : {
-                      errorDetails: {
-                        ...failure,
-                        aiCode: error instanceof AIError ? error.code : undefined,
-                        error: errorDetails(error),
-                        toolErrors: receivedResult?.details?.toolErrors,
-                        toolFailures: toolFailures.length ? toolFailures : undefined,
-                      },
-                    }),
-                completedAt: new Date(),
-                updatedAt: new Date(),
-              })
-              .where(
-                and(
-                  eq(runs.id, run.id),
-                  sql`${runs.status} IN ('queued','running','unknown')`,
-                  sql`${runs.expiresAt} > now()`,
-                  sql`coalesce(${runs.continuation}->>'cleared','false') <> 'true'`,
-                ),
-              )
-              .returning();
-            if (failed)
+            };
+            let auxiliaryWork: Promise<AuxiliaryResult | undefined> | undefined;
+            let titleWork: Promise<{ title?: string; usage?: AIResult["usage"] }> | undefined;
+            const auxiliaryAbort = new AbortController();
+            const cancelAuxiliary = () => auxiliaryAbort.abort();
+            abort.signal.addEventListener("abort", cancelAuxiliary, { once: true });
+            let completedRun: StoredRun | undefined;
+            let receivedResult: AIResult | undefined;
+            /** Usage of earlier completed stages of a multi-stage run. */
+            let stageUsage: AIResult["usage"];
+            const toolFailures: Array<{ toolName: string; error: Record<string, unknown> }> = [];
+            /** Sources and search outcome of earlier stages (e.g. a researching planner). */
+            let stageCitations: AIResult["citations"] = [];
+            let stageSearch: AIResult["searchStatus"];
+            try {
+              emit({
+                type: "run",
+                run: runView(run),
+                ...(inputAttachments.length ? { attachments: inputAttachments } : {}),
+              });
+              if (!fresh) {
+                if (active(run))
+                  emit({
+                    type: "error",
+                    message: "This request already exists. Refresh its saved status; it was not submitted again.",
+                    run: runView(run),
+                  });
+                else emit({ type: "completed", run: runView(run) });
+                return;
+              }
+              abort.signal.throwIfAborted();
+              const context = await traceObservation("Load conversation context", { asType: "span" }, () =>
+                executionContext(run),
+              );
+              abort.signal.throwIfAborted();
               await db
-                .update(messages)
-                .set({
-                  meta: {
-                    ...(usage ? { usage } : {}),
-                    provider: {
-                      name: run.provider,
-                      model: receivedResult?.model ?? failed.model,
-                      details: auxiliaryResult
-                        ? {
-                            auxiliary: {
-                              model: auxiliaryResult.model,
-                              responseId: auxiliaryResult.id,
-                              usage: auxiliaryResult.usage,
-                            },
-                          }
-                        : {},
+                .update(runs)
+                .set({ status: "running", updatedAt: new Date() })
+                .where(and(eq(runs.id, run.id), eq(runs.status, "queued"), sql`${runs.expiresAt} > now()`));
+              // Optional enrichment must not interrupt or strand the primary execution.
+              auxiliaryWork = integration.auxiliary
+                ? Promise.resolve()
+                    .then(() =>
+                      traceObservation(`Auxiliary · ${humanizeName(integration.key)}`, { asType: "span" }, () =>
+                        integration.auxiliary!(run, auxiliaryAbort.signal, (tx) =>
+                          authorizeRun(tx, run.ownerId, run.id),
+                        ),
+                      ),
+                    )
+                    .catch(() => undefined)
+                : undefined;
+              // The title runs beside the reply on the fast model; it never fails or delays the run beyond its cap.
+              titleWork =
+                needsTitle && run.threadId
+                  ? traceObservation("Generate thread title", { asType: "span" }, () =>
+                      threadTitle(run, run.threadId!, AbortSignal.any([abort.signal, AbortSignal.timeout(10_000)])),
+                    )
+                  : undefined;
+              const resume = resumeState(run);
+              // A continuation keeps the proposals its paused run already made.
+              const proposals: AssistantProposal[] = [...(resume?.proposals ?? [])];
+              let providerRequest: AssistantStageRequest | undefined = await traceObservation(
+                "Build agent request",
+                { asType: "span" },
+                async () =>
+                  integration.buildRequest({
+                    run,
+                    ...context,
+                    proposals,
+                    signal: abort.signal,
+                    reportToolFailure: (toolName, error) => {
+                      toolFailures.push({ toolName, error: errorDetails(error) });
+                      recordTraceEvent(`Tool failed · ${humanizeName(toolName)}`, {
+                        level: "WARNING",
+                        statusMessage: errorMessage(error, "Tool failed"),
+                        metadata: { toolName },
+                      });
+                      logError("assistant.tool_failed", error, {
+                        runId: run.id,
+                        integration: integration.key,
+                        toolName,
+                      });
+                    },
+                  }),
+              );
+              // The tools come from a fresh build; the conversation is the one saved at the pause.
+              if (resume && providerRequest)
+                providerRequest = {
+                  ...providerRequest,
+                  messages: resume.messages,
+                  resume: { messages: resume.providerMessages, responses: resume.responses },
+                };
+              const client = await createAIClient(run.provider);
+              /** A user cancel flips the stored status; later stages check it before starting. */
+              const stopIfCancelled = async () => {
+                const [current] = await db.select({ status: runs.status }).from(runs).where(eq(runs.id, run.id));
+                if (!current || !ACTIVE_RUN_STATUSES.some((status) => status === current.status)) abort.abort();
+                abort.signal.throwIfAborted();
+              };
+              // Multi-stage integrations chain agents; each stage's result builds the next, the last one finishes the run.
+              for (let index = 0; providerRequest; index++) {
+                const stage: AssistantStageRequest = providerRequest;
+                providerRequest = undefined;
+                if (index > 0) await stopIfCancelled();
+                stage.metadata = { ...stage.metadata, feature: integration.key, runId: run.id };
+                stage.model ??= run.model;
+                stage.signal ??= abort.signal;
+                const levels = effortLevels(run.provider, stage.model);
+                const wanted = run.request.effort ?? integration.agentEffort?.(run.request.agentId) ?? "medium";
+                // A level the model lacks (Max on Haiku) falls back to its highest one.
+                if (levels.length) stage.effort ??= levels.includes(wanted) ? wanted : levels.at(-1);
+                const stageLabel = stage.stage || stage.trace?.label || `Stage ${index + 1}`;
+                stage.trace = { ...stage.trace, label: stage.trace?.label ?? stageLabel };
+                if (stage.stage) emit({ type: "step", index, label: stage.stage });
+                await traceObservation(
+                  stageLabel,
+                  {
+                    asType: "agent",
+                    metadata: {
+                      stageIndex: index,
+                      model: stage.model,
+                      effort: stage.effort,
+                      webSearch: Boolean(stage.webSearch),
+                      ...(stage.trace?.metadata ?? {}),
                     },
                   },
-                  updatedAt: new Date(),
-                })
-                .where(eq(messages.runId, run.id));
-          } catch (saveError) {
-            logError("assistant.run_failure_save_failed", saveError, failure);
-          }
-          emit({ type: "error", message, ...(failed ? { run: runView(failed) } : {}) });
-        } finally {
-          abort.signal.removeEventListener("abort", cancelAuxiliary);
-          try {
-            controller.close();
-          } catch {
-            /* The browser may have disconnected. */
-          }
-          if (completedRun) await cleanupCompletedResponses(completedRun);
-          // Releases per-run resources (e.g. agent MCP clients) on every exit path, including failures.
-          abort.abort();
-        }
+                  async (stageObs) => {
+                    for await (const event of client.stream(stage)) {
+                      if (event.type === "text-delta") {
+                        if (!stage.schema && !stage.next) emit(event);
+                      } else if (event.type === "reasoning-delta") {
+                        emit(event);
+                      } else if (event.type === "output") {
+                        const text = stage.next ? undefined : integration.partialText?.(event.output, run.request);
+                        if (text !== undefined) emit({ type: "text", text });
+                      } else if (event.type === "response") {
+                        await db
+                          .update(runs)
+                          .set({
+                            providerResponseId: event.response.id || null,
+                            model: event.response.model,
+                            updatedAt: new Date(),
+                            continuation: sql`${runs.continuation} || ${JSON.stringify({ handles: [event.response.id].filter(Boolean) })}::jsonb`,
+                          })
+                          .where(eq(runs.id, run.id));
+                      } else if (event.type === "completed") {
+                        abort.signal.throwIfAborted();
+                        receivedResult = event.result;
+                        stageObs.update({
+                          output: event.result.output != null ? event.result.output : event.result.text,
+                          metadata: {
+                            status: event.result.status,
+                            toolCallCount: event.result.toolCalls.length,
+                            citationCount: event.result.citations.length,
+                          },
+                        });
+                        if (event.result.approval) {
+                          // Only the top-level agent of an interactive section can wait for a person.
+                          if (index > 0 || stage.next || !integration.approvals?.(run.request))
+                            throw new AssistantError(
+                              "APPROVAL_UNSUPPORTED",
+                              "A tool here needs approval, but only the main agent of an assistant conversation can ask for it. Ask an admin to turn off approval for that tool or attach it to the main agent.",
+                            );
+                          providerComplete = true;
+                          auxiliaryAbort.abort();
+                          const [auxiliaryResult, titled] = await Promise.all([auxiliaryWork, titleWork]);
+                          if (titled?.title) emit({ type: "title", title: titled.title });
+                          recordTraceEvent("Pause for user approval", {
+                            metadata: {
+                              approvalCount: event.result.approval.requests.length,
+                              tools: event.result.approval.requests.map((req) => req.toolName),
+                            },
+                          });
+                          const paused = await pauseRun(
+                            run.id,
+                            stage,
+                            event.result,
+                            proposals,
+                            combinedUsage(stageUsage, event.result.usage, auxiliaryResult?.usage, titled?.usage),
+                          );
+                          runTrace.update({ metadata: { status: "awaiting-approval" } });
+                          emit({ type: "completed", run: runView(paused) });
+                          continue;
+                        }
+                        if (event.result.status !== "completed") {
+                          const error = new AIError(
+                            event.result.status === "cancelled" ? "CANCELLED" : "INVALID_OUTPUT",
+                            event.result.error?.message ?? "The assistant did not finish its response. Try again.",
+                          );
+                          error.usage = event.result.usage;
+                          throw error;
+                        }
+                        providerRequest = stage.next?.(event.result);
+                        if (providerRequest) {
+                          stageUsage = combinedUsage(stageUsage, event.result.usage);
+                          stageCitations = [...stageCitations, ...event.result.citations];
+                          if (event.result.searchStatus && event.result.searchStatus !== "not_requested")
+                            stageSearch = event.result.searchStatus;
+                          receivedResult = undefined;
+                          continue;
+                        }
+                        let finalResult = event.result;
+                        if (stage.finalize) {
+                          await stopIfCancelled();
+                          emit({ type: "step", index: index + 1, label: stage.finalize.stage });
+                          await db.update(runs).set({ updatedAt: new Date() }).where(eq(runs.id, run.id));
+                          finalResult = await traceObservation(
+                            stage.finalize.stage || "Finalize result",
+                            { asType: "chain" },
+                            () => stage.finalize!.run(event.result, abort.signal),
+                          );
+                          abort.signal.throwIfAborted();
+                        }
+                        providerComplete = true;
+                        await db
+                          .update(runs)
+                          .set({ continuation: sql`${runs.continuation} || '{"resultReceived":true}'::jsonb` })
+                          .where(eq(runs.id, run.id));
+                        auxiliaryAbort.abort();
+                        const [auxiliaryResult, titled] = await Promise.all([auxiliaryWork, titleWork]);
+                        if (titled?.title) emit({ type: "title", title: titled.title });
+                        completedRun = await traceObservation("Validate & save result", { asType: "span" }, () =>
+                          finishRun(
+                            run.id,
+                            {
+                              ...finalResult,
+                              usage: combinedUsage(stageUsage, finalResult.usage),
+                              citations: [...stageCitations, ...finalResult.citations],
+                              searchStatus:
+                                finalResult.searchStatus && finalResult.searchStatus !== "not_requested"
+                                  ? finalResult.searchStatus
+                                  : (stageSearch ?? finalResult.searchStatus),
+                            },
+                            proposals,
+                            {
+                              ...auxiliaryResult,
+                              usage: combinedUsage(auxiliaryResult?.usage, titled?.usage),
+                            },
+                            toolFailures,
+                          ),
+                        );
+                        runTrace.update({
+                          output: completedRun.response,
+                          metadata: {
+                            status: "completed",
+                            toolFailureCount: toolFailures.length,
+                            proposalCount: completedRun.response?.proposals.length ?? 0,
+                          },
+                          ...(toolFailures.length ? { level: "WARNING" } : {}),
+                        });
+                        for (const proposal of completedRun.response?.proposals ?? [])
+                          emit({ type: "proposal", proposal });
+                        emit({ type: "completed", run: runView(completedRun) });
+                      }
+                    }
+                  },
+                );
+              }
+              if (!providerComplete) throw new Error("The provider stream ended without a final result.");
+            } catch (error) {
+              auxiliaryAbort.abort();
+              const [auxiliaryResult, titled] = await Promise.all([auxiliaryWork, titleWork?.catch(() => undefined)]);
+              if (titled?.title) emit({ type: "title", title: titled.title });
+              const cancelled =
+                (abort.signal.aborted && !providerComplete) || (error instanceof AIError && error.code === "CANCELLED");
+              const failure = {
+                runId: run.id,
+                integration: integration.key,
+                operation: run.operation,
+                provider: run.provider,
+                model: receivedResult?.model ?? run.model,
+                providerResponseId: receivedResult?.id,
+                ...(runTrace.traceId ? { traceId: runTrace.traceId } : {}),
+              };
+              if (cancelled) log("info", "assistant.run_cancelled", failure);
+              else
+                logError("assistant.run_failed", error, {
+                  ...failure,
+                  aiCode: error instanceof AIError ? error.code : undefined,
+                });
+              const message =
+                abort.signal.aborted && !providerComplete
+                  ? "Request cancelled."
+                  : error instanceof AssistantError || error instanceof AIError
+                    ? error.message
+                    : "Generation was interrupted. Your input is saved; try again when ready.";
+              runTrace.update({
+                level: cancelled ? "WARNING" : "ERROR",
+                statusMessage: message,
+                metadata: { status: cancelled ? "cancelled" : "failed", toolFailureCount: toolFailures.length },
+              });
+              const usage = combinedUsage(
+                stageUsage,
+                receivedResult?.usage ?? (error instanceof AIError ? error.usage : undefined),
+                auxiliaryResult?.usage,
+                titled?.usage,
+              );
+              // A failed save must never swallow the error event: the client would only see a dropped stream.
+              let failed: typeof runs.$inferSelect | undefined;
+              try {
+                [failed] = await db
+                  .update(runs)
+                  .set({
+                    status: cancelled ? "cancelled" : "failed",
+                    ...(usage ? { usage } : {}),
+                    errorMessage: message,
+                    ...(cancelled
+                      ? {}
+                      : {
+                          errorDetails: {
+                            ...failure,
+                            aiCode: error instanceof AIError ? error.code : undefined,
+                            error: errorDetails(error),
+                            toolErrors: receivedResult?.details?.toolErrors,
+                            toolFailures: toolFailures.length ? toolFailures : undefined,
+                          },
+                        }),
+                    completedAt: new Date(),
+                    updatedAt: new Date(),
+                  })
+                  .where(
+                    and(
+                      eq(runs.id, run.id),
+                      sql`${runs.status} IN ('queued','running','unknown')`,
+                      sql`${runs.expiresAt} > now()`,
+                      sql`coalesce(${runs.continuation}->>'cleared','false') <> 'true'`,
+                    ),
+                  )
+                  .returning();
+                if (failed)
+                  await db
+                    .update(messages)
+                    .set({
+                      meta: {
+                        ...(usage ? { usage } : {}),
+                        provider: {
+                          name: run.provider,
+                          model: receivedResult?.model ?? failed.model,
+                          details: auxiliaryResult
+                            ? {
+                                auxiliary: {
+                                  model: auxiliaryResult.model,
+                                  responseId: auxiliaryResult.id,
+                                  usage: auxiliaryResult.usage,
+                                },
+                              }
+                            : {},
+                        },
+                      },
+                      updatedAt: new Date(),
+                    })
+                    .where(eq(messages.runId, run.id));
+              } catch (saveError) {
+                logError("assistant.run_failure_save_failed", saveError, failure);
+              }
+              emit({ type: "error", message, ...(failed ? { run: runView(failed) } : {}) });
+            } finally {
+              abort.signal.removeEventListener("abort", cancelAuxiliary);
+              try {
+                controller.close();
+              } catch {
+                /* The browser may have disconnected. */
+              }
+              if (completedRun) await cleanupCompletedResponses(completedRun);
+              // Releases per-run resources (e.g. agent MCP clients) on every exit path, including failures.
+              abort.abort();
+            }
+          },
+        );
+        await flushLangfuse();
       },
     });
     return new Response(body, {
@@ -1032,6 +1150,7 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
           { role: "user", content: run.request.message.slice(0, 2000) },
         ],
         metadata: { feature: `${integration.key}-thread-title`, runId: run.id },
+        trace: { label: "Generate thread title" },
       });
       const title = result.text
         .trim()

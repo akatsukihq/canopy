@@ -15,6 +15,7 @@ import {
 } from "ai";
 import { z } from "zod";
 import { AIError, normalizeAIError } from "../errors.ts";
+import { createLangfuseAITelemetry, type ToolTraceLabel } from "../../observability/langfuse.ts";
 import { errorDetails, logError } from "../../observability/logger.ts";
 import type { AICitation, AIHandle, AIMessage, AIRequest, AIResult, AIStreamEvent } from "../types.ts";
 
@@ -231,9 +232,11 @@ export function sdkOptions(
   },
 ) {
   const tools: ToolSet = {};
+  const toolLabels: Record<string, ToolTraceLabel> = { ...(request.trace?.toolLabels ?? {}) };
   for (const [name, definition] of Object.entries(request.tools ?? {})) {
     if (!/^[A-Za-z0-9_-]+$/.test(name) || name === "web_search")
       throw new AIError("VALIDATION", "Invalid or reserved AI tool name.", 400);
+    if (definition.trace && !(name in toolLabels)) toolLabels[name] = definition.trace;
     const execute = definition.execute;
     tools[name] = execute
       ? tool<unknown, unknown, Record<string, unknown>>({
@@ -250,6 +253,12 @@ export function sdkOptions(
   }
   if (request.webSearch) tools.web_search = provider.webSearch();
   const messages = sdkMessages(request.messages, provider.name);
+  const aiTelemetry = createLangfuseAITelemetry({
+    provider: provider.name,
+    stageLabel: request.trace?.label,
+    metadata: request.metadata,
+    toolLabels,
+  });
   return {
     model: provider.model,
     instructions: messages.filter((message) => message.role === "system"),
@@ -261,6 +270,15 @@ export function sdkOptions(
     // The SDK maps this per provider: Anthropic adaptive thinking, OpenAI reasoning effort + summary.
     // It has no generic "max"; providers that offer it set it in providerOptions.
     ...(request.effort && request.effort !== "max" ? { reasoning: request.effort } : {}),
+    ...(aiTelemetry
+      ? {
+          telemetry: {
+            isEnabled: true,
+            functionId: request.trace?.label ?? request.metadata?.feature,
+            integrations: [aiTelemetry],
+          },
+        }
+      : {}),
     abortSignal: request.signal,
     providerOptions: provider.providerOptions,
   };

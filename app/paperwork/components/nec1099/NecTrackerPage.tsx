@@ -632,7 +632,7 @@ export default function NecTrackerPage({
                   </Text>
                   {stats.aboveThresholdCount > 0 && (
                     <Text className="flex size-9 shrink-0 items-center justify-center rounded-full border border-amber-200 bg-amber-50 text-amber-500">
-                      <AlertTriangle className="size-5 animate-bounce-slow" />
+                      <AlertTriangle className="size-5" />
                     </Text>
                   )}
                 </Text>

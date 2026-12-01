@@ -352,7 +352,7 @@ export default function W9RequestPage({
               {vendors.map((vend) => (
                 <div
                   key={vend.id}
-                  className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 transition-all duration-150 ${selectedVendorId === vend.id ? "border-slate-900/60 bg-slate-50" : "border-slate-200 bg-white"}`}
+                  className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 transition-colors duration-150 ${selectedVendorId === vend.id ? "border-slate-900/60 bg-slate-50" : "border-slate-200 bg-white"}`}
                 >
                   <Button
                     aria-pressed={selectedVendorId === vend.id}

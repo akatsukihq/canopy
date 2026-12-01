@@ -199,7 +199,7 @@ export default async function HomePage({
                 const count = tools.filter((tool) => tool.category === key).length;
                 return (
                   <TextLink
-                    className="no-underline text-foreground group flex items-start gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm outline-none transition hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    className="no-underline text-foreground group flex items-start gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm outline-none transition-colors hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                     href={localizeHref(`/media?category=${encodeURIComponent(key)}`, locale)}
                     key={key}
                   >

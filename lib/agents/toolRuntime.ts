@@ -5,6 +5,7 @@ import type { AITool } from "../ai/types.ts";
 import { readCodeExecutionConfig } from "../code-execution/config.ts";
 import { getCodeLanguage } from "../code-execution/languages.ts";
 import { executeCode } from "../code-execution/run.ts";
+import { enrichActiveObservation } from "../observability/langfuse.ts";
 import { log } from "../observability/logger.ts";
 import { ToolError } from "../tool-framework/run.ts";
 import { assertPublicHttpsUrl, BlockedUrlError } from "./publicUrl.ts";
@@ -295,6 +296,21 @@ export async function runCustomTool(
     status: report.ok ? "ok" : "error",
     durationMs,
   });
+  enrichActiveObservation(
+    {
+      metadata: {
+        toolId: tool.id,
+        toolName: tool.name,
+        customToolKind: tool.kind,
+        httpStatus: report.httpStatus,
+        exitCode: report.exitCode,
+        durationMs,
+        ok: report.ok,
+      },
+      ...(report.ok ? {} : { level: "WARNING" }),
+    },
+    "tool",
+  );
   return { ...report, durationMs };
 }
 
@@ -319,6 +335,17 @@ export function customAITools(
         ? { outputSchema: z.fromJSONSchema(tool.output.schema as Parameters<typeof z.fromJSONSchema>[0]) }
         : {}),
       ...(tool.requiresApproval ? { needsApproval: true } : {}),
+      trace: {
+        displayName: `Custom tool · ${tool.name}`,
+        kind: "custom",
+        rawName: tool.name,
+        metadata: {
+          toolId: tool.id,
+          toolKey: tool.key,
+          customToolKind: tool.kind,
+          requiresApproval: tool.requiresApproval,
+        },
+      },
       execute: async (input, { signal }) => {
         const run = AbortSignal.any([context.signal, ...(signal ? [signal] : [])]);
         try {

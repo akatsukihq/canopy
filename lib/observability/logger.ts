@@ -1,3 +1,4 @@
+import { trace as otelTrace } from "@opentelemetry/api";
 import { errorMessage } from "../../utils/errorMessage.ts";
 
 type Level = "debug" | "info" | "warn" | "error";
@@ -10,10 +11,16 @@ function threshold(): number {
   return value && value in RANK ? RANK[value as Level] : RANK.info;
 }
 
+function activeTraceFields(): Fields {
+  const spanContext = otelTrace.getActiveSpan()?.spanContext();
+  if (!spanContext || !spanContext.traceId || /^0+$/.test(spanContext.traceId)) return {};
+  return { traceId: spanContext.traceId, spanId: spanContext.spanId };
+}
+
 /** One JSON object per line so Coolify/Docker log viewers and grep can filter by field. */
 export function log(level: Level, event: string, fields: Fields = {}): void {
   if (RANK[level] < threshold()) return;
-  const line = JSON.stringify({ time: new Date().toISOString(), level, event, ...fields });
+  const line = JSON.stringify({ time: new Date().toISOString(), level, event, ...activeTraceFields(), ...fields });
   (level === "error" || level === "warn" ? console.error : console.log)(line);
 }
 

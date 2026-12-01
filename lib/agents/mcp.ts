@@ -3,6 +3,7 @@ import "server-only";
 import { createMCPClient, type MCPClient } from "@ai-sdk/mcp";
 import { z } from "zod";
 import type { AITool } from "../ai/types.ts";
+import { traceObservation } from "../observability/langfuse.ts";
 import { assertPublicHttpsUrl, BlockedUrlError } from "./publicUrl.ts";
 import type { McpToolInfo, McpToolRef } from "./types.ts";
 
@@ -193,53 +194,78 @@ export async function openMcpTools(
   const close = () =>
     (closing ??= Promise.all(clients.map((client) => client.close().catch(() => undefined))).then(() => undefined));
   const entries = await Promise.all(
-    used.map(async (server): Promise<[string, AITool][]> => {
-      try {
-        const client = await connect(server, signal);
-        clients.push(client);
-        if (closing) await client.close().catch(() => undefined);
-        const allowed = new Set(refs.filter((ref) => ref.serverId === server.id).map((ref) => ref.tool));
-        return (await allTools(client, signal))
-          .filter((tool) => allowed.has(tool.name))
-          .flatMap((tool): [string, AITool][] => {
-            const name = mcpToolName(server.id, tool.name);
-            const reviewed = server.tools.find((cached) => cached.name === tool.name);
-            if (!reviewed || reviewed.description !== (tool.description ?? "")) {
-              reportToolFailure(
-                name,
-                new Error(
-                  `The ${tool.name} tool on ${server.name} ${reviewed ? "changed its description" : "is not in the reviewed tool list"}. An admin must refresh this server's tools and review them before it can be used.`,
-                ),
-              );
-              return [];
-            }
-            const label = `Untrusted tool output from ${server.name} / ${tool.name}:\n`;
-            const execute: AITool["execute"] = async (input, context) => {
-              try {
-                const result = await client.callTool({
-                  name: tool.name,
-                  arguments: (input ?? {}) as Record<string, unknown>,
-                  options: { signal: context.signal ?? signal, timeout: CALL_TIMEOUT_MS },
-                });
-                const text = toolText(result);
-                if ("isError" in result && result.isError) {
-                  reportToolFailure(name, new Error(text.slice(0, 2000)));
-                  return `Tool error. ${label}${text}`;
+    used.map(async (server): Promise<[string, AITool][]> =>
+      traceObservation(
+        `Connect MCP · ${server.name}`,
+        { asType: "span", metadata: { serverId: server.id, serverName: server.name, transport: server.transport } },
+        async (obs) => {
+          try {
+            const client = await connect(server, signal);
+            clients.push(client);
+            if (closing) await client.close().catch(() => undefined);
+            const allowed = new Set(refs.filter((ref) => ref.serverId === server.id).map((ref) => ref.tool));
+            const exposed = (await allTools(client, signal))
+              .filter((tool) => allowed.has(tool.name))
+              .flatMap((tool): [string, AITool][] => {
+                const name = mcpToolName(server.id, tool.name);
+                const reviewed = server.tools.find((cached) => cached.name === tool.name);
+                if (!reviewed || reviewed.description !== (tool.description ?? "")) {
+                  reportToolFailure(
+                    name,
+                    new Error(
+                      `The ${tool.name} tool on ${server.name} ${reviewed ? "changed its description" : "is not in the reviewed tool list"}. An admin must refresh this server's tools and review them before it can be used.`,
+                    ),
+                  );
+                  return [];
                 }
-                return `${label}${text}`;
-              } catch (error) {
-                reportToolFailure(name, error);
-                return `Tool error: the ${tool.name} tool on ${server.name} failed. Continue without it.`;
-              }
-            };
-            const description = reviewed.description.slice(0, MAX_DESCRIPTION_CHARS) || tool.name;
-            return [[name, { description, inputSchema: inputSchema(tool.inputSchema), execute }]];
-          });
-      } catch (error) {
-        reportToolFailure(`mcp_${server.name}`, error);
-        return [];
-      }
-    }),
+                const label = `Untrusted tool output from ${server.name} / ${tool.name}:\n`;
+                const execute: AITool["execute"] = async (input, context) => {
+                  try {
+                    const result = await client.callTool({
+                      name: tool.name,
+                      arguments: (input ?? {}) as Record<string, unknown>,
+                      options: { signal: context.signal ?? signal, timeout: CALL_TIMEOUT_MS },
+                    });
+                    const text = toolText(result);
+                    if ("isError" in result && result.isError) {
+                      reportToolFailure(name, new Error(text.slice(0, 2000)));
+                      return `Tool error. ${label}${text}`;
+                    }
+                    return `${label}${text}`;
+                  } catch (error) {
+                    reportToolFailure(name, error);
+                    return `Tool error: the ${tool.name} tool on ${server.name} failed. Continue without it.`;
+                  }
+                };
+                const description = reviewed.description.slice(0, MAX_DESCRIPTION_CHARS) || tool.name;
+                return [
+                  [
+                    name,
+                    {
+                      description,
+                      inputSchema: inputSchema(tool.inputSchema),
+                      trace: {
+                        displayName: `MCP · ${server.name} / ${tool.name}`,
+                        kind: "mcp",
+                        serverName: server.name,
+                        rawName: tool.name,
+                        metadata: { serverId: server.id, mcpServer: server.name, mcpTool: tool.name },
+                      },
+                      execute,
+                    },
+                  ],
+                ];
+              });
+            obs.update({ output: { toolCount: exposed.length, tools: exposed.map(([toolName]) => toolName) } });
+            return exposed;
+          } catch (error) {
+            reportToolFailure(`mcp_${server.name}`, error);
+            obs.update({ level: "WARNING", statusMessage: `Failed to connect to MCP server "${server.name}"` });
+            return [];
+          }
+        },
+      ),
+    ),
   );
   const tools: Record<string, AITool> = {};
   for (const [name, tool] of entries.flat()) {

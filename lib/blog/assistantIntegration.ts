@@ -178,6 +178,7 @@ async function auxiliary(
         { role: "user", content: run.request.message },
       ],
       metadata: { feature: "blog-title", runId: run.id },
+      trace: { label: "Generate blog title" },
     });
     const title = result.text.trim().slice(0, 200);
     if (!title || signal.aborted || result.status !== "completed") return result;

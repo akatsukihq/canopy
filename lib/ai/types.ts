@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { ToolTraceLabel } from "../observability/langfuse.ts";
 
 export type AIStatus = "queued" | "running" | "completed" | "failed" | "cancelled" | "unknown";
 export type AIContent =
@@ -14,6 +15,8 @@ export type AITool = {
   outputSchema?: z.ZodType;
   /** The call pauses for user approval before `execute` runs (AI SDK tool-level approval). */
   needsApproval?: boolean;
+  /** Human-readable observability metadata attached dynamically by the tool's owner. */
+  trace?: ToolTraceLabel;
   execute?: (input: unknown, context: { toolCallId: string; signal?: AbortSignal }) => Promise<unknown>;
 };
 /** A tool call waiting for a person's decision. */
@@ -28,6 +31,12 @@ export type AIRequest = {
   /** Reasoning depth; providers or models without reasoning support ignore it. */
   effort?: AIEffort;
   metadata?: Record<string, string>;
+  /** Dynamic tracing label and metadata for Langfuse/OpenTelemetry observations. */
+  trace?: {
+    label?: string;
+    metadata?: Record<string, unknown>;
+    toolLabels?: Record<string, ToolTraceLabel>;
+  };
   signal?: AbortSignal;
   /** Continues a loop that stopped for approval: the saved `AIResult.approval.messages` plus the decisions. */
   resume?: { messages: unknown[]; responses: AIApprovalResponse[] };

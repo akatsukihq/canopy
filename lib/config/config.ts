@@ -93,6 +93,20 @@ const config = {
       authToken: process.env.SENTRY_AUTH_TOKEN,
     };
   },
+  get langfuse() {
+    const publicKey = process.env.LANGFUSE_PUBLIC_KEY?.trim() || undefined;
+    const secretKey = process.env.LANGFUSE_SECRET_KEY?.trim() || undefined;
+    const baseUrl =
+      (process.env.LANGFUSE_BASE_URL ?? process.env.LANGFUSE_HOST)?.trim().replace(/\/+$/, "") ||
+      "https://cloud.langfuse.com";
+    return {
+      enabled: Boolean(publicKey && secretKey),
+      publicKey,
+      secretKey,
+      baseUrl,
+      environment: process.env.LANGFUSE_TRACING_ENVIRONMENT?.trim() || process.env.NODE_ENV || "development",
+    };
+  },
   get playwright() {
     return {
       appUrl: process.env.PLAYWRIGHT_APP_URL ?? "http://localhost:3000",

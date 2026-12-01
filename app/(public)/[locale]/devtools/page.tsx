@@ -59,7 +59,7 @@ function ToolCard({ tool }: { tool: CatalogToolListing }) {
           <ArrowUpRight aria-hidden="true" className="size-4" />
         </>
       }
-      className="min-h-48 rounded-[1.25rem] p-5 shadow-none duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg [&>span:last-child]:inline-flex [&>span:last-child]:items-center [&>span:last-child]:gap-1.5"
+      className="min-h-48 rounded-[1.25rem] p-5 shadow-none transition-colors duration-200 hover:border-primary/40 [&>span:last-child]:inline-flex [&>span:last-child]:items-center [&>span:last-child]:gap-1.5"
       description={tool.description}
       href={tool.href}
       icon={<ToolIcon icon={tool.icon} />}

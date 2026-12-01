@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 import type { AIResult } from "../ai/types.ts";
 import { createAIClient } from "../config/integrations.ts";
+import { traceObservation } from "../observability/langfuse.ts";
 import type { BlogImage } from "./document.ts";
 import { storeGeneratedBlogImage } from "./images.ts";
 import { generationSchema } from "./assistantValidation.ts";
@@ -85,7 +86,15 @@ export async function generateArticleImage(
 ): Promise<BlogImage> {
   const client = await createAIClient(provider);
   const generated = await client.generateImage({ prompt: prompt + STYLE_GUARD, size: "1536x1024", signal });
-  return storeGeneratedBlogImage(actorUserId, { ...generated, alt, caption });
+  return traceObservation(
+    "Store generated image",
+    { asType: "tool", metadata: { mimeType: generated.mimeType, bytes: generated.data.byteLength } },
+    async (obs) => {
+      const stored = await storeGeneratedBlogImage(actorUserId, { ...generated, alt, caption });
+      obs.update({ output: { width: stored.media.width, height: stored.media.height, format: stored.media.format } });
+      return stored;
+    },
+  );
 }
 
 /** Image brief rules for the editor chat's generateImage tool (subset of the media persona). */
@@ -128,16 +137,22 @@ export function mediaFinalize({ actorUserId, provider, model, metadata, reportFa
       let planned: AIResult | undefined;
       try {
         const client = await createAIClient(provider);
-        planned = await client.generate({
-          ...(model ? { model } : {}),
-          ...(metadata ? { metadata } : {}),
-          schema: mediaPlanSchema,
-          messages: [
-            { role: "system", content: MEDIA },
-            { role: "user", content: `Article:\n${JSON.stringify(article)}` },
-          ],
-          signal,
-        });
+        planned = await traceObservation(
+          "Plan article images",
+          { asType: "agent", metadata: { provider, model } },
+          () =>
+            client.generate({
+              ...(model ? { model } : {}),
+              ...(metadata ? { metadata } : {}),
+              trace: { label: "Plan article images" },
+              schema: mediaPlanSchema,
+              messages: [
+                { role: "system", content: MEDIA },
+                { role: "user", content: `Article:\n${JSON.stringify(article)}` },
+              ],
+              signal,
+            }),
+        );
       } catch (error) {
         signal.throwIfAborted();
         reportFailure?.("planImages", error);
@@ -155,8 +170,18 @@ export function mediaFinalize({ actorUserId, provider, model, metadata, reportFa
         : [];
       const settled = await Promise.allSettled(
         wanted.map(async (item): Promise<GeneratedMedia> => {
-          const image = await generateArticleImage(actorUserId, provider, item, signal);
-          return { placement: item.placement, heading: item.placement === "cover" ? "" : item.heading, image };
+          const slotLabel =
+            item.placement === "cover"
+              ? "Generate cover image"
+              : `Generate section image · ${item.heading.slice(0, 60)}`;
+          return traceObservation(
+            slotLabel,
+            { asType: "span", metadata: { placement: item.placement, heading: item.heading } },
+            async () => {
+              const image = await generateArticleImage(actorUserId, provider, item, signal);
+              return { placement: item.placement, heading: item.placement === "cover" ? "" : item.heading, image };
+            },
+          );
         }),
       );
       for (const entry of settled) if (entry.status === "rejected") reportFailure?.("generateImage", entry.reason);

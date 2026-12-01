@@ -4,6 +4,7 @@ import { generateImage, generateText } from "ai";
 import OpenAI, { toFile } from "openai";
 import { z } from "zod";
 import config from "@/lib/config/config.ts";
+import { traceObservation } from "../../observability/langfuse.ts";
 import { AIError } from "../errors.ts";
 import type {
   AICapabilities,
@@ -146,16 +147,30 @@ export class OpenAIProvider implements AIProvider {
     return { id: fileId(file.id), provider: "openai", filename: file.filename, sizeBytes: file.bytes };
   }
   async generateImage(input: AIImageInput) {
-    const { image } = await generateImage({
-      model: createOpenAI({ apiKey: this.key() }).image(IMAGE_MODEL),
-      prompt: input.prompt,
-      size: input.size,
-      abortSignal: input.signal,
-      maxRetries: 1,
-      // WebP keeps generated images well under the 5 MiB blog image limit.
-      providerOptions: { openai: { quality: "medium", outputFormat: "webp", outputCompression: 85 } },
-    });
-    return { data: image.uint8Array, mimeType: image.mediaType || "image/webp" };
+    return traceObservation(
+      `Generate image (${IMAGE_MODEL})`,
+      {
+        asType: "generation",
+        model: IMAGE_MODEL,
+        modelParameters: { size: input.size, quality: "medium", outputFormat: "webp" },
+        input: { prompt: input.prompt, size: input.size },
+        metadata: { provider: "openai" },
+      },
+      async (obs) => {
+        const { image } = await generateImage({
+          model: createOpenAI({ apiKey: this.key() }).image(IMAGE_MODEL),
+          prompt: input.prompt,
+          size: input.size,
+          abortSignal: input.signal,
+          maxRetries: 1,
+          // WebP keeps generated images well under the 5 MiB blog image limit.
+          providerOptions: { openai: { quality: "medium", outputFormat: "webp", outputCompression: 85 } },
+        });
+        const mimeType = image.mediaType || "image/webp";
+        obs.update({ output: { mimeType, bytes: image.uint8Array.byteLength } });
+        return { data: image.uint8Array, mimeType };
+      },
+    );
   }
   async deleteFile(id: string) {
     try {

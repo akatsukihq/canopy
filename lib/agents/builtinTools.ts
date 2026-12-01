@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 import type { AITool } from "../ai/types.ts";
 import { generateArticleImage } from "../blog/generationMedia.ts";
+import { humanizeName } from "../observability/langfuse.ts";
 import type { BuiltinTool } from "./types.ts";
 
 export type BuiltinToolContext = {
@@ -44,5 +45,20 @@ const REGISTRY: Record<BuiltinTool, (context: BuiltinToolContext) => AITool> = {
 
 /** The granted builtin tools, keyed by their model-facing name. */
 export function builtinTools(names: readonly BuiltinTool[], context: BuiltinToolContext): Record<string, AITool> {
-  return Object.fromEntries(names.map((name) => [name, REGISTRY[name](context)]));
+  return Object.fromEntries(
+    names.map((name) => {
+      const definition = REGISTRY[name](context);
+      return [
+        name,
+        {
+          ...definition,
+          trace: definition.trace ?? {
+            displayName: `Builtin tool · ${humanizeName(name)}`,
+            kind: "builtin",
+            rawName: name,
+          },
+        },
+      ];
+    }),
+  );
 }

@@ -1045,7 +1045,7 @@ export default function ReceiptGeneratorPage({
           ) : null}
 
           {!selectedAdvancedTemplate && (
-            <div className="relative group transition-all duration-200 shadow-2xl rounded-2xl border border-slate-200">
+            <div className="relative group shadow-2xl rounded-2xl border border-slate-200">
               <div
                 className={`p-8 bg-white min-h-0 print:min-h-[750px] font-sans text-slate-800 ${selectedTheme === "compact" ? "max-w-md mx-auto" : ""}`}
                 id="receipt-print-area"

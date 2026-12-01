@@ -6,6 +6,7 @@ import { effortLevels } from "../ai/models.ts";
 import type { AIEffort, AIMessage, AIResult, AITool } from "../ai/types.ts";
 import type { AssistantStageRequest } from "../assistant/integration.ts";
 import { createAIClient } from "../config/integrations.ts";
+import { enrichActiveObservation, traceObservation } from "../observability/langfuse.ts";
 import { builtinTools } from "./builtinTools.ts";
 import { MAX_TOOL_OUTPUT_BYTES, mcpToolName, openMcpTools, truncateUtf8, type McpServerRuntime } from "./mcp.ts";
 import { customAITools, type CustomToolRuntime } from "./toolRuntime.ts";
@@ -124,9 +125,24 @@ function loadSkillTool(skills: Skill[]): AITool {
   return {
     description: "Load the full instructions of one skill from the skill index.",
     inputSchema: z.object({ key: z.string().min(1).max(64) }).strict(),
+    trace: {
+      kind: "skill",
+      metadata: { availableSkills: skills.map((skill) => skill.key) },
+    },
     execute: async (input) => {
       const key = (input as { key: string }).key;
       const skill = skills.find((candidate) => candidate.key === key);
+      enrichActiveObservation(
+        {
+          metadata: {
+            skillKey: key,
+            found: Boolean(skill),
+            ...(skill ? { skillId: skill.id, skillName: skill.name } : {}),
+          },
+          ...(skill ? {} : { level: "WARNING", statusMessage: `Unknown skill "${key}"` }),
+        },
+        "tool",
+      );
       return skill
         ? skill.body
         : `Error: unknown skill "${key}". Available skills: ${skills.map((s) => s.key).join(", ")}.`;
@@ -136,16 +152,40 @@ function loadSkillTool(skills: Skill[]): AITool {
 
 /** Runs a compiled chain to its last result inside a tool call. */
 async function runStages(ctx: Context, first: AssistantStageRequest, signal: AbortSignal): Promise<AIResult> {
-  for (let stage: AssistantStageRequest | undefined = first; ;) {
-    const result: AIResult = await ctx.client.generate({ ...stage, signal });
+  for (let stage: AssistantStageRequest = first; ;) {
+    const currentStage: AssistantStageRequest = stage;
+    const result: AIResult = await traceObservation(
+      currentStage.stage || currentStage.trace?.label || "Subagent stage",
+      {
+        asType: "agent",
+        metadata: {
+          ...(currentStage.trace?.metadata ?? {}),
+          model: currentStage.model ?? ctx.client.model,
+          effort: currentStage.effort,
+          webSearch: Boolean(currentStage.webSearch),
+        },
+      },
+      async (obs) => {
+        const res = await ctx.client.generate({ ...currentStage, signal });
+        obs.update({
+          output: res.output != null ? res.output : res.text,
+          metadata: { status: res.status, toolCallCount: res.toolCalls.length, citationCount: res.citations.length },
+        });
+        return res;
+      },
+    );
     ctx.delegations.usage = addUsage(ctx.delegations.usage, result.usage);
     if (result.status !== "completed") throw new Error(result.error?.message ?? "The subagent did not finish.");
-    const next: AssistantStageRequest | undefined = stage.next?.(result);
+    const next: AssistantStageRequest | undefined = currentStage.next?.(result);
     if (next) {
       stage = next;
       continue;
     }
-    return stage.finalize ? stage.finalize.run(result, signal) : result;
+    return currentStage.finalize
+      ? traceObservation(currentStage.finalize.stage || "Finalize subagent", { asType: "chain" }, () =>
+          currentStage.finalize!.run(result, signal),
+        )
+      : result;
   }
 }
 
@@ -154,6 +194,12 @@ function delegateTool(ctx: Context, sub: Agent, depth: number): AITool {
   return {
     description: `Hand a self-contained task to the ${sub.name} subagent: ${sub.description}`,
     inputSchema: z.object({ task: z.string().min(1).max(20_000) }).strict(),
+    trace: {
+      displayName: `Subagent · ${sub.name}`,
+      kind: "delegate",
+      agentName: sub.name,
+      metadata: { subagentId: sub.id, subagentKey: sub.key, depth: depth + 1 },
+    },
     execute: async (input, { signal }) => {
       if (ctx.delegations.count >= MAX_DELEGATIONS)
         return `Error: this run already used its ${MAX_DELEGATIONS} subagent calls. Finish the task without delegating.`;
@@ -240,6 +286,7 @@ function stageFor(
   prior?: AIMessage,
 ): AssistantStageRequest {
   const tools = agentTools(ctx, agent, depth);
+  const skills = agent.skillIds.flatMap((id) => ctx.runtime.skills[id] ?? []);
   const model = agent.model ?? ctx.input.model;
   const effort = effortFor(ctx.input.provider, model ?? ctx.client.model, agent.effort);
   const stage: AssistantStageRequest = {
@@ -249,6 +296,18 @@ function stageFor(
     webSearch: searches(ctx, agent),
     ...(model ? { model } : {}),
     ...(ctx.input.metadata ? { metadata: ctx.input.metadata } : {}),
+    trace: {
+      label: agent.name,
+      metadata: {
+        agentId: agent.id,
+        agentKey: agent.key,
+        agentName: agent.name,
+        depth,
+        subagentsMode: agent.subagents.mode,
+        ...(skills.length ? { attachedSkills: skills.map((skill) => ({ key: skill.key, name: skill.name })) } : {}),
+        ...(Object.keys(tools).length ? { availableTools: Object.keys(tools) } : {}),
+      },
+    },
     ...(effort ? { effort } : {}),
     ...(Object.keys(tools).length ? { tools } : {}),
     signal: ctx.input.signal,

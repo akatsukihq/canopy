@@ -1306,7 +1306,7 @@ export default function ExpenseReportPage({
           )}
           {/* Simulated Printed Letter Sheet Page */}
           {!hasAdvancedTemplate && (
-            <div className="relative group transition-all duration-200 border border-slate-200 shadow-2xl rounded-2xl">
+            <div className="relative group border border-slate-200 shadow-2xl rounded-2xl">
               <div
                 className="p-8 bg-white min-h-0 print:min-h-[750px] font-sans text-slate-800"
                 id="receipt-print-area"

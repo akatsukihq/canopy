@@ -3,12 +3,26 @@ import { captureRequestError } from "@sentry/nextjs";
 import { log, logError } from "./lib/observability/logger.ts";
 
 export async function register() {
+  if (publicConfig.sentryDsn) {
+    const { initializeSentry } = await import("./lib/observability/sentry");
+    initializeSentry();
+  }
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { initializeLangfuse, shutdownLangfuse } = await import("./lib/observability/langfuse.ts");
+    const langfuseEnabled = initializeLangfuse();
+    if (langfuseEnabled) {
+      const shutdown = () => {
+        void shutdownLangfuse();
+      };
+      process.once("SIGTERM", shutdown);
+      process.once("SIGINT", shutdown);
+    }
     log("info", "server.start", {
       node: process.version,
       environment: process.env.NODE_ENV,
       port: process.env.PORT,
       sentry: Boolean(publicConfig.sentryDsn),
+      langfuse: langfuseEnabled,
     });
     // Monitor only observes: a plain "uncaughtException" listener would stop Node from exiting.
     process.on("uncaughtExceptionMonitor", (error, origin) => logError("process.crash", error, { origin }));
@@ -21,9 +35,6 @@ export async function register() {
     void sweep();
     setInterval(sweep, 10 * 60_000).unref();
   }
-  if (!publicConfig.sentryDsn) return;
-  const { initializeSentry } = await import("./lib/observability/sentry");
-  initializeSentry();
 }
 
 export const onRequestError: typeof captureRequestError = (error, request, context) => {
