@@ -568,3 +568,169 @@ test("stream failure before the first provider response uses ordinary retryable 
   });
   expect(calls.length).toBe(1);
 });
+
+test("OpenAI structured output normalizes prefixItems tuples into a single items object schema while preserving strict Zod validation", async () => {
+  const seoSchema = z.fromJSONSchema({
+    type: "object",
+    properties: {
+      keywords: {
+        type: "array",
+        maxItems: 30,
+        minItems: 3,
+        prefixItems: [
+          {
+            type: "object",
+            properties: {
+              keyword: { type: "string", minLength: 1, maxLength: 200 },
+              kind: { type: "string", const: "primary" },
+              rationale: { type: "string", minLength: 1, maxLength: 2000 },
+            },
+            required: ["keyword", "kind", "rationale"],
+            additionalProperties: false,
+          },
+          {
+            type: "object",
+            properties: {
+              keyword: { type: "string", minLength: 1, maxLength: 200 },
+              kind: { type: "string", const: "secondary" },
+              rationale: { type: "string", minLength: 1, maxLength: 2000 },
+            },
+            required: ["keyword", "kind", "rationale"],
+            additionalProperties: false,
+          },
+          {
+            type: "object",
+            properties: {
+              keyword: { type: "string", minLength: 1, maxLength: 200 },
+              kind: { type: "string", const: "long-tail" },
+              rationale: { type: "string", minLength: 1, maxLength: 2000 },
+            },
+            required: ["keyword", "kind", "rationale"],
+            additionalProperties: false,
+          },
+        ],
+        items: {
+          type: "object",
+          properties: {
+            keyword: { type: "string", minLength: 1, maxLength: 200 },
+            kind: { type: "string", enum: ["secondary", "long-tail"] },
+            rationale: { type: "string", minLength: 1, maxLength: 2000 },
+          },
+          required: ["keyword", "kind", "rationale"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["keywords"],
+    additionalProperties: false,
+  });
+
+  const payload = {
+    keywords: [
+      { keyword: "langfuse tracing", kind: "primary", rationale: "Main topic" },
+      { keyword: "opentelemetry nextjs", kind: "secondary", rationale: "Core stack" },
+      { keyword: "how to trace ai agents in nextjs", kind: "long-tail", rationale: "Specific query" },
+    ],
+  };
+  responder = () =>
+    json(
+      response({
+        output: [
+          {
+            ...response().output[0],
+            content: [{ type: "output_text", text: JSON.stringify(payload), annotations: [] }],
+          },
+        ],
+      }),
+    );
+
+  const result = await new AIClient("openai").generate({ messages, schema: seoSchema });
+  expect(result.output).toEqual(payload);
+
+  const wireSchema = JSON.parse(calls[0].options.body).text.format.schema;
+  expect(Array.isArray(wireSchema.properties.keywords.items)).toBe(false);
+  expect(wireSchema.properties.keywords.prefixItems).toBeUndefined();
+  expect(wireSchema.properties.keywords.additionalItems).toBeUndefined();
+  expect(wireSchema.properties.keywords.description).toContain("primary, secondary, long-tail");
+  expect(wireSchema.properties.keywords.items).toMatchObject({
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      kind: { type: "string", enum: ["primary", "secondary", "long-tail"] },
+    },
+  });
+});
+
+test("normalizeProviderJsonSchema flattens allOf intersections and heterogeneous tuples for OpenAI strict mode", async () => {
+  const { normalizeProviderJsonSchema } = await import("../lib/ai/providers/sdk.ts");
+  const normalized = normalizeProviderJsonSchema({
+    type: "object",
+    properties: {
+      sections: {
+        type: "array",
+        items: [
+          {
+            allOf: [
+              {
+                type: "object",
+                properties: {
+                  heading: { type: "string", const: "Brief" },
+                  text: { type: "string", maxLength: 12000 },
+                  items: { type: "array", items: { type: "string" } },
+                },
+                required: ["heading", "text", "items"],
+                additionalProperties: false,
+              },
+              {
+                anyOf: [
+                  {
+                    type: "object",
+                    properties: { text: { type: "string", minLength: 1 } },
+                    required: ["text"],
+                    additionalProperties: {},
+                  },
+                  {
+                    type: "object",
+                    properties: { items: { type: "array", minItems: 1, items: { type: "string" } } },
+                    required: ["items"],
+                    additionalProperties: {},
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            type: "object",
+            properties: {
+              heading: { type: "string", const: "Outline" },
+              text: { type: "string", minLength: 1, maxLength: 12000 },
+              items: { type: "array", items: { type: "string" } },
+            },
+            required: ["heading", "text", "items"],
+            additionalProperties: false,
+          },
+        ],
+        additionalItems: false,
+      },
+      mixed: {
+        type: "array",
+        items: [{ type: "string" }, { type: "number" }],
+      },
+    },
+    required: ["sections", "mixed"],
+    additionalProperties: false,
+  });
+
+  expect(normalized.properties.sections.items).toMatchObject({
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      heading: { type: "string", enum: ["Brief", "Outline"] },
+      text: { type: "string", maxLength: 12000 },
+    },
+  });
+  expect(normalized.properties.sections.items.allOf).toBeUndefined();
+  expect(normalized.properties.sections.items.properties.text.minLength).toBeUndefined();
+  expect(normalized.properties.sections.additionalItems).toBeUndefined();
+  expect(normalized.properties.mixed.items).toEqual({ anyOf: [{ type: "string" }, { type: "number" }] });
+});

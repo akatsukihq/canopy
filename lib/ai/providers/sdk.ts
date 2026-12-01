@@ -1,11 +1,14 @@
 import "server-only";
 import {
+  asSchema,
   generateText,
+  jsonSchema,
   streamText,
   stepCountIs,
   modelMessageSchema,
   Output,
   tool,
+  type JSONSchema7,
   type LanguageModel,
   type ModelMessage,
   type ToolSet,
@@ -220,6 +223,246 @@ function resumeMessages({ resume }: AIRequest): ModelMessage[] {
   ];
 }
 
+type JsonRecord = Record<string, unknown>;
+
+function isJsonRecord(value: unknown): value is JsonRecord {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+function dedupeSchemas(schemas: JsonRecord[]): JsonRecord[] {
+  const seen = new Set<string>();
+  const unique: JsonRecord[] = [];
+  for (const schema of schemas) {
+    const key = JSON.stringify(schema);
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push(schema);
+    }
+  }
+  return unique;
+}
+
+function scalarValues(schema: JsonRecord): unknown[] | null {
+  if (typeof schema.type !== "string" || !["string", "number", "integer"].includes(schema.type)) return null;
+  const keys = Object.keys(schema);
+  if (keys.some((k) => !["type", "const", "enum", "description"].includes(k))) return null;
+  if ("const" in schema) return [schema.const];
+  if (Array.isArray(schema.enum)) return schema.enum;
+  return null;
+}
+
+function mergePropertySchemas(schemas: JsonRecord[]): JsonRecord {
+  const unique = dedupeSchemas(schemas);
+  if (unique.length === 1) return unique[0];
+
+  // Combine identical scalar types with const/enum values (e.g. "primary" | "secondary" | "long-tail").
+  const firstType = unique[0].type;
+  if (typeof firstType === "string" && unique.every((s) => s.type === firstType)) {
+    const literals = unique.map(scalarValues);
+    if (literals.every((v): v is unknown[] => v !== null)) {
+      const mergedValues: unknown[] = [];
+      for (const list of literals) {
+        for (const item of list) {
+          if (!mergedValues.includes(item)) mergedValues.push(item);
+        }
+      }
+      const description = unique.find((s) => typeof s.description === "string")?.description;
+      return {
+        type: firstType,
+        ...(mergedValues.length === 1 ? { const: mergedValues[0] } : { enum: mergedValues }),
+        ...(typeof description === "string" ? { description } : {}),
+      };
+    }
+
+    // Same primitive/array type differing only in numeric bounds (e.g. minLength/maxLength/minItems/maxItems).
+    const boundKeys = new Set(["minLength", "maxLength", "minItems", "maxItems", "minimum", "maximum"]);
+    const stripBounds = (s: JsonRecord) => Object.fromEntries(Object.entries(s).filter(([k]) => !boundKeys.has(k)));
+    const baseShape = stripBounds(unique[0]);
+    const baseKey = JSON.stringify(baseShape);
+    if (unique.every((s) => JSON.stringify(stripBounds(s)) === baseKey)) {
+      const merged: JsonRecord = { ...baseShape };
+      for (const minKey of ["minLength", "minItems", "minimum"] as const) {
+        if (unique.every((s) => typeof s[minKey] === "number")) {
+          merged[minKey] = Math.min(...unique.map((s) => s[minKey] as number));
+        }
+      }
+      for (const maxKey of ["maxLength", "maxItems", "maximum"] as const) {
+        if (unique.every((s) => typeof s[maxKey] === "number")) {
+          merged[maxKey] = Math.max(...unique.map((s) => s[maxKey] as number));
+        }
+      }
+      return merged;
+    }
+  }
+
+  const mergedObj = mergeHomogeneousObjects(unique);
+  if (mergedObj) return mergedObj;
+
+  return { anyOf: unique };
+}
+
+function mergeHomogeneousObjects(schemas: JsonRecord[]): JsonRecord | null {
+  if (schemas.length < 2) return null;
+  if (!schemas.every((s) => s.type === "object" && isJsonRecord(s.properties))) return null;
+  const firstKeys = Object.keys(schemas[0].properties as JsonRecord).sort();
+  if (!firstKeys.length) return null;
+  const keySignature = JSON.stringify(firstKeys);
+  if (!schemas.every((s) => JSON.stringify(Object.keys(s.properties as JsonRecord).sort()) === keySignature)) {
+    return null;
+  }
+
+  const properties: JsonRecord = {};
+  for (const key of firstKeys) {
+    const propBranches = schemas.map((s) => (s.properties as JsonRecord)[key]).filter(isJsonRecord);
+    properties[key] = mergePropertySchemas(propBranches);
+  }
+
+  // Keep a property required if every branch requires it.
+  const required = firstKeys.filter((key) =>
+    schemas.every((s) => Array.isArray(s.required) && s.required.includes(key)),
+  );
+  return {
+    type: "object",
+    properties,
+    required,
+    additionalProperties: false,
+  };
+}
+
+function extractOrderHint(prefixSchemas: JsonRecord[]): string | undefined {
+  if (prefixSchemas.length < 2) return undefined;
+  if (!prefixSchemas.every((s) => s.type === "object" && isJsonRecord(s.properties))) return undefined;
+  const keys = Object.keys(prefixSchemas[0].properties as JsonRecord);
+  for (const key of keys) {
+    const values = prefixSchemas.map((s) => {
+      const prop = (s.properties as JsonRecord)[key];
+      return isJsonRecord(prop) && typeof prop.const === "string" ? prop.const : undefined;
+    });
+    if (values.every((v): v is string => typeof v === "string")) {
+      return `Expected order by ${key}: ${values.join(", ")}.`;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Rewrites JSON Schema constructs that OpenAI Structured Outputs rejects (tuple `items: [...]`,
+ * `prefixItems`, `additionalItems`, multi-branch `allOf` intersections, and loose
+ * `additionalProperties: {}`) into a provider-compatible schema while Zod still enforces
+ * the full original schema on the returned value.
+ */
+export function normalizeProviderJsonSchema(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(normalizeProviderJsonSchema);
+  if (!isJsonRecord(schema)) return schema;
+
+  // 1. Flatten `allOf` intersections into a single merged object schema.
+  if (Array.isArray(schema.allOf)) {
+    const normalizedBranches = schema.allOf.map(normalizeProviderJsonSchema).filter(isJsonRecord);
+    const { allOf: _ignored, ...siblings } = schema;
+    const objectBranches = normalizedBranches.filter((b) => b.type === "object" && isJsonRecord(b.properties));
+    if (objectBranches.length) {
+      const mergedProps: JsonRecord = {};
+      const requiredSet = new Set<string>();
+      for (const branch of objectBranches) {
+        Object.assign(mergedProps, branch.properties as JsonRecord);
+        if (Array.isArray(branch.required)) {
+          for (const key of branch.required) {
+            if (typeof key === "string") requiredSet.add(key);
+          }
+        }
+      }
+      // Drop constraint-only `anyOf` refinement branches (e.g. "text or items non-empty") that
+      // OpenAI strict mode forbids; Zod's validate() enforces them after the model responds.
+      return normalizeProviderJsonSchema({
+        ...siblings,
+        type: "object",
+        properties: mergedProps,
+        required: [...requiredSet],
+        additionalProperties: false,
+      });
+    }
+    if (normalizedBranches.length === 1) {
+      return normalizeProviderJsonSchema({ ...siblings, ...normalizedBranches[0] });
+    }
+  }
+
+  const out: JsonRecord = {};
+  for (const [key, value] of Object.entries(schema)) {
+    if (key === "properties" && isJsonRecord(value)) {
+      const normalizedProps: JsonRecord = {};
+      for (const [propKey, propSchema] of Object.entries(value)) {
+        normalizedProps[propKey] = normalizeProviderJsonSchema(propSchema);
+      }
+      out.properties = normalizedProps;
+    } else if (key === "anyOf" && Array.isArray(value)) {
+      const flattened: unknown[] = [];
+      for (const branch of value) {
+        const normalized = normalizeProviderJsonSchema(branch);
+        if (isJsonRecord(normalized) && Array.isArray(normalized.anyOf) && Object.keys(normalized).length === 1) {
+          flattened.push(...normalized.anyOf);
+        } else {
+          flattened.push(normalized);
+        }
+      }
+      const records = flattened.filter(isJsonRecord);
+      out.anyOf = records.length === flattened.length ? dedupeSchemas(records) : flattened;
+    } else {
+      out[key] = normalizeProviderJsonSchema(value);
+    }
+  }
+
+  // 2. Convert tuple array schemas (`items: [...]` or `prefixItems: [...]`) into a single `items` object schema.
+  const hasTupleItems = Array.isArray(out.items) || Array.isArray(out.prefixItems);
+  if (hasTupleItems) {
+    const prefixSchemas = (Array.isArray(out.prefixItems) ? out.prefixItems : (out.items as unknown[])).filter(
+      isJsonRecord,
+    );
+    const restSchemas: JsonRecord[] = [];
+    if (isJsonRecord(out.additionalItems)) restSchemas.push(out.additionalItems);
+    if (Array.isArray(out.prefixItems) && isJsonRecord(out.items)) restSchemas.push(out.items);
+
+    delete out.prefixItems;
+    delete out.additionalItems;
+
+    const allItemSchemas = dedupeSchemas([...prefixSchemas, ...restSchemas]);
+    const orderHint = extractOrderHint(prefixSchemas);
+    if (orderHint) {
+      out.description =
+        typeof out.description === "string" && out.description.trim()
+          ? `${out.description.trim()} ${orderHint}`
+          : orderHint;
+    }
+
+    if (allItemSchemas.length === 0) {
+      out.items = { type: "string" };
+    } else if (allItemSchemas.length === 1) {
+      out.items = allItemSchemas[0];
+    } else {
+      out.items = mergeHomogeneousObjects(allItemSchemas) ?? { anyOf: allItemSchemas };
+    }
+  } else if ("additionalItems" in out) {
+    delete out.additionalItems;
+  }
+
+  // 3. OpenAI strict Structured Outputs requires `additionalProperties: false` on every object schema.
+  if (out.type === "object" && isJsonRecord(out.properties)) {
+    out.additionalProperties = false;
+  }
+
+  return out;
+}
+
+function providerOutputSchema(schema: z.ZodType) {
+  const raw = asSchema(schema).jsonSchema;
+  const normalized = normalizeProviderJsonSchema(raw) as JSONSchema7;
+  return jsonSchema<unknown>(normalized, {
+    validate(value) {
+      const parsed = schema.safeParse(value);
+      return parsed.success ? { success: true, value: parsed.data } : { success: false, error: parsed.error };
+    },
+  });
+}
+
 type ProviderOptions = NonNullable<Parameters<typeof generateText>[0]["providerOptions"]>;
 
 export function sdkOptions(
@@ -264,7 +507,7 @@ export function sdkOptions(
     instructions: messages.filter((message) => message.role === "system"),
     messages: [...messages.filter((message) => message.role !== "system"), ...resumeMessages(request)],
     tools,
-    ...(request.schema ? { output: Output.object({ schema: request.schema }) } : {}),
+    ...(request.schema ? { output: Output.object({ schema: providerOutputSchema(request.schema) }) } : {}),
     stopWhen: stepCountIs(5),
     maxRetries: 0,
     // The SDK maps this per provider: Anthropic adaptive thinking, OpenAI reasoning effort + summary.
