@@ -124,6 +124,7 @@ interface Props {
   };
   categories: TaxonomyOptions;
   tags: TaxonomyOptions;
+  authors?: string[];
   tools: { id: string; name: string }[];
   /** Agents enabled for the blog editor (no prompts). */
   agents: AgentSummary[];
@@ -139,6 +140,7 @@ export function BlogEditor({
   post,
   categories: initialCategories,
   tags: initialTags,
+  authors = [],
   tools,
   agents,
   canEdit,
@@ -146,6 +148,7 @@ export function BlogEditor({
   canCreate,
 }: Props) {
   const router = useRouter();
+  const [slug, setSlug] = useState(post.slug);
   const categoryOptions = useBlogTaxonomyOptions(
     "category",
     initialCategories,
@@ -186,6 +189,9 @@ export function BlogEditor({
           ...input,
         });
         if (result.ok && !("version" in result.data)) throw new Error("Unexpected save response");
+        if (result.ok && "slug" in result.data && typeof result.data.slug === "string") {
+          setSlug(result.data.slug);
+        }
         return result.ok
           ? {
               ok: true,
@@ -561,6 +567,7 @@ export function BlogEditor({
       }
       if (!("version" in result.data)) throw new Error("Unexpected publication response");
       persistence.version = result.data.version;
+      if ("slug" in result.data && typeof result.data.slug === "string") setSlug(result.data.slug);
       setPublication({
         published: lifecycle === "retrySchedule" || (lifecycle !== "unpublish" && publication.published),
         scheduled: false,
@@ -604,6 +611,7 @@ export function BlogEditor({
       }
       if (!("version" in result.data)) throw new Error("Unexpected publication response");
       persistence.version = result.data.version;
+      if ("slug" in result.data && typeof result.data.slug === "string") setSlug(result.data.slug);
       setPublication(
         mode === "schedule"
           ? {
@@ -663,7 +671,7 @@ export function BlogEditor({
     );
     const anchor = globalThis.document.createElement("a");
     anchor.href = url;
-    anchor.download = `${post.slug}-draft.json`;
+    anchor.download = `${slug}-draft.json`;
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -723,7 +731,7 @@ export function BlogEditor({
               {document.authorName} · {document.category?.label ?? "No category"}
             </p>
             <p className={`${styles.recapLabel} text-xs text-muted-foreground`}>PUBLIC URL</p>
-            <p className="break-all text-base text-primary">/blog/{post.slug}</p>
+            <p className="break-all text-base text-primary">/blog/{slug}</p>
           </div>
           <BlogPublishPanel
             minimumDate={new Date().toISOString().slice(0, 10)}
@@ -775,7 +783,7 @@ export function BlogEditor({
             searchPreview={{
               title: document.seoTitle || document.title,
               description: document.seoDescription || document.excerpt,
-              url: `/blog/${post.slug}`,
+              url: `/blog/${slug}`,
             }}
             onFixCheck={fixPublishCheck}
             onEditSeo={() => {
@@ -860,7 +868,11 @@ export function BlogEditor({
           <>
             {publication.published && (
               <DropdownMenuItem asChild>
-                <Link href={publicPostHref ?? `/blog/${post.slug}`} target="_blank" rel="noopener noreferrer">
+                <Link
+                  href={publicPostHref && slug === post.slug ? publicPostHref : `/blog/${slug}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   <ExternalLink aria-hidden="true" />
                   View live
                 </Link>
@@ -937,6 +949,7 @@ export function BlogEditor({
       settings={
         <BlogPostSettings
           defaultTab={settingsTab}
+          authors={authors}
           categories={categories}
           tags={tags}
           tools={tools}
@@ -944,48 +957,42 @@ export function BlogEditor({
           taxonomyHref={appHref(
             `/admin/blog/taxonomy?${new URLSearchParams({ returnTo: appHref(`/admin/blog/${post.id}`) })}`,
           )}
-          categoryPagination={
-            <>
-              {categoryOptions.hasMore && (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  loading={categoryOptions.loading}
-                  onClick={() => {
-                    void categoryOptions.loadMore();
-                  }}
-                >
-                  Load more categories
-                </Button>
-              )}
-              {categoryOptions.error && (
-                <p role="alert" className="text-xs text-destructive">
-                  {categoryOptions.error}
-                </p>
-              )}
-            </>
-          }
-          tagPagination={
-            <>
-              {tagOptions.hasMore && (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  loading={tagOptions.loading}
-                  onClick={() => {
-                    void tagOptions.loadMore();
-                  }}
-                >
-                  Load more tags
-                </Button>
-              )}
-              {tagOptions.error && (
-                <p role="alert" className="text-xs text-destructive">
-                  {tagOptions.error}
-                </p>
-              )}
-            </>
-          }
+          categoryHasMore={categoryOptions.hasMore}
+          categoryLoadingMore={categoryOptions.loading}
+          categoryLoadMoreError={categoryOptions.error}
+          onLoadMoreCategories={() => {
+            void categoryOptions.loadMore();
+          }}
+          onCreateCategory={async (name) => {
+            const result = await categoryOptions.create(name);
+            if (result.ok) {
+              change({
+                ...current.current,
+                category: { id: result.item.id, label: result.item.name },
+              });
+            }
+            return result;
+          }}
+          tagHasMore={tagOptions.hasMore}
+          tagLoadingMore={tagOptions.loading}
+          tagLoadMoreError={tagOptions.error}
+          onLoadMoreTags={() => {
+            void tagOptions.loadMore();
+          }}
+          onCreateTag={async (name) => {
+            const result = await tagOptions.create(name);
+            if (
+              result.ok &&
+              !current.current.tags.some((tag) => tag.id === result.item.id) &&
+              current.current.tags.length < 20
+            ) {
+              change({
+                ...current.current,
+                tags: [...current.current.tags, { id: result.item.id, label: result.item.name }],
+              });
+            }
+            return result;
+          }}
           value={{
             authorName: document.authorName,
             categoryId: document.category?.id ?? "",

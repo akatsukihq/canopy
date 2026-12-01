@@ -47,7 +47,10 @@ vi.mock("../app/admin/(protected)/blog/actions", () => ({
 
 const { BlogPosts } = await import("../app/admin/(protected)/blog/components/BlogPosts.tsx");
 const { BlogPublishPanel } = await import("../app/admin/(protected)/blog/components/BlogPublishPanel.tsx");
-const { filterRelatedTools } = await import("../app/admin/(protected)/blog/components/BlogPostSettings.tsx");
+const { filterRelatedTools, resolveBlogAuthorOptions } =
+  await import("../app/admin/(protected)/blog/components/BlogPostSettings.tsx");
+const { filterTaxonomyOptions, creatableTaxonomyName } =
+  await import("../app/admin/(protected)/blog/components/BlogTaxonomySelect.tsx");
 const { historyPageSchema } = await import("../app/admin/(protected)/blog/components/BlogHistoryPanel.tsx");
 const { BlogRevisionList } = await import("../app/admin/(protected)/blog/components/BlogRevisionList.tsx");
 const taxonomy = await import("../app/admin/(protected)/blog/taxonomy/page.tsx");
@@ -221,6 +224,29 @@ test("related tool search ignores case and surrounding whitespace without changi
   expect(filterRelatedTools(tools, "")).toEqual(tools);
   expect(filterRelatedTools(tools, "   ")).toEqual(tools);
   expect(filterRelatedTools([], "json")).toEqual([]);
+});
+
+test("inline taxonomy filtering and creation detect duplicates case-insensitively and exclude chosen items", () => {
+  const items = [
+    { id: "1", name: "PDF Guides" },
+    { id: "2", name: "Tech" },
+  ];
+  expect(filterTaxonomyOptions(items, "pdf")).toEqual([items[0]]);
+  expect(filterTaxonomyOptions(items, "", new Set(["1"]))).toEqual([items[1]]);
+  expect(creatableTaxonomyName(items, "  Design  ")).toBe("Design");
+  expect(creatableTaxonomyName(items, "  tech ")).toBe(null);
+  expect(creatableTaxonomyName(items, "   ")).toBe(null);
+  expect(creatableTaxonomyName(items, "a".repeat(101))).toBe(null);
+  expect(creatableTaxonomyName(items, "Bad\u0007name")).toBe(null);
+});
+
+test("blog author options preserve current author, deduplicate case-insensitively, and provide a default", () => {
+  expect(resolveBlogAuthorOptions(["SmartTools Team", "Ashish Pal", "ashish pal"], "Ashish Pal")).toEqual([
+    "SmartTools Team",
+    "Ashish Pal",
+  ]);
+  expect(resolveBlogAuthorOptions(["SmartTools Team"], "Guest Writer")).toEqual(["SmartTools Team", "Guest Writer"]);
+  expect(resolveBlogAuthorOptions([], "")).toEqual(["SmartTools Team"]);
 });
 
 test("a published article with a scheduled revision exposes both live and scheduled states", () => {

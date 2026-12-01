@@ -314,31 +314,35 @@ export default async function BlogPage({ searchParams }: Props) {
         topics={
           !filters.search && categories.items.length > 0 ? (
             <aside className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-              <Card className="gap-1 rounded-lg border-0 bg-transparent p-0 shadow-none lg:bg-muted lg:p-6">
+              <Card className="gap-3 rounded-lg border-0 bg-transparent p-0 shadow-none lg:bg-muted lg:p-6">
                 <H2 className="font-sans text-2xl font-normal leading-normal lg:text-xl lg:font-semibold">
                   <span className="lg:hidden">{t("startWithTask")}</span>
                   <span className="hidden lg:inline">{t("exploreTopics")}</span>
                 </H2>
-                {categories.items.map((category) => (
-                  <div key={category.id} className="flex flex-col gap-1 border-b border-border py-[18px] lg:py-4">
-                    {topicDescriptions[category.slug] && (
-                      <P className="text-lg leading-normal lg:order-2 lg:text-sm lg:text-muted-foreground">
-                        {topicDescriptions[category.slug]}
-                      </P>
-                    )}
-                    <TextLink
-                      className="break-words py-1 text-base font-semibold no-underline hover:underline"
-                      href={listingHref({}, { category: category.slug })}
-                    >
-                      {category.name} →
-                    </TextLink>
-                  </div>
-                ))}
+                <div className="divide-y divide-border border-b border-border">
+                  {categories.items.map((category) => (
+                    <div key={category.id} className="flex flex-col gap-1 py-3 first:pt-1 lg:py-2.5 lg:first:pt-0">
+                      {topicDescriptions[category.slug] && (
+                        <P className="text-lg leading-normal lg:order-2 lg:text-sm lg:text-muted-foreground">
+                          {topicDescriptions[category.slug]}
+                        </P>
+                      )}
+                      <TextLink
+                        className="break-words text-base font-semibold no-underline hover:underline"
+                        href={listingHref({}, { category: category.slug })}
+                      >
+                        {category.name} →
+                      </TextLink>
+                    </div>
+                  ))}
+                </div>
                 {categoryCursor && (
-                  <TextLink href={listingHref(filters, { categoryCursor: undefined })}>{t("firstTopics")}</TextLink>
+                  <TextLink className="text-sm" href={listingHref(filters, { categoryCursor: undefined })}>
+                    {t("firstTopics")}
+                  </TextLink>
                 )}
                 {categories.nextCursor && (
-                  <TextLink href={listingHref(filters, { categoryCursor: categories.nextCursor })}>
+                  <TextLink className="text-sm" href={listingHref(filters, { categoryCursor: categories.nextCursor })}>
                     {t("moreTopics")} →
                   </TextLink>
                 )}

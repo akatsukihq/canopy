@@ -112,7 +112,16 @@ vi.mock("../db/index.ts", () => {
 });
 vi.mock("server-only", () => ({}));
 vi.mock("../lib/admin/index.ts", () => ({ requirePermission: async () => {} }));
-vi.mock("../lib/blog/mutations.ts", () => ({ createBlogPostInTransaction: async () => {} }));
+vi.mock("../lib/blog/mutations.ts", () => ({
+  createBlogPostInTransaction: async () => {},
+  resolvePlaceholderBlogSlug: async (_tx, post, title) =>
+    post.slug && /^untitled(?:-[0-9a-f]{8})?$/.test(post.slug)
+      ? title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "")
+      : null,
+}));
 vi.mock("../lib/admin/adminMutations.ts", () => ({
   requireTransactionPermission: async () => {},
   writeAudit: async (...args) => {
@@ -124,7 +133,8 @@ vi.mock("../lib/config/config.ts", () => ({
     ai: { enabled: true, provider: "openai", titleModel: "gpt-5.6-terra", openai: { model: "gpt-5.6-terra" } },
     email: {},
     integrations: {},
-    cloudinary: { cloudName: "fixture" } },
+    cloudinary: { cloudName: "fixture" },
+  },
 }));
 vi.mock("../lib/ai/client.ts", () => ({
   AIClient: class {
@@ -221,9 +231,16 @@ const { blogAssistantIntegration } = await import("../lib/blog/assistantIntegrat
 const { createBlogDocument, blogDocumentHash } = await import("../lib/blog/document.ts");
 const { db } = await import("../db/index.ts");
 
-function post() {
+function post(overrides = {}) {
   const document = createBlogDocument("Untitled");
-  fixture.rows.posts.push({ id: "post", draftDocument: document, draftHash: blogDocumentHash(document), version: 1 });
+  fixture.rows.posts.push({
+    id: "post",
+    slug: "untitled-85135402",
+    draftDocument: document,
+    draftHash: blogDocumentHash(document),
+    version: 1,
+    ...overrides,
+  });
   return document;
 }
 
@@ -235,6 +252,7 @@ test("assistant generation audits the actual saved article instead of its run", 
     { resourceData: { ...document, title: "Generated article" } },
   );
   assert.equal(fixture.rows.posts[0].draftDocument.title, "Generated article");
+  assert.equal(fixture.rows.posts[0].slug, "generated-article");
   assert.equal(fixture.rows.posts[0].version, 2);
   assert.equal(fixture.audits.length, 1);
   assert.deepEqual(fixture.audits[0].slice(0, 4), ["author", "blog.save", "blog_post", "post"]);
@@ -259,6 +277,7 @@ test("assistant title generation audits the saved article", async () => {
   };
   await blogAssistantIntegration.auxiliary(run, new AbortController().signal, async () => run);
   assert.equal(fixture.rows.posts[0].draftDocument.title, "Generated title");
+  assert.equal(fixture.rows.posts[0].slug, "generated-title");
   assert.equal(fixture.rows.posts[0].version, 2);
   assert.equal(fixture.audits.length, 1);
   assert.deepEqual(fixture.audits[0].slice(0, 4), ["author", "blog.save", "blog_post", "post"]);

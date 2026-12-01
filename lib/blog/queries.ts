@@ -11,6 +11,8 @@ import {
   assistantRunsTable as runs,
   blogTagsTable as tags,
   managedToolsTable,
+  rolesTable,
+  userRolesTable,
   db,
 } from "../../db/index.ts";
 import { z } from "zod";
@@ -476,4 +478,46 @@ export async function listPublishedBlogTaxonomy(kind: "category" | "tag", input:
     .orderBy(table.name, table.id)
     .limit(26);
   return paginateBlogRows(rows, 25, (row) => ({ kind: selectedKind, value: row.name, id: row.id }));
+}
+
+export const DEFAULT_BLOG_AUTHOR = "SmartTools Team";
+
+export async function listBlogAuthors(actorUserId: string): Promise<string[]> {
+  return db.transaction(async (transaction) => {
+    await requireTransactionPermission(transaction, actorUserId, "blog", "view");
+    const rows = await transaction
+      .selectDistinct({ name: authUser.name })
+      .from(authUser)
+      .innerJoin(userRolesTable, eq(userRolesTable.userId, authUser.id))
+      .innerJoin(rolesTable, eq(rolesTable.id, userRolesTable.roleId))
+      .where(
+        and(
+          eq(authUser.status, "active"),
+          sql`(${rolesTable.id} = 'admin' OR (
+            ${rolesTable.access}->'admin'->>'enter' = 'true'
+            AND (
+              ${rolesTable.access}->'blog'->>'view' = 'true'
+              OR ${rolesTable.access}->'blog'->>'create' = 'true'
+              OR ${rolesTable.access}->'blog'->>'edit' = 'true'
+              OR ${rolesTable.access}->'blog'->>'publish' = 'true'
+            )
+          ))`,
+        ),
+      )
+      .orderBy(authUser.name);
+
+    const seen = new Set<string>();
+    const authors: string[] = [];
+    const add = (value: string) => {
+      const trimmed = value.trim();
+      if (!trimmed || trimmed.length > 150) return;
+      const key = trimmed.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      authors.push(trimmed);
+    };
+    add(DEFAULT_BLOG_AUTHOR);
+    for (const row of rows) add(row.name);
+    return authors;
+  });
 }

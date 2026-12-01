@@ -27,6 +27,7 @@ import {
   restoreBlogRevision,
   saveBlogTerm,
   publishDueBlogPosts,
+  isPlaceholderUntitledSlug,
 } from "../lib/blog/mutations.ts";
 import { blogDocumentHash, createBlogDocument, validateBlogDocument } from "../lib/blog/document.ts";
 
@@ -910,4 +911,68 @@ test("scheduler does not reattempt the same post when rescheduling appears on a 
       "cursor retains PostgreSQL microseconds",
     ).toBeTruthy();
   });
+});
+
+test("unpublished AI drafts with an untitled placeholder slug finalize their slug from the title on save", async () => {
+  expect(isPlaceholderUntitledSlug("untitled")).toBe(true);
+  expect(isPlaceholderUntitledSlug("untitled-85135402")).toBe(true);
+  expect(isPlaceholderUntitledSlug("untitled-guide")).toBe(false);
+  expect(isPlaceholderUntitledSlug("my-real-post")).toBe(false);
+
+  const untitledDraft = post({
+    slug: "untitled-85135402",
+    publishedRevisionId: null,
+    publishedCategoryId: null,
+    firstPublishedAt: null,
+    publishedUpdatedAt: null,
+    lastCheckpointAt: new Date(NOW.getTime() - 1000),
+  });
+  const renamed = document("How to Compress PDF Files");
+  await withDatabase(
+    [permission(), [untitledDraft], [category], [tag], clock(), []],
+    async (state) => {
+      const result = await saveBlogDraft("actor", {
+        postId: untitledDraft.id,
+        version: untitledDraft.version,
+        document: renamed,
+      });
+      expect(result.slug).toBe("how-to-compress-pdf-files");
+      expect(writes(state, posts, "update")[0].values.slug).toBe("how-to-compress-pdf-files");
+    },
+    { post: untitledDraft },
+  );
+
+  // If the generated base slug already exists on another post, a hex suffix is added.
+  await withDatabase(
+    [permission(), [untitledDraft], [category], [tag], clock(), [{ id: "other-post" }], []],
+    async (state) => {
+      const result = await saveBlogDraft("actor", {
+        postId: untitledDraft.id,
+        version: untitledDraft.version,
+        document: renamed,
+      });
+      expect(result.slug).toMatch(/^how-to-compress-pdf-files-[0-9a-f]{8}$/);
+      expect(writes(state, posts, "update")[0].values.slug).toBe(result.slug);
+    },
+    { post: untitledDraft },
+  );
+
+  // Once published, even an untitled slug is never altered.
+  const publishedUntitled = post({
+    slug: "untitled-85135402",
+    lastCheckpointAt: new Date(NOW.getTime() - 1000),
+  });
+  await withDatabase(
+    [permission(), [publishedUntitled], [category], [tag], clock()],
+    async (state) => {
+      const result = await saveBlogDraft("actor", {
+        postId: publishedUntitled.id,
+        version: publishedUntitled.version,
+        document: renamed,
+      });
+      expect(result.slug).toBe("untitled-85135402");
+      expect(writes(state, posts, "update")[0].values.slug).toBeUndefined();
+    },
+    { post: publishedUntitled },
+  );
 });

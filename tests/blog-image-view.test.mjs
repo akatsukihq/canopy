@@ -59,6 +59,14 @@ vi.mock("react", () => {
 vi.mock("@tiptap/react", () => ({ NodeViewWrapper: () => {} }));
 vi.mock("@/components/ui/index.tsx", () => ({
   Button: () => {},
+  ContextMenu: () => {},
+  ContextMenuContent: () => {},
+  ContextMenuItem: () => {},
+  ContextMenuLabel: () => {},
+  ContextMenuRadioGroup: () => {},
+  ContextMenuRadioItem: () => {},
+  ContextMenuSeparator: () => {},
+  ContextMenuTrigger: () => {},
   Input: () => {},
   Label: () => {},
   Tooltip: () => {},
@@ -188,6 +196,10 @@ function imageViewHarness(selected = false) {
       if (!componentState.dirty)
         return {
           root: nodes.find((node) => node.type.name === "Root").props,
+          contextMenu: nodes.find((node) => node.type.name === "ContextMenu").props,
+          contextMenuContent: nodes.find((node) => node.props["aria-label"] === "Image actions")?.props,
+          contextMenuItems: nodes.filter((node) => node.type.name === "ContextMenuItem").map((node) => node.props),
+          alignmentGroup: nodes.find((node) => node.type.name === "ContextMenuRadioGroup")?.props,
           figure: nodes.find((node) => node.type === "figure").props,
           image: nodes.find((node) => node.type === "img").props,
           button: nodes.find((node) => node.props["aria-label"]?.startsWith("Edit image:")).props,
@@ -213,74 +225,50 @@ function imageViewHarness(selected = false) {
   return { render, props, calls, document, unmount };
 }
 
-test("image hover shows settings without selecting or editing and bridges to focused controls", () => {
+test("image actions open via right-click context menu instead of hover, while left-click selects without opening settings", () => {
   const h = imageViewHarness();
-  expect(h.render().root.open).toBe(false);
-  h.render().figure.onPointerEnter({ pointerType: "mouse" });
-  expect(h.render().root.open).toBe(true);
-  let autofocusPrevented = false;
-  h.render().panel.onOpenAutoFocus({
-    preventDefault() {
-      autofocusPrevented = true;
-    },
-  });
-  expect(autofocusPrevented).toBe(true);
-  expect(h.calls).toEqual({ select: 0, focus: 0, changes: 0 });
+  const initial = h.render();
+  expect(initial.root.open).toBe(false);
+  expect(initial.figure.onPointerEnter).toBeUndefined();
+  expect(initial.figure.onPointerLeave).toBeUndefined();
+  expect(initial.resize).toBeUndefined();
 
-  h.render().figure.onPointerLeave();
-  vi.advanceTimersByTime(100);
-  h.render().panel.onPointerEnter();
-  vi.advanceTimersByTime(250);
-  expect(h.render().root.open).toBe(true);
-  const field = {};
-  h.render().panel.ref.current = { contains: (node) => node === field };
-  h.document.activeElement = field;
-  h.render().panel.onFocusCapture();
-  h.render().panel.onPointerLeave();
-  vi.advanceTimersByTime(250);
-  expect(h.render().root.open).toBe(true);
-  h.document.activeElement = null;
-  h.render().panel.onBlurCapture();
-  vi.advanceTimersByTime(250);
-  expect(h.render().root.open).toBe(false);
-  expect(h.calls).toEqual({ select: 0, focus: 0, changes: 0 });
-
-  h.render().figure.onPointerEnter({ pointerType: "touch" });
-  expect(h.render().root.open).toBe(false);
-  h.render().button.onClick();
-  expect(h.render().root.open).toBe(true);
+  // Left-click selects the image and reveals the resize handle without opening the settings popover.
+  initial.button.onClick();
+  const afterSelect = h.render();
+  expect(afterSelect.root.open).toBe(false);
+  expect(afterSelect.resize).toBeTruthy();
   expect(h.calls).toEqual({ select: 1, focus: 1, changes: 0 });
-  h.render().root.onOpenChange(false);
+
+  // Right-click context menu selects image, updates alignment, and opens details popover on demand.
+  afterSelect.contextMenu.onOpenChange(true);
   expect(h.render().root.open).toBe(false);
-  h.props.node = h.props.editor.state.doc.nodeAt(0);
-  expect(h.render().root.open).toBe(false);
-  h.render().figure.onPointerEnter({ pointerType: "mouse" });
+  h.render().alignmentGroup.onValueChange("left");
+  expect(h.props.editor.state.doc.nodeAt(0).attrs.alignment).toBe("left");
+  expect(h.calls.changes).toBe(1);
+
+  const detailsItem = h
+    .render()
+    .contextMenuItems.find((item) => [item.children].flat().some((child) => String(child).includes("Edit details")));
+  expect(detailsItem).toBeTruthy();
+  detailsItem.onSelect();
   expect(h.render().root.open).toBe(true);
+
   h.render().panel.onEscapeKeyDown();
   h.render().root.onOpenChange(false);
   expect(h.render().root.open).toBe(false);
-  h.render().button.onFocus();
-  expect(h.render().root.open).toBe(true);
-  h.render().root.onOpenChange(false);
-  h.props.selected = false;
-  h.render();
-  h.props.selected = true;
-  expect(h.render().root.open).toBe(true);
 });
 
-test("image drag dismisses controls, resizing keeps them open, and unmount cancels hover work", () => {
-  const h = imageViewHarness();
-  h.render().figure.onPointerEnter({ pointerType: "mouse" });
+test("image drag dismisses settings and corner handle resizes selected images", () => {
+  const h = imageViewHarness(true);
+  const detailsItem = h
+    .render()
+    .contextMenuItems.find((item) => [item.children].flat().some((child) => String(child).includes("Edit details")));
+  detailsItem.onSelect();
   expect(h.render().root.open).toBe(true);
   h.render().image.onDragStart();
   expect(h.render().root.open).toBe(false);
-  h.props.selected = true;
-  expect(h.render().root.open).toBe(false);
-  h.render().figure.onPointerEnter({ pointerType: "mouse" });
-  expect(h.render().root.open).toBe(false);
-  h.render().image.onDragEnd();
-  h.render().button.onClick();
-  expect(h.render().root.open).toBe(true);
+
   h.render().wrapper.ref.current = { getBoundingClientRect: () => ({ width: 800 }) };
   const event = {
     pointerId: 1,
@@ -295,18 +283,12 @@ test("image drag dismisses controls, resizing keeps them open, and unmount cance
     },
   };
   h.render().resize.onPointerDown(event);
-  h.render().figure.onPointerLeave();
-  vi.advanceTimersByTime(300);
-  expect(h.render().root.open).toBe(true);
   h.render().resize.onPointerMove({ ...event, clientX: 60 });
   h.render().resize.onPointerUp(event);
   expect(h.calls.changes).toBe(1);
   expect(h.props.editor.state.doc.nodeAt(0).attrs.displayWidth).toBe(50);
 
-  h.render().figure.onPointerEnter({ pointerType: "mouse" });
-  h.render().figure.onPointerLeave();
   h.unmount();
-  vi.advanceTimersByTime(1000);
   expect(componentState.updatesAfterUnmount).toBe(0);
 });
 

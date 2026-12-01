@@ -9,6 +9,7 @@ import {
   desc,
   eq,
   inArray,
+  ne,
   sql,
   blogPostsTable as posts,
   blogRevisionsTable as revisions,
@@ -175,6 +176,37 @@ async function insertPost(
   throw new BlogError("CONFLICT", "Could not allocate an article URL. Try again.");
 }
 
+const PLACEHOLDER_UNTITLED_SLUG = /^untitled(?:-[0-9a-f]{8})?$/;
+
+export function isPlaceholderUntitledSlug(slug: string | null | undefined): boolean {
+  return typeof slug === "string" && PLACEHOLDER_UNTITLED_SLUG.test(slug);
+}
+
+/**
+ * Finalizes a temporary `untitled` / `untitled-<hex>` slug reserved before AI generation
+ * once a real title is available, only while the article has never been published.
+ */
+export async function resolvePlaceholderBlogSlug(
+  tx: Pick<Transaction, "select">,
+  post: Pick<Post, "id" | "slug" | "firstPublishedAt" | "publishedRevisionId">,
+  title: string,
+): Promise<string | null> {
+  if (post.firstPublishedAt || post.publishedRevisionId || !isPlaceholderUntitledSlug(post.slug)) return null;
+  const base = blogSlugFromTitle(title);
+  if (!base || isPlaceholderUntitledSlug(base)) return null;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const candidate =
+      attempt === 0 ? base : `${base.slice(0, 151).replace(/-+$/, "")}-${randomBytes(4).toString("hex")}`;
+    const [existing] = await tx
+      .select({ id: posts.id })
+      .from(posts)
+      .where(and(eq(posts.slug, candidate), ne(posts.id, post.id)))
+      .limit(1);
+    if (!existing) return candidate;
+  }
+  return null;
+}
+
 /** Shared by durable generation so the draft and its run commit atomically. */
 export async function createBlogPostInTransaction(tx: Transaction, actor: string, input: unknown): Promise<Post> {
   await requireTransactionPermission(tx, actor, "blog", "create");
@@ -214,9 +246,11 @@ export async function saveBlogDraft(actor: string, input: unknown): Promise<Post
     const document = await resolveDocument(tx, value.document);
     const hash = blogDocumentHash(document);
     const now = await databaseNow(tx);
-    const changed = hash !== post.draftHash;
+    const nextSlug = await resolvePlaceholderBlogSlug(tx, post, document.title);
+    const changed = hash !== post.draftHash || Boolean(nextSlug);
     if (changed) {
       Object.assign(post, {
+        ...(nextSlug ? { slug: nextSlug } : {}),
         draftDocument: document,
         draftHash: hash,
         draftUpdatedAt: now,
@@ -227,6 +261,7 @@ export async function saveBlogDraft(actor: string, input: unknown): Promise<Post
       await tx
         .update(posts)
         .set({
+          ...(nextSlug ? { slug: nextSlug } : {}),
           draftDocument: document,
           draftHash: hash,
           draftUpdatedAt: now,
@@ -279,9 +314,11 @@ async function promote(
   if (revision.postId !== post.id) throw new BlogError("VALIDATION", "Revision does not belong to this article.");
   if (!schedule) await removeSchedule(tx, post.id, actor, "publish_now");
   else await tx.delete(schedules).where(and(eq(schedules.id, schedule.id), eq(schedules.postId, post.id)));
+  const nextSlug = await resolvePlaceholderBlogSlug(tx, post, document.title);
   const [saved] = await tx
     .update(posts)
     .set({
+      ...(nextSlug ? { slug: nextSlug } : {}),
       publishedRevisionId: revision.id,
       publishedCategoryId: document.category!.id,
       publishedSearch: sql`setweight(to_tsvector('english', ${document.title}), 'A') || setweight(to_tsvector('english', ${document.excerpt}), 'B') || to_tsvector('english', ${blogDocumentText(document)})`,

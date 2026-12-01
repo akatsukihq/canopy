@@ -3,7 +3,7 @@ import { appHref } from "@/lib/routing/subdomains.ts";
 import assistantStyles from "@/components/assistant/Assistant.module.css";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
 import {
   Checkbox,
@@ -20,7 +20,8 @@ import {
   TabsTrigger,
   Textarea,
 } from "@/components/ui/index.tsx";
-import styles from "./BlogEditor.module.css";
+import type { CreateTaxonomyResult } from "../lib/useBlogTaxonomyOptions";
+import { BlogCategorySelect, BlogTagSelect } from "./BlogTaxonomySelect";
 
 export interface BlogSettingsValue {
   authorName: string;
@@ -35,6 +36,7 @@ export interface BlogSettingsValue {
 interface BlogPostSettingsProps {
   value: BlogSettingsValue;
   onChange: (value: BlogSettingsValue) => void;
+  authors?: readonly string[];
   categories: readonly { id: string; name: string }[];
   tags: readonly { id: string; name: string }[];
   tools: readonly { id: string; name: string }[];
@@ -42,6 +44,16 @@ interface BlogPostSettingsProps {
   categoryError?: string;
   taxonomyHref?: string;
   defaultTab?: "post" | "seo";
+  onCreateCategory?: (name: string) => Promise<CreateTaxonomyResult>;
+  onCreateTag?: (name: string) => Promise<CreateTaxonomyResult>;
+  categoryHasMore?: boolean;
+  categoryLoadingMore?: boolean;
+  categoryLoadMoreError?: string;
+  onLoadMoreCategories?: () => void;
+  tagHasMore?: boolean;
+  tagLoadingMore?: boolean;
+  tagLoadMoreError?: string;
+  onLoadMoreTags?: () => void;
   categoryPagination?: ReactNode;
   tagPagination?: ReactNode;
 }
@@ -51,9 +63,27 @@ export function filterRelatedTools(tools: BlogPostSettingsProps["tools"], query:
   return tools.filter((tool) => tool.name.toLowerCase().includes(search));
 }
 
+export function resolveBlogAuthorOptions(authors: readonly string[], currentAuthor: string): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  const add = (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push(trimmed);
+  };
+  for (const author of authors) add(author);
+  if (currentAuthor.trim()) add(currentAuthor);
+  if (result.length === 0) add("SmartTools Team");
+  return result;
+}
+
 export function BlogPostSettings({
   value,
   onChange,
+  authors = [],
   categories,
   tags,
   tools,
@@ -61,11 +91,23 @@ export function BlogPostSettings({
   categoryError,
   taxonomyHref = appHref("/admin/blog/taxonomy"),
   defaultTab = "post",
+  onCreateCategory,
+  onCreateTag,
+  categoryHasMore = false,
+  categoryLoadingMore = false,
+  categoryLoadMoreError,
+  onLoadMoreCategories,
+  tagHasMore = false,
+  tagLoadingMore = false,
+  tagLoadMoreError,
+  onLoadMoreTags,
   categoryPagination,
   tagPagination,
 }: BlogPostSettingsProps) {
   const [toolSearch, setToolSearch] = useState("");
   const filteredTools = filterRelatedTools(tools, toolSearch);
+  const authorOptions = useMemo(() => resolveBlogAuthorOptions(authors, value.authorName), [authors, value.authorName]);
+  const selectedAuthor = value.authorName.trim();
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -86,55 +128,48 @@ export function BlogPostSettings({
             <Label className="text-[13px]" htmlFor="blog-author">
               Author *
             </Label>
-            <Input
-              size="sm"
-              id="blog-author"
-              maxLength={150}
-              value={value.authorName}
+            <Select
               disabled={disabled}
-              onChange={(event) => onChange({ ...value, authorName: event.target.value })}
-            />
+              value={selectedAuthor || "__none__"}
+              onValueChange={(nextAuthor) =>
+                onChange({ ...value, authorName: nextAuthor === "__none__" ? "" : nextAuthor })
+              }
+            >
+              <SelectTrigger size="sm" id="blog-author" className="w-full text-[13px]">
+                <SelectValue placeholder="Choose an author" />
+              </SelectTrigger>
+              <SelectContent>
+                {!selectedAuthor && (
+                  <SelectItem className="text-[13px]" value="__none__">
+                    Choose an author
+                  </SelectItem>
+                )}
+                {authorOptions.map((author) => (
+                  <SelectItem className="text-[13px]" key={author} value={author}>
+                    {author}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="grid gap-2">
             <Label className="text-[13px]" htmlFor="blog-post-category">
               Category *
             </Label>
-            <Select
-              disabled={disabled || categories.length === 0}
-              value={value.categoryId || "none"}
-              onValueChange={(categoryId) =>
-                onChange({ ...value, categoryId: categoryId === "none" ? "" : categoryId })
-              }
-            >
-              <SelectTrigger
-                size="sm"
-                id="blog-post-category"
-                className="w-full"
-                aria-invalid={!!categoryError}
-                aria-describedby={categoryError ? "blog-category-error" : undefined}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem className="text-[13px]" value="none">
-                  Choose a category
-                </SelectItem>
-                {categories.map((category) => (
-                  <SelectItem className="text-[13px]" key={category.id} value={category.id}>
-                    {category.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <BlogCategorySelect
+              id="blog-post-category"
+              options={categories}
+              value={value.categoryId}
+              disabled={disabled}
+              error={categoryError}
+              hasMore={categoryHasMore}
+              loadingMore={categoryLoadingMore}
+              loadMoreError={categoryLoadMoreError}
+              onLoadMore={onLoadMoreCategories}
+              onCreate={onCreateCategory}
+              onChange={(categoryId) => onChange({ ...value, categoryId })}
+            />
             {categoryPagination}
-            {categoryError && (
-              <p id="blog-category-error" role="alert" className="text-xs text-destructive">
-                {categoryError}
-              </p>
-            )}
-            {categories.length === 0 && (
-              <p className="text-xs text-muted-foreground">Create a category before publishing.</p>
-            )}
             {!disabled && (
               <Link href={taxonomyHref} className="w-fit text-xs text-primary hover:underline">
                 Manage categories & tags
@@ -155,32 +190,24 @@ export function BlogPostSettings({
               onChange={(event) => onChange({ ...value, excerpt: event.target.value })}
             />
           </div>
-          <fieldset disabled={disabled} className="space-y-3">
-            <legend className="mb-2 text-[13px] font-medium">
+          <div className="grid gap-2">
+            <Label className="text-[13px]" htmlFor="blog-post-tags">
               Tags <span className="font-normal text-muted-foreground">(optional)</span>
-            </legend>
-            {tags.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No tags have been created yet.</p>
-            ) : (
-              tags.map((tag) => (
-                <Checkbox
-                  className="min-h-8 gap-2 text-[13px] [&_[data-slot=checkbox]]:size-4"
-                  key={tag.id}
-                  label={tag.name}
-                  checked={value.tagIds.includes(tag.id)}
-                  disabled={!value.tagIds.includes(tag.id) && value.tagIds.length >= 20}
-                  onCheckedChange={(checked) =>
-                    onChange({
-                      ...value,
-                      tagIds: checked === true ? [...value.tagIds, tag.id] : value.tagIds.filter((id) => id !== tag.id),
-                    })
-                  }
-                />
-              ))
-            )}
-            <p className="text-xs text-muted-foreground">{value.tagIds.length} of 20 tags selected</p>
+            </Label>
+            <BlogTagSelect
+              id="blog-post-tags"
+              options={tags}
+              value={value.tagIds}
+              disabled={disabled}
+              hasMore={tagHasMore}
+              loadingMore={tagLoadingMore}
+              loadMoreError={tagLoadMoreError}
+              onLoadMore={onLoadMoreTags}
+              onCreate={onCreateTag}
+              onChange={(tagIds) => onChange({ ...value, tagIds })}
+            />
             {tagPagination}
-          </fieldset>
+          </div>
         </TabsContent>
         <TabsContent value="seo" className="min-h-0 space-y-5 overflow-y-auto overscroll-contain py-2">
           <div className="grid gap-2">

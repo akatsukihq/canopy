@@ -41,7 +41,7 @@ import {
   BlogValidationError,
   type BlogDocument,
 } from "./document.ts";
-import { createBlogPostInTransaction } from "./mutations.ts";
+import { createBlogPostInTransaction, resolvePlaceholderBlogSlug } from "./mutations.ts";
 import type { BlogAssistantRequest, BlogProposal } from "./assistantTypes.ts";
 
 export async function requirePostAccess(tx: AssistantTransaction, actor: string, postId: string, edit = false) {
@@ -191,9 +191,11 @@ async function auxiliary(
         .for("update");
       if (!post) return;
       const document = { ...(post.draftDocument as BlogDocument), title };
+      const nextSlug = await resolvePlaceholderBlogSlug(tx, post, title);
       await tx
         .update(posts)
         .set({
+          ...(nextSlug ? { slug: nextSlug } : {}),
           draftDocument: document,
           draftHash: blogDocumentHash(document),
           updatedAt: new Date(),
@@ -245,7 +247,7 @@ export const blogAssistantIntegration: AssistantIntegration = {
   async reserveResource(tx, actor, request) {
     if (request.operation !== "generate" || request.inputMessageId) return request.resourceId;
     const [user] = await tx.select({ name: authUser.name }).from(authUser).where(eq(authUser.id, actor));
-    const document = { ...createBlogDocument("Untitled"), authorName: user?.name ?? "" };
+    const document = { ...createBlogDocument("Untitled"), authorName: user?.name?.trim() || "SmartTools Team" };
     return (await createBlogPostInTransaction(tx, actor, document)).id;
   },
   retryRequest(original, incoming) {
@@ -452,9 +454,11 @@ export const blogAssistantIntegration: AssistantIntegration = {
       title: previous.title === "Untitled" ? proposed.title : previous.title,
       authorName: previous.authorName,
     };
+    const nextSlug = await resolvePlaceholderBlogSlug(tx, post, document.title);
     await tx
       .update(posts)
       .set({
+        ...(nextSlug ? { slug: nextSlug } : {}),
         draftDocument: document,
         draftHash: blogDocumentHash(document),
         draftUpdatedAt: new Date(),

@@ -42,6 +42,7 @@
 .picture img[draggable="true"] {
   cursor: grab;
 }
+.wrapper[data-selected="true"] .imageButton,
 .wrapper[data-settings-open="true"] .imageButton {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
