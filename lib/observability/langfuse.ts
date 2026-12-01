@@ -184,18 +184,35 @@ type LangfuseRuntime = {
   baseUrl: string;
 };
 
-let runtime: LangfuseRuntime | null = null;
-let contextManagerInstalled = false;
+type GlobalLangfuseState = {
+  runtime: LangfuseRuntime | null;
+  contextManagerInstalled: boolean;
+};
+
+const GLOBAL_STATE_KEY = Symbol.for("canopy.langfuse.state");
+
+/**
+ * Shared via globalThis so `initializeLangfuse()` in `instrumentation.ts` and
+ * tracing calls inside bundled Next.js route chunks always see the same runtime.
+ */
+function langfuseState(): GlobalLangfuseState {
+  const host = globalThis as typeof globalThis & { [GLOBAL_STATE_KEY]?: GlobalLangfuseState };
+  if (!host[GLOBAL_STATE_KEY]) {
+    host[GLOBAL_STATE_KEY] = { runtime: null, contextManagerInstalled: false };
+  }
+  return host[GLOBAL_STATE_KEY];
+}
 
 function ensureContextManager() {
-  if (contextManagerInstalled) return;
+  const state = langfuseState();
+  if (state.contextManagerInstalled) return;
   // Returns false (safe no-op) if Sentry or another OTel SDK already registered a ContextManager.
   otelContext.setGlobalContextManager(new NodeAsyncContextManager());
-  contextManagerInstalled = true;
+  state.contextManagerInstalled = true;
 }
 
 export function isLangfuseEnabled(): boolean {
-  return runtime !== null;
+  return langfuseState().runtime !== null;
 }
 
 /**
@@ -203,7 +220,8 @@ export function isLangfuseEnabled(): boolean {
  * coexists cleanly with Sentry without overwriting Sentry's global TracerProvider.
  */
 export function initializeLangfuse(): boolean {
-  if (runtime) return true;
+  const state = langfuseState();
+  if (state.runtime) return true;
   const settings = config.langfuse;
   if (!settings.enabled || !settings.publicKey || !settings.secretKey) {
     log("info", "langfuse.disabled", { reason: "missing_credentials" });
@@ -221,7 +239,7 @@ export function initializeLangfuse(): boolean {
   });
   const provider = new TracerProvider({ spanProcessors: [processor] });
   setLangfuseTracerProvider(provider);
-  runtime = { provider, processor, baseUrl: settings.baseUrl };
+  state.runtime = { provider, processor, baseUrl: settings.baseUrl };
   log("info", "langfuse.initialized", {
     baseUrl: settings.baseUrl,
     environment: settings.environment,
@@ -241,21 +259,23 @@ export function initializeLangfuseForTest(exporter: SpanExporter, options?: { en
   });
   const provider = new TracerProvider({ spanProcessors: [processor] });
   setLangfuseTracerProvider(provider);
-  runtime = { provider, processor, baseUrl: "https://langfuse.test" };
+  langfuseState().runtime = { provider, processor, baseUrl: "https://langfuse.test" };
 }
 
 export async function flushLangfuse(): Promise<void> {
-  if (!runtime) return;
+  const active = langfuseState().runtime;
+  if (!active) return;
   try {
-    await runtime.processor.forceFlush();
+    await active.processor.forceFlush();
   } catch (error) {
     log("warn", "langfuse.flush_failed", { error: errorMessage(error, "Flush failed") });
   }
 }
 
 export async function shutdownLangfuse(): Promise<void> {
-  const active = runtime;
-  runtime = null;
+  const state = langfuseState();
+  const active = state.runtime;
+  state.runtime = null;
   setLangfuseTracerProvider(null);
   if (!active) return;
   try {
@@ -277,8 +297,9 @@ export function activeTraceContext(): { traceId: string; spanId: string } | null
 }
 
 export function langfuseTraceUrl(traceId: string | undefined): string | undefined {
-  if (!traceId || !runtime) return undefined;
-  return `${runtime.baseUrl}/trace/${traceId}`;
+  const active = langfuseState().runtime;
+  if (!traceId || !active) return undefined;
+  return `${active.baseUrl}/trace/${traceId}`;
 }
 
 export interface TraceHandle {
@@ -309,7 +330,7 @@ export async function traceRun<T>(
   },
   fn: (handle: TraceHandle) => Promise<T>,
 ): Promise<T> {
-  if (!runtime) return fn(NOOP_HANDLE);
+  if (!isLangfuseEnabled()) return fn(NOOP_HANDLE);
   const safeMetadata = params.metadata ? (sanitizeLangfuseData(params.metadata) as Record<string, string>) : undefined;
   return propagateAttributes(
     {
@@ -361,7 +382,7 @@ export async function traceObservation<T>(
   },
   fn: (handle: TraceHandle) => Promise<T>,
 ): Promise<T> {
-  if (!runtime) return fn(NOOP_HANDLE);
+  if (!isLangfuseEnabled()) return fn(NOOP_HANDLE);
   const asType = options.asType ?? "span";
   const run = async (observation: {
     traceId: string;
@@ -418,7 +439,7 @@ export function recordTraceEvent(
   name: string,
   attributes?: Pick<LangfuseSpanAttributes, "input" | "output" | "metadata" | "level" | "statusMessage">,
 ): void {
-  if (!runtime) return;
+  if (!isLangfuseEnabled()) return;
   startObservation(name, attributes ?? {}, { asType: "event" });
 }
 
@@ -427,7 +448,7 @@ export function enrichActiveObservation(
   attributes: LangfuseSpanAttributes,
   asType: "span" | "tool" | "agent" | "chain" | "retriever" = "span",
 ): void {
-  if (!runtime || !getActiveSpanId()) return;
+  if (!isLangfuseEnabled() || !getActiveSpanId()) return;
   switch (asType) {
     case "tool":
       updateActiveObservation(attributes, { asType: "tool" });
@@ -478,7 +499,7 @@ export function createLangfuseAITelemetry(options: {
   metadata?: Record<string, string>;
   toolLabels?: Record<string, ToolTraceLabel>;
 }): Telemetry | undefined {
-  if (!runtime) return undefined;
+  if (!isLangfuseEnabled()) return undefined;
 
   const activeCalls = new Map<string, LangfuseGeneration>();
   const activeTools = new Map<string, LangfuseTool | LangfuseAgent | LangfuseRetriever>();
