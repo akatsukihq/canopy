@@ -311,7 +311,7 @@ export function ConnectionEditor({
             description="One API shared by many endpoints: set its address, keys and headers once."
             title="Connection"
           >
-            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)]">
+            <div className="grid gap-4 sm:grid-cols-2">
               <Field error={errors.name} htmlFor="connection-name" label="Name" required>
                 <Input
                   disabled={disabled}
@@ -346,19 +346,19 @@ export function ConnectionEditor({
                   value={form.key}
                 />
               </Field>
-              <Field error={errors.description} htmlFor="connection-description" label="Description">
-                <Textarea
-                  className="min-h-9"
-                  disabled={disabled}
-                  id="connection-description"
-                  maxLength={1000}
-                  onChange={(e) => set({ description: e.target.value })}
-                  placeholder="What this API is for (admins only; the model reads each endpoint's description)."
-                  rows={1}
-                  value={form.description}
-                />
-              </Field>
             </div>
+            <Field error={errors.description} htmlFor="connection-description" label="Description">
+              <Textarea
+                className="min-h-14"
+                disabled={disabled}
+                id="connection-description"
+                maxLength={1000}
+                onChange={(e) => set({ description: e.target.value })}
+                placeholder="What this API is for (admins only; the model reads each endpoint's description)."
+                rows={2}
+                value={form.description}
+              />
+            </Field>
             <div className="grid gap-1.5">
               <FieldLabel htmlFor="connection-base-url">
                 Base URL <span className="text-destructive">*</span>

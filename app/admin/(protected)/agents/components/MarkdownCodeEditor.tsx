@@ -7,7 +7,6 @@ import {
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogTitle,
-  AlertDialogTrigger,
   Button,
   Muted,
   Select,
@@ -173,100 +172,102 @@ export function MarkdownCodeEditor({
   "aria-invalid": ariaInvalid,
 }: MarkdownCodeEditorProps) {
   const [mode, setMode] = useState<ViewMode>("editor");
+  const [expanded, setExpanded] = useState(false);
   const helpId = useId();
   const invalid = ariaInvalid === true || ariaInvalid === "true";
 
-  const expand = (
-    <AlertDialog>
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <AlertDialogTrigger asChild>
-              <Button
-                aria-label={`Open full-size ${label.toLowerCase()} editor`}
-                className="rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                size="icon-xs"
-                type="button"
-                variant="input-icon"
-              >
-                <Maximize2 aria-hidden="true" />
-              </Button>
-            </AlertDialogTrigger>
-          </TooltipTrigger>
-          <TooltipContent>Open full-size editor</TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-      <AlertDialogContent
-        aria-describedby={helpId}
-        aria-label={`${label} editor`}
-        className="flex h-[min(52rem,calc(100dvh-4rem))] w-[calc(100%-2rem)] max-w-6xl flex-col gap-0 overflow-hidden rounded-xl border border-border bg-card p-0 shadow-[0_8px_24px_rgba(0,0,0,0.08)] data-[size=default]:sm:max-w-6xl"
-        role="dialog"
-      >
-        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-6 py-4">
-          <div className="min-w-0">
-            <AlertDialogTitle className="text-base leading-6 font-semibold text-foreground">{label}</AlertDialogTitle>
-            <AlertDialogDescription className="mt-1 text-sm text-muted-foreground" id={helpId}>
-              {description
-                ? `${description} Changes apply as you type.`
-                : "Written in Markdown. Changes apply as you type."}
-            </AlertDialogDescription>
-          </div>
-          <AlertDialogCancel
-            aria-label={`Close ${label.toLowerCase()} editor`}
-            className="text-muted-foreground hover:text-foreground"
-            size="icon-sm"
-            variant="ghost"
+  const expandButton = (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            aria-label={`Open full-size ${label.toLowerCase()} editor`}
+            className="rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            onClick={() => setExpanded(true)}
+            size="icon-xs"
+            type="button"
+            variant="input-icon"
           >
-            <X aria-hidden="true" className="size-4" />
-          </AlertDialogCancel>
-        </header>
-        <div className="min-h-0 flex-1 overflow-hidden">
-          <MarkdownSurface
-            disabled={disabled}
-            label={label}
-            maxLength={maxLength}
-            mode={mode}
-            onChange={onChange}
-            onModeChange={setMode}
-            placeholder={placeholder}
-            required={required}
-            value={value}
-          />
-        </div>
-        <footer className="flex shrink-0 justify-end border-t border-border bg-muted/30 px-6 py-4">
-          <AlertDialogCancel size="sm" type="button" variant="default">
-            Done
-          </AlertDialogCancel>
-        </footer>
-      </AlertDialogContent>
-    </AlertDialog>
+            <Maximize2 aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Open full-size editor</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 
   return (
-    <div
-      className={cn(
-        "relative overflow-hidden",
-        framed &&
-          "rounded-lg border border-input bg-card focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20",
-        framed && invalid && "border-validation focus-within:border-validation focus-within:ring-validation/15",
-        className,
-      )}
-    >
-      <MarkdownSurface
-        aria-describedby={ariaDescribedBy}
-        aria-invalid={ariaInvalid}
-        disabled={disabled}
-        expandButton={expand}
-        id={id}
-        label={label}
-        maxLength={maxLength}
-        mode={mode}
-        onChange={onChange}
-        onModeChange={setMode}
-        placeholder={placeholder}
-        required={required}
-        value={value}
-      />
-    </div>
+    <>
+      <div
+        className={cn(
+          "relative overflow-hidden",
+          framed &&
+            "rounded-lg border border-input bg-card focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20",
+          framed && invalid && "border-validation focus-within:border-validation focus-within:ring-validation/15",
+          className,
+        )}
+      >
+        <MarkdownSurface
+          aria-describedby={ariaDescribedBy}
+          aria-invalid={ariaInvalid}
+          disabled={disabled}
+          expandButton={expandButton}
+          id={id}
+          label={label}
+          maxLength={maxLength}
+          mode={mode}
+          onChange={onChange}
+          onModeChange={setMode}
+          placeholder={placeholder}
+          required={required}
+          value={value}
+        />
+      </div>
+      <AlertDialog onOpenChange={setExpanded} open={expanded}>
+        <AlertDialogContent
+          aria-describedby={helpId}
+          aria-label={`${label} editor`}
+          className="flex h-[min(52rem,calc(100dvh-4rem))] w-[calc(100%-2rem)] max-w-6xl flex-col gap-0 overflow-hidden rounded-xl border border-border bg-card p-0 shadow-[0_8px_24px_rgba(0,0,0,0.08)] data-[size=default]:sm:max-w-6xl"
+          role="dialog"
+        >
+          <header className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-6 py-4">
+            <div className="min-w-0">
+              <AlertDialogTitle className="text-base leading-6 font-semibold text-foreground">{label}</AlertDialogTitle>
+              <AlertDialogDescription className="mt-1 text-sm text-muted-foreground" id={helpId}>
+                {description
+                  ? `${description} Changes apply as you type.`
+                  : "Written in Markdown. Changes apply as you type."}
+              </AlertDialogDescription>
+            </div>
+            <AlertDialogCancel
+              aria-label={`Close ${label.toLowerCase()} editor`}
+              className="text-muted-foreground hover:text-foreground"
+              size="icon-sm"
+              variant="ghost"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </AlertDialogCancel>
+          </header>
+          <div className="min-h-0 flex-1 overflow-hidden">
+            <MarkdownSurface
+              disabled={disabled}
+              label={label}
+              maxLength={maxLength}
+              mode={mode}
+              onChange={onChange}
+              onModeChange={setMode}
+              placeholder={placeholder}
+              required={required}
+              value={value}
+            />
+          </div>
+          <footer className="flex shrink-0 justify-end border-t border-border bg-muted/30 px-6 py-4">
+            <AlertDialogCancel size="sm" type="button" variant="default">
+              Done
+            </AlertDialogCancel>
+          </footer>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

@@ -325,4 +325,29 @@ test("MarkdownCodeEditor switches between Text editor and Markdown preview and s
   expect(dialog).not.toBeNull();
   expect(dialog.textContent).toContain("Persona");
   expect(dialog.querySelector('[data-testid="markdown-preview"]')?.textContent).toContain("# Heading");
+
+  // Switching between Markdown preview and Text editor inside the open dialog must keep the dialog open.
+  const dialogModeTrigger = dialog.querySelector('button[aria-label="View mode"]');
+  expect(dialogModeTrigger).not.toBeNull();
+  await act(() => openMenu(dialogModeTrigger));
+  const editorOption = [...document.querySelectorAll('[role="option"]')].find((el) =>
+    el.textContent?.includes("Text editor"),
+  );
+  expect(editorOption).toBeDefined();
+  await act(() => editorOption.click());
+  expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  expect(document.querySelector('[role="dialog"] textarea[aria-label="Persona"]')).not.toBeNull();
+
+  // Switch back to Markdown preview inside the same open dialog and verify it stays open.
+  const dialogModeTriggerAgain = document.querySelector('[role="dialog"] button[aria-label="View mode"]');
+  await act(() => openMenu(dialogModeTriggerAgain));
+  const previewOptionAgain = [...document.querySelectorAll('[role="option"]')].find((el) =>
+    el.textContent?.includes("Markdown preview"),
+  );
+  expect(previewOptionAgain).toBeDefined();
+  await act(() => previewOptionAgain.click());
+  expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  expect(document.querySelector('[role="dialog"] [data-testid="markdown-preview"]')?.textContent).toContain(
+    "# Heading",
+  );
 });

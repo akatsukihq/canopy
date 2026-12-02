@@ -103,29 +103,36 @@ export function SkillEditor({ skill, canEdit }: { skill: Skill | null; canEdit: 
       />
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
         <SectionCard>
-          <Field
-            description="Shown in lists and pickers."
-            error={errors.name}
-            htmlFor="skill-name"
-            label="Name"
-            required
-          >
-            <Input
-              disabled={disabled}
-              maxLength={80}
-              onChange={(e) => set({ name: e.target.value })}
-              value={form.name}
-            />
-          </Field>
-          <Field
-            description="Lowercase letters, numbers and hyphens. The agent uses it to load this skill."
-            error={errors.key}
-            htmlFor="skill-key"
-            label="Key"
-            required
-          >
-            <Input disabled={disabled} maxLength={64} onChange={(e) => set({ key: e.target.value })} value={form.key} />
-          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              description="Shown in lists and pickers."
+              error={errors.name}
+              htmlFor="skill-name"
+              label="Name"
+              required
+            >
+              <Input
+                disabled={disabled}
+                maxLength={80}
+                onChange={(e) => set({ name: e.target.value })}
+                value={form.name}
+              />
+            </Field>
+            <Field
+              description="Lowercase letters, numbers and hyphens. The agent uses it to load this skill."
+              error={errors.key}
+              htmlFor="skill-key"
+              label="Key"
+              required
+            >
+              <Input
+                disabled={disabled}
+                maxLength={64}
+                onChange={(e) => set({ key: e.target.value })}
+                value={form.key}
+              />
+            </Field>
+          </div>
           <Field
             description={`${form.description.length}/300 — agents always see this. Say when the skill is useful so they know when to load it.`}
             error={errors.description}
