@@ -16,6 +16,7 @@ import { AI_EFFORTS } from "@/lib/ai/types.ts";
 import { AGENT_SECTION_LABELS, AGENT_SECTIONS } from "@/lib/agents/types.ts";
 import { toggle } from "./agentForm";
 import { FormSection, SectionLink, type SectionProps } from "./FormSection";
+import { MarkdownCodeEditor } from "./MarkdownCodeEditor";
 
 export function IdentitySection({ form, set, errors, disabled }: SectionProps) {
   return (
@@ -79,20 +80,33 @@ export function IdentitySection({ form, set, errors, disabled }: SectionProps) {
 }
 
 export function PersonaSection({ form, set, errors, disabled }: SectionProps) {
+  const errorId = errors.persona ? "agent-persona-error" : undefined;
   return (
     <FormSection
+      bodyClassName="gap-0 p-0"
       description="The agent's role and instructions, written in Markdown. Safety rules are added by the platform."
       title="Persona"
     >
-      <Field error={errors.persona} htmlFor="agent-persona" label={<span className="sr-only">Persona</span>}>
-        <Textarea
-          className="min-h-64 whitespace-pre-wrap rounded-none border-0 bg-transparent p-0 shadow-none focus-visible:ring-0 [overflow-wrap:anywhere]"
-          code
-          disabled={disabled}
-          onChange={(e) => set({ persona: e.target.value })}
-          value={form.persona}
-        />
-      </Field>
+      <MarkdownCodeEditor
+        aria-describedby={errorId}
+        aria-invalid={Boolean(errors.persona) || undefined}
+        className="h-80"
+        description="The agent's role and instructions, written in Markdown."
+        disabled={disabled}
+        framed={false}
+        id="agent-persona"
+        label="Persona"
+        maxLength={40_000}
+        onChange={(persona) => set({ persona })}
+        placeholder="Describe the agent's role, steps, and constraints in Markdown…"
+        required
+        value={form.persona}
+      />
+      {errors.persona ? (
+        <p className="border-t border-border px-4 py-2 text-xs text-validation" id={errorId} role="alert">
+          {errors.persona}
+        </p>
+      ) : null}
     </FormSection>
   );
 }

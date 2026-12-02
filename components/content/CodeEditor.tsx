@@ -61,6 +61,8 @@ export interface CodeEditorProps extends Pick<
   onScroll?: (scroller: HTMLElement) => void;
   /** Extra buttons shown beside the wrap toggle. */
   toolbar?: ReactNode;
+  /** Softly fade scrolled content behind the top-right toolbar so text never collides with controls. */
+  fadeToolbar?: boolean;
   editorRef?: Ref<CodeEditorHandle>;
   scrollRef?: Ref<HTMLElement>;
   searchQuery?: string;
@@ -79,7 +81,7 @@ const LazyCodeEditor = dynamic(() => import("./CodeEditorImpl"), {
   ),
 });
 
-export function CodeEditor({ className, toolbar, ...props }: CodeEditorProps) {
+export function CodeEditor({ className, toolbar, fadeToolbar = false, ...props }: CodeEditorProps) {
   const [wrapOverride, setWrapOverride] = useState<boolean | null>(null);
   const language = props.language.trim().toLowerCase();
   const delimited = language === "csv" || language === "tsv";
@@ -90,27 +92,44 @@ export function CodeEditor({ className, toolbar, ...props }: CodeEditorProps) {
       : language === "jwt" || language === "qr" || language === "url" || (delimited && Boolean(props.onChange)));
   return (
     <div className={cn("relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden", className)}>
-      <div className="absolute top-1 right-2 z-10 flex items-center gap-1">
-        {toolbar}
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                aria-label="Wrap lines"
-                aria-pressed={wrapped}
-                className="aria-pressed:bg-accent aria-pressed:text-accent-foreground"
-                onClick={() => setWrapOverride(!wrapped)}
-                size="icon-xs"
-                variant="input-icon"
-              >
-                <WrapText aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              {wrapped ? "Text wrapping on · Click to disable" : "Text wrapping off · Click to enable"}
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+      <div
+        className={cn(
+          "absolute z-10 flex items-center gap-1",
+          fadeToolbar ? "pointer-events-none top-0 right-0 pt-2 pr-2 pb-3 pl-12" : "top-1 right-2",
+        )}
+      >
+        {fadeToolbar ? (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_left,var(--card)_0%,var(--card)_calc(100%-3rem),transparent_100%)] [mask-image:linear-gradient(to_bottom,black_0%,black_calc(100%-0.75rem),transparent_100%)]"
+          />
+        ) : null}
+        <div className={cn("relative flex items-center gap-1", fadeToolbar && "pointer-events-auto")}>
+          {toolbar}
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  aria-label="Wrap lines"
+                  aria-pressed={wrapped}
+                  className={
+                    fadeToolbar
+                      ? "rounded-md text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:bg-muted/80 aria-pressed:text-foreground"
+                      : "aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+                  }
+                  onClick={() => setWrapOverride(!wrapped)}
+                  size="icon-xs"
+                  variant="input-icon"
+                >
+                  <WrapText aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                {wrapped ? "Text wrapping on · Click to disable" : "Text wrapping off · Click to enable"}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
       </div>
       <div className="min-h-0 min-w-0 flex-1">
         <LazyCodeEditor {...props} wrap={wrapped ? "soft" : "off"} />

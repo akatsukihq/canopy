@@ -59,6 +59,46 @@ const BASIC_EXTENSIONS = [
 const AUTO_COMPLETION_MAX_LENGTH = 100_000;
 type CompletionExtensions = Awaited<ReturnType<typeof import("./codeEditorCompletions").loadCodeEditorCompletions>>;
 
+function colorAlpha(color: string): number {
+  const normalized = color.trim().toLowerCase();
+  if (!normalized || normalized === "transparent") return 0;
+  const slashIndex = normalized.lastIndexOf("/");
+  if (slashIndex !== -1) {
+    const raw = normalized.slice(slashIndex + 1, normalized.lastIndexOf(")")).trim();
+    const parsed = Number.parseFloat(raw);
+    if (!Number.isFinite(parsed)) return 1;
+    return Math.max(0, Math.min(1, raw.endsWith("%") ? parsed / 100 : parsed));
+  }
+  const legacyAlpha = /^(?:rgba|hsla)\([^,]+,[^,]+,[^,]+,\s*([^)]+)\)$/.exec(normalized);
+  if (legacyAlpha) {
+    const parsed = Number.parseFloat(legacyAlpha[1]);
+    return Number.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : 1;
+  }
+  if (normalized.startsWith("color-mix(") && normalized.includes("transparent")) return 0.5;
+  return 1;
+}
+
+function resolveSurfaceBackground(element: HTMLElement): { backgroundColor: string; backgroundImage: string } {
+  const view = element.ownerDocument.defaultView;
+  if (!view) return { backgroundColor: "var(--background)", backgroundImage: "none" };
+  const layers: string[] = [];
+  let base = "var(--background)";
+  for (let current: HTMLElement | null = element; current; current = current.parentElement) {
+    const bg = view.getComputedStyle(current).backgroundColor;
+    const alpha = colorAlpha(bg);
+    if (alpha <= 0) continue;
+    if (alpha >= 1) {
+      base = bg;
+      break;
+    }
+    layers.push(`linear-gradient(${bg}, ${bg})`);
+  }
+  return {
+    backgroundColor: base,
+    backgroundImage: layers.length > 0 ? layers.join(", ") : "none",
+  };
+}
+
 class ColorPreviewWidget extends WidgetType {
   constructor(readonly color: string) {
     super();
@@ -147,7 +187,8 @@ const editorTheme = EditorView.theme({
   ".cm-content": { padding: "18px 0", caretColor: "var(--foreground)" },
   ".cm-line": { padding: "0 16px 0 4px" },
   ".cm-gutters": {
-    backgroundColor: "var(--card)",
+    backgroundColor: "var(--cm-gutter-bg, transparent)",
+    backgroundImage: "var(--cm-gutter-bg-image, none)",
     color: "var(--muted-foreground)",
     border: "none",
   },
@@ -459,6 +500,23 @@ export default function CodeEditorImpl({
     };
   }, [focused, engaged, ide, isReadOnly, languageName, loadedCompletion?.name]);
 
+  const horizontalScrollRef = useRef(false);
+  const syncGutterBackground = useCallback((currentView: EditorView, force = false) => {
+    const scrolled = currentView.scrollDOM.scrollLeft !== 0;
+    if (!scrolled) {
+      if (!horizontalScrollRef.current && !force) return;
+      horizontalScrollRef.current = false;
+      currentView.dom.style.removeProperty("--cm-gutter-bg");
+      currentView.dom.style.removeProperty("--cm-gutter-bg-image");
+      return;
+    }
+    if (horizontalScrollRef.current && !force) return;
+    horizontalScrollRef.current = true;
+    const { backgroundColor, backgroundImage } = resolveSurfaceBackground(currentView.dom);
+    currentView.dom.style.setProperty("--cm-gutter-bg", backgroundColor);
+    currentView.dom.style.setProperty("--cm-gutter-bg-image", backgroundImage);
+  }, []);
+
   const interactionExtensions = useMemo(
     () => [
       EditorState.transactionFilter.of((transaction) => {
@@ -479,11 +537,20 @@ export default function CodeEditorImpl({
       }),
       EditorView.domEventHandlers({
         scroll(event, currentView) {
-          if (event.target === currentView.scrollDOM) callbacks.current.onScroll?.(currentView.scrollDOM);
+          if (event.target === currentView.scrollDOM) {
+            syncGutterBackground(currentView);
+            callbacks.current.onScroll?.(currentView.scrollDOM);
+          }
+        },
+        focus(_event, currentView) {
+          if (horizontalScrollRef.current) syncGutterBackground(currentView, true);
+        },
+        blur(_event, currentView) {
+          if (horizontalScrollRef.current) syncGutterBackground(currentView, true);
         },
       }),
     ],
-    [],
+    [syncGutterBackground],
   );
 
   const extensions = useMemo(() => {
@@ -558,16 +625,20 @@ export default function CodeEditorImpl({
   const handleUpdate = useCallback(
     (update: ViewUpdate) => {
       if (update.selectionSet || update.docChanged || update.focusChanged) reportCaret(update.view);
-      if (update.focusChanged) setFocused(update.view.hasFocus);
+      if (update.focusChanged) {
+        setFocused(update.view.hasFocus);
+        if (horizontalScrollRef.current) syncGutterBackground(update.view, true);
+      }
       if (update.docChanged && !update.transactions.some((transaction) => transaction.annotation(EXTERNAL_CHANGE))) {
         callbacks.current.onChange?.(update.state.doc.toString());
       }
     },
-    [reportCaret],
+    [reportCaret, syncGutterBackground],
   );
   const initialEditor = useRef({ value, extensions });
   useLayoutEffect(() => {
     if (!containerRef.current) return;
+    horizontalScrollRef.current = false;
     const currentView = new EditorView({
       parent: containerRef.current,
       doc: initialEditor.current.value,
@@ -579,12 +650,17 @@ export default function CodeEditorImpl({
       ],
     });
     setView(currentView);
-    return () => currentView.destroy();
+    return () => {
+      horizontalScrollRef.current = false;
+      currentView.destroy();
+    };
   }, [configuration, handleUpdate]);
 
   useEffect(() => {
-    if (view) view.dispatch({ effects: configuration.reconfigure(extensions) });
-  }, [view, configuration, extensions]);
+    if (!view) return;
+    view.dispatch({ effects: configuration.reconfigure(extensions) });
+    syncGutterBackground(view);
+  }, [view, configuration, extensions, syncGutterBackground]);
 
   useEffect(() => {
     if (!view || value === view.state.doc.toString()) return;

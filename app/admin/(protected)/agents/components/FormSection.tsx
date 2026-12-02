@@ -1,4 +1,5 @@
 import { Button, Caption, Card, H2 } from "@/components/ui/index.tsx";
+import { cn } from "@/components/ui/lib/utils.ts";
 import { appHref } from "@/lib/routing/subdomains.ts";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
@@ -29,12 +30,14 @@ export function FormSection({
   title,
   description,
   actions,
+  bodyClassName,
   children,
 }: {
   title: string;
   description?: string;
   /** Controls shown at the right of the header, such as on/off switches. */
   actions?: ReactNode;
+  bodyClassName?: string;
   children: ReactNode;
 }) {
   return (
@@ -46,7 +49,7 @@ export function FormSection({
         </div>
         {description ? <Caption className="block text-muted-foreground">{description}</Caption> : null}
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-4">{children}</div>
+      <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-4 p-4", bodyClassName)}>{children}</div>
     </Card>
   );
 }

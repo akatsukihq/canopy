@@ -8,6 +8,7 @@ import { useState } from "react";
 import { deleteSkill, saveSkill } from "../actions";
 import { DeleteButton } from "./DeleteButton";
 import { EditorHeader } from "./EditorHeader";
+import { MarkdownCodeEditor } from "./MarkdownCodeEditor";
 import { SaveActions } from "./SaveActions";
 
 type SkillForm = { key: string; name: string; description: string; body: string };
@@ -147,11 +148,15 @@ export function SkillEditor({ skill, canEdit }: { skill: Skill | null; canEdit: 
             label="Body"
             required
           >
-            <Textarea
-              className="min-h-80"
-              code
+            <MarkdownCodeEditor
+              className="h-96"
+              description="Full instructions in Markdown. Loaded only when the agent asks for them."
               disabled={disabled}
-              onChange={(e) => set({ body: e.target.value })}
+              label="Body"
+              maxLength={60_000}
+              onChange={(body) => set({ body })}
+              placeholder="Write reusable Markdown instructions for agents that load this skill…"
+              required
               value={form.body}
             />
           </Field>
