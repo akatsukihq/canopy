@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useId, useRef, useState, type ComponentProps, type HTMLAttributes, type ReactNode } from "react";
 import {
   ArrowUp,
   Check,
@@ -63,13 +63,17 @@ import { AssistantModelPicker } from "./AssistantModelPicker";
 import { ChangeCard } from "./ChangeCard";
 import { ApprovalCard } from "./ApprovalCard";
 import { ReportView } from "./ReportView";
-import { useAssistant } from "@/lib/assistant/useAssistant";
+import { useAssistant, type AssistantController } from "@/lib/assistant/useAssistant";
 
 type Props = {
   resourceId?: string;
   ownerId: string;
   integration: AssistantIntegrationUI;
   onClose?: () => void;
+  assistant?: AssistantController;
+  hideHeader?: boolean;
+  headerLeading?: ReactNode;
+  headerProps?: HTMLAttributes<HTMLDivElement>;
 };
 function readable(cause: unknown) {
   return cause instanceof Error ? cause.message : "Could not complete the action. Try again.";
@@ -100,18 +104,31 @@ export function groupConversationHistory(threads: AssistantThread[], now = new D
   return [...groups.values()];
 }
 
-export function AssistantPanel(props: Props) {
+export function AssistantPanel({ assistant, ...props }: Props) {
+  const key = assistantCacheKey(props.ownerId, props.integration.key, props.resourceId);
   return (
     <TooltipProvider>
-      <AssistantPanelInstance
-        key={assistantCacheKey(props.ownerId, props.integration.key, props.resourceId)}
-        {...props}
-      />
+      {assistant ? (
+        <AssistantPanelView key={key} {...props} assistant={assistant} />
+      ) : (
+        <AssistantPanelOwned key={key} {...props} />
+      )}
     </TooltipProvider>
   );
 }
-function AssistantPanelInstance({ resourceId, ownerId, integration, onClose }: Props) {
-  const assistant = useAssistant(integration.key, resourceId, ownerId);
+function AssistantPanelOwned(props: Omit<Props, "assistant">) {
+  const assistant = useAssistant(props.integration.key, props.resourceId, props.ownerId);
+  return <AssistantPanelView {...props} assistant={assistant} />;
+}
+function AssistantPanelView({
+  resourceId,
+  integration,
+  onClose,
+  hideHeader,
+  headerLeading,
+  headerProps,
+  assistant,
+}: Omit<Props, "assistant"> & { assistant: AssistantController }) {
   const instanceId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const messageId = `${instanceId}-message`;
@@ -646,59 +663,63 @@ function AssistantPanelInstance({ resourceId, ownerId, integration, onClose }: P
         }
       }}
     >
-      <AssistantHeader
-        title={showHistory ? "Conversations" : showSettings ? "Settings" : typedTitle}
-        onClose={onClose}
-        closeLabel="Close assistant"
-      >
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              aria-label="New thread"
-              disabled={assistant.loading}
-              onClick={newThread}
-            >
-              <SquarePen aria-hidden="true" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>New thread</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              ref={historyTrigger}
-              size="icon-xs"
-              variant="ghost"
-              aria-label="History"
-              aria-pressed={showHistory}
-              onClick={() => setPanelView(showHistory ? "chat" : "history")}
-            >
-              <History aria-hidden="true" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>History</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              ref={settingsTrigger}
-              size="icon-xs"
-              variant="ghost"
-              aria-label="Assistant settings"
-              aria-pressed={showSettings}
-              onClick={() => {
-                setAttachmentMenu(false);
-                setPanelView(showSettings ? "chat" : "settings");
-              }}
-            >
-              <SlidersHorizontal aria-hidden="true" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Assistant settings</TooltipContent>
-        </Tooltip>
-      </AssistantHeader>
+      {!hideHeader && (
+        <AssistantHeader
+          title={showHistory ? "Conversations" : showSettings ? "Settings" : typedTitle}
+          leading={headerLeading}
+          headerProps={headerProps}
+          onClose={onClose}
+          closeLabel="Close assistant"
+        >
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                aria-label="New thread"
+                disabled={assistant.loading}
+                onClick={newThread}
+              >
+                <SquarePen aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>New thread</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                ref={historyTrigger}
+                size="icon-xs"
+                variant="ghost"
+                aria-label="History"
+                aria-pressed={showHistory}
+                onClick={() => setPanelView(showHistory ? "chat" : "history")}
+              >
+                <History aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>History</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                ref={settingsTrigger}
+                size="icon-xs"
+                variant="ghost"
+                aria-label="Assistant settings"
+                aria-pressed={showSettings}
+                onClick={() => {
+                  setAttachmentMenu(false);
+                  setPanelView(showSettings ? "chat" : "settings");
+                }}
+              >
+                <SlidersHorizontal aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Assistant settings</TooltipContent>
+          </Tooltip>
+        </AssistantHeader>
+      )}
       {showSettings && (
         <section className="min-h-0 flex-1 space-y-4 overflow-y-auto" aria-label="Assistant settings">
           <p className="truncate text-caption text-muted-foreground">

@@ -149,7 +149,7 @@ export function approvalInGenerationError(
       const toolId = agent.toolIds.find((candidate) => approvalTools.has(candidate));
       if (toolId) {
         const via = agent.id === root.id ? "" : ` through "${root.name}"`;
-        return `The "${approvalTools.get(toolId)}" tool needs approval, so "${agent.name}" cannot use it while blog generation runs it${via}. Approval works only in the blog editor and tool content. Turn off approval for the tool or detach it.`;
+        return `The "${approvalTools.get(toolId)}" tool needs approval, so "${agent.name}" cannot use it while blog generation runs it${via}. Approval works only in interactive assistant sections (blog editor, tool content, and admin assistant). Turn off approval for the tool or detach it.`;
       }
       if (agent.subagents.mode !== "none") queue.push(...agent.subagents.agentIds);
     }

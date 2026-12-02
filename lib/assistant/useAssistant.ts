@@ -1029,6 +1029,7 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
     controllers.current.set(id, controller);
     setSubmitting((value) => ({ ...value, [id]: true }));
     let text = "";
+    let reasoning = "";
     try {
       const next = await streamAssistantRun(
         integrationKey,
@@ -1037,11 +1038,29 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
         (event) => {
           if (!current() || controller.signal.aborted) return;
           if (event.type === "run") setStreams((value) => ({ ...value, [id]: { run: event.run, text } }));
-          if (event.type === "run" || event.type === "completed" || (event.type === "error" && event.run))
-            updateRun(event.run!, undefined, text);
-          else if (event.type === "text-delta" || event.type === "text") {
+          if (event.type === "run" || event.type === "completed" || (event.type === "error" && event.run)) {
+            const eventRun = event.run!;
+            updateRun(eventRun, undefined, text);
+            if (event.type === "completed" && eventRun.status === "completed" && selectedRef.current === id)
+              setFreshRunIds((value) => (value.includes(eventRun.id) ? value : [...value, eventRun.id]));
+          } else if (event.type === "reasoning-delta") {
+            reasoning += event.text;
+            setStreams((value) => (value[id] ? { ...value, [id]: { ...value[id], reasoning } } : value));
+          } else if (event.type === "text-delta" || event.type === "text") {
             text = event.type === "text" ? event.text : text + event.text;
             setStreams((value) => (value[id] ? { ...value, [id]: { ...value[id], text } } : value));
+          } else if (event.type === "title") {
+            setThreads((value) =>
+              value.map((thread) => (thread.id === id ? { ...thread, title: event.title } : thread)),
+            );
+            setDetails((value) =>
+              value[id]
+                ? {
+                    ...value,
+                    [id]: { ...value[id], thread: { ...value[id].thread, title: event.title } },
+                  }
+                : value,
+            );
           }
         },
         `/runs/${encodeURIComponent(run.id)}/approval`,
@@ -1207,3 +1226,5 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
     updateRun,
   };
 }
+
+export type AssistantController = ReturnType<typeof useAssistant>;

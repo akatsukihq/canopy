@@ -1,21 +1,28 @@
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/index.tsx";
+import { cn } from "@/components/ui/lib/utils.ts";
 import styles from "./Assistant.module.css";
 
 export function AssistantHeader({
   title,
+  leading,
+  headerProps,
   children,
   onClose,
   closeLabel,
 }: {
   title: string;
+  leading?: ReactNode;
+  headerProps?: HTMLAttributes<HTMLDivElement>;
   children?: ReactNode;
   onClose?: () => void;
   closeLabel: string;
 }) {
+  const { className, ...restHeaderProps } = headerProps ?? {};
   return (
-    <div className={styles.assistantPanelHeader}>
+    <div {...restHeaderProps} className={cn(styles.assistantPanelHeader, className)}>
+      {leading}
       <h2 className={styles.assistantHeading}>{title}</h2>
       <div className={styles.assistantHeaderActions}>
         {children}

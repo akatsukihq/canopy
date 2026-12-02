@@ -6,12 +6,13 @@ import { z } from "zod";
 import { AI_EFFORTS } from "../ai/types.ts";
 
 /** Assistant sections that can host agents. Each section supplies its own context. */
-export const AGENT_SECTIONS = ["blog-editor", "blog-generation", "tool-content"] as const;
+export const AGENT_SECTIONS = ["blog-editor", "blog-generation", "tool-content", "admin-platform"] as const;
 export type AgentSection = (typeof AGENT_SECTIONS)[number];
 export const AGENT_SECTION_LABELS: Record<AgentSection, string> = {
   "blog-editor": "Blog editor",
   "blog-generation": "Blog generation",
   "tool-content": "Tool content",
+  "admin-platform": "Admin assistant",
 };
 
 /** Server tools implemented in code that an agent may be granted. */
