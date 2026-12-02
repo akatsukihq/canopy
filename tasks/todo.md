@@ -44,3 +44,11 @@ Implement production-grade, Sentry-safe, zero-hardcoding Langfuse tracing via Op
   - `lib/assistant/runs.ts`: `assistant.run.started`, `assistant.run.stage_completed`, `assistant.run.paused_for_approval`, `assistant.run.completed` (all auto-correlated with `traceId` / `spanId`)
   - `lib/observability/langfuse.ts`: `langfuse.initialized`, `langfuse.disabled`, `langfuse.flush_failed`
   - `.env.example`: documented `LOG_LEVEL=info`
+
+## Chat Trace Nesting & Span Input/Output Polish
+- [x] Fix orphaned `LLM · Stage 1` spans during `streamText` when Sentry creates unexported OTel spans (`ai.streamText`) or across Web Stream boundaries by tracking the active Langfuse `SpanContext` in `AsyncLocalStorage` (`lib/observability/langfuse.ts`)
+- [x] Populate concise `input` and `output` summaries on `Load conversation context`, `Build agent request`, `Generate thread title`, stage observations, `Finalize result`, and `Validate & save result` (`lib/assistant/runs.ts`)
+- [x] Move `Generate blog draft title` tracing inside `blogAssistantIntegration.auxiliary` after `if (run.operation !== "generate") return;` so chat/rewrite/agent runs don't emit empty `0.00s` `Auxiliary · Blog` spans (`lib/blog/assistantIntegration.ts`)
+- [x] Default single-stage unnamed runs to humanized operation name (`Chat`, `Rewrite`) instead of generic `Stage 1`
+- [x] Add `streamEvents` + intervening foreign OTel span nesting regression test in `tests/langfuse-tracing.test.mjs`
+- [x] Verify with Vitest (`6 passed, 52 tests`) and `tsc --noEmit`

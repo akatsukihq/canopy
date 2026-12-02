@@ -5,6 +5,7 @@ import { requirePermission } from "../admin/index.ts";
 import { requireTransactionPermission, writeAudit } from "../admin/adminMutations.ts";
 import { createAIClient } from "../config/integrations.ts";
 import { AIError } from "../ai/errors.ts";
+import { traceObservation } from "../observability/langfuse.ts";
 import type { AIMessage, AIResult } from "../ai/types.ts";
 import type {
   AssistantIntegration,
@@ -164,55 +165,71 @@ async function auxiliary(
   authorize: (tx: AssistantTransaction) => Promise<StoredRun>,
 ): Promise<AuxiliaryResult | undefined> {
   if (run.operation !== "generate") return;
-  let result: AIResult | undefined;
-  try {
-    const client = await createAIClient(run.provider, "title");
-    result = await client.generate({
-      model: client.model,
-      signal,
-      messages: [
-        {
-          role: "system",
-          content: "Give a short descriptive blog title for this brief. Return only the title, without quotes.",
-        },
-        { role: "user", content: run.request.message },
-      ],
-      metadata: { feature: "blog-title", runId: run.id },
-      trace: { label: "Generate blog title" },
-    });
-    const title = result.text.trim().slice(0, 200);
-    if (!title || signal.aborted || result.status !== "completed") return result;
-    await db.transaction(async (tx) => {
-      const current = await authorize(tx);
-      if (signal.aborted || !["queued", "running", "unknown"].includes(current.status)) return;
-      const [post] = await tx
-        .select()
-        .from(posts)
-        .where(and(eq(posts.id, run.resourceId!), sql`${posts.trashedAt} IS NULL`))
-        .for("update");
-      if (!post) return;
-      const document = { ...(post.draftDocument as BlogDocument), title };
-      const nextSlug = await resolvePlaceholderBlogSlug(tx, post, title);
-      await tx
-        .update(posts)
-        .set({
-          ...(nextSlug ? { slug: nextSlug } : {}),
-          draftDocument: document,
-          draftHash: blogDocumentHash(document),
-          updatedAt: new Date(),
-          draftUpdatedAt: new Date(),
-          version: post.version + 1,
-        })
-        .where(eq(posts.id, post.id));
-      await writeAudit(tx, run.ownerId, "blog.save", "blog_post", post.id, {
-        version: post.version + 1,
-        mode: "assistant",
-      });
-    });
-    return result;
-  } catch (error) {
-    return result ?? (error instanceof AIError && error.usage ? { usage: error.usage } : undefined);
-  } // Title failure never blocks the article.
+  return traceObservation(
+    "Generate blog draft title",
+    {
+      asType: "span",
+      input: { postId: run.resourceId, operation: run.operation },
+    },
+    async (obs) => {
+      let result: AIResult | undefined;
+      try {
+        const client = await createAIClient(run.provider, "title");
+        result = await client.generate({
+          model: client.model,
+          signal,
+          messages: [
+            {
+              role: "system",
+              content: "Give a short descriptive blog title for this brief. Return only the title, without quotes.",
+            },
+            { role: "user", content: run.request.message },
+          ],
+          metadata: { feature: "blog-title", runId: run.id },
+          trace: { label: "Generate blog title" },
+        });
+        const title = result.text.trim().slice(0, 200);
+        if (!title || signal.aborted || result.status !== "completed") {
+          obs.update({ output: { title: title || null, saved: false } });
+          return result;
+        }
+        let saved = false;
+        await db.transaction(async (tx) => {
+          const current = await authorize(tx);
+          if (signal.aborted || !["queued", "running", "unknown"].includes(current.status)) return;
+          const [post] = await tx
+            .select()
+            .from(posts)
+            .where(and(eq(posts.id, run.resourceId!), sql`${posts.trashedAt} IS NULL`))
+            .for("update");
+          if (!post) return;
+          const document = { ...(post.draftDocument as BlogDocument), title };
+          const nextSlug = await resolvePlaceholderBlogSlug(tx, post, title);
+          await tx
+            .update(posts)
+            .set({
+              ...(nextSlug ? { slug: nextSlug } : {}),
+              draftDocument: document,
+              draftHash: blogDocumentHash(document),
+              updatedAt: new Date(),
+              draftUpdatedAt: new Date(),
+              version: post.version + 1,
+            })
+            .where(eq(posts.id, post.id));
+          await writeAudit(tx, run.ownerId, "blog.save", "blog_post", post.id, {
+            version: post.version + 1,
+            mode: "assistant",
+          });
+          saved = true;
+        });
+        obs.update({ output: { title, saved } });
+        return result;
+      } catch (error) {
+        obs.update({ output: { title: null, saved: false } });
+        return result ?? (error instanceof AIError && error.usage ? { usage: error.usage } : undefined);
+      } // Title failure never blocks the article.
+    },
+  );
 }
 
 export const blogAssistantIntegration: AssistantIntegration = {

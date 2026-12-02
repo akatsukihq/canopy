@@ -795,8 +795,27 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                 return;
               }
               abort.signal.throwIfAborted();
-              const context = await traceObservation("Load conversation context", { asType: "retriever" }, () =>
-                executionContext(run),
+              const operationDef = integration.operation(run.request);
+              const context = await traceObservation(
+                "Load conversation context",
+                {
+                  asType: "retriever",
+                  input: {
+                    threadId: run.threadId,
+                    includeHistory: operationDef.includeHistory,
+                    requestedAttachments: run.request.attachmentIds?.length ?? 0,
+                  },
+                },
+                async (obs) => {
+                  const loaded = await executionContext(run);
+                  obs.update({
+                    output: {
+                      historyMessages: loaded.history.length,
+                      attachments: loaded.attachments.length,
+                    },
+                  });
+                  return loaded;
+                },
               );
               abort.signal.throwIfAborted();
               await db
@@ -804,22 +823,35 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                 .set({ status: "running", updatedAt: new Date() })
                 .where(and(eq(runs.id, run.id), eq(runs.status, "queued"), sql`${runs.expiresAt} > now()`));
               // Optional enrichment must not interrupt or strand the primary execution.
+              // Integrations wrap their own span only when auxiliary work actually runs.
               auxiliaryWork = integration.auxiliary
                 ? Promise.resolve()
                     .then(() =>
-                      traceObservation(`Auxiliary · ${humanizeName(integration.key)}`, { asType: "span" }, () =>
-                        integration.auxiliary!(run, auxiliaryAbort.signal, (tx) =>
-                          authorizeRun(tx, run.ownerId, run.id),
-                        ),
-                      ),
+                      integration.auxiliary!(run, auxiliaryAbort.signal, (tx) => authorizeRun(tx, run.ownerId, run.id)),
                     )
                     .catch(() => undefined)
                 : undefined;
               // The title runs beside the reply on the fast model; it never fails or delays the run beyond its cap.
               titleWork =
                 needsTitle && run.threadId
-                  ? traceObservation("Generate thread title", { asType: "span" }, () =>
-                      threadTitle(run, run.threadId!, AbortSignal.any([abort.signal, AbortSignal.timeout(10_000)])),
+                  ? traceObservation(
+                      "Generate thread title",
+                      {
+                        asType: "span",
+                        input: {
+                          threadId: run.threadId,
+                          messagePreview: run.request.message.slice(0, 120),
+                        },
+                      },
+                      async (obs) => {
+                        const titled = await threadTitle(
+                          run,
+                          run.threadId!,
+                          AbortSignal.any([abort.signal, AbortSignal.timeout(10_000)]),
+                        );
+                        obs.update({ output: { title: titled.title ?? null } });
+                        return titled;
+                      },
                     )
                   : undefined;
               const resume = resumeState(run);
@@ -827,9 +859,18 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
               const proposals: AssistantProposal[] = [...(resume?.proposals ?? [])];
               let providerRequest: AssistantStageRequest | undefined = await traceObservation(
                 "Build agent request",
-                { asType: "span" },
-                async () =>
-                  integration.buildRequest({
+                {
+                  asType: "span",
+                  input: {
+                    integration: integration.key,
+                    operation: run.operation,
+                    ...(run.request.agentId ? { agentId: run.request.agentId } : {}),
+                    historyMessages: context.history.length,
+                    attachments: context.attachments.length,
+                  },
+                },
+                async (obs) => {
+                  const built = await integration.buildRequest({
                     run,
                     ...context,
                     proposals,
@@ -847,7 +888,19 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                         toolName,
                       });
                     },
-                  }),
+                  });
+                  const toolNames = Object.keys(built.tools ?? {});
+                  obs.update({
+                    output: {
+                      stage: built.stage ?? null,
+                      toolCount: toolNames.length,
+                      tools: toolNames,
+                      webSearch: Boolean(built.webSearch),
+                      structuredOutput: Boolean(built.schema),
+                    },
+                  });
+                  return built;
+                },
               );
               // The tools come from a fresh build; the conversation is the one saved at the pause.
               if (resume && providerRequest)
@@ -875,14 +928,25 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                 const wanted = run.request.effort ?? integration.agentEffort?.(run.request.agentId) ?? "medium";
                 // A level the model lacks (Max on Haiku) falls back to its highest one.
                 if (levels.length) stage.effort ??= levels.includes(wanted) ? wanted : levels.at(-1);
-                const stageLabel = stage.stage || stage.trace?.label || `Stage ${index + 1}`;
+                const stageLabel =
+                  stage.stage ||
+                  stage.trace?.label ||
+                  (index === 0 && !stage.next ? humanizeName(run.operation) : `Stage ${index + 1}`);
                 stage.trace = { ...stage.trace, label: stage.trace?.label ?? stageLabel };
                 if (stage.stage) emit({ type: "step", index, label: stage.stage });
                 const stageStartedAt = Date.now();
+                const stageToolNames = Object.keys(stage.tools ?? {});
                 await traceObservation(
                   stageLabel,
                   {
                     asType: "agent",
+                    input: {
+                      message: run.request.message,
+                      model: stage.model,
+                      effort: stage.effort,
+                      webSearch: Boolean(stage.webSearch),
+                      ...(stageToolNames.length ? { tools: stageToolNames } : {}),
+                    },
                     metadata: {
                       stageIndex: index,
                       model: stage.model,
@@ -992,8 +1056,23 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                           await db.update(runs).set({ updatedAt: new Date() }).where(eq(runs.id, run.id));
                           finalResult = await traceObservation(
                             stage.finalize.stage || "Finalize result",
-                            { asType: "chain" },
-                            () => stage.finalize!.run(event.result, abort.signal),
+                            {
+                              asType: "chain",
+                              input: {
+                                stage: stage.finalize.stage || "Finalize result",
+                                textLength: event.result.text.length,
+                              },
+                            },
+                            async (obs) => {
+                              const finalized = await stage.finalize!.run(event.result, abort.signal);
+                              obs.update({
+                                output: {
+                                  status: finalized.status,
+                                  textLength: finalized.text.length,
+                                },
+                              });
+                              return finalized;
+                            },
                           );
                           abort.signal.throwIfAborted();
                         }
@@ -1005,25 +1084,48 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                         auxiliaryAbort.abort();
                         const [auxiliaryResult, titled] = await Promise.all([auxiliaryWork, titleWork]);
                         if (titled?.title) emit({ type: "title", title: titled.title });
-                        completedRun = await traceObservation("Validate & save result", { asType: "span" }, () =>
-                          finishRun(
-                            run.id,
-                            {
-                              ...finalResult,
-                              usage: combinedUsage(stageUsage, finalResult.usage),
-                              citations: [...stageCitations, ...finalResult.citations],
-                              searchStatus:
-                                finalResult.searchStatus && finalResult.searchStatus !== "not_requested"
-                                  ? finalResult.searchStatus
-                                  : (stageSearch ?? finalResult.searchStatus),
+                        completedRun = await traceObservation(
+                          "Validate & save result",
+                          {
+                            asType: "span",
+                            input: {
+                              runId: run.id,
+                              model: finalResult.model,
+                              textLength: finalResult.text.length,
+                              toolCalls: finalResult.toolCalls.length,
+                              proposals: proposals.length,
+                              toolFailures: toolFailures.length,
                             },
-                            proposals,
-                            {
-                              ...auxiliaryResult,
-                              usage: combinedUsage(auxiliaryResult?.usage, titled?.usage),
-                            },
-                            toolFailures,
-                          ),
+                          },
+                          async (obs) => {
+                            const saved = await finishRun(
+                              run.id,
+                              {
+                                ...finalResult,
+                                usage: combinedUsage(stageUsage, finalResult.usage),
+                                citations: [...stageCitations, ...finalResult.citations],
+                                searchStatus:
+                                  finalResult.searchStatus && finalResult.searchStatus !== "not_requested"
+                                    ? finalResult.searchStatus
+                                    : (stageSearch ?? finalResult.searchStatus),
+                              },
+                              proposals,
+                              {
+                                ...auxiliaryResult,
+                                usage: combinedUsage(auxiliaryResult?.usage, titled?.usage),
+                              },
+                              toolFailures,
+                            );
+                            obs.update({
+                              output: {
+                                status: saved.status,
+                                proposalCount: saved.response?.proposals.length ?? 0,
+                                hasArtifact: Boolean(saved.response?.artifact),
+                                citationCount: saved.response?.citations.length ?? 0,
+                              },
+                            });
+                            return saved;
+                          },
                         );
                         runTrace.update({
                           output: completedRun.response,

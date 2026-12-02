@@ -6,6 +6,7 @@ import {
   trace as otelTrace,
   type Context,
   type ContextManager,
+  type SpanContext,
 } from "@opentelemetry/api";
 import { TracerProvider, type SpanExporter } from "@opentelemetry/sdk-trace";
 import { LangfuseSpanProcessor, isDefaultExportSpan } from "@langfuse/otel";
@@ -187,6 +188,7 @@ type LangfuseRuntime = {
 type GlobalLangfuseState = {
   runtime: LangfuseRuntime | null;
   contextManagerInstalled: boolean;
+  parentStorage: AsyncLocalStorage<SpanContext>;
 };
 
 const GLOBAL_STATE_KEY = Symbol.for("canopy.langfuse.state");
@@ -198,9 +200,28 @@ const GLOBAL_STATE_KEY = Symbol.for("canopy.langfuse.state");
 function langfuseState(): GlobalLangfuseState {
   const host = globalThis as typeof globalThis & { [GLOBAL_STATE_KEY]?: GlobalLangfuseState };
   if (!host[GLOBAL_STATE_KEY]) {
-    host[GLOBAL_STATE_KEY] = { runtime: null, contextManagerInstalled: false };
+    host[GLOBAL_STATE_KEY] = {
+      runtime: null,
+      contextManagerInstalled: false,
+      parentStorage: new AsyncLocalStorage<SpanContext>(),
+    };
+  } else if (!host[GLOBAL_STATE_KEY].parentStorage) {
+    host[GLOBAL_STATE_KEY].parentStorage = new AsyncLocalStorage<SpanContext>();
   }
   return host[GLOBAL_STATE_KEY];
+}
+
+/**
+ * Tracks the innermost active Langfuse span independently of third-party OTel spans
+ * (such as Sentry's Vercel AI / HTTP spans on Sentry's own TracerProvider) so child
+ * Langfuse observations never inherit an unexported parent span and become detached roots.
+ */
+function activeLangfuseParent(): SpanContext | undefined {
+  return langfuseState().parentStorage.getStore();
+}
+
+function withLangfuseParent<T>(spanContext: SpanContext, fn: () => T): T {
+  return langfuseState().parentStorage.run(spanContext, fn);
 }
 
 function ensureContextManager() {
@@ -353,7 +374,7 @@ export async function traceRun<T>(
             },
           };
           try {
-            return await fn(handle);
+            return await withLangfuseParent(observation.otelSpan.spanContext(), () => fn(handle));
           } catch (error) {
             observation.update({
               level: "ERROR",
@@ -384,9 +405,11 @@ export async function traceObservation<T>(
 ): Promise<T> {
   if (!isLangfuseEnabled()) return fn(NOOP_HANDLE);
   const asType = options.asType ?? "span";
+  const parentSpanContext = activeLangfuseParent();
   const run = async (observation: {
     traceId: string;
     id: string;
+    otelSpan: { spanContext: () => SpanContext };
     update: (attrs: LangfuseSpanAttributes & Partial<LangfuseGenerationAttributes>) => unknown;
   }) => {
     observation.update({
@@ -403,7 +426,7 @@ export async function traceObservation<T>(
       },
     };
     try {
-      return await fn(handle);
+      return await withLangfuseParent(observation.otelSpan.spanContext(), () => fn(handle));
     } catch (error) {
       observation.update({
         level: "ERROR",
@@ -412,25 +435,26 @@ export async function traceObservation<T>(
       throw error;
     }
   };
+  const obsOpts = parentSpanContext ? { parentSpanContext } : {};
   switch (asType) {
     case "generation":
-      return startActiveObservation(name, run, { asType: "generation" });
+      return startActiveObservation(name, run, { ...obsOpts, asType: "generation" });
     case "agent":
-      return startActiveObservation(name, run, { asType: "agent" });
+      return startActiveObservation(name, run, { ...obsOpts, asType: "agent" });
     case "tool":
-      return startActiveObservation(name, run, { asType: "tool" });
+      return startActiveObservation(name, run, { ...obsOpts, asType: "tool" });
     case "chain":
-      return startActiveObservation(name, run, { asType: "chain" });
+      return startActiveObservation(name, run, { ...obsOpts, asType: "chain" });
     case "retriever":
-      return startActiveObservation(name, run, { asType: "retriever" });
+      return startActiveObservation(name, run, { ...obsOpts, asType: "retriever" });
     case "evaluator":
-      return startActiveObservation(name, run, { asType: "evaluator" });
+      return startActiveObservation(name, run, { ...obsOpts, asType: "evaluator" });
     case "guardrail":
-      return startActiveObservation(name, run, { asType: "guardrail" });
+      return startActiveObservation(name, run, { ...obsOpts, asType: "guardrail" });
     case "embedding":
-      return startActiveObservation(name, run, { asType: "embedding" });
+      return startActiveObservation(name, run, { ...obsOpts, asType: "embedding" });
     default:
-      return startActiveObservation(name, run, { asType: "span" });
+      return startActiveObservation(name, run, { ...obsOpts, asType: "span" });
   }
 }
 
@@ -440,7 +464,11 @@ export function recordTraceEvent(
   attributes?: Pick<LangfuseSpanAttributes, "input" | "output" | "metadata" | "level" | "statusMessage">,
 ): void {
   if (!isLangfuseEnabled()) return;
-  startObservation(name, attributes ?? {}, { asType: "event" });
+  const parentSpanContext = activeLangfuseParent();
+  startObservation(name, attributes ?? {}, {
+    asType: "event",
+    ...(parentSpanContext ? { parentSpanContext } : {}),
+  });
 }
 
 /** Enriches the currently active observation (no-op when disabled or outside a trace). */
@@ -503,6 +531,17 @@ export function createLangfuseAITelemetry(options: {
 
   const activeCalls = new Map<string, LangfuseGeneration>();
   const activeTools = new Map<string, LangfuseTool | LangfuseAgent | LangfuseRetriever>();
+  // Capture the enclosing Langfuse parent and OTel baggage before streamText/generateText starts
+  // so neither Sentry's AI SDK tracingChannel spans nor Web Stream boundaries can orphan child spans.
+  const capturedParent = activeLangfuseParent();
+  const capturedOtelContext = otelContext.active();
+
+  const startInLangfuseParent = <T>(fn: (parentSpanContext?: SpanContext) => T): T => {
+    const liveParent = activeLangfuseParent();
+    if (liveParent) return fn(liveParent);
+    if (capturedParent) return otelContext.with(capturedOtelContext, () => fn(capturedParent));
+    return fn(undefined);
+  };
 
   const startGenerationForCall = (event: {
     callId: string;
@@ -520,21 +559,23 @@ export function createLangfuseAITelemetry(options: {
       ? `LLM · ${options.stageLabel} (${modelId})`
       : `LLM · ${humanizeName(providerName)} (${modelId})`;
 
-    const generation = startObservation(
-      obsName,
-      {
-        model: modelId,
-        input: {
-          ...(event.instructions !== undefined ? { instructions: event.instructions } : {}),
-          ...(event.messages !== undefined ? { messages: event.messages } : {}),
+    const generation = startInLangfuseParent((parentSpanContext) =>
+      startObservation(
+        obsName,
+        {
+          model: modelId,
+          input: {
+            ...(event.instructions !== undefined ? { instructions: event.instructions } : {}),
+            ...(event.messages !== undefined ? { messages: event.messages } : {}),
+          },
+          metadata: {
+            provider: providerName,
+            ...(options.metadata ?? {}),
+            ...(event.tools?.length ? { toolCount: event.tools.length } : {}),
+          },
         },
-        metadata: {
-          provider: providerName,
-          ...(options.metadata ?? {}),
-          ...(event.tools?.length ? { toolCount: event.tools.length } : {}),
-        },
-      },
-      { asType: "generation" },
+        { asType: "generation", ...(parentSpanContext ? { parentSpanContext } : {}) },
+      ),
     );
     activeCalls.set(event.callId, generation);
     return generation;
@@ -564,12 +605,14 @@ export function createLangfuseAITelemetry(options: {
     };
     // Follow Langfuse observation-type best practices: subagent dispatches are `agent` nodes
     // (driving Agent Graphs without duplicate tool+agent wrappers), skill lookups are `retriever`.
-    const toolObs: LangfuseTool | LangfuseAgent | LangfuseRetriever =
-      label?.kind === "delegate" || event.toolName.startsWith("delegate_")
-        ? startObservation(obsName, attrs, { asType: "agent" })
+    const toolObs: LangfuseTool | LangfuseAgent | LangfuseRetriever = startInLangfuseParent((parentSpanContext) => {
+      const parentOpts = parentSpanContext ? { parentSpanContext } : {};
+      return label?.kind === "delegate" || event.toolName.startsWith("delegate_")
+        ? startObservation(obsName, attrs, { ...parentOpts, asType: "agent" })
         : label?.kind === "skill" || event.toolName === "load_skill"
-          ? startObservation(obsName, attrs, { asType: "retriever" })
-          : startObservation(obsName, attrs, { asType: "tool" });
+          ? startObservation(obsName, attrs, { ...parentOpts, asType: "retriever" })
+          : startObservation(obsName, attrs, { ...parentOpts, asType: "tool" });
+    });
     activeTools.set(key, toolObs);
     return toolObs;
   };
@@ -602,9 +645,12 @@ export function createLangfuseAITelemetry(options: {
 
     async executeLanguageModelCall(call) {
       const generation = startGenerationForCall(call);
-      const ctx = otelTrace.setSpan(otelContext.active(), generation.otelSpan);
+      const baseCtx = activeLangfuseParent() ? otelContext.active() : capturedOtelContext;
+      const ctx = otelTrace.setSpan(baseCtx, generation.otelSpan);
       try {
-        return await otelContext.with(ctx, () => call.execute());
+        return await withLangfuseParent(generation.otelSpan.spanContext(), () =>
+          otelContext.with(ctx, () => call.execute()),
+        );
       } catch (error) {
         generation.update({
           level: "ERROR",
@@ -668,9 +714,12 @@ export function createLangfuseAITelemetry(options: {
         toolName,
         input: call.toolCall?.input,
       });
-      const ctx = otelTrace.setSpan(otelContext.active(), toolObs.otelSpan);
+      const baseCtx = activeLangfuseParent() ? otelContext.active() : capturedOtelContext;
+      const ctx = otelTrace.setSpan(baseCtx, toolObs.otelSpan);
       try {
-        return await otelContext.with(ctx, () => call.execute());
+        return await withLangfuseParent(toolObs.otelSpan.spanContext(), () =>
+          otelContext.with(ctx, () => call.execute()),
+        );
       } catch (error) {
         toolObs.update({
           level: "ERROR",

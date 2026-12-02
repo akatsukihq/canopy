@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { InMemorySpanExporter } from "@opentelemetry/sdk-trace";
+import { context as otelContext, trace as otelTrace } from "@opentelemetry/api";
+import { InMemorySpanExporter, TracerProvider } from "@opentelemetry/sdk-trace";
 import { generateText, tool } from "ai";
 import { z } from "zod";
 
@@ -26,7 +27,7 @@ const {
   traceRun,
 } = await import("../lib/observability/langfuse.ts");
 const { log } = await import("../lib/observability/logger.ts");
-const { sdkOptions } = await import("../lib/ai/providers/sdk.ts");
+const { resultFromSteps, sdkOptions, streamEvents } = await import("../lib/ai/providers/sdk.ts");
 
 afterEach(async () => {
   await shutdownLangfuse();
@@ -836,5 +837,179 @@ describe("Langfuse tracing — dynamic agent, skill, builtin & custom tool metad
     expect(metaAttr(skillSpan, "skillId")).toBe("sk-1");
     expect(metaAttr(skillSpan, "skillName")).toBe("Competitor Matrix");
     expect(metaAttr(skillSpan, "found")).toBe(true);
+  });
+
+  test("streamEvents nests LLM and tool spans under the active Langfuse stage even with intervening third-party OTel spans", async () => {
+    const exporter = new InMemorySpanExporter();
+    initializeLangfuseForTest(exporter);
+
+    // Simulates Sentry's separate TracerProvider creating an unexported ai.streamText span on global OTel context.
+    const foreignProvider = new TracerProvider();
+    const foreignTracer = foreignProvider.getTracer("sentry-vercel-ai");
+
+    let step = 0;
+    const streamingModel = {
+      specificationVersion: "v3",
+      provider: "openai.responses",
+      modelId: "gpt-5.4-mini",
+      supportedUrls: {},
+      async doGenerate() {
+        throw new Error("not used");
+      },
+      async doStream() {
+        step += 1;
+        if (step === 1) {
+          return {
+            stream: new ReadableStream({
+              start(controller) {
+                controller.enqueue({
+                  type: "response-metadata",
+                  id: "resp_stream_1",
+                  timestamp: new Date(),
+                  modelId: "gpt-5.4-mini",
+                });
+                controller.enqueue({
+                  type: "tool-call",
+                  toolCallId: "tc_stream_1",
+                  toolName: "proposeEdit",
+                  input: JSON.stringify({ title: "Intro" }),
+                });
+                controller.enqueue({
+                  type: "finish",
+                  finishReason: { unified: "tool-calls", raw: "tool_calls" },
+                  usage: {
+                    inputTokens: { total: 80, noCache: 80, cacheRead: 0, cacheWrite: 0 },
+                    outputTokens: { total: 15, text: 15, reasoning: 0 },
+                  },
+                });
+                controller.close();
+              },
+            }),
+          };
+        }
+        return {
+          stream: new ReadableStream({
+            start(controller) {
+              controller.enqueue({
+                type: "response-metadata",
+                id: "resp_stream_2",
+                timestamp: new Date(),
+                modelId: "gpt-5.4-mini",
+              });
+              controller.enqueue({ type: "text-start", id: "txt_1" });
+              controller.enqueue({ type: "text-delta", id: "txt_1", delta: "Updated intro." });
+              controller.enqueue({ type: "text-end", id: "txt_1" });
+              controller.enqueue({
+                type: "finish",
+                finishReason: { unified: "stop", raw: "stop" },
+                usage: {
+                  inputTokens: { total: 110, noCache: 110, cacheRead: 0, cacheWrite: 0 },
+                  outputTokens: { total: 10, text: 10, reasoning: 0 },
+                },
+              });
+              controller.close();
+            },
+          }),
+        };
+      },
+    };
+
+    let rootTraceId;
+    let stageSpanId;
+
+    await traceRun(
+      {
+        name: "Blog · Chat",
+        sessionId: "thread-stream-1",
+        userId: "user-stream-1",
+        tags: ["blog", "chat", "openai"],
+        input: { message: "Improve intro" },
+      },
+      async (root) => {
+        rootTraceId = root.traceId;
+        await traceObservation("Chat", { asType: "agent", input: { message: "Improve intro" } }, async (stageObs) => {
+          stageSpanId = stageObs.spanId;
+          // Wrap the streaming call in an unexported foreign OTel span (like Sentry's vercelAIIntegration).
+          await foreignTracer.startActiveSpan("ai.streamText", async (foreignSpan) => {
+            try {
+              const req = {
+                messages: [{ role: "user", content: "Improve intro" }],
+                trace: { label: "Chat" },
+                tools: {
+                  proposeEdit: {
+                    description: "Propose edit",
+                    inputSchema: z.object({ title: z.string() }),
+                    execute: async (input) => {
+                      // Even if another foreign span wraps nested work inside a tool, Langfuse keeps parent = toolSpan.
+                      return foreignTracer.startActiveSpan("db.query", async (innerForeign) => {
+                        try {
+                          return await traceObservation("Validate proposal", { asType: "span" }, async () => ({
+                            ok: true,
+                            title: input.title,
+                          }));
+                        } finally {
+                          innerForeign.end();
+                        }
+                      });
+                    },
+                  },
+                },
+              };
+              const events = [];
+              for await (const event of streamEvents(
+                req,
+                (built) =>
+                  sdkOptions(built, {
+                    name: "openai",
+                    model: streamingModel,
+                    webSearch: () => tool({ description: "web", inputSchema: z.object({}) }),
+                    providerOptions: {},
+                  }),
+                {
+                  handle: () => null,
+                  result: (steps, usage) => resultFromSteps("openai", steps, usage, req, []),
+                },
+              )) {
+                events.push(event);
+              }
+              const completed = events.find((e) => e.type === "completed");
+              expect(completed?.result.text).toBe("Updated intro.");
+            } finally {
+              foreignSpan.end();
+            }
+          });
+        });
+      },
+    );
+
+    await foreignProvider.shutdown();
+    await flushLangfuse();
+
+    const spans = exporter.getFinishedSpans();
+    const rootSpan = spans.find((s) => s.name === "Blog · Chat");
+    const chatSpan = spans.find((s) => s.name === "Chat");
+    const generations = spans.filter((s) => attr(s, "langfuse.observation.type") === "generation");
+    const toolSpan = spans.find((s) => s.name === "Tool · Propose Edit");
+    const nestedSpan = spans.find((s) => s.name === "Validate proposal");
+
+    expect(rootSpan).toBeDefined();
+    expect(chatSpan).toBeDefined();
+    expect(generations).toHaveLength(2);
+    expect(toolSpan).toBeDefined();
+    expect(nestedSpan).toBeDefined();
+
+    // Every span stays in the same trace and NEVER links to an unexported foreign/Sentry span
+    for (const span of spans) {
+      expect(span.spanContext().traceId).toBe(rootTraceId);
+    }
+    expect(parentSpanId(chatSpan)).toBe(rootSpan.spanContext().spanId);
+    for (const gen of generations) {
+      expect(gen.name).toBe("LLM · Chat (gpt-5.4-mini)");
+      expect(parentSpanId(gen)).toBe(stageSpanId);
+      expect(attr(gen, "session.id")).toBe("thread-stream-1");
+    }
+    expect(parentSpanId(toolSpan)).toBe(stageSpanId);
+    expect(parentSpanId(nestedSpan)).toBe(toolSpan.spanContext().spanId);
+    expect(otelTrace.getSpan(otelContext.active())).toBeUndefined();
   });
 });
