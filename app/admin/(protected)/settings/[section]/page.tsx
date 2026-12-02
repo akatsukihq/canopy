@@ -18,7 +18,7 @@ import { SettingsForm, type SettingField, type SettingGroup } from "../component
 import { MIB, type LimitUnit } from "../lib/limitUnits";
 import { toolsOverLimits } from "../lib/overLimitTools";
 import type { ProviderState } from "../components/ProviderActions";
-import { limitLabel, SETTINGS_SECTIONS, type GroupProvider } from "../lib/sections";
+import { limitLabel, SETTINGS_SECTIONS, type GroupProvider } from "@/lib/admin/settingsSections.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -96,7 +96,9 @@ function providerState(settings: RuntimeSettings, provider: GroupProvider): Prov
     ...provider,
     label: choices[provider.value]?.label ?? provider.value,
     active: settings[provider.setting].value === provider.value,
-    missing: missingProviderSettings(settings, provider.setting, provider.value).map((key) => RUNTIME_SETTINGS[key].label),
+    missing: missingProviderSettings(settings, provider.setting, provider.value).map(
+      (key) => RUNTIME_SETTINGS[key].label,
+    ),
   };
 }
 
@@ -127,9 +129,7 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
       return {
         title: group.title,
         description: extra.description,
-        fields: [
-          ...extra.keys.flatMap((key) => fields.get(key) ?? []),
-        ],
+        fields: [...extra.keys.flatMap((key) => fields.get(key) ?? [])],
         provider: settings && extra.provider ? providerState(settings, extra.provider) : undefined,
         test: extra.test,
       };

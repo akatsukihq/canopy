@@ -54,7 +54,8 @@ export const SETTINGS_SECTIONS = [
       },
       {
         title: "OpenAI-compatible",
-        description: "Any endpoint with the OpenAI Chat Completions API: OpenRouter, Groq, vLLM, Ollama. Text and tools only.",
+        description:
+          "Any endpoint with the OpenAI Chat Completions API: OpenRouter, Groq, vLLM, Ollama. Text and tools only.",
         keys: ["ai.compatible.baseUrl", "ai.compatible.apiKey", "ai.compatibleModel", "ai.compatibleTitleModel"],
         provider: { setting: "ai.provider", value: "compatible" },
         test: "ai",

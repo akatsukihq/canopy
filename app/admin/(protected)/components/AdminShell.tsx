@@ -4,6 +4,7 @@ import { appHref, internalSubdomainPath } from "@/lib/routing/subdomains.ts";
 import { Caption, BrandLockup, AccountNavigation, type AccountNavigationProps } from "@/components/ui/index.tsx";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { AdminGlobalSearch } from "./AdminGlobalSearch";
 import { AdminNavigation } from "./AdminNavigation";
 
 function isFullPageTemplateLifecycle(pathname: string) {
@@ -34,7 +35,7 @@ export function AdminShell({
 
   return (
     <div className="fixed inset-0 flex flex-col overflow-hidden bg-background">
-      <header className="z-50 flex h-16 shrink-0 items-center justify-between border-b border-white/10 bg-surface-ink px-4 text-on-ink sm:px-6">
+      <header className="z-50 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-surface-ink px-4 text-on-ink sm:px-6">
         <div className="flex shrink-0 items-center gap-3">
           <BrandLockup
             className="h-11 shrink-0 items-center text-on-ink hover:text-on-ink-muted focus-visible:ring-offset-surface-ink [&>img]:size-8 [&>span]:h-auto [&>span]:font-semibold"
@@ -44,6 +45,7 @@ export function AdminShell({
           <Caption className="border-l border-white/15 pl-3 text-on-ink-muted">Admin</Caption>
         </div>
         <div className="flex items-center gap-3">
+          <AdminGlobalSearch />
           <Caption className="hidden rounded-full bg-white/10 px-3 py-1.5 text-on-ink-muted compact:inline-flex">
             CONTROL PLANE
           </Caption>

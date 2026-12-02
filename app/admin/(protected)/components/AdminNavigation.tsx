@@ -18,7 +18,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useSelectedLayoutSegments } from "next/navigation";
-import { SETTINGS_SECTIONS } from "../settings/lib/sections";
+import { SETTINGS_SECTIONS } from "@/lib/admin/settingsSections.ts";
 
 type NavSection = { slug: string; label: string; children?: readonly NavSection[] };
 

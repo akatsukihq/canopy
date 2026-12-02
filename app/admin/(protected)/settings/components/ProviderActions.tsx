@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/index.tsx";
 import { useState, useTransition } from "react";
 import { activateProviderAction, listModelsAction, testEmailAction, type ProviderActionState } from "../actions";
-import type { GroupProvider, GroupTest } from "../lib/sections";
+import type { GroupProvider, GroupTest } from "@/lib/admin/settingsSections.ts";
 
 export type ProviderState = GroupProvider & {
   label: string;

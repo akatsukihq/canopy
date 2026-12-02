@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/index.tsx";
 import { useActionState, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { listModelsAction, saveSettingsAction, type SettingsActionState } from "../actions";
-import type { GroupTest } from "../lib/sections";
+import type { GroupTest } from "@/lib/admin/settingsSections.ts";
 import { ProviderActions, providerHint, type ProviderState } from "./ProviderActions";
 import { SettingRow, SettingsSection } from "./SettingRow";
 
