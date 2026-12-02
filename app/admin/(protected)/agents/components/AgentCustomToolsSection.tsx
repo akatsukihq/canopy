@@ -610,8 +610,11 @@ export function CustomToolsSection({
   return (
     <FormSection
       actions={
-        <span className="flex gap-3">
+        <span className="flex items-center gap-2">
           <SectionLink href="/admin/agents/tools">Tools</SectionLink>
+          <span aria-hidden="true" className="text-border">
+            ·
+          </span>
           <SectionLink href="/admin/agents/connections">Connections</SectionLink>
         </span>
       }

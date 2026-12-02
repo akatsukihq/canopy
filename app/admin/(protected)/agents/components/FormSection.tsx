@@ -1,4 +1,4 @@
-import { Button, Caption, Card, H2 } from "@/components/ui/index.tsx";
+import { Caption, Card, H2 } from "@/components/ui/index.tsx";
 import { cn } from "@/components/ui/lib/utils.ts";
 import { appHref } from "@/lib/routing/subdomains.ts";
 import { ArrowUpRight } from "lucide-react";
@@ -16,13 +16,19 @@ export type SectionProps = {
 /** Opens a related admin page in a new tab, so unsaved edits here are kept. `href` is an /admin path. */
 export function SectionLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Button asChild className="h-auto px-0" size="sm" variant="link">
-      <Link href={appHref(href)} rel="noopener" target="_blank">
-        {children}
-        <ArrowUpRight aria-hidden="true" />
-        <span className="sr-only"> (opens in a new tab)</span>
-      </Link>
-    </Button>
+    <Link
+      className="group/section-link inline-flex items-center gap-0.5 rounded-sm text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+      href={appHref(href)}
+      rel="noopener"
+      target="_blank"
+    >
+      {children}
+      <ArrowUpRight
+        aria-hidden="true"
+        className="size-3 shrink-0 opacity-60 transition-opacity group-hover/section-link:opacity-100"
+      />
+      <span className="sr-only"> (opens in a new tab)</span>
+    </Link>
   );
 }
 
