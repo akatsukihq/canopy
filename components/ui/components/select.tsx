@@ -224,7 +224,7 @@ function SelectTrigger({
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDownIcon className="size-[15px] shrink-0 text-muted-foreground transition-[transform,color] group-data-[size=xs]/select-trigger:size-3 group-data-[size=sm]/select-trigger:size-3.5 group-data-[size=md]/select-trigger:size-4 group-data-[size=lg]/select-trigger:size-[18px] group-data-[state=open]/select-trigger:rotate-180 group-data-[state=open]/select-trigger:text-primary" />
+        <ChevronDownIcon className="size-[15px] shrink-0 text-muted-foreground transition-[transform,color] duration-[var(--duration-micro)] ease-[var(--ease-out)] group-data-[size=xs]/select-trigger:size-3 group-data-[size=sm]/select-trigger:size-3.5 group-data-[size=md]/select-trigger:size-4 group-data-[size=lg]/select-trigger:size-[18px] group-data-[state=open]/select-trigger:rotate-180 group-data-[state=open]/select-trigger:text-primary" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );
@@ -246,7 +246,7 @@ function SelectContent({
         data-size={size}
         style={{ ...selectMenuSizes[size], ...style }}
         className={cn(
-          "z-50 max-h-[min(20rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-border bg-card text-foreground shadow-lg",
+          "z-50 max-h-[min(20rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] origin-[var(--radix-select-content-transform-origin)] overflow-hidden rounded-lg border border-border bg-card text-foreground shadow-lg data-[state=open]:animate-[canopy-pop-in_var(--duration-ui)_var(--ease-out)] data-[state=closed]:animate-[canopy-pop-out_var(--duration-ui-exit)_var(--ease-out)]",
           className,
         )}
         position={position}
@@ -286,7 +286,7 @@ function SelectItem({ className, children, ...props }: React.ComponentProps<type
       {...props}
     >
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-      <SelectPrimitive.ItemIndicator className="absolute right-[var(--select-pad)] grid size-[var(--select-icon)] place-items-center text-primary">
+      <SelectPrimitive.ItemIndicator className="absolute right-[var(--select-pad)] grid size-[var(--select-icon)] place-items-center text-primary animate-[canopy-check-in_var(--duration-micro)_var(--ease-out)]">
         <CheckIcon className="size-[var(--select-icon)]" />
       </SelectPrimitive.ItemIndicator>
     </SelectPrimitive.Item>

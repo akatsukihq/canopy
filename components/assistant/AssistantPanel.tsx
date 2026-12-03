@@ -73,6 +73,7 @@ type Props = {
   assistant?: AssistantController;
   hideHeader?: boolean;
   headerLeading?: ReactNode;
+  headerActions?: ReactNode;
   headerProps?: HTMLAttributes<HTMLDivElement>;
 };
 function readable(cause: unknown) {
@@ -126,6 +127,7 @@ function AssistantPanelView({
   onClose,
   hideHeader,
   headerLeading,
+  headerActions,
   headerProps,
   assistant,
 }: Omit<Props, "assistant"> & { assistant: AssistantController }) {
@@ -718,6 +720,7 @@ function AssistantPanelView({
             </TooltipTrigger>
             <TooltipContent>Assistant settings</TooltipContent>
           </Tooltip>
+          {headerActions}
         </AssistantHeader>
       )}
       {showSettings && (

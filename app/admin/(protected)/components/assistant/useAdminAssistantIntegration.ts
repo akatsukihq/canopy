@@ -102,6 +102,7 @@ export function describeCurrentAdminScreen(pathname: string): AdminScreenDescrip
       return { label: "Design system", section: "design-system" };
     case "agents": {
       if (!second) return { label: "AI agents", section: "agents" };
+      if (second === "pet") return { label: "Pet settings", section: "agents" };
       if (second === "new") return { label: "New AI agent", section: "agents" };
       if (second === "skills") {
         return third
@@ -371,7 +372,6 @@ export function useAdminAssistantIntegration({
 
   return useMemo<AssistantIntegrationUI>(() => {
     const screen = describeCurrentAdminScreen(pathname);
-    const initialAgentId = agents.find((agent) => agent.isDefault)?.id ?? agents[0]?.id;
 
     return {
       key: "admin",
@@ -387,7 +387,6 @@ export function useAdminAssistantIntegration({
         effort: agent.effort,
         icon: AGENT_ICONS[agent.key] ?? Bot,
       })),
-      initialAgentId,
       resourceLabel: "Admin workspace",
       resourceTitle: screen.label,
       contextLabel: "Include current page",

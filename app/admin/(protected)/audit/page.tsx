@@ -14,7 +14,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/index.tsx";
-import { History } from "lucide-react";
+import { ArrowUpRight, History } from "lucide-react";
+import Link from "next/link";
 import { requirePagePermission } from "../../../../lib/admin/access";
 import { listAuditEventsPage } from "../../../../lib/admin/data";
 import { AdminListing } from "../components/AdminListing";
@@ -151,15 +152,47 @@ export default async function AuditPage({ searchParams }: { searchParams: AuditS
                     <TableCell className="whitespace-normal py-3.5">
                       {event.targetType === "user" ? (
                         <>
-                          <Strong className="block text-foreground">{event.targetUserName ?? "Deleted user"}</Strong>
+                          <Overline className="block text-muted-foreground">{event.target.typeLabel}</Overline>
+                          {event.target.href ? (
+                            <Link
+                              href={event.target.href}
+                              className="mt-0.5 inline-flex max-w-full items-center gap-1 font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline"
+                            >
+                              <span className="truncate">{event.targetUserName ?? "Deleted user"}</span>
+                              <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+                            </Link>
+                          ) : (
+                            <Strong className="mt-0.5 block text-foreground">
+                              {event.targetUserName ?? "Deleted user"}
+                            </Strong>
+                          )}
                           <Caption className="mt-0.5 block break-all text-muted-foreground">
                             {event.targetUserEmail ?? event.targetId}
                           </Caption>
                         </>
                       ) : (
                         <>
-                          <Overline className="block text-muted-foreground">{event.targetType}</Overline>
-                          <InlineCode className="mt-1 block break-all">{event.targetId}</InlineCode>
+                          <Overline className="block text-muted-foreground">{event.target.typeLabel}</Overline>
+                          {event.target.href ? (
+                            <Link
+                              href={event.target.href}
+                              className="mt-0.5 inline-flex max-w-full items-center gap-1 font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline"
+                            >
+                              <span className="break-words">{event.target.name}</span>
+                              <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+                            </Link>
+                          ) : (
+                            <Strong
+                              className={`mt-0.5 block break-words ${event.target.deleted ? "text-muted-foreground" : "text-foreground"}`}
+                            >
+                              {event.target.name}
+                            </Strong>
+                          )}
+                          {event.target.secondary && event.target.secondary !== event.target.name ? (
+                            <Caption className="mt-0.5 block break-all text-muted-foreground">
+                              {event.target.secondary}
+                            </Caption>
+                          ) : null}
                         </>
                       )}
                     </TableCell>

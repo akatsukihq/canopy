@@ -13,6 +13,7 @@ import {
   Loader2,
   PanelRight,
   Plus,
+  Sparkles,
   Square,
   SquarePen,
   X,
@@ -191,7 +192,7 @@ export function AdminCompanionPetTray({
   onDismissTray,
   onDismissActivity,
   onExpand,
-  onToggleDisplayMode: _onToggleDisplayMode,
+  onToggleDisplayMode,
   flipAbove = false,
   controlOffsetX = 0,
   pillOffsetX = 0,
@@ -832,6 +833,25 @@ export function AdminCompanionPetTray({
                 </TooltipTrigger>
                 <TooltipContent side={tooltipSide}>Open full assistant</TooltipContent>
               </Tooltip>
+
+              {displayMode === "mini" && (
+                <>
+                  <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border" />
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label="Switch to pet mode"
+                        onClick={onToggleDisplayMode}
+                        className={ICON_BUTTON_CLASS}
+                      >
+                        <Sparkles className="size-[15px]" aria-hidden="true" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side={tooltipSide}>Switch to pet mode</TooltipContent>
+                  </Tooltip>
+                </>
+              )}
 
               {hasActivity && (
                 <>

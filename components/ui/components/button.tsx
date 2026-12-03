@@ -6,7 +6,7 @@ import { ClipboardPaste, Copy, Download, LoaderCircle, Upload } from "lucide-rea
 import { cn } from "../lib/utils.ts";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center whitespace-nowrap font-sans font-semibold outline-none transition-[background-color,border-color,color,box-shadow] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/15 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "inline-flex shrink-0 items-center justify-center whitespace-nowrap font-sans font-semibold outline-none transition-[transform,background-color,border-color,color,box-shadow] duration-[var(--duration-micro)] ease-[var(--ease-out)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/15 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -37,6 +37,10 @@ const buttonVariants = cva(
       },
     },
     compoundVariants: [
+      {
+        variant: ["default", "strong", "destructive", "outline", "secondary", "ghost", "input-icon", "danger-subtle"],
+        className: "active:scale-[0.97] motion-reduce:active:scale-100",
+      },
       {
         variant: ["outline", "secondary", "ghost", "input-icon"],
         className:

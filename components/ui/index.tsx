@@ -763,7 +763,7 @@ export function CatalogCard({
     <div className="relative h-full">
       <a
         className={cn(
-          "group flex h-full flex-col gap-4 rounded-xl border border-border bg-card p-6 text-card-foreground outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          "group flex h-full flex-col gap-4 rounded-xl border border-border bg-card p-6 text-card-foreground outline-none transition-[transform,border-color,box-shadow] duration-[var(--duration-micro)] ease-[var(--ease-out)] active:scale-[0.99] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-0.5 [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/40 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           className,
         )}
         {...props}
@@ -773,7 +773,7 @@ export function CatalogCard({
             {icon ? (
               <span
                 aria-hidden="true"
-                className="grid size-11 shrink-0 place-items-center rounded-lg bg-accent text-primary [&_svg]:size-[22px]"
+                className="grid size-11 shrink-0 place-items-center rounded-lg bg-accent text-primary transition-transform duration-[var(--duration-micro)] ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.04] [&_svg]:size-[22px]"
               >
                 {icon}
               </span>

@@ -345,7 +345,7 @@ test("autosave canonicalizes taxonomy, checkpoints changed work, and leaves publ
       expect(snapshot.values.reason).toBe("autosave");
       expect(snapshot.values.revisionNumber).toBe(3);
       expect(snapshot.values.document.title).toBe("Updated title");
-      expect(auditActions(state)).toEqual(["blog.save"]);
+      expect(auditActions(state)).toEqual([]);
       expect(writes(state, schedules).length).toBe(0);
       expect(writes(state, publishedTags).length).toBe(0);
     },
@@ -394,6 +394,7 @@ test("manual save captures uncheckpointed work and reuses an identical latest re
         expect(result.version).toBe(5);
         expect(writes(state, revisions).length).toBe(sameRevision ? 0 : 1);
         if (!sameRevision) expect(writes(state, revisions)[0].values.reason).toBe("manual_save");
+        expect(auditActions(state)).toEqual(sameRevision ? [] : ["blog.save"]);
       },
       { post: current },
     );

@@ -13,14 +13,18 @@ import {
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { GripHorizontal, Maximize2, RotateCcw, SquarePen } from "lucide-react";
+import { GripHorizontal, Maximize2, RotateCcw, Settings, Sparkles, SquarePen } from "lucide-react";
 import {
+  Button,
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuTrigger,
+  Tooltip,
+  TooltipContent,
   TooltipProvider,
+  TooltipTrigger,
 } from "@/components/ui/index.tsx";
 import { cn } from "@/components/ui/lib/utils.ts";
 import type { AgentSummary } from "@/lib/agents/types";
@@ -30,6 +34,8 @@ import { CanopyPetAvatar, type CompanionMood } from "./CanopyPetAvatar";
 import { useCompanionLayout } from "./useCompanionLayout";
 import { describeCurrentAdminScreen, useAdminAssistantIntegration } from "./useAdminAssistantIntegration";
 import { AdminCompanionPetTray, type PetTrayMode } from "./AdminCompanionQuickBar";
+import { useAdminCompanionSettings } from "./AdminCompanionSettingsContext";
+import { PetSettingsDialog } from "./PetSettingsDialog";
 
 export type AdminAssistantCompanionProps = {
   ownerId: string;
@@ -42,6 +48,11 @@ const PET_CENTER_OFFSET_Y = 36;
 const PET_EYE_DEADZONE_PX = 40;
 const PET_KEY_NUDGE_PX = 16;
 const PET_KEY_NUDGE_SHIFT_PX = 48;
+const PET_SIZE_SCALE: Record<"sm" | "md" | "lg", number> = {
+  sm: 0.85,
+  md: 1,
+  lg: 1.15,
+};
 const MINI_ANCHOR_WIDTH = 124;
 const TRAY_PILL_MAX_WIDTH = 316;
 const TRAY_CONTROL_PILL_WIDTH = 124;
@@ -72,6 +83,9 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
   const prefersReducedMotion = useReducedMotion() ?? false;
 
   const screen = useMemo(() => describeCurrentAdminScreen(pathname), [pathname]);
+  const { settings, settingsHydrated, updateSettings, setSettingsOpen, restoreCompanion, resetPositionsNonce } =
+    useAdminCompanionSettings();
+
   const assistant = useAssistant("admin", undefined, ownerId);
   const integration = useAdminAssistantIntegration({
     agents,
@@ -79,8 +93,58 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
     search,
     onMutated: () => router.refresh(),
   });
-  const layout = useCompanionLayout();
-  const { collapse, consumeDidDrag, nudgePosition, openExpanded, openQuick } = layout;
+  const layout = useCompanionLayout({
+    defaultCorner: settings.defaultCorner,
+    disableShortcuts: !settings.keyboardShortcut,
+    onShortcutToggle: () => {
+      if (settings.displayMode === "hidden") {
+        restoreCompanion();
+        setTrayMode("compose");
+        layout.openQuick();
+        return true;
+      }
+      return false;
+    },
+  });
+  const {
+    collapse,
+    consumeDidDrag,
+    nudgePosition,
+    openExpanded,
+    openQuick,
+    resetPosition,
+    resetWindowPosition,
+    setDisplayMode,
+  } = layout;
+
+  // Keep layout's pet/mini mode synced with shared companion settings.
+  useEffect(() => {
+    if (!settingsHydrated) return;
+    if (settings.displayMode === "pet" || settings.displayMode === "mini") {
+      if (layout.displayMode !== settings.displayMode) {
+        setDisplayMode(settings.displayMode);
+      }
+    }
+  }, [settingsHydrated, settings.displayMode, layout.displayMode, setDisplayMode]);
+
+  // Apply position reset requests coming from PetSettingsDialog or /admin/agents/pet.
+  const lastResetNonceRef = useRef(resetPositionsNonce);
+  useEffect(() => {
+    if (resetPositionsNonce === lastResetNonceRef.current) return;
+    lastResetNonceRef.current = resetPositionsNonce;
+    resetPosition();
+    resetWindowPosition();
+  }, [resetPositionsNonce, resetPosition, resetWindowPosition]);
+
+  const handleToggleDisplayMode = useCallback(() => {
+    const next = layout.displayMode === "pet" ? "mini" : "pet";
+    setDisplayMode(next);
+    updateSettings({ displayMode: next });
+  }, [layout.displayMode, setDisplayMode, updateSettings]);
+
+  const handleOpenSettings = useCallback(() => {
+    setSettingsOpen(true);
+  }, [setSettingsOpen]);
 
   const runs = assistant.detail?.runs ?? [];
   const latestRun = runs.at(-1);
@@ -147,13 +211,14 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
   }, [layout.dragging, clearPettedTimer]);
 
   const triggerPetted = useCallback(() => {
+    if (!settings.petReaction || settings.animations === "off") return;
     clearPettedTimer();
     setIsPetted(true);
     pettedTimerRef.current = window.setTimeout(() => {
       pettedTimerRef.current = null;
       setIsPetted(false);
     }, PETTED_DURATION_MS);
-  }, [clearPettedTimer]);
+  }, [clearPettedTimer, settings.petReaction, settings.animations]);
 
   const handleMouseEnter = useCallback(() => {
     clearHoverTimer();
@@ -186,7 +251,9 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
   const shouldTrackEyes =
     layout.hydrated &&
     layout.view !== "expanded" &&
-    layout.displayMode === "pet" &&
+    settings.displayMode === "pet" &&
+    settings.eyeTracking &&
+    settings.animations !== "off" &&
     !prefersReducedMotion &&
     !layout.dragging;
 
@@ -256,14 +323,16 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
     }
     if (newlyCompleted > 0) {
       setUnreadCount((count) => count + newlyCompleted);
-      clearCompletedPeekTimer();
-      setJustCompletedPeek(true);
-      completedPeekTimerRef.current = window.setTimeout(() => {
-        completedPeekTimerRef.current = null;
-        setJustCompletedPeek(false);
-      }, 3200);
+      if (settings.autoShowStatus) {
+        clearCompletedPeekTimer();
+        setJustCompletedPeek(true);
+        completedPeekTimerRef.current = window.setTimeout(() => {
+          completedPeekTimerRef.current = null;
+          setJustCompletedPeek(false);
+        }, 3200);
+      }
     }
-  }, [assistant.freshRunIds, runs, isViewingResponse, clearCompletedPeekTimer]);
+  }, [assistant.freshRunIds, runs, isViewingResponse, clearCompletedPeekTimer, settings.autoShowStatus]);
 
   const pendingApprovalRun = useMemo(() => {
     if (assistant.stream) return undefined;
@@ -283,11 +352,11 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
     const nextId = pendingApprovalRun?.id;
     prevPendingApprovalIdRef.current = nextId;
 
-    if (nextId && nextId !== prevId && layout.view !== "expanded" && trayMode === "hidden") {
+    if (settings.autoShowStatus && nextId && nextId !== prevId && layout.view !== "expanded" && trayMode === "hidden") {
       setTrayMode("status");
       openQuick();
     }
-  }, [pendingApprovalRun?.id, layout.view, trayMode, openQuick]);
+  }, [pendingApprovalRun?.id, layout.view, trayMode, openQuick, settings.autoShowStatus]);
 
   const isThinking = assistant.submitting || Boolean(assistant.stream);
   const hasError = !activityDismissed && (latestRun?.status === "failed" || Boolean(assistant.error));
@@ -375,7 +444,7 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
   }, [consumeDidDrag, triggerPetted, trayMode, collapse, pendingApprovalRun, isThinking, unreadCount, openQuick]);
 
   const handlePetKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    (event: ReactKeyboardEvent<HTMLElement>) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       const step = event.shiftKey ? PET_KEY_NUDGE_SHIFT_PX : PET_KEY_NUDGE_PX;
       if (event.key === "ArrowUp") {
@@ -446,9 +515,11 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
 
       {/* Transparent Pet or True Mini floating companion */}
       {layout.view !== "expanded" &&
+        settings.displayMode !== "hidden" &&
         (layout.displayMode === "pet" ? (
           <div
             ref={petContainerRef}
+            data-admin-companion=""
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
             onFocusCapture={handleFocusCapture}
@@ -468,8 +539,9 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
                   {...layout.dragHandlers}
                   onClick={handlePetClick}
                   onKeyDown={handlePetKeyDown}
+                  style={{ transform: `scale(${PET_SIZE_SCALE[settings.petSize]})` }}
                   className={cn(
-                    "inline-flex touch-none select-none items-center justify-center rounded-2xl border-0 bg-transparent p-0 shadow-none outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex touch-none select-none items-center justify-center rounded-2xl border-0 bg-transparent p-0 shadow-none outline-none transition-transform focus-visible:ring-2 focus-visible:ring-ring",
                     layout.dragging ? "cursor-grabbing" : "cursor-grab",
                   )}
                 >
@@ -487,10 +559,11 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
                     petted={isPetted}
                     typingActive={trayMode === "compose" && assistant.message.trim().length > 0}
                     eyeOffset={eyeOffset}
+                    animationLevel={settings.animations}
                   />
                 </button>
               </ContextMenuTrigger>
-              <ContextMenuContent size="sm">
+              <ContextMenuContent size="sm" data-admin-companion="">
                 <ContextMenuItem onSelect={handleOpenCompose}>
                   <SquarePen aria-hidden="true" />
                   Start new chat
@@ -500,9 +573,13 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
                   Open full assistant
                 </ContextMenuItem>
                 <ContextMenuSeparator />
-                <ContextMenuItem onSelect={layout.toggleDisplayMode}>
+                <ContextMenuItem onSelect={handleToggleDisplayMode}>
                   <GripHorizontal aria-hidden="true" />
                   Switch to mini mode
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={handleOpenSettings}>
+                  <Settings aria-hidden="true" />
+                  Pet settings…
                 </ContextMenuItem>
                 <ContextMenuItem onSelect={layout.resetPosition}>
                   <RotateCcw aria-hidden="true" />
@@ -527,7 +604,7 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
                 onDismissTray={handleDismissTray}
                 onDismissActivity={handleDismissActivity}
                 onExpand={handleExpand}
-                onToggleDisplayMode={layout.toggleDisplayMode}
+                onToggleDisplayMode={handleToggleDisplayMode}
                 flipAbove={flipAbove}
                 controlOffsetX={controlOffsetX}
                 pillOffsetX={widePillOffsetX}
@@ -539,6 +616,8 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
           </div>
         ) : (
           <div
+            ref={petContainerRef}
+            data-admin-companion=""
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
             onFocusCapture={handleFocusCapture}
@@ -548,44 +627,76 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
             }}
             className="fixed top-0 left-0 z-40 h-10 w-[124px]"
           >
-            <div
-              {...layout.dragHandlers}
-              className={cn(
-                "absolute left-1/2 -translate-x-1/2 flex touch-none select-none items-center gap-1",
-                flipAbove ? "bottom-0 flex-col" : "top-0 flex-col-reverse",
-                layout.dragging ? "cursor-grabbing" : "cursor-grab",
-              )}
-            >
-              <AdminCompanionPetTray
-                assistant={assistant}
-                integration={integration}
-                screen={screen}
-                mood={effectiveMood}
-                hovered={isHoverActive}
-                trayMode={trayMode}
-                unreadCount={unreadCount}
-                pendingApprovalRun={pendingApprovalRun}
-                displayMode="mini"
-                onOpenCompose={handleOpenCompose}
-                onToggleStatus={handleToggleStatus}
-                onDismissTray={handleDismissTray}
-                onDismissActivity={handleDismissActivity}
-                onExpand={handleExpand}
-                onToggleDisplayMode={layout.toggleDisplayMode}
-                flipAbove={flipAbove}
-                controlOffsetX={controlOffsetX}
-                pillOffsetX={widePillOffsetX}
-                justCompletedPeek={justCompletedPeek}
-                activityDismissed={activityDismissed}
-                hasSessionTask={hasSessionTask}
-              />
-              <div
-                aria-hidden="true"
-                className="inline-flex h-3.5 items-center justify-center rounded-full border border-border bg-card px-2.5 text-muted-foreground shadow-[0_4px_14px_rgba(17,18,20,0.12)] transition-colors hover:text-foreground"
-              >
-                <GripHorizontal className="size-3" />
-              </div>
-            </div>
+            <ContextMenu>
+              <ContextMenuTrigger asChild>
+                <div
+                  className={cn(
+                    "absolute left-1/2 -translate-x-1/2 flex select-none items-center gap-1",
+                    flipAbove ? "bottom-0 flex-col" : "top-0 flex-col-reverse",
+                  )}
+                >
+                  <AdminCompanionPetTray
+                    assistant={assistant}
+                    integration={integration}
+                    screen={screen}
+                    mood={effectiveMood}
+                    hovered={isHoverActive}
+                    trayMode={trayMode}
+                    unreadCount={unreadCount}
+                    pendingApprovalRun={pendingApprovalRun}
+                    displayMode="mini"
+                    onOpenCompose={handleOpenCompose}
+                    onToggleStatus={handleToggleStatus}
+                    onDismissTray={handleDismissTray}
+                    onDismissActivity={handleDismissActivity}
+                    onExpand={handleExpand}
+                    onToggleDisplayMode={handleToggleDisplayMode}
+                    flipAbove={flipAbove}
+                    controlOffsetX={controlOffsetX}
+                    pillOffsetX={widePillOffsetX}
+                    justCompletedPeek={justCompletedPeek}
+                    activityDismissed={activityDismissed}
+                    hasSessionTask={hasSessionTask}
+                  />
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Drag mini assistant"
+                    onKeyDown={handlePetKeyDown}
+                    {...layout.dragHandlers}
+                    className={cn(
+                      "inline-flex h-4 items-center justify-center rounded-full border border-border bg-card px-3 text-muted-foreground shadow-[0_4px_14px_rgba(17,18,20,0.12)] transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-none",
+                      layout.dragging ? "cursor-grabbing" : "cursor-grab",
+                    )}
+                  >
+                    <GripHorizontal className="size-3" aria-hidden="true" />
+                  </div>
+                </div>
+              </ContextMenuTrigger>
+              <ContextMenuContent size="sm" data-admin-companion="">
+                <ContextMenuItem onSelect={handleOpenCompose}>
+                  <SquarePen aria-hidden="true" />
+                  Start new chat
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={handleExpand}>
+                  <Maximize2 aria-hidden="true" />
+                  Open full assistant
+                </ContextMenuItem>
+                <ContextMenuSeparator />
+                <ContextMenuItem onSelect={handleToggleDisplayMode}>
+                  <Sparkles aria-hidden="true" />
+                  Switch to pet mode
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={handleOpenSettings}>
+                  <Settings aria-hidden="true" />
+                  Pet settings…
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={layout.resetPosition}>
+                  <RotateCcw aria-hidden="true" />
+                  Reset position
+                </ContextMenuItem>
+              </ContextMenuContent>
+            </ContextMenu>
           </div>
         ))}
 
@@ -595,6 +706,7 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
           <motion.section
             key="admin-companion-window"
             data-companion-window=""
+            data-admin-companion=""
             role="dialog"
             aria-label="Admin assistant"
             style={{
@@ -613,7 +725,19 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
               integration={integration}
               assistant={assistant}
               onClose={handleDismissTray}
-              headerLeading={<CanopyPetAvatar mood={effectiveMood} mode="pet" size="sm" />}
+              headerLeading={
+                <CanopyPetAvatar mood={effectiveMood} mode="pet" size="sm" animationLevel={settings.animations} />
+              }
+              headerActions={
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button size="icon-xs" variant="ghost" aria-label="Pet settings" onClick={handleOpenSettings}>
+                      <Settings aria-hidden="true" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Pet settings</TooltipContent>
+                </Tooltip>
+              }
               headerProps={{
                 ...layout.windowDragHandlers,
                 className: cn("touch-none select-none", layout.windowDragging ? "cursor-grabbing" : "cursor-grab"),
@@ -622,6 +746,8 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
           </motion.section>
         )}
       </AnimatePresence>
+
+      <PetSettingsDialog />
     </TooltipProvider>
   );
 }

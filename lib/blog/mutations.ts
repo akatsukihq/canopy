@@ -278,7 +278,7 @@ export async function saveBlogDraft(actor: string, input: unknown): Promise<Post
     ) {
       await checkpoint(tx, post, actor, value.mode === "manual" ? "manual_save" : "autosave", now);
     }
-    if (changed || before !== post.revisionSequence) {
+    if (value.mode === "manual" && (changed || before !== post.revisionSequence)) {
       await writeAudit(tx, actor, "blog.save", "blog_post", post.id, {
         version: post.version,
         mode: value.mode,

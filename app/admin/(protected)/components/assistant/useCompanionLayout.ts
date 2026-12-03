@@ -40,8 +40,12 @@ export type UseCompanionLayoutOptions = {
   windowSize?: CompanionSize;
   /** Viewport edge margin for the resting companion (default 20px). */
   margin?: number;
+  /** Default anchor corner when no custom position is saved or after reset. */
+  defaultCorner?: CompanionQuadrant;
   /** Disable global keyboard shortcuts when needed. */
   disableShortcuts?: boolean;
+  /** Optional callback invoked when the global toggle shortcut triggers; return true to override default toggle. */
+  onShortcutToggle?: () => boolean | void;
 };
 
 export type CompanionDragHandlers = {
@@ -158,16 +162,22 @@ export function getCompanionQuadrant(
 const COMPANION_DEFAULT_RIGHT_INSET = 32;
 const COMPANION_DEFAULT_BOTTOM_INSET = 148;
 
-function defaultPosition(viewport: CompanionSize, size: CompanionSize, margin: number): CompanionPoint {
-  return clampCompanionPosition(
-    {
-      x: viewport.width - size.width - COMPANION_DEFAULT_RIGHT_INSET,
-      y: viewport.height - size.height - COMPANION_DEFAULT_BOTTOM_INSET,
-    },
-    viewport,
-    size,
-    margin,
-  );
+function defaultPosition(
+  viewport: CompanionSize,
+  size: CompanionSize,
+  margin: number,
+  corner: CompanionQuadrant = "bottom-right",
+): CompanionPoint {
+  const topInset = 80;
+  const x =
+    corner === "bottom-left" || corner === "top-left"
+      ? COMPANION_DEFAULT_RIGHT_INSET
+      : viewport.width - size.width - COMPANION_DEFAULT_RIGHT_INSET;
+  const y =
+    corner === "top-left" || corner === "top-right"
+      ? topInset
+      : viewport.height - size.height - COMPANION_DEFAULT_BOTTOM_INSET;
+  return clampCompanionPosition({ x, y }, viewport, size, margin);
 }
 
 function getDefaultBottomRightPosition(viewport: CompanionSize, size: CompanionSize, margin: number): CompanionPoint {
@@ -303,14 +313,19 @@ export function useCompanionLayout(options: UseCompanionLayoutOptions = {}): Use
   const customWindowWidth = options.windowSize?.width;
   const customWindowHeight = options.windowSize?.height;
   const margin = options.margin ?? COMPANION_DEFAULT_MARGIN;
+  const defaultCorner = options.defaultCorner ?? "bottom-right";
   const disableShortcuts = options.disableShortcuts ?? false;
+  const onShortcutToggleRef = useRef(options.onShortcutToggle);
+  onShortcutToggleRef.current = options.onShortcutToggle;
+  const defaultCornerRef = useRef(defaultCorner);
+  defaultCornerRef.current = defaultCorner;
 
   const [view, setView] = useState<CompanionView>("collapsed");
   const [displayMode, setDisplayModeState] = useState<CompanionDisplayMode>("pet");
   const [viewport, setViewport] = useState<CompanionSize>(DEFAULT_VIEWPORT);
   const [hydrated, setHydrated] = useState(false);
   const [position, setPositionState] = useState<CompanionPoint>(() =>
-    defaultPosition(DEFAULT_VIEWPORT, { width: petWidth, height: petHeight }, margin),
+    defaultPosition(DEFAULT_VIEWPORT, { width: petWidth, height: petHeight }, margin, defaultCorner),
   );
   const [windowPosition, setWindowPositionState] = useState<CompanionPoint | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -368,7 +383,7 @@ export function useCompanionLayout(options: UseCompanionLayoutOptions = {}): Use
       setPositionState(clampCompanionPosition(storedPos, currentViewport, initialSize, margin));
     } else {
       hasCustomPositionRef.current = false;
-      setPositionState(defaultPosition(currentViewport, initialSize, margin));
+      setPositionState(defaultPosition(currentViewport, initialSize, margin, defaultCornerRef.current));
     }
 
     setHydrated(true);
@@ -384,7 +399,7 @@ export function useCompanionLayout(options: UseCompanionLayoutOptions = {}): Use
       setPositionState((prev) =>
         hasCustomPositionRef.current
           ? clampCompanionPosition(prev, nextViewport, size, margin)
-          : defaultPosition(nextViewport, size, margin),
+          : defaultPosition(nextViewport, size, margin, defaultCornerRef.current),
       );
 
       setWindowPositionState((prev) => {
@@ -427,6 +442,7 @@ export function useCompanionLayout(options: UseCompanionLayoutOptions = {}): Use
       if (isAltSpace) {
         if (event.repeat || isEditableElement(event.target)) return;
         event.preventDefault();
+        if (onShortcutToggleRef.current?.() === true) return;
         setView((current) => (current === "collapsed" ? "quick" : "collapsed"));
         return;
       }
@@ -440,6 +456,7 @@ export function useCompanionLayout(options: UseCompanionLayoutOptions = {}): Use
       if (isModPeriod) {
         if (event.repeat) return;
         event.preventDefault();
+        if (onShortcutToggleRef.current?.() === true) return;
         setView((current) => (current === "collapsed" ? "quick" : "collapsed"));
         return;
       }
@@ -476,7 +493,7 @@ export function useCompanionLayout(options: UseCompanionLayoutOptions = {}): Use
       setPositionState((prev) =>
         hasCustomPositionRef.current
           ? clampCompanionPosition(prev, currentViewport, nextSize, margin)
-          : defaultPosition(currentViewport, nextSize, margin),
+          : defaultPosition(currentViewport, nextSize, margin, defaultCornerRef.current),
       );
     },
     [miniWidth, miniHeight, petWidth, petHeight, margin],
@@ -516,7 +533,7 @@ export function useCompanionLayout(options: UseCompanionLayoutOptions = {}): Use
   const resetPosition = useCallback(() => {
     hasCustomPositionRef.current = false;
     clearStoredPosition();
-    setPositionState(defaultPosition(viewportRef.current, activeSizeRef.current, margin));
+    setPositionState(defaultPosition(viewportRef.current, activeSizeRef.current, margin, defaultCornerRef.current));
   }, [margin]);
 
   const setWindowPosition = useCallback((point: CompanionPoint | null) => {

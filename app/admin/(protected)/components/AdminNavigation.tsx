@@ -34,6 +34,7 @@ const AGENT_NAV: readonly NavSection[] = [
       { slug: "connections", label: "Connections" },
     ],
   },
+  { slug: "pet", label: "Pet" },
 ];
 
 /** Agent pages such as /admin/agents/[id] match no section and fall back to "Agents". */

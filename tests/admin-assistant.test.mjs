@@ -16,6 +16,10 @@ import {
   getCompanionQuadrant,
 } from "../app/admin/(protected)/components/assistant/useCompanionLayout.ts";
 import { describeCurrentAdminScreen } from "../app/admin/(protected)/components/assistant/useAdminAssistantIntegration.ts";
+import {
+  DEFAULT_COMPANION_SETTINGS,
+  parseCompanionSettings,
+} from "../app/admin/(protected)/components/assistant/AdminCompanionSettingsContext.tsx";
 import { humanizeToolName } from "../components/assistant/ApprovalCard.tsx";
 
 const EXPECTED_READ_TOOLS = [
@@ -487,6 +491,47 @@ describe("companion layout and UI helpers", () => {
     // Audit
     assert.deepEqual(describeCurrentAdminScreen("/admin/audit"), { label: "Audit history", section: "audit" });
     assert.deepEqual(describeCurrentAdminScreen("/audit"), { label: "Audit history", section: "audit" });
+
+    // Pet settings L3 page under AI agents
+    assert.deepEqual(describeCurrentAdminScreen("/admin/agents/pet"), { label: "Pet settings", section: "agents" });
+    assert.deepEqual(parseAdminRoute("/admin/agents/pet"), { section: "agents" });
+  });
+
+  test("parseCompanionSettings returns defaults, migrates legacy mini mode, and ignores invalid values", () => {
+    assert.deepEqual(parseCompanionSettings(null), DEFAULT_COMPANION_SETTINGS);
+    assert.equal(parseCompanionSettings(null, "mini").displayMode, "mini");
+    assert.deepEqual(
+      parseCompanionSettings({
+        displayMode: "hidden",
+        petSize: "lg",
+        eyeTracking: false,
+        animations: "subtle",
+        petReaction: false,
+        autoShowStatus: false,
+        keyboardShortcut: false,
+        defaultCorner: "top-left",
+      }),
+      {
+        displayMode: "hidden",
+        petSize: "lg",
+        eyeTracking: false,
+        animations: "subtle",
+        petReaction: false,
+        autoShowStatus: false,
+        keyboardShortcut: false,
+        defaultCorner: "top-left",
+      },
+    );
+    assert.deepEqual(
+      parseCompanionSettings({
+        displayMode: "invalid",
+        petSize: "huge",
+        animations: "turbo",
+        defaultCorner: "center",
+        eyeTracking: "yes",
+      }),
+      DEFAULT_COMPANION_SETTINGS,
+    );
   });
 
   test("humanizeToolName formats camelCase, snake_case, kebab-case, and acronyms cleanly", () => {

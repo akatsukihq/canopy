@@ -36,10 +36,8 @@ function relativeTime(date: Date) {
   return days === 1 ? "Yesterday" : `${days} days ago`;
 }
 
-function eventDetail(event: Awaited<ReturnType<typeof listAuditEvents>>[number]) {
-  const actor = event.actorName ?? event.actorEmail ?? "An administrator";
-  const target = event.targetUserName ?? event.targetUserEmail ?? `${event.targetType} ${event.targetId}`;
-  return `${actor} changed ${target}`;
+function eventActor(event: Awaited<ReturnType<typeof listAuditEvents>>[number]) {
+  return event.actorName ?? event.actorEmail ?? "An administrator";
 }
 
 export default async function HomePage() {
@@ -134,7 +132,19 @@ export default async function HomePage() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <Strong className="block truncate">{label}</Strong>
-                      <Caption className="mt-0.5 block truncate text-muted-foreground">{eventDetail(event)}</Caption>
+                      <Caption className="mt-0.5 block truncate text-muted-foreground">
+                        {eventActor(event)} changed{" "}
+                        {event.target.href ? (
+                          <TextLink
+                            className="text-foreground underline-offset-4 hover:text-primary hover:underline"
+                            href={event.target.href}
+                          >
+                            {event.target.name}
+                          </TextLink>
+                        ) : (
+                          event.target.name
+                        )}
+                      </Caption>
                     </span>
                     <time className="shrink-0 text-muted-foreground" dateTime={event.createdAt.toISOString()}>
                       {relativeTime(event.createdAt)}

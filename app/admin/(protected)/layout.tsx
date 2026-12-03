@@ -3,17 +3,18 @@ import config from "@/lib/config/config.ts";
 import { listSectionAgents } from "@/lib/agents/store";
 import { AdminShell } from "./components/AdminShell";
 import { AdminAssistantCompanion } from "./components/assistant/AdminAssistantCompanion";
+import { AdminCompanionSettingsProvider } from "./components/assistant/AdminCompanionSettingsContext";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await requirePagePermission("admin", "enter");
   const adminAgents = await listSectionAgents("admin-platform").catch(() => []);
 
   return (
-    <>
+    <AdminCompanionSettingsProvider>
       <AdminShell user={session.user} publicSiteUrl={config.appUrl}>
         {children}
       </AdminShell>
       <AdminAssistantCompanion ownerId={session.user.id} agents={adminAgents} />
-    </>
+    </AdminCompanionSettingsProvider>
   );
 }

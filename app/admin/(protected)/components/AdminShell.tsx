@@ -1,11 +1,19 @@
 "use client";
 
 import { appHref, internalSubdomainPath } from "@/lib/routing/subdomains.ts";
-import { Caption, BrandLockup, AccountNavigation, type AccountNavigationProps } from "@/components/ui/index.tsx";
+import {
+  Button,
+  Caption,
+  BrandLockup,
+  AccountNavigation,
+  type AccountNavigationProps,
+} from "@/components/ui/index.tsx";
+import { Sparkles } from "lucide-react";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { AdminGlobalSearch } from "./AdminGlobalSearch";
 import { AdminNavigation } from "./AdminNavigation";
+import { useAdminCompanionSettings } from "./assistant/AdminCompanionSettingsContext";
 
 function isFullPageTemplateLifecycle(pathname: string) {
   return pathname.replace(/\/+$/, "").startsWith("/admin/templates/");
@@ -21,6 +29,8 @@ export function AdminShell({
   publicSiteUrl: string;
 }) {
   const pathname = internalSubdomainPath("admin", usePathname());
+  const { settings, settingsHydrated, restoreCompanion } = useAdminCompanionSettings();
+  const showRestoreCompanion = settingsHydrated && settings.displayMode === "hidden";
   const isToolsCatalog = pathname === "/admin/tools";
   const isToolDetail = /^\/admin\/tools\/[^/]+\/?$/.test(pathname);
   const isBlogDocument = pathname.startsWith("/admin/blog/") && !pathname.startsWith("/admin/blog/taxonomy");
@@ -46,6 +56,18 @@ export function AdminShell({
         </div>
         <div className="flex items-center gap-3">
           <AdminGlobalSearch />
+          {showRestoreCompanion && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={restoreCompanion}
+              className="rounded-full border-white/15 bg-white/10 text-on-ink hover:bg-white/15 hover:text-on-ink focus-visible:ring-offset-surface-ink"
+            >
+              <Sparkles className="size-3.5" aria-hidden="true" />
+              Assistant
+            </Button>
+          )}
           <Caption className="hidden rounded-full bg-white/10 px-3 py-1.5 text-on-ink-muted compact:inline-flex">
             CONTROL PLANE
           </Caption>

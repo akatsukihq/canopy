@@ -2,6 +2,8 @@ import { expect, test } from "vitest";
 import { readFile } from "node:fs/promises";
 import { Activity, Import, KeyRound, UserRoundCog, UserX } from "lucide-react";
 import { auditEventPresentation } from "../app/admin/(protected)/audit/eventPresentation.ts";
+import { resolveAuditTarget } from "../lib/admin/data.ts";
+import { appHref } from "../lib/routing/subdomains.ts";
 
 const root = new URL("../", import.meta.url);
 
@@ -84,5 +86,108 @@ test("unknown audit actions still get a readable fallback", () => {
   expect(auditEventPresentation("billing.permission_revoked")).toEqual({
     icon: Activity,
     label: "Billing permission revoked",
+  });
+});
+
+test("resolveAuditTarget maps existing targets to human-readable names and admin backlinks", () => {
+  const lookups = {
+    tools: new Map([["devtools.json-formatter", { name: "JSON Formatter", slug: "json-formatter" }]]),
+    templates: new Map([["tpl_1", { name: "Classic Invoice", slug: "classic-invoice" }]]),
+    roles: new Map([["role_editor", { name: "Blog Editor" }]]),
+    blogPosts: new Map([["post_1", { title: "Release Notes", slug: "release-notes" }]]),
+    blogCategories: new Map([["cat_1", { name: "Guides", slug: "guides" }]]),
+    blogTags: new Map([["tag_1", { name: "Next.js", slug: "nextjs" }]]),
+    agents: new Map([["ag_1", { name: "Editorial Writer", key: "editorial_writer" }]]),
+    skills: new Map([["sk_1", { name: "SEO Check", key: "seo_check" }]]),
+    mcpServers: new Map([["mcp_1", { name: "Docs Server", url: "https://mcp.example.com" }]]),
+    aiTools: new Map([["ait_1", { name: "Fetch URL", key: "fetch_url" }]]),
+    aiConnections: new Map([["conn_1", { name: "Stripe API", key: "stripe_api" }]]),
+  };
+
+  expect(resolveAuditTarget({ targetType: "tool", targetId: "devtools.json-formatter" }, lookups)).toEqual({
+    typeLabel: "Tool",
+    name: "JSON Formatter",
+    secondary: "json-formatter",
+    href: appHref("/admin/tools/devtools.json-formatter"),
+  });
+
+  expect(resolveAuditTarget({ targetType: "blog_post", targetId: "post_1" }, lookups)).toEqual({
+    typeLabel: "Blog post",
+    name: "Release Notes",
+    secondary: "/release-notes",
+    href: appHref("/admin/blog/post_1"),
+  });
+
+  expect(resolveAuditTarget({ targetType: "template", targetId: "tpl_1" }, lookups)).toEqual({
+    typeLabel: "Template",
+    name: "Classic Invoice",
+    secondary: "classic-invoice",
+    href: appHref("/admin/templates/tpl_1"),
+  });
+
+  expect(resolveAuditTarget({ targetType: "role", targetId: "role_editor" }, lookups)).toEqual({
+    typeLabel: "Role",
+    name: "Blog Editor",
+    secondary: "role_editor",
+    href: appHref("/admin/roles/role_editor"),
+  });
+
+  expect(resolveAuditTarget({ targetType: "ai_agent", targetId: "ag_1" }, lookups)).toEqual({
+    typeLabel: "AI agent",
+    name: "Editorial Writer",
+    secondary: "editorial_writer",
+    href: appHref("/admin/agents/ag_1"),
+  });
+
+  expect(resolveAuditTarget({ targetType: "ai_connection", targetId: "conn_1" }, lookups)).toEqual({
+    typeLabel: "Tool connection",
+    name: "Stripe API",
+    secondary: "stripe_api",
+    href: appHref("/admin/agents/connections/conn_1"),
+  });
+
+  expect(resolveAuditTarget({ targetType: "platform-setting", targetId: "email.smtp.host" }, lookups)).toEqual({
+    typeLabel: "Email setting",
+    name: "SMTP",
+    secondary: "email.smtp.host",
+    href: appHref("/admin/settings/email"),
+  });
+
+  expect(resolveAuditTarget({ targetType: "system-limit", targetId: "platform_max_bytes" }, lookups)).toEqual({
+    typeLabel: "Tool limit",
+    name: "Largest file",
+    secondary: "platform_max_bytes",
+    href: appHref("/admin/settings/limits"),
+  });
+
+  expect(
+    resolveAuditTarget(
+      { targetType: "user", targetId: "u1", targetUserName: "Alice", targetUserEmail: "alice@example.com" },
+      lookups,
+    ),
+  ).toEqual({
+    typeLabel: "User",
+    name: "Alice",
+    secondary: "alice@example.com",
+    href: appHref("/admin/users?q=alice%40example.com"),
+    deleted: false,
+  });
+});
+
+test("resolveAuditTarget falls back gracefully without dead links for deleted targets", () => {
+  expect(
+    resolveAuditTarget({ targetType: "role", targetId: "role_gone", metadata: { name: "Legacy Editor" } }, {}),
+  ).toEqual({
+    typeLabel: "Role",
+    name: "Legacy Editor",
+    secondary: "role_gone",
+    deleted: true,
+  });
+
+  expect(resolveAuditTarget({ targetType: "blog_post", targetId: "post_gone" }, {})).toEqual({
+    typeLabel: "Blog post",
+    name: "Deleted blog post",
+    secondary: "post_gone",
+    deleted: true,
   });
 });

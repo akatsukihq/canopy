@@ -22,6 +22,7 @@ export type CanopyPetAvatarProps = {
   petted?: boolean;
   typingActive?: boolean;
   eyeOffset?: CompanionEyeOffset;
+  animationLevel?: "lively" | "subtle" | "off";
   size?: "sm" | "md";
   className?: string;
 };
@@ -2095,10 +2096,13 @@ export function CanopyPetAvatar({
   petted = false,
   typingActive = false,
   eyeOffset = ZERO_EYE_OFFSET,
+  animationLevel = "lively",
   size = "md",
   className,
 }: CanopyPetAvatarProps) {
-  const prefersReducedMotion = useReducedMotion() ?? false;
+  const osReducedMotion = useReducedMotion() ?? false;
+  const prefersReducedMotion = osReducedMotion || animationLevel === "off";
+  const allowLively = animationLevel === "lively" && !prefersReducedMotion;
   const rawId = useId();
   const uid = rawId.replace(/[^a-zA-Z0-9_-]/g, "");
 
@@ -2287,12 +2291,12 @@ export function CanopyPetAvatar({
           mood={mood}
           unread={unread}
           lookUp={lookUp}
-          hovered={hovered}
+          hovered={allowLively && hovered}
           dragging={dragging}
-          dragTilt={dragTilt}
+          dragTilt={allowLively ? dragTilt : 0}
           dragDirection={dragDirection}
-          justDropped={justDropped}
-          petted={petted}
+          justDropped={allowLively && justDropped}
+          petted={allowLively && petted}
           typingActive={typingActive}
           eyeOffset={eyeOffset}
           reducedMotion={prefersReducedMotion}

@@ -7,7 +7,7 @@ import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
 import { cn } from "../lib/utils.ts";
 
 const radioGroupItemVariants = cva(
-  "group/radio relative aspect-square shrink-0 rounded-full border-input bg-card text-primary transition-[border-color,box-shadow] outline-none before:absolute before:content-[''] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:border-border disabled:bg-muted disabled:opacity-70 aria-invalid:border-validation aria-invalid:ring-validation/20 data-[state=checked]:border-primary",
+  "group/radio relative aspect-square shrink-0 rounded-full border-input bg-card text-primary transition-[transform,border-color,box-shadow] duration-[var(--duration-micro)] ease-[var(--ease-out)] outline-none before:absolute before:content-[''] active:scale-[0.94] motion-reduce:active:scale-100 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:border-border disabled:bg-muted disabled:opacity-70 aria-invalid:border-validation aria-invalid:ring-validation/20 data-[state=checked]:border-primary",
   {
     variants: {
       size: {
@@ -43,7 +43,7 @@ function RadioGroupItem({ className, size = "default", ...props }: RadioGroupIte
         data-slot="radio-group-indicator"
         className="relative flex items-center justify-center"
       >
-        <span className="size-[7px] rounded-full bg-primary group-data-[size=xs]/radio:size-[5px] group-data-[size=sm]/radio:size-1.5 group-data-[size=md]/radio:size-[9px] group-data-[size=lg]/radio:size-2.5" />
+        <span className="size-[7px] rounded-full bg-primary animate-[canopy-check-in_var(--duration-micro)_var(--ease-out)] group-data-[size=xs]/radio:size-[5px] group-data-[size=sm]/radio:size-1.5 group-data-[size=md]/radio:size-[9px] group-data-[size=lg]/radio:size-2.5" />
       </RadioGroupPrimitive.Indicator>
     </RadioGroupPrimitive.Item>
   );

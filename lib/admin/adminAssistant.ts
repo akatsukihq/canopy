@@ -51,7 +51,7 @@ export type AdminRouteContextDescription = {
 const BLOG_STATIC_SEGMENTS = new Set(["new", "taxonomy"]);
 const TEMPLATE_STATIC_SEGMENTS = new Set(["new", "import"]);
 const ROLE_STATIC_SEGMENTS = new Set(["new"]);
-const AGENT_STATIC_SEGMENTS = new Set(["new", "skills", "mcp", "tools", "connections"]);
+const AGENT_STATIC_SEGMENTS = new Set(["new", "skills", "mcp", "tools", "connections", "pet"]);
 
 const SIMPLE_ADMIN_SECTIONS = new Set(["users", "features", "audit", "design-system"]);
 
