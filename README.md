@@ -50,6 +50,12 @@ their existing dotenv setup. Test harnesses still set and forward process enviro
 Run `pnpm format` to format the workspace or `pnpm format:check` to check it without
 changing files. To format a single file, run `pnpm exec prettier --write path/to/file`.
 
+Run `pnpm hooks:install` once to enable the pre-commit hook. It runs `pnpm lint`
+when code or configuration changes are staged, then formats only staged files with
+`lint-staged`, preserving unstaged edits and adding the formatting to the commit.
+Both lint and formatting errors block the commit. `pnpm format` remains available
+for formatting the whole workspace.
+
 Prettier uses a pinned local version and the root `.prettierrc.json`: two-space
 indentation, double quotes, semicolons, trailing commas, LF line endings, and a
 100-column print width. Generated files and copied vendor assets are excluded.

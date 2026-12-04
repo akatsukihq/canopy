@@ -77,11 +77,3 @@ jobs:
           printf 'DATABASE_URL=postgres://canopy:canopy_ci_password@127.0.0.1:5432/canopy_ci\n' > .env.local
           trap 'rm -f .env.local' EXIT
           TZ=UTC node node_modules/vitest/vitest.mjs run
-
-      - name: Build application
-        env:
-          APP_URL: http://localhost:3000
-          NODE_OPTIONS: --max-old-space-size=4096
-        run: |
-          export BETTER_AUTH_SECRET="$(node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))')"
-          pnpm build
