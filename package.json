@@ -27,6 +27,9 @@
     "test:integration": "CANOPY_INTEGRATION=1 vitest run tests/*integration.test.mjs",
     "test:e2e": "playwright test"
   },
+  "lint-staged": {
+    "*": "prettier --write --ignore-unknown"
+  },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.56",
     "@ai-sdk/mcp": "^2.0.90",
@@ -151,6 +154,7 @@
     "@vitest/coverage-v8": "^5.0.1",
     "esbuild": "0.28.1",
     "jsdom": "^30.1.1",
+    "lint-staged": "^17.6.3",
     "postcss": "8.5.23",
     "prettier": "3.9.7",
     "serwist": "^9.5.12",
