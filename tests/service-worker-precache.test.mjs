@@ -11,10 +11,17 @@ vi.mock("@sentry/nextjs/config", () => ({ withSentryConfig: (config) => config }
 
 const { default: nextConfig } = await import("../next.config.ts");
 
-test("public precaching preserves browser assets in the container build", () => {
+test("public precaching limits entries to lightweight root logos", () => {
   const directory = mkdtempSync(join(tmpdir(), "canopy-precache-"));
   try {
-    for (const asset of ["favicon.ico", "media/vendor/qpdf/qpdf.wasm", "assets/help.txt"]) {
+    for (const asset of [
+      "logo.svg",
+      "logo-dark.svg",
+      "favicon.ico",
+      "media/vendor/qpdf/qpdf.wasm",
+      "assets/help.txt",
+      "nested/logo.svg",
+    ]) {
       const path = join(directory, "public", asset);
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, "fixture");
@@ -36,11 +43,7 @@ test("public precaching preserves browser assets in the container build", () => 
       },
     );
     const entries = compilation.plugins.flatMap((plugin) => plugin.config?.additionalPrecacheEntries ?? []);
-    expect(entries.map(({ url }) => url).sort()).toEqual([
-      "/assets/help.txt",
-      "/favicon.ico",
-      "/media/vendor/qpdf/qpdf.wasm",
-    ]);
+    expect(entries.map(({ url }) => url).sort()).toEqual(["/logo-dark.svg", "/logo.svg"]);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
