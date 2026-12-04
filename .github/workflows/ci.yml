@@ -76,7 +76,7 @@ jobs:
         run: |
           printf 'DATABASE_URL=postgres://canopy:canopy_ci_password@127.0.0.1:5432/canopy_ci\n' > .env.local
           trap 'rm -f .env.local' EXIT
-          pnpm test
+          TZ=UTC node node_modules/vitest/vitest.mjs run
 
       - name: Build application
         env:

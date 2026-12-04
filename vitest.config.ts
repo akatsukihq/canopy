@@ -6,6 +6,7 @@ import { configDefaults, defineConfig, type Plugin } from "vitest/config";
 // Root-relative "@/..." alias mirrors tsconfig paths so tests resolve app modules
 // the same way the app does.
 const root = fileURLToPath(new URL(".", import.meta.url));
+const isCI = Boolean(process.env.CI && process.env.CI !== "false" && process.env.CI !== "0");
 
 // The tool framework dynamically imports tool modules by key without a file
 // extension (e.g. import(`../../tools/${key}/definition`)), relying on the
@@ -39,9 +40,13 @@ export default defineConfig({
     server: { deps: { inline: ["next-intl"] } },
     globals: true,
     environment: "node",
-    maxWorkers: 1,
-    fileParallelism: false,
-    execArgv: ["--max-old-space-size=2048"],
+    ...(isCI
+      ? {}
+      : {
+          maxWorkers: 1,
+          fileParallelism: false,
+          execArgv: ["--max-old-space-size=2048"],
+        }),
     include: ["tests/**/*.test.mjs", "tools/**/*.test.mjs", "packages/*/src/**/*.test.mjs"],
     forceRerunTriggers: [...configDefaults.forceRerunTriggers, "**/pnpm-lock.yaml", "**/pnpm-workspace.yaml"],
     // Playwright specs run under their own runner; integration tests are opt-in.
