@@ -1,11 +1,11 @@
 import {
   DEFAULT_HTTP_TIMEOUT_MS,
+  TOOL_INPUT_TYPES,
   toolInputSchema,
   type CODE_TOOL_LANGUAGES,
   type CustomTool,
   type HTTP_METHODS,
   type OUTPUT_PARSERS,
-  type TOOL_INPUT_TYPES,
   type TOOL_KINDS,
   type ToolInput,
 } from "@/lib/agents/toolTypes.ts";
@@ -176,6 +176,105 @@ export function toolToForm(tool: CustomTool | null, connectionId: string | null 
 
 export const toRecord = (pairs: Pair[]) =>
   Object.fromEntries(pairs.filter((pair) => pair.name.trim()).map((pair) => [pair.name.trim(), pair.value]));
+
+/** Strict parser for assistant-supplied { name, value } pair arrays; rejects the whole field if any row is invalid. */
+export function parsePairsInput(raw: unknown, fieldName: string, rejected: string[]): Pair[] | null {
+  if (!Array.isArray(raw)) {
+    rejected.push(`${fieldName}: must be an array of { name, value } pairs.`);
+    return null;
+  }
+  const pairs: Pair[] = [];
+  let hasError = false;
+  raw.forEach((item, index) => {
+    if (
+      item &&
+      typeof item === "object" &&
+      !Array.isArray(item) &&
+      typeof (item as Record<string, unknown>).name === "string" &&
+      typeof (item as Record<string, unknown>).value === "string"
+    ) {
+      pairs.push({
+        name: (item as Record<string, unknown>).name as string,
+        value: (item as Record<string, unknown>).value as string,
+      });
+    } else {
+      hasError = true;
+      rejected.push(`${fieldName}[${index}]: expected { name, value } strings.`);
+    }
+  });
+  return hasError ? null : pairs;
+}
+
+/** Strict parser for assistant-supplied tool/connection input rows; rejects the whole field if any row is invalid. */
+export function parseInputsInput(
+  raw: unknown,
+  existing: readonly InputFieldForm[],
+  rejected: string[],
+): InputFieldForm[] | null {
+  if (!Array.isArray(raw)) {
+    rejected.push("inputs: must be an array of input field definitions.");
+    return null;
+  }
+  const existingRowKeyById = new Map(existing.map((field) => [field.id, field.rowKey]));
+  const usedRowKeys = new Set<string>();
+  const nextInputs: InputFieldForm[] = [];
+  let hasError = false;
+
+  raw.forEach((item, index) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      hasError = true;
+      rejected.push(`inputs[${index}]: expected an object.`);
+      return;
+    }
+    const record = item as Record<string, unknown>;
+    if (
+      typeof record.id !== "string" ||
+      typeof record.label !== "string" ||
+      typeof record.type !== "string" ||
+      !(TOOL_INPUT_TYPES as readonly string[]).includes(record.type)
+    ) {
+      hasError = true;
+      rejected.push(`inputs[${index}]: requires string id, string label, and valid type.`);
+      return;
+    }
+    const type = record.type as InputFieldForm["type"];
+    const existingRowKey = existingRowKeyById.get(record.id);
+    const rowKey = existingRowKey && !usedRowKeys.has(existingRowKey) ? existingRowKey : crypto.randomUUID();
+    usedRowKeys.add(rowKey);
+
+    nextInputs.push({
+      rowKey,
+      id: record.id,
+      label: record.label,
+      type,
+      required: typeof record.required === "boolean" ? record.required : type === "secret",
+      defaultValue: type === "secret" ? "" : typeof record.defaultValue === "string" ? record.defaultValue : "",
+      description: typeof record.description === "string" ? record.description : "",
+    });
+  });
+
+  return hasError ? null : nextInputs;
+}
+
+/** Non-secret projection of input rows for assistant screen snapshots. */
+export const serializeInputsForScreen = (inputs: readonly InputFieldForm[]) =>
+  inputs.map((field) => ({
+    id: field.id,
+    label: field.label,
+    type: field.type,
+    required: field.required,
+    defaultValue: field.type === "secret" ? null : field.defaultValue,
+    description: field.description,
+  }));
+
+/** Secret slot IDs that currently have neither a saved value (not cleared) nor a typed session value. */
+export function missingSecretIds(form: Pick<ToolForm, "inputs" | "savedSecretValues" | "secretValues">): string[] {
+  const present = new Set([
+    ...form.savedSecretValues.filter((id) => form.secretValues[id] !== ""),
+    ...Object.keys(form.secretValues).filter((id) => Boolean(form.secretValues[id])),
+  ]);
+  return form.inputs.filter((field) => field.type === "secret" && !present.has(field.id)).map((field) => field.id);
+}
 
 function parseJson(text: string, key: string, errors: Record<string, string>): unknown {
   const error = schemaTextError(text);

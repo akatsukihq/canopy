@@ -19,7 +19,8 @@ vi.mock("next/dynamic", () => ({
 import { ChipMultiSelect } from "../components/ui/components/ChipMultiSelect.tsx";
 import { CustomToolsSection } from "../app/admin/(protected)/agents/components/AgentCustomToolsSection.tsx";
 import { MarkdownCodeEditor } from "../app/admin/(protected)/agents/components/MarkdownCodeEditor.tsx";
-import { emptyAgentForm } from "../app/admin/(protected)/agents/components/agentForm.ts";
+import { agentToForm, emptyAgentForm, parseAgentForm } from "../app/admin/(protected)/agents/components/agentForm.ts";
+import { parseInputsInput, parsePairsInput } from "../app/admin/(protected)/agents/components/toolForm.ts";
 
 let container;
 let root;
@@ -350,4 +351,161 @@ test("MarkdownCodeEditor switches between Text editor and Markdown preview and s
   expect(document.querySelector('[role="dialog"] [data-testid="markdown-preview"]')?.textContent).toContain(
     "# Heading",
   );
+});
+
+test("agentToForm strips server metadata so parseAgentForm validates existing agents cleanly", () => {
+  const savedAgent = {
+    id: "agent-admin-copilot",
+    key: "admin-copilot",
+    name: "Admin assistant",
+    description: "Helps admins manage the platform.",
+    command: null,
+    aliases: [],
+    persona: "You are a helpful admin assistant.",
+    model: null,
+    effort: "medium",
+    sections: ["admin-platform"],
+    defaultFor: ["admin-platform"],
+    outputSchema: null,
+    proposesDocument: false,
+    requiresDocument: false,
+    webSearch: false,
+    builtinTools: [],
+    skillIds: [],
+    mcpTools: [],
+    subagents: { mode: "none", agentIds: [] },
+    customTools: [],
+    connections: [],
+    enabled: true,
+    version: 3,
+    updatedAt: "2026-12-03T10:00:00.000Z",
+    updatedBy: "user-1",
+  };
+
+  const form = agentToForm(savedAgent);
+  const parsed = parseAgentForm(form);
+  expect(parsed.ok).toBe(true);
+  if (parsed.ok) {
+    expect(parsed.input.key).toBe("admin-copilot");
+    expect("id" in parsed.input).toBe(false);
+    expect("version" in parsed.input).toBe(false);
+    expect("updatedAt" in parsed.input).toBe(false);
+    expect("updatedBy" in parsed.input).toBe(false);
+  }
+});
+
+test("parsePairsInput parses valid arrays and rejects malformed or partially invalid arrays with null", () => {
+  const okRejected = [];
+  expect(
+    parsePairsInput(
+      [
+        { name: "Accept", value: "application/json" },
+        { name: "X-Region", value: "us-east" },
+      ],
+      "headers",
+      okRejected,
+    ),
+  ).toEqual([
+    { name: "Accept", value: "application/json" },
+    { name: "X-Region", value: "us-east" },
+  ]);
+  expect(okRejected).toEqual([]);
+
+  const emptyRejected = [];
+  expect(parsePairsInput([], "query", emptyRejected)).toEqual([]);
+  expect(emptyRejected).toEqual([]);
+
+  // Malformed item missing `name` returns null (never [])
+  const missingNameRejected = [];
+  expect(parsePairsInput([{ key: "Accept", value: "json" }], "headers", missingNameRejected)).toBeNull();
+  expect(missingNameRejected).toHaveLength(1);
+  expect(missingNameRejected[0]).toContain("headers[0]");
+
+  // Mixed 1 valid + 1 invalid item rejects the whole field with null
+  const mixedRejected = [];
+  expect(
+    parsePairsInput(
+      [
+        { name: "Accept", value: "application/json" },
+        { name: "X-Count", value: 42 },
+      ],
+      "headers",
+      mixedRejected,
+    ),
+  ).toBeNull();
+  expect(mixedRejected).toHaveLength(1);
+  expect(mixedRejected[0]).toContain("headers[1]");
+
+  // Non-array returns null
+  const nonArrayRejected = [];
+  expect(parsePairsInput({ Accept: "application/json" }, "headers", nonArrayRejected)).toBeNull();
+  expect(nonArrayRejected).toHaveLength(1);
+});
+
+test("parseInputsInput parses valid input rows and rejects malformed or partially invalid arrays with null", () => {
+  const existing = [
+    {
+      rowKey: "row-0",
+      id: "apiKey",
+      label: "API Key",
+      type: "secret",
+      required: true,
+      defaultValue: "",
+      description: "",
+    },
+  ];
+
+  const okRejected = [];
+  const parsed = parseInputsInput(
+    [
+      { id: "apiKey", label: "API Key", type: "secret", defaultValue: "should-be-cleared" },
+      { id: "region", label: "Region", type: "text", required: false, defaultValue: "us", description: "Region code" },
+    ],
+    existing,
+    okRejected,
+  );
+  expect(okRejected).toEqual([]);
+  expect(parsed).toHaveLength(2);
+  expect(parsed[0]).toMatchObject({
+    rowKey: "row-0",
+    id: "apiKey",
+    label: "API Key",
+    type: "secret",
+    required: true,
+    defaultValue: "",
+  });
+  expect(parsed[1]).toMatchObject({
+    id: "region",
+    label: "Region",
+    type: "text",
+    required: false,
+    defaultValue: "us",
+    description: "Region code",
+  });
+
+  // Malformed item missing `label` returns null (never [])
+  const missingLabelRejected = [];
+  expect(parseInputsInput([{ id: "k", type: "secret" }], existing, missingLabelRejected)).toBeNull();
+  expect(missingLabelRejected).toHaveLength(1);
+  expect(missingLabelRejected[0]).toContain("inputs[0]");
+
+  // Mixed 1 valid + 1 invalid item rejects the whole field with null
+  const mixedRejected = [];
+  expect(
+    parseInputsInput(
+      [
+        { id: "region", label: "Region", type: "text" },
+        { id: "bad", label: "Bad", type: "unknown-type" },
+      ],
+      existing,
+      mixedRejected,
+    ),
+  ).toBeNull();
+  expect(mixedRejected).toHaveLength(1);
+  expect(mixedRejected[0]).toContain("inputs[1]");
+
+  // Non-array returns null
+  const nonArrayRejected = [];
+  expect(parseInputsInput("not-an-array", existing, nonArrayRejected)).toBeNull();
+  expect(nonArrayRejected).toHaveLength(1);
 });

@@ -29,6 +29,7 @@ import {
 import type { Telemetry } from "ai";
 import config from "../config/config.ts";
 import { errorMessage } from "../../utils/errorMessage.ts";
+import { sanitizeString, sanitizeValue } from "../assistant/activity.ts";
 import { log } from "./logger.ts";
 
 /**
@@ -64,59 +65,27 @@ class NodeAsyncContextManager implements ContextManager {
   }
 }
 
-const SENSITIVE_KEY_PATTERN =
-  /^(authorization|cookie|set-cookie|x-api-key|api[-_]?key|secret|password|passwd|token|access[-_]?token|refresh[-_]?token|id[-_]?token|private[-_]?key|encryption[-_]?key|credentials?)$/i;
-
-function sanitizeString(value: string): string {
-  return value
-    .replace(/#share=[^\s"'<>]*/gi, "#share=[Filtered]")
-    .replace(/\b(postgres(?:ql)?|rediss?|https?):\/\/[^\s/@]+:[^\s/@]*@/gi, "$1://[Filtered]@")
-    .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 [Filtered]")
-    .replace(/\b(sk-lf-|pk-lf-|sk-ant-|sk-proj-|sk-)[A-Za-z0-9_-]{8,}/g, "$1[Filtered]")
-    .replace(/\b(password|token|secret|authorization|api[_-]?key)\s*([=:])\s*([^\s&,;"'}]+)/gi, "$1$2[Filtered]");
-}
+const LANGFUSE_SANITIZE_OPTIONS = {
+  maxDepth: 8,
+  maxArrayItems: 100,
+  maxObjectKeys: Number.POSITIVE_INFINITY,
+  redactHeaders: false,
+} as const;
 
 /**
  * Masks secrets, tokens, credentials, and raw binary payloads before any span leaves the server.
  * Handles circular references and caps traversal depth.
  */
 export function sanitizeLangfuseData(value: unknown, depth = 0, seen = new WeakSet<object>()): unknown {
-  if (value === null || value === undefined) return value;
-  if (typeof value === "string") return sanitizeString(value);
-  if (typeof value === "number" || typeof value === "boolean") return value;
-  if (typeof value === "bigint") return value.toString();
-  if (value instanceof Uint8Array || Buffer.isBuffer(value)) return `[binary ${value.byteLength} bytes]`;
-  if (value instanceof Date) return value.toISOString();
-  if (value instanceof Error)
-    return { name: value.name, message: sanitizeString(errorMessage(value, "Unknown error")) };
-  if (typeof value !== "object") return String(value);
-  if (depth >= 8) return "[truncated]";
-  if (seen.has(value)) return "[circular]";
-  seen.add(value);
+  return sanitizeValue(value, LANGFUSE_SANITIZE_OPTIONS, depth, seen);
+}
 
-  if (Array.isArray(value)) {
-    const capped = value.slice(0, 100).map((item) => sanitizeLangfuseData(item, depth + 1, seen));
-    if (value.length > 100) capped.push(`[+${value.length - 100} more items]`);
-    return capped;
-  }
-
-  const sanitized: Record<string, unknown> = {};
-  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    if (SENSITIVE_KEY_PATTERN.test(key)) {
-      sanitized[key] = "[Filtered]";
-    } else if (key.toLowerCase() === "headers" && entry && typeof entry === "object" && !Array.isArray(entry)) {
-      const safeHeaders: Record<string, unknown> = {};
-      for (const [headerName, headerValue] of Object.entries(entry as Record<string, unknown>)) {
-        safeHeaders[headerName] = SENSITIVE_KEY_PATTERN.test(headerName)
-          ? "[Filtered]"
-          : sanitizeLangfuseData(headerValue, depth + 1, seen);
-      }
-      sanitized[key] = safeHeaders;
-    } else {
-      sanitized[key] = sanitizeLangfuseData(entry, depth + 1, seen);
-    }
-  }
-  return sanitized;
+/**
+ * Masks attributes passed to `LangfuseSpanProcessor`. `@langfuse/otel` passes JSON-stringified
+ * values for `input`/`output` attributes; `sanitizeValue` decodes and redacts JSON strings too.
+ */
+function maskLangfuseAttribute(data: unknown): unknown {
+  return sanitizeLangfuseData(data);
 }
 
 /** Converts any slug, kebab-case, snake_case, or camelCase identifier into a readable label. */
@@ -136,9 +105,11 @@ export function formatRunTraceName(params: {
   operation: string;
   agentName?: string;
   isResume?: boolean;
+  resumeKind?: "approval" | "client-action";
 }): string {
   const area = humanizeName(params.integrationKey);
-  if (params.isResume) return `${area} · Resume approved tool`;
+  if (params.resumeKind === "client-action") return `${area} · Resume browser action`;
+  if (params.isResume || params.resumeKind === "approval") return `${area} · Resume approved tool`;
   if (params.agentName?.trim()) return `${area} · ${params.agentName.trim()}`;
   return `${area} · ${humanizeName(params.operation)}`;
 }
@@ -176,6 +147,10 @@ export function formatToolObservationName(toolName: string, label?: ToolTraceLab
     const raw = label?.rawName?.trim() || fallbackTool;
     return label?.serverName?.trim() ? `MCP · ${label.serverName.trim()} / ${raw}` : `MCP · ${raw}`;
   }
+  if (toolName.startsWith("ui_")) {
+    const rawSuffix = label?.rawName?.trim().replace(/^ui_/, "");
+    return `UI action · ${rawSuffix ? humanizeName(rawSuffix) : humanizeName(toolName.slice(3))}`;
+  }
   return `Tool · ${label?.rawName?.trim() || humanizeName(toolName)}`;
 }
 
@@ -183,11 +158,13 @@ type LangfuseRuntime = {
   provider: TracerProvider;
   processor: LangfuseSpanProcessor;
   baseUrl: string;
+  configKey?: string;
 };
 
 type GlobalLangfuseState = {
   runtime: LangfuseRuntime | null;
   contextManagerInstalled: boolean;
+  shutdownHooksInstalled?: boolean;
   parentStorage: AsyncLocalStorage<SpanContext>;
 };
 
@@ -232,8 +209,37 @@ function ensureContextManager() {
   state.contextManagerInstalled = true;
 }
 
+function langfuseConfigKey(settings: typeof config.langfuse): string | null {
+  if (!settings.enabled || !settings.publicKey || !settings.secretKey) return null;
+  return `${settings.publicKey}\0${settings.secretKey}\0${settings.baseUrl}\0${settings.environment}`;
+}
+
+function ensureShutdownHooks() {
+  const state = langfuseState();
+  if (state.shutdownHooksInstalled) return;
+  state.shutdownHooksInstalled = true;
+  const shutdown = () => {
+    void shutdownLangfuse();
+  };
+  process.once("SIGTERM", shutdown);
+  process.once("SIGINT", shutdown);
+}
+
 export function isLangfuseEnabled(): boolean {
-  return langfuseState().runtime !== null;
+  const state = langfuseState();
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    // Next.js dev hot-reloads `.env` into `process.env` without re-running `instrumentation.ts`.
+    if (!state.runtime) {
+      if (config.langfuse.enabled) initializeLangfuse();
+    } else if (
+      process.env.NODE_ENV === "development" &&
+      state.runtime.configKey &&
+      langfuseConfigKey(config.langfuse) !== state.runtime.configKey
+    ) {
+      initializeLangfuse();
+    }
+  }
+  return state.runtime !== null;
 }
 
 /**
@@ -242,13 +248,27 @@ export function isLangfuseEnabled(): boolean {
  */
 export function initializeLangfuse(): boolean {
   const state = langfuseState();
-  if (state.runtime) return true;
   const settings = config.langfuse;
-  if (!settings.enabled || !settings.publicKey || !settings.secretKey) {
+  const nextKey = langfuseConfigKey(settings);
+  if (!nextKey || !settings.publicKey || !settings.secretKey) {
+    if (state.runtime?.configKey) {
+      const previous = state.runtime;
+      state.runtime = null;
+      setLangfuseTracerProvider(null);
+      void previous.provider.shutdown().catch(() => {});
+    }
     log("info", "langfuse.disabled", { reason: "missing_credentials" });
     return false;
   }
+  if (state.runtime) {
+    if (!state.runtime.configKey || state.runtime.configKey === nextKey) return true;
+    const previous = state.runtime;
+    state.runtime = null;
+    setLangfuseTracerProvider(null);
+    void previous.provider.shutdown().catch(() => {});
+  }
   ensureContextManager();
+  ensureShutdownHooks();
   const processor = new LangfuseSpanProcessor({
     publicKey: settings.publicKey,
     secretKey: settings.secretKey,
@@ -256,11 +276,11 @@ export function initializeLangfuse(): boolean {
     environment: settings.environment,
     release: process.env.RELEASE_SHA?.trim() || process.env.VERCEL_GIT_COMMIT_SHA?.trim() || undefined,
     shouldExportSpan: ({ otelSpan }) => isDefaultExportSpan(otelSpan),
-    mask: ({ data }) => sanitizeLangfuseData(data),
+    mask: ({ data }) => maskLangfuseAttribute(data),
   });
   const provider = new TracerProvider({ spanProcessors: [processor] });
   setLangfuseTracerProvider(provider);
-  state.runtime = { provider, processor, baseUrl: settings.baseUrl };
+  state.runtime = { provider, processor, baseUrl: settings.baseUrl, configKey: nextKey };
   log("info", "langfuse.initialized", {
     baseUrl: settings.baseUrl,
     environment: settings.environment,
@@ -276,7 +296,7 @@ export function initializeLangfuseForTest(exporter: SpanExporter, options?: { en
     exportMode: "immediate",
     environment: options?.environment ?? "test",
     shouldExportSpan: ({ otelSpan }) => isDefaultExportSpan(otelSpan),
-    mask: ({ data }) => sanitizeLangfuseData(data),
+    mask: ({ data }) => maskLangfuseAttribute(data),
   });
   const provider = new TracerProvider({ spanProcessors: [processor] });
   setLangfuseTracerProvider(provider);
@@ -469,6 +489,57 @@ export function recordTraceEvent(
     asType: "event",
     ...(parentSpanContext ? { parentSpanContext } : {}),
   });
+}
+
+/**
+ * Records a completed tool execution (e.g. a browser-side `ui_*` action whose execution happened
+ * outside the server process) as a properly timed tool span nested under the active Langfuse parent.
+ */
+export function recordToolExecution(params: {
+  toolName: string;
+  toolCallId: string;
+  input?: unknown;
+  output?: unknown;
+  isError?: boolean;
+  statusMessage?: string;
+  durationMs?: number;
+  label?: ToolTraceLabel;
+  metadata?: Record<string, unknown>;
+}): void {
+  if (!isLangfuseEnabled()) return;
+  const obsName = formatToolObservationName(params.toolName, params.label, params.input);
+  const endTime = new Date();
+  const clampedMs =
+    typeof params.durationMs === "number" && Number.isFinite(params.durationMs)
+      ? Math.min(300_000, Math.max(0, Math.round(params.durationMs)))
+      : 0;
+  const startTime = new Date(endTime.getTime() - clampedMs);
+  const parentSpanContext = activeLangfuseParent();
+  const toolObs = startObservation(
+    obsName,
+    {
+      input: sanitizeLangfuseData(params.input),
+      output: sanitizeLangfuseData(params.output),
+      ...(params.isError
+        ? {
+            level: "ERROR",
+            statusMessage: sanitizeString(
+              params.statusMessage ?? `Tool "${params.toolName}" failed`,
+              LANGFUSE_SANITIZE_OPTIONS,
+            ),
+          }
+        : {}),
+      metadata: {
+        toolName: params.toolName,
+        toolCallId: params.toolCallId,
+        ...(params.label?.kind ? { toolKind: params.label.kind } : {}),
+        ...(clampedMs ? { durationMs: clampedMs } : {}),
+        ...(params.metadata ? (sanitizeLangfuseData(params.metadata) as Record<string, unknown>) : {}),
+      },
+    },
+    { asType: "tool", startTime, ...(parentSpanContext ? { parentSpanContext } : {}) },
+  );
+  toolObs.end(endTime);
 }
 
 /** Enriches the currently active observation (no-op when disabled or outside a trace). */

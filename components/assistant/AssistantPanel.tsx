@@ -59,6 +59,8 @@ import { AssistantLinkForm } from "./AssistantLinkForm";
 import { MarkdownPreview } from "@/components/content/MarkdownPreview";
 import { useTypedText } from "./useTypedText";
 import { AssistantProgress, AssistantThinking } from "./AssistantProgress";
+import { AssistantActivityTimeline } from "./AssistantActivityTimeline";
+import { fallbackActivityFromParts, finalizeRunningActivitySteps } from "@/lib/assistant/activity";
 import { AssistantModelPicker } from "./AssistantModelPicker";
 import { ChangeCard } from "./ChangeCard";
 import { ApprovalCard } from "./ApprovalCard";
@@ -329,7 +331,13 @@ function AssistantPanelView({
   }, [preview]);
   useEffect(() => {
     messages.current?.scrollTo({ top: messages.current.scrollHeight });
-  }, [assistant.selected, detail?.messages, assistant.stream?.text, executions.length]);
+  }, [
+    assistant.selected,
+    detail?.messages,
+    assistant.stream?.text,
+    assistant.stream?.activity?.length,
+    executions.length,
+  ]);
   useEffect(() => {
     if (!assistant.selected || !detail) return;
     const id = assistant.selected;
@@ -445,7 +453,22 @@ function AssistantPanelView({
       if (fileInput.current) fileInput.current.value = "";
     }
   }
-  const thinking = <AssistantThinking reasoning={assistant.stream?.reasoning} answering={!!assistant.stream?.text} />;
+  const liveActivity = assistant.stream?.activity;
+  const hasLiveRunningTool = Boolean(
+    liveActivity?.some(
+      (step) => step.kind === "tool" && (step.status === "running" || step.status === "awaiting-approval"),
+    ),
+  );
+  const thinking =
+    liveActivity && liveActivity.length > 0 ? (
+      <AssistantActivityTimeline
+        steps={liveActivity}
+        live
+        answering={Boolean(assistant.stream?.text) && !hasLiveRunningTool}
+      />
+    ) : (
+      <AssistantThinking reasoning={assistant.stream?.reasoning} answering={!!assistant.stream?.text} />
+    );
   // An unnamed thread shows "Assistant" until the title model names it, so the header changes once.
   const threadTitle = (assistant.selected && detail?.thread.title !== NEW_THREAD_TITLE && detail?.thread.title) || "";
   // A title types itself out only when it appears or changes while this thread is open, not on load or switch.
@@ -469,7 +492,9 @@ function AssistantPanelView({
     const all = variantRuns.get(questionId) ?? [];
     const pinned = detail?.messages.find((message) => message.id === questionId)?.meta.activeRunId;
     const shown = all.find((run) => run.id === pinned && run.status === "completed") ?? all.at(-1);
-    const list = all.filter((run) => run.status === "completed" || run === all.at(-1));
+    const list = all.filter(
+      (run) => (run.status === "completed" && !run.clientAction?.completed) || run === all.at(-1),
+    );
     return { list: shown && !list.includes(shown) ? [...list, shown] : list, shown };
   }
   const latestQuestionId = (detail?.messages ?? []).filter((message) => message.role === "user").at(-1)?.id;
@@ -495,23 +520,46 @@ function AssistantPanelView({
         : [];
     });
     const view = integration.response(run, message, assistant.freshRunIds.includes(run.id));
+    const isStreamingRun =
+      assistant.stream?.run.id === run.id &&
+      run.status !== "completed" &&
+      run.status !== "failed" &&
+      run.status !== "cancelled";
+    const rawPersistedSteps = isStreamingRun
+      ? []
+      : run.activity?.length
+        ? run.activity
+        : fallbackActivityFromParts(message.parts);
+    const persistedSteps =
+      !isStreamingRun && run.status === "awaiting-client-action"
+        ? finalizeRunningActivitySteps(rawPersistedSteps, Date.parse(run.updatedAt) || Date.now(), {
+            markRunningToolsFailed: true,
+          })
+        : rawPersistedSteps;
     return (
       <article key={message.id} className={styles.assistantResponse}>
-        {run.status !== "completed" &&
-          (tab === "assistant" || assistant.stream?.run.id !== run.id) &&
-          (assistant.stream?.run.id === run.id && run.status !== "failed" && run.status !== "cancelled" ? (
-            thinking
-          ) : (
-            <p role="status" className="text-caption text-muted-foreground">
-              {run.status === "awaiting-approval"
-                ? "Waiting for your approval"
-                : run.status === "failed"
-                  ? "Generation failed"
-                  : run.status === "cancelled"
-                    ? "Request stopped"
-                    : "Saved outcome unconfirmed · Refresh history to check"}
-            </p>
-          ))}
+        {isStreamingRun ? (
+          tab === "assistant" && thinking
+        ) : (
+          <>
+            {persistedSteps.length > 0 && (
+              <AssistantActivityTimeline steps={persistedSteps} live={false} answering={run.status === "completed"} />
+            )}
+            {run.status !== "completed" && (
+              <p role="status" className="text-caption text-muted-foreground">
+                {run.status === "awaiting-approval"
+                  ? "Waiting for your approval"
+                  : run.status === "awaiting-client-action"
+                    ? "Screen action interrupted"
+                    : run.status === "failed"
+                      ? "Generation failed"
+                      : run.status === "cancelled"
+                        ? "Request stopped"
+                        : "Saved outcome unconfirmed"}
+              </p>
+            )}
+          </>
+        )}
         {run.errorMessage && <p className="text-caption text-destructive">{run.errorMessage}</p>}
         {toolFailures.map((failure) => (
           <p key={failure.id} className="text-caption text-destructive">
@@ -609,11 +657,13 @@ function AssistantPanelView({
             )}
           </div>
         )}
-        {retryable && ["failed", "cancelled"].includes(run.status) && (
-          <Button size="sm" variant="outline" disabled={busy || !ready} onClick={() => void send(run.operation, run)}>
-            Try again
-          </Button>
-        )}
+        {retryable &&
+          (["failed", "cancelled"].includes(run.status) ||
+            (!isStreamingRun && run.status === "awaiting-client-action")) && (
+            <Button size="sm" variant="outline" disabled={busy || !ready} onClick={() => void send(run.operation, run)}>
+              Try again
+            </Button>
+          )}
       </article>
     );
   }
@@ -879,21 +929,6 @@ function AssistantPanelView({
           )}
         </section>
       )}
-      {assistant.error &&
-        !showSettings &&
-        !showConversationError &&
-        // An error with nothing else to show is presented once, in the Chat tab's empty state.
-        (timeline.length > 0 || !!assistant.stream || showHistory || !!activeResult) &&
-        (!showHistory || assistant.historyStatus !== "error") && (
-          <div className="py-2">
-            <p role="alert" className="text-caption text-destructive">
-              {assistant.error}
-            </p>
-            <Button variant="ghost" size="sm" onClick={() => void assistant.refresh()}>
-              Refresh history
-            </Button>
-          </div>
-        )}
       <Tabs
         value={tab}
         onValueChange={(next) => {
@@ -962,7 +997,7 @@ function AssistantPanelView({
             <>
               <div
                 ref={messages}
-                className={`min-h-0 flex-1 overflow-y-auto ${showLaunch || showConversationError || assistant.loading ? "flex flex-col" : "space-y-3.5"}`}
+                className={`min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto ${showLaunch || showConversationError || assistant.loading ? "flex flex-col" : "space-y-3.5"}`}
               >
                 <>
                   {showConversationError && (
@@ -974,8 +1009,13 @@ function AssistantPanelView({
                       description={assistant.error}
                       announcement="assertive"
                       action={
-                        <Button variant="outline" size="sm" onClick={() => void assistant.refresh()}>
-                          Refresh history
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-body"
+                          onClick={() => void assistant.refresh()}
+                        >
+                          Try again
                         </Button>
                       }
                     />
@@ -1177,14 +1217,16 @@ function AssistantPanelView({
                   {assistant.stream &&
                     assistant.stream.run.executionMode !== "standalone" &&
                     !visibleMessages.some((message) => message.runId === assistant.stream?.run.id) && (
-                      <div className="py-4">
+                      <div className={`${styles.assistantResponse} py-2`}>
                         {tab === "assistant" && thinking}
-                        <TypedMarkdown
-                          typingKey={assistant.stream.run.id}
-                          markdown={assistant.stream.text}
-                          {...integration.markdown}
-                          className={styles.assistantMarkdown}
-                        />
+                        {assistant.stream.text && (
+                          <TypedMarkdown
+                            typingKey={assistant.stream.run.id}
+                            markdown={assistant.stream.text}
+                            {...integration.markdown}
+                            className={styles.assistantMarkdown}
+                          />
+                        )}
                       </div>
                     )}
                   {assistant.submitting && !assistant.stream && <AssistantThinking answering={false} />}

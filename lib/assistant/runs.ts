@@ -23,6 +23,7 @@ import {
   flushLangfuse,
   formatRunTraceName,
   humanizeName,
+  recordToolExecution,
   recordTraceEvent,
   traceObservation,
   traceRun,
@@ -30,7 +31,13 @@ import {
 import { errorMessage } from "../../utils/errorMessage.ts";
 import type { AIMessage, AIResult, AIToolCall } from "../ai/types.ts";
 import type { AssistantStageRequest } from "./integration.ts";
-import { ACTIVE_RUN_STATUSES, approvalView, privateExpiry, type AssistantThreads } from "./threads.ts";
+import {
+  ACTIVE_RUN_STATUSES,
+  approvalView,
+  clientActionView,
+  privateExpiry,
+  type AssistantThreads,
+} from "./threads.ts";
 import {
   AssistantError,
   assistantId,
@@ -42,13 +49,29 @@ import {
 } from "./validation.ts";
 import type { AssistantIntegration, AssistantTransaction, StoredRun, AuxiliaryResult } from "./integration.ts";
 import { NEW_THREAD_TITLE } from "./types.ts";
+import {
+  appendNoteStep,
+  applyApprovalDecisionToActivity,
+  applyApprovalPauseToActivity,
+  applyAssistantEventToActivity,
+  applyClientActionPauseToActivity,
+  applyClientActionResultsToActivity,
+  finalizeRunningActivitySteps,
+  isErrorToolOutput,
+  parseActivitySteps,
+  sanitizeActivityValue,
+} from "./activity.ts";
 import type {
+  AssistantActivityStep,
   AssistantAttachment,
   AssistantMessagePart,
   AssistantProposal,
   AssistantRunRequest,
   AssistantEvent,
 } from "./types.ts";
+
+const MAX_CLIENT_ACTION_ITEM_BYTES = 64 * 1024;
+const MAX_CLIENT_ACTION_TOTAL_BYTES = 128 * 1024;
 
 export function createAssistantRuns(integration: AssistantIntegration, storage: AssistantThreads) {
   const { requireThread, requireAssistantClient, attachmentsForRun, attachmentView, runView, messageView } = storage;
@@ -417,6 +440,7 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
     proposals: AssistantProposal[],
     auxiliaryResult?: AuxiliaryResult,
     toolFailures: Array<{ toolName: string; error: Record<string, unknown> }> = [],
+    activity?: AssistantActivityStep[],
   ) {
     return db.transaction(async (tx) => {
       const [candidate] = await tx.select().from(runs).where(eq(runs.id, id));
@@ -474,6 +498,9 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
         ),
       ];
       const now = new Date();
+      const finalActivity = activity
+        ? finalizeRunningActivitySteps(activity, now.getTime(), { markRunningToolsFailed: true })
+        : undefined;
       const [updated] = await tx
         .update(runs)
         .set({
@@ -482,7 +509,11 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
           providerResponseId: result.id || null,
           response: validated.response,
           usage: usage ?? null,
-          continuation: { ...run.continuation, handles },
+          continuation: {
+            ...run.continuation,
+            handles,
+            ...(finalActivity?.length ? { activity: finalActivity } : {}),
+          },
           completedAt: now,
           updatedAt: now,
           errorMessage: null,
@@ -523,34 +554,62 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
     });
   }
 
+  const MAX_CLIENT_ACTION_ROUNDS = 20;
+
   /** What a paused run saves to continue: its stage messages, the provider's loop messages and its proposals. */
   const pausedSchema = z.object({
     messages: z.array(z.custom<AIMessage>((value) => typeof value === "object" && value !== null)).min(1),
     providerMessages: z.array(z.unknown()),
     proposals: z.array(z.custom<AssistantProposal>((value) => typeof value === "object" && value !== null)),
+    round: z.number().int().min(0).optional(),
   });
-  const resumeSchema = pausedSchema.extend({
-    responses: z
-      .array(z.object({ approvalId: z.string(), approved: z.boolean(), reason: z.string().optional() }))
-      .min(1),
-  });
+  const resumeSchema = z.union([
+    pausedSchema.extend({
+      kind: z.literal("approval").optional(),
+      responses: z
+        .array(z.object({ approvalId: z.string(), approved: z.boolean(), reason: z.string().optional() }))
+        .min(1),
+    }),
+    pausedSchema.extend({
+      kind: z.literal("client-action"),
+      pausedRunId: z.string().min(1).optional(),
+      calls: z.array(z.object({ toolCallId: z.string(), toolName: z.string(), input: z.unknown() })).optional(),
+      results: z
+        .array(
+          z.object({
+            toolCallId: z.string().min(1),
+            toolName: z.string().min(1),
+            output: z.unknown(),
+            isError: z.boolean().optional(),
+            durationMs: z.number().finite().min(0).max(300_000).optional(),
+          }),
+        )
+        .min(1),
+    }),
+  ]);
   function resumeState(run: StoredRun) {
     if (run.continuation.resume === undefined) return undefined;
     const parsed = resumeSchema.safeParse(run.continuation.resume);
     if (!parsed.success)
-      throw new AssistantError("CONFLICT", "This approval can no longer continue. Run the agent again.", 409);
+      throw new AssistantError("CONFLICT", "This paused request can no longer continue. Run the agent again.", 409);
     return parsed.data;
   }
 
-  /** Ends a run that waits for a person to approve tool calls; the stage state goes to `continuation.paused`. */
+  /** Ends a run waiting for user approval or browser client actions; stage state goes to `continuation.paused`. */
   async function pauseRun(
     id: string,
     stage: AssistantStageRequest,
     result: AIResult,
     proposals: AssistantProposal[],
     usage: AIResult["usage"],
+    kind: "approval" | "client-action",
+    options: { round?: number; activity?: AssistantActivityStep[] } = {},
   ) {
-    const approval = result.approval!;
+    const providerMessages = kind === "approval" ? result.approval!.messages : result.clientAction!.messages;
+    const pauseField =
+      kind === "approval"
+        ? { approval: { calls: result.approval!.requests } }
+        : { clientAction: { calls: result.clientAction!.calls } };
     return db.transaction(async (tx) => {
       const [candidate] = await tx.select().from(runs).where(eq(runs.id, id));
       if (!candidate) throw new AssistantError("NOT_FOUND", "Request no longer exists.", 404);
@@ -563,7 +622,7 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
       const [updated] = await tx
         .update(runs)
         .set({
-          status: "awaiting-approval",
+          status: kind === "approval" ? "awaiting-approval" : "awaiting-client-action",
           model: result.model,
           providerResponseId: result.id || null,
           response,
@@ -571,8 +630,14 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
           continuation: {
             ...run.continuation,
             handles,
-            approval: { calls: approval.requests },
-            paused: { messages: stage.messages, providerMessages: approval.messages, proposals },
+            ...pauseField,
+            paused: {
+              messages: stage.messages,
+              providerMessages,
+              proposals,
+              ...(options.round ? { round: options.round } : {}),
+            },
+            ...(options.activity?.length ? { activity: options.activity } : {}),
           },
           updatedAt: now,
           errorMessage: null,
@@ -586,6 +651,83 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
       if (run.threadId) await tx.update(threads).set({ updatedAt: now }).where(eq(threads.id, run.threadId));
       return updated;
     });
+  }
+
+  /** Creates a continuation run from a paused run and marks the paused parent completed in one transaction. */
+  async function createContinuationRun(
+    tx: AssistantTransaction,
+    params: {
+      actor: string;
+      paused: StoredRun;
+      clientRequestId: string;
+      submissionHash: string;
+      request: AssistantRunRequest;
+      resume: Record<string, unknown>;
+      updatedActivity: AssistantActivityStep[];
+      parentPatch: (runId: string) => Record<string, unknown>;
+      now: Date;
+    },
+  ) {
+    const { actor, paused, clientRequestId, submissionHash, request, resume, updatedActivity, parentPatch, now } =
+      params;
+    const runId = randomUUID();
+    const assistantMessageId = paused.executionMode === "standalone" ? null : randomUUID();
+    const [run] = await tx
+      .insert(runs)
+      .values({
+        id: runId,
+        threadId: paused.threadId,
+        resourceId: paused.resourceId,
+        integrationKey: integration.key,
+        ownerId: actor,
+        inputMessageId: paused.inputMessageId,
+        clientRequestId,
+        operation: paused.operation,
+        executionMode: paused.executionMode,
+        provider: paused.provider,
+        model: paused.model,
+        status: "queued",
+        request,
+        expiresAt: privateExpiry(),
+        continuation: {
+          submissionHash,
+          assistantMessageId,
+          handles: [],
+          ...(updatedActivity.length ? { activity: updatedActivity } : {}),
+          resume,
+        },
+      })
+      .returning();
+    if (assistantMessageId)
+      await tx.insert(messages).values({
+        id: assistantMessageId,
+        threadId: paused.threadId!,
+        runId,
+        role: "assistant",
+        parts: [],
+        meta: {},
+      });
+    // Like a retry, the continuation becomes the shown answer to the same question.
+    if (paused.inputMessageId)
+      await tx
+        .update(messages)
+        .set({ meta: sql`${messages.meta} - 'activeRunId'` })
+        .where(eq(messages.id, paused.inputMessageId));
+    const { paused: _saved, ...continuation } = paused.continuation;
+    await tx
+      .update(runs)
+      .set({
+        status: "completed",
+        completedAt: now,
+        updatedAt: now,
+        continuation: {
+          ...continuation,
+          ...(updatedActivity.length ? { activity: updatedActivity } : {}),
+          ...parentPatch(runId),
+        },
+      })
+      .where(eq(runs.id, paused.id));
+    return { run, fresh: true, attachments: [] };
   }
 
   /**
@@ -625,73 +767,150 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
       const calls = z
         .array(z.object({ approvalId: z.string() }).passthrough())
         .parse((paused.continuation.approval as { calls: unknown }).calls);
-      const runId = randomUUID();
-      const assistantMessageId = paused.executionMode === "standalone" ? null : randomUUID();
       const now = new Date();
-      const [run] = await tx
-        .insert(runs)
-        .values({
-          id: runId,
-          threadId: paused.threadId,
-          resourceId: paused.resourceId,
-          integrationKey: integration.key,
-          ownerId: actor,
-          inputMessageId: paused.inputMessageId,
+      const pausedActivity = parseActivitySteps(paused.continuation.activity) ?? [];
+      const updatedActivity = applyApprovalDecisionToActivity(
+        pausedActivity,
+        approval.calls,
+        decision.approved,
+        reason,
+        now.getTime(),
+      );
+      return createContinuationRun(tx, {
+        actor,
+        paused,
+        clientRequestId,
+        submissionHash: digest(decision),
+        request: { ...paused.request, clientRequestId },
+        resume: {
+          ...saved.data,
+          responses: calls.map(({ approvalId }) => ({
+            approvalId,
+            approved: decision.approved,
+            ...(reason ? { reason } : {}),
+          })),
+        },
+        updatedActivity,
+        parentPatch: (runId) => ({
+          approval: {
+            ...(paused.continuation.approval as Record<string, unknown>),
+            decision: { approved: decision.approved, ...(reason ? { reason } : {}), runId },
+          },
+        }),
+        now,
+      });
+    });
+    return executeRun(started, requestSignal);
+  }
+
+  /**
+   * Records browser client-action results on a paused run once and streams the continuation run that carries them.
+   * A repeated identical submission replays the existing continuation; a different one conflicts.
+   */
+  async function respondToClientAction(actor: string, id: string, input: unknown, requestSignal: AbortSignal) {
+    const payload = z
+      .object({
+        results: z
+          .array(
+            z
+              .object({
+                toolCallId: z.string().min(1).max(200),
+                toolName: z.string().min(1).max(120),
+                output: z.unknown(),
+                isError: z.boolean().optional(),
+                durationMs: z.number().finite().min(0).max(300_000).optional(),
+              })
+              .strict(),
+          )
+          .min(1)
+          .max(20),
+        context: z.record(z.string(), z.unknown()).optional(),
+      })
+      .strict()
+      .parse(input);
+    for (const item of payload.results) {
+      if (Buffer.byteLength(JSON.stringify(item.output) ?? "", "utf8") > MAX_CLIENT_ACTION_ITEM_BYTES) {
+        throw new AssistantError("VALIDATION", "Client action output exceeds size limit.", 400);
+      }
+    }
+    if (Buffer.byteLength(JSON.stringify(payload.results), "utf8") > MAX_CLIENT_ACTION_TOTAL_BYTES) {
+      throw new AssistantError("VALIDATION", "Client action output exceeds size limit.", 400);
+    }
+    const submissionHash = digest(payload);
+    const started = await db.transaction(async (tx) => {
+      // Locks the paused run, so concurrent responses serialise; ownership and expiry are checked here.
+      const paused = await authorizeRun(tx, actor, id, true);
+      const clientAction = clientActionView(paused.continuation);
+      const clientRequestId = `client-action-${paused.id}`;
+      if (clientAction?.completed === true) {
+        const storedAction = paused.continuation.clientAction as { submissionHash?: unknown } | undefined;
+        if (typeof storedAction?.submissionHash === "string" && storedAction.submissionHash !== submissionHash)
+          throw new AssistantError("CONFLICT", "This browser action already has recorded results.", 409);
+        const [existing] = await tx
+          .select({ id: runs.id, continuation: runs.continuation })
+          .from(runs)
+          .where(
+            and(
+              eq(runs.ownerId, actor),
+              eq(runs.integrationKey, integration.key),
+              eq(runs.clientRequestId, clientRequestId),
+            ),
+          );
+        if (!existing) throw new AssistantError("NOT_FOUND", "The continued request is no longer available.", 404);
+        if (existing.continuation.submissionHash !== submissionHash)
+          throw new AssistantError("CONFLICT", "This browser action already has recorded results.", 409);
+        return { run: await authorizeRun(tx, actor, existing.id), fresh: false, attachments: [] };
+      }
+      const saved = pausedSchema.safeParse(paused.continuation.paused);
+      if (paused.status !== "awaiting-client-action" || !clientAction || !saved.success)
+        throw new AssistantError("CONFLICT", "This request is not waiting for a browser action.", 409);
+      const expected = new Map(clientAction.calls.map((call) => [call.toolCallId, call.toolName]));
+      const seen = new Set<string>();
+      if (
+        payload.results.length !== expected.size ||
+        payload.results.some((item) => {
+          if (seen.has(item.toolCallId)) return true;
+          seen.add(item.toolCallId);
+          return expected.get(item.toolCallId) !== item.toolName;
+        })
+      ) {
+        throw new AssistantError("VALIDATION", "The browser action results must match the pending action calls.");
+      }
+      const nextContext =
+        payload.context !== undefined
+          ? integration.validateRequest({ ...paused.request, context: payload.context }).context
+          : undefined;
+      const now = new Date();
+      const pausedActivity = parseActivitySteps(paused.continuation.activity) ?? [];
+      const updatedActivity = applyClientActionResultsToActivity(pausedActivity, payload.results, now.getTime());
+      return createContinuationRun(tx, {
+        actor,
+        paused,
+        clientRequestId,
+        submissionHash,
+        request: {
+          ...paused.request,
+          ...(nextContext !== undefined ? { context: nextContext } : {}),
           clientRequestId,
-          operation: paused.operation,
-          executionMode: paused.executionMode,
-          provider: paused.provider,
-          model: paused.model,
-          status: "queued",
-          request: { ...paused.request, clientRequestId },
-          expiresAt: privateExpiry(),
-          continuation: {
-            submissionHash: digest(decision),
-            assistantMessageId,
-            handles: [],
-            resume: {
-              ...saved.data,
-              responses: calls.map(({ approvalId }) => ({
-                approvalId,
-                approved: decision.approved,
-                ...(reason ? { reason } : {}),
-              })),
-            },
+        },
+        resume: {
+          kind: "client-action" as const,
+          ...saved.data,
+          pausedRunId: paused.id,
+          calls: clientAction.calls,
+          results: payload.results,
+        },
+        updatedActivity,
+        parentPatch: (runId) => ({
+          clientAction: {
+            ...(paused.continuation.clientAction as Record<string, unknown>),
+            completed: true,
+            runId,
+            submissionHash,
           },
-        })
-        .returning();
-      if (assistantMessageId)
-        await tx.insert(messages).values({
-          id: assistantMessageId,
-          threadId: paused.threadId!,
-          runId,
-          role: "assistant",
-          parts: [],
-          meta: {},
-        });
-      // Like a retry, the continuation becomes the shown answer to the same question.
-      if (paused.inputMessageId)
-        await tx
-          .update(messages)
-          .set({ meta: sql`${messages.meta} - 'activeRunId'` })
-          .where(eq(messages.id, paused.inputMessageId));
-      const { paused: _saved, ...continuation } = paused.continuation;
-      await tx
-        .update(runs)
-        .set({
-          status: "completed",
-          completedAt: now,
-          updatedAt: now,
-          continuation: {
-            ...continuation,
-            approval: {
-              ...(paused.continuation.approval as Record<string, unknown>),
-              decision: { approved: decision.approved, ...(reason ? { reason } : {}), runId },
-            },
-          },
-        })
-        .where(eq(runs.id, paused.id));
-      return { run, fresh: true, attachments: [] };
+        }),
+        now,
+      });
     });
     return executeRun(started, requestSignal);
   }
@@ -715,7 +934,11 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
     const encoder = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({
       async start(controller) {
-        const isResume = run.continuation.resume !== undefined;
+        const resumeRaw = run.continuation.resume as
+          { kind?: unknown; pausedRunId?: unknown; round?: unknown } | undefined;
+        const isResume = resumeRaw !== undefined;
+        const resumeKind = resumeRaw?.kind === "client-action" ? "client-action" : isResume ? "approval" : undefined;
+        const resumeTag = resumeKind === "client-action" ? "client-action-resume" : "approval-resume";
         const traceName = formatRunTraceName({
           integrationKey: integration.key,
           operation: run.operation,
@@ -724,13 +947,14 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
               ? integration.operationLabel(run.operation, run.request.agentId)
               : undefined,
           isResume,
+          resumeKind,
         });
         await traceRun(
           {
             name: traceName,
             sessionId: run.threadId,
             userId: run.ownerId,
-            tags: [integration.key, run.operation, run.provider, ...(isResume ? ["approval-resume"] : [])],
+            tags: [integration.key, run.operation, run.provider, ...(isResume ? [resumeTag] : [])],
             metadata: {
               runId: run.id,
               integration: integration.key,
@@ -739,6 +963,10 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
               model: run.model,
               ...(run.resourceId ? { resourceId: run.resourceId } : {}),
               ...(run.request.agentId ? { agentId: run.request.agentId } : {}),
+              ...(typeof resumeRaw?.pausedRunId === "string" && resumeRaw.pausedRunId
+                ? { pausedRunId: resumeRaw.pausedRunId }
+                : {}),
+              ...(typeof resumeRaw?.round === "number" ? { clientActionRound: String(resumeRaw.round) } : {}),
             },
             input: { message: run.request.message, settings: run.request.settings },
           },
@@ -778,6 +1006,9 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
             /** Sources and search outcome of earlier stages (e.g. a researching planner). */
             let stageCitations: AIResult["citations"] = [];
             let stageSearch: AIResult["searchStatus"];
+            let activity: AssistantActivityStep[] = parseActivitySteps(run.continuation.activity) ?? [];
+            const toolStartTimes = new Map<string, number>();
+            let stepText = "";
             try {
               emit({
                 type: "run",
@@ -855,6 +1086,55 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                     )
                   : undefined;
               const resume = resumeState(run);
+              if (resume?.kind === "client-action") {
+                const inputByCallId = new Map((resume.calls ?? []).map((call) => [call.toolCallId, call.input]));
+                for (const item of resume.results) {
+                  const statusMessage = item.isError
+                    ? item.output &&
+                      typeof item.output === "object" &&
+                      "error" in item.output &&
+                      typeof (item.output as { error?: unknown }).error === "string"
+                      ? (item.output as { error: string }).error
+                      : typeof item.output === "string"
+                        ? item.output
+                        : "Browser action failed."
+                    : undefined;
+                  try {
+                    recordToolExecution({
+                      toolName: item.toolName,
+                      toolCallId: item.toolCallId,
+                      input: inputByCallId.get(item.toolCallId),
+                      output: item.output,
+                      isError: item.isError,
+                      statusMessage,
+                      durationMs: item.durationMs,
+                      label: { kind: "tool", rawName: item.toolName },
+                      metadata: {
+                        execution: "browser",
+                        toolKind: "client-action",
+                        ...(resume.pausedRunId ? { pausedRunId: resume.pausedRunId } : {}),
+                        ...(resume.round !== undefined ? { round: resume.round } : {}),
+                      },
+                    });
+                  } catch (cause) {
+                    logError("assistant.client_action.trace_failed", cause, {
+                      runId: run.id,
+                      toolName: item.toolName,
+                      toolCallId: item.toolCallId,
+                    });
+                  }
+                  log(item.isError ? "warn" : "info", "assistant.client_action.completed", {
+                    runId: run.id,
+                    pausedRunId: resume.pausedRunId ?? null,
+                    integration: integration.key,
+                    toolName: item.toolName,
+                    toolCallId: item.toolCallId,
+                    isError: Boolean(item.isError),
+                    durationMs: item.durationMs ?? null,
+                    round: resume.round ?? null,
+                  });
+                }
+              }
               // A continuation keeps the proposals its paused run already made.
               const proposals: AssistantProposal[] = [...(resume?.proposals ?? [])];
               let providerRequest: AssistantStageRequest | undefined = await traceObservation(
@@ -903,12 +1183,24 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                 },
               );
               // The tools come from a fresh build; the conversation is the one saved at the pause.
-              if (resume && providerRequest)
-                providerRequest = {
-                  ...providerRequest,
-                  messages: resume.messages,
-                  resume: { messages: resume.providerMessages, responses: resume.responses },
-                };
+              if (resume && providerRequest) {
+                if (resume.kind === "client-action") {
+                  // Refresh leading system messages from the fresh build so screen navigation/context updates reach the model.
+                  const systemMessages = providerRequest.messages.filter((message) => message.role === "system");
+                  const nonSystemMessages = resume.messages.filter((message) => message.role !== "system");
+                  providerRequest = {
+                    ...providerRequest,
+                    messages: [...systemMessages, ...nonSystemMessages],
+                    resume: { kind: "client-action", messages: resume.providerMessages, results: resume.results },
+                  };
+                } else {
+                  providerRequest = {
+                    ...providerRequest,
+                    messages: resume.messages,
+                    resume: { messages: resume.providerMessages, responses: resume.responses },
+                  };
+                }
+              }
               const client = await createAIClient(run.provider);
               /** A user cancel flips the stored status; later stages check it before starting. */
               const stopIfCancelled = async () => {
@@ -920,6 +1212,7 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
               for (let index = 0; providerRequest; index++) {
                 const stage: AssistantStageRequest = providerRequest;
                 providerRequest = undefined;
+                stepText = "";
                 if (index > 0) await stopIfCancelled();
                 stage.metadata = { ...stage.metadata, feature: integration.key, runId: run.id };
                 stage.model ??= run.model;
@@ -933,7 +1226,11 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                   stage.trace?.label ||
                   (index === 0 && !stage.next ? humanizeName(run.operation) : `Stage ${index + 1}`);
                 stage.trace = { ...stage.trace, label: stage.trace?.label ?? stageLabel };
-                if (stage.stage) emit({ type: "step", index, label: stage.stage });
+                if (stage.stage && (index > 0 || stage.next || stage.finalize)) {
+                  const stepEvent: AssistantEvent = { type: "step", index, label: stage.stage };
+                  activity = applyAssistantEventToActivity(activity, stepEvent);
+                  emit(stepEvent);
+                }
                 const stageStartedAt = Date.now();
                 const stageToolNames = Object.keys(stage.tools ?? {});
                 await traceObservation(
@@ -958,9 +1255,60 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                   async (stageObs) => {
                     for await (const event of client.stream(stage)) {
                       if (event.type === "text-delta") {
+                        if (!stage.schema) stepText += event.text;
+                        activity = applyAssistantEventToActivity(activity, { type: "text-delta", text: event.text });
                         if (!stage.schema && !stage.next) emit(event);
                       } else if (event.type === "reasoning-delta") {
+                        activity = applyAssistantEventToActivity(activity, {
+                          type: "reasoning-delta",
+                          text: event.text,
+                        });
                         emit(event);
+                      } else if (event.type === "tool-call") {
+                        if (stepText.trim()) {
+                          activity = appendNoteStep(activity, stepText);
+                          stepText = "";
+                        }
+                        const source: "server" | "client" =
+                          stage.tools?.[event.call.name] && !stage.tools[event.call.name].execute
+                            ? "client"
+                            : event.call.name.startsWith("ui_")
+                              ? "client"
+                              : "server";
+                        toolStartTimes.set(event.call.id, Date.now());
+                        const wireEvent: AssistantEvent = {
+                          type: "tool-call",
+                          id: event.call.id,
+                          name: event.call.name,
+                          input: sanitizeActivityValue(event.call.input),
+                          source,
+                        };
+                        activity = applyAssistantEventToActivity(activity, wireEvent);
+                        emit(wireEvent);
+                      } else if (event.type === "tool-result") {
+                        const startedAt = toolStartTimes.get(event.call.id);
+                        const durationMs = startedAt !== undefined ? Math.max(0, Date.now() - startedAt) : undefined;
+                        if (startedAt !== undefined) toolStartTimes.delete(event.call.id);
+                        const sanitizedOutput = sanitizeActivityValue(event.call.output);
+                        const isError =
+                          event.call.output instanceof Error || isErrorToolOutput(sanitizedOutput) ? true : undefined;
+                        const wireEvent: AssistantEvent = {
+                          type: "tool-result",
+                          id: event.call.id,
+                          name: event.call.name,
+                          output: sanitizedOutput,
+                          ...(isError ? { isError } : {}),
+                          ...(durationMs !== undefined ? { durationMs } : {}),
+                        };
+                        activity = applyAssistantEventToActivity(activity, wireEvent);
+                        emit(wireEvent);
+                      } else if (event.type === "citation") {
+                        const wireEvent: AssistantEvent = {
+                          type: "citation",
+                          citation: { url: event.citation.url, title: event.citation.title },
+                        };
+                        activity = applyAssistantEventToActivity(activity, wireEvent);
+                        emit(wireEvent);
                       } else if (event.type === "output") {
                         const text = stage.next ? undefined : integration.partialText?.(event.output, run.request);
                         if (text !== undefined) emit({ type: "text", text });
@@ -1014,12 +1362,19 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                               tools: event.result.approval.requests.map((req) => req.toolName),
                             },
                           });
+                          if (stepText.trim()) {
+                            activity = appendNoteStep(activity, stepText);
+                            stepText = "";
+                          }
+                          activity = applyApprovalPauseToActivity(activity, event.result.approval.requests);
                           const paused = await pauseRun(
                             run.id,
                             stage,
                             event.result,
                             proposals,
                             combinedUsage(stageUsage, event.result.usage, auxiliaryResult?.usage, titled?.usage),
+                            "approval",
+                            { round: resume?.round, activity },
                           );
                           runTrace.update({ metadata: { status: "awaiting-approval" } });
                           log("info", "assistant.run.paused_for_approval", {
@@ -1028,6 +1383,58 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                             durationMs: Date.now() - runStartedAt,
                             approvalCount: event.result.approval.requests.length,
                             tools: event.result.approval.requests.map((req) => req.toolName),
+                          });
+                          emit({ type: "completed", run: runView(paused) });
+                          continue;
+                        }
+                        if (event.result.clientAction) {
+                          if (index > 0 || stage.next || !integration.clientActions?.(run.request))
+                            throw new AssistantError(
+                              "CLIENT_ACTION_UNSUPPORTED",
+                              "A browser action was requested, but this assistant cannot run screen actions here.",
+                            );
+                          const currentRound = resume?.round ?? 0;
+                          if (currentRound >= MAX_CLIENT_ACTION_ROUNDS)
+                            throw new AssistantError(
+                              "CLIENT_ACTION_LIMIT",
+                              "Reached the maximum number of consecutive screen actions for one turn.",
+                            );
+                          providerComplete = true;
+                          auxiliaryAbort.abort();
+                          const [auxiliaryResult, titled] = await Promise.all([auxiliaryWork, titleWork]);
+                          if (titled?.title) emit({ type: "title", title: titled.title });
+                          recordTraceEvent("Pause for client action", {
+                            metadata: {
+                              actionCount: event.result.clientAction.calls.length,
+                              tools: event.result.clientAction.calls.map((call) => call.toolName),
+                              round: currentRound + 1,
+                            },
+                          });
+                          if (stepText.trim()) {
+                            activity = appendNoteStep(activity, stepText);
+                            stepText = "";
+                          }
+                          activity = applyClientActionPauseToActivity(activity, event.result.clientAction.calls);
+                          activity = finalizeRunningActivitySteps(activity, Date.now(), {
+                            keepClientToolsRunning: true,
+                          });
+                          const paused = await pauseRun(
+                            run.id,
+                            stage,
+                            event.result,
+                            proposals,
+                            combinedUsage(stageUsage, event.result.usage, auxiliaryResult?.usage, titled?.usage),
+                            "client-action",
+                            { round: currentRound + 1, activity },
+                          );
+                          runTrace.update({ metadata: { status: "awaiting-client-action" } });
+                          log("info", "assistant.run.paused_for_client_action", {
+                            runId: run.id,
+                            integration: integration.key,
+                            durationMs: Date.now() - runStartedAt,
+                            actionCount: event.result.clientAction.calls.length,
+                            tools: event.result.clientAction.calls.map((call) => call.toolName),
+                            round: currentRound + 1,
                           });
                           emit({ type: "completed", run: runView(paused) });
                           continue;
@@ -1052,7 +1459,13 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                         let finalResult = event.result;
                         if (stage.finalize) {
                           await stopIfCancelled();
-                          emit({ type: "step", index: index + 1, label: stage.finalize.stage });
+                          const stepEvent: AssistantEvent = {
+                            type: "step",
+                            index: index + 1,
+                            label: stage.finalize.stage,
+                          };
+                          activity = applyAssistantEventToActivity(activity, stepEvent);
+                          emit(stepEvent);
                           await db.update(runs).set({ updatedAt: new Date() }).where(eq(runs.id, run.id));
                           finalResult = await traceObservation(
                             stage.finalize.stage || "Finalize result",
@@ -1115,6 +1528,7 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                                 usage: combinedUsage(auxiliaryResult?.usage, titled?.usage),
                               },
                               toolFailures,
+                              activity,
                             );
                             obs.update({
                               output: {
@@ -1202,6 +1616,9 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                 titled?.usage,
               );
               // A failed save must never swallow the error event: the client would only see a dropped stream.
+              const finalizedActivity = finalizeRunningActivitySteps(activity, Date.now(), {
+                markRunningToolsFailed: true,
+              });
               let failed: typeof runs.$inferSelect | undefined;
               try {
                 [failed] = await db
@@ -1209,6 +1626,11 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
                   .set({
                     status: cancelled ? "cancelled" : "failed",
                     ...(usage ? { usage } : {}),
+                    ...(finalizedActivity.length
+                      ? {
+                          continuation: sql`${runs.continuation} || ${JSON.stringify({ activity: finalizedActivity })}::jsonb`,
+                        }
+                      : {}),
                     errorMessage: message,
                     ...(cancelled
                       ? {}
@@ -1340,13 +1762,37 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
   async function cancelRun(actor: string, id: string) {
     return db.transaction(async (tx) => {
       const run = await authorizeRun(tx, actor, id, true);
-      if (!active(run)) return runView(run);
+      if (!active(run) && run.status !== "awaiting-client-action") return runView(run);
       const now = new Date();
+      const existingActivity = parseActivitySteps(run.continuation.activity);
+      const finalizedActivity = existingActivity
+        ? finalizeRunningActivitySteps(existingActivity, now.getTime(), { markRunningToolsFailed: true })
+        : undefined;
+      const { paused: _paused, ...restContinuation } = run.continuation;
       const [cancelled] = await tx
         .update(runs)
-        .set({ status: "cancelled", errorMessage: "Request cancelled.", completedAt: now, updatedAt: now })
-        .where(and(eq(runs.id, id), sql`${runs.status} IN ('queued','running','unknown')`))
+        .set({
+          status: "cancelled",
+          errorMessage: "Request cancelled.",
+          ...(finalizedActivity?.length || run.status === "awaiting-client-action"
+            ? {
+                continuation: {
+                  ...restContinuation,
+                  ...(finalizedActivity?.length ? { activity: finalizedActivity } : {}),
+                },
+              }
+            : {}),
+          completedAt: now,
+          updatedAt: now,
+        })
+        .where(and(eq(runs.id, id), sql`${runs.status} IN ('queued','running','unknown','awaiting-client-action')`))
         .returning();
+      if (cancelled && run.inputMessageId) {
+        await tx
+          .update(messages)
+          .set({ meta: sql`${messages.meta} - 'activeRunId'` })
+          .where(and(eq(messages.id, run.inputMessageId), sql`${messages.meta}->>'activeRunId' = ${id}`));
+      }
       return runView(cancelled ?? run);
     });
   }
@@ -1387,5 +1833,14 @@ export function createAssistantRuns(integration: AssistantIntegration, storage: 
     });
   }
 
-  return { startRun, streamRun, respondToApproval, getRun, cancelRun, updateProposal, authorizeRun };
+  return {
+    startRun,
+    streamRun,
+    respondToApproval,
+    respondToClientAction,
+    getRun,
+    cancelRun,
+    updateProposal,
+    authorizeRun,
+  };
 }

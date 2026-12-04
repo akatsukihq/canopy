@@ -8,15 +8,8 @@ export async function register() {
     initializeSentry();
   }
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    const { initializeLangfuse, shutdownLangfuse } = await import("./lib/observability/langfuse.ts");
+    const { initializeLangfuse } = await import("./lib/observability/langfuse.ts");
     const langfuseEnabled = initializeLangfuse();
-    if (langfuseEnabled) {
-      const shutdown = () => {
-        void shutdownLangfuse();
-      };
-      process.once("SIGTERM", shutdown);
-      process.once("SIGINT", shutdown);
-    }
     log("info", "server.start", {
       node: process.version,
       environment: process.env.NODE_ENV,

@@ -595,7 +595,7 @@ export const assistantRunsTable = pgTable(
     check("assistant_runs_execution_mode_check", sql`${table.executionMode} IN ('conversational','standalone')`),
     check(
       "assistant_runs_status_check",
-      sql`${table.status} IN ('queued','running','completed','failed','cancelled','unknown','awaiting-approval')`,
+      sql`${table.status} IN ('queued','running','completed','failed','cancelled','unknown','awaiting-approval','awaiting-client-action')`,
     ),
   ],
 );

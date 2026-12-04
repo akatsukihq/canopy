@@ -10,10 +10,11 @@ import {
   type CSSProperties,
   type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { GripHorizontal, Maximize2, RotateCcw, Settings, Sparkles, SquarePen } from "lucide-react";
+import { EyeOff, GripHorizontal, Maximize2, RotateCcw, Settings, Sparkles, SquarePen } from "lucide-react";
 import {
   Button,
   ContextMenu,
@@ -28,14 +29,18 @@ import {
 } from "@/components/ui/index.tsx";
 import { cn } from "@/components/ui/lib/utils.ts";
 import type { AgentSummary } from "@/lib/agents/types";
+import type { AssistantClientActionCall } from "@/lib/assistant/types";
 import { useAssistant } from "@/lib/assistant/useAssistant";
+import { internalSubdomainPath } from "@/lib/routing/subdomains";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
-import { CanopyPetAvatar, type CompanionMood } from "./CanopyPetAvatar";
+import { CanopyPetAvatar, type CompanionMood, type CompanionPetReaction } from "./CanopyPetAvatar";
 import { useCompanionLayout } from "./useCompanionLayout";
 import { describeCurrentAdminScreen, useAdminAssistantIntegration } from "./useAdminAssistantIntegration";
-import { AdminCompanionPetTray, type PetTrayMode } from "./AdminCompanionQuickBar";
+import { AdminCompanionPetTray, type PetTrayMode, type TypingGazeState } from "./AdminCompanionQuickBar";
 import { useAdminCompanionSettings } from "./AdminCompanionSettingsContext";
+import { useAdminFrontendActions } from "./AdminFrontendActionsContext";
 import { PetSettingsDialog } from "./PetSettingsDialog";
+import { getMascotCallout, usePetAutonomy } from "./usePetAutonomy";
 
 export type AdminAssistantCompanionProps = {
   ownerId: string;
@@ -43,9 +48,6 @@ export type AdminAssistantCompanionProps = {
 };
 
 const PET_ANCHOR_WIDTH = 84;
-const PET_CENTER_OFFSET_X = 42;
-const PET_CENTER_OFFSET_Y = 36;
-const PET_EYE_DEADZONE_PX = 40;
 const PET_KEY_NUDGE_PX = 16;
 const PET_KEY_NUDGE_SHIFT_PX = 48;
 const PET_SIZE_SCALE: Record<"sm" | "md" | "lg", number> = {
@@ -60,10 +62,17 @@ const TRAY_RESTING_HANDLE_WIDTH = 28;
 const TRAY_EDGE_MARGIN = 12;
 const FLIP_ABOVE_THRESHOLD_PX = 190;
 const HOVER_LEAVE_DELAY_MS = 150;
-const PETTED_DURATION_MS = 1100;
+const PETTED_DURATION_MS = 1400;
+const EXCITED_DURATION_MS = 2000;
+const PEEK_DURATION_MS = 850;
+const CHARGE_HOLD_DELAY_MS = 360;
+const COMBO_CLICK_WINDOW_MS = 1400;
+const INACTIVITY_NAP_MS = 45000;
+const RUB_STEP_THRESHOLD_PX = 6;
+const RUB_REVERSALS_REQUIRED = 3;
+const RUB_WINDOW_MS = 1200;
 
-type EyeOffset = { x: -1 | 0 | 1; y: -1 | 0 | 1 };
-const NEUTRAL_EYE_OFFSET: EyeOffset = { x: 0, y: 0 };
+const IDLE_TYPING_GAZE: TypingGazeState = { active: false, x: 0, hasText: false };
 
 const MOOD_STATUS_SUFFIX: Record<CompanionMood, string> = {
   idle: "",
@@ -75,7 +84,7 @@ const MOOD_STATUS_SUFFIX: Record<CompanionMood, string> = {
 };
 
 function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompanionProps) {
-  const pathname = usePathname() ?? "/admin";
+  const pathname = internalSubdomainPath("admin", usePathname() ?? "/admin");
   const searchParams = useSearchParams();
   const searchString = searchParams?.toString() ?? "";
   const search = searchString ? `?${searchString}` : "";
@@ -85,17 +94,39 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
   const screen = useMemo(() => describeCurrentAdminScreen(pathname), [pathname]);
   const { settings, settingsHydrated, updateSettings, setSettingsOpen, restoreCompanion, resetPositionsNonce } =
     useAdminCompanionSettings();
+  const { executeCalls, getCurrentLocation } = useAdminFrontendActions();
 
-  const assistant = useAssistant("admin", undefined, ownerId);
+  const onClientAction = useCallback(
+    async (calls: readonly AssistantClientActionCall[], signal: AbortSignal) => {
+      const results = await executeCalls(calls, signal);
+      const { pathname: currentPathname, search: currentSearch } = getCurrentLocation();
+      return {
+        results,
+        context: {
+          pathname: currentPathname,
+          ...(currentSearch ? { search: currentSearch } : {}),
+        },
+      };
+    },
+    [executeCalls, getCurrentLocation],
+  );
+
+  const assistant = useAssistant("admin", undefined, ownerId, { onClientAction });
   const integration = useAdminAssistantIntegration({
     agents,
     pathname,
     search,
     onMutated: () => router.refresh(),
   });
+  const autonomyOffsetRef = useRef({ x: 0, y: 0 });
+  const resetRoamRef = useRef<() => void>(() => {});
+
   const layout = useCompanionLayout({
+    displayMode: settingsHydrated ? (settings.displayMode === "mini" ? "mini" : "pet") : undefined,
     defaultCorner: settings.defaultCorner,
     disableShortcuts: !settings.keyboardShortcut,
+    getVisualOffset: () => autonomyOffsetRef.current,
+    onDragStart: () => resetRoamRef.current(),
     onShortcutToggle: () => {
       if (settings.displayMode === "hidden") {
         restoreCompanion();
@@ -106,26 +137,8 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
       return false;
     },
   });
-  const {
-    collapse,
-    consumeDidDrag,
-    nudgePosition,
-    openExpanded,
-    openQuick,
-    resetPosition,
-    resetWindowPosition,
-    setDisplayMode,
-  } = layout;
-
-  // Keep layout's pet/mini mode synced with shared companion settings.
-  useEffect(() => {
-    if (!settingsHydrated) return;
-    if (settings.displayMode === "pet" || settings.displayMode === "mini") {
-      if (layout.displayMode !== settings.displayMode) {
-        setDisplayMode(settings.displayMode);
-      }
-    }
-  }, [settingsHydrated, settings.displayMode, layout.displayMode, setDisplayMode]);
+  const { collapse, consumeDidDrag, nudgePosition, openExpanded, openQuick, resetPosition, resetWindowPosition } =
+    layout;
 
   // Apply position reset requests coming from PetSettingsDialog or /admin/agents/pet.
   const lastResetNonceRef = useRef(resetPositionsNonce);
@@ -138,13 +151,18 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
 
   const handleToggleDisplayMode = useCallback(() => {
     const next = layout.displayMode === "pet" ? "mini" : "pet";
-    setDisplayMode(next);
     updateSettings({ displayMode: next });
-  }, [layout.displayMode, setDisplayMode, updateSettings]);
+  }, [layout.displayMode, updateSettings]);
 
   const handleOpenSettings = useCallback(() => {
     setSettingsOpen(true);
   }, [setSettingsOpen]);
+
+  const handleHideCompanion = useCallback(() => {
+    setTrayMode("hidden");
+    collapse();
+    updateSettings({ displayMode: "hidden" });
+  }, [collapse, updateSettings]);
 
   const runs = assistant.detail?.runs ?? [];
   const latestRun = runs.at(-1);
@@ -172,9 +190,22 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
 
   const [hovered, setHovered] = useState(false);
   const [focusedWithin, setFocusedWithin] = useState(false);
-  const [isPetted, setIsPetted] = useState(false);
+  const [reaction, setReaction] = useState<CompanionPetReaction>("none");
+  const [charging, setCharging] = useState(false);
+  const [napping, setNapping] = useState(false);
   const hoverTimerRef = useRef<number | null>(null);
-  const pettedTimerRef = useRef<number | null>(null);
+  const reactionTimerRef = useRef<number | null>(null);
+  const chargeTimerRef = useRef<number | null>(null);
+  const didChargeReleaseRef = useRef(false);
+  const chargingRef = useRef(false);
+  const napTimerRef = useRef<number | null>(null);
+  const lastPetClickAtRef = useRef(0);
+  const rubStateRef = useRef<{ lastX: number; dir: -1 | 0 | 1; reversals: number; startedAt: number }>({
+    lastX: 0,
+    dir: 0,
+    reversals: 0,
+    startedAt: 0,
+  });
 
   const clearHoverTimer = useCallback(() => {
     if (hoverTimerRef.current !== null) {
@@ -183,58 +214,135 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
     }
   }, []);
 
-  const clearPettedTimer = useCallback(() => {
-    if (pettedTimerRef.current !== null) {
-      window.clearTimeout(pettedTimerRef.current);
-      pettedTimerRef.current = null;
+  const clearReactionTimer = useCallback(() => {
+    if (reactionTimerRef.current !== null) {
+      window.clearTimeout(reactionTimerRef.current);
+      reactionTimerRef.current = null;
+    }
+  }, []);
+
+  const clearChargeTimer = useCallback(() => {
+    if (chargeTimerRef.current !== null) {
+      window.clearTimeout(chargeTimerRef.current);
+      chargeTimerRef.current = null;
+    }
+  }, []);
+
+  const clearNapTimer = useCallback(() => {
+    if (napTimerRef.current !== null) {
+      window.clearTimeout(napTimerRef.current);
+      napTimerRef.current = null;
     }
   }, []);
 
   useEffect(() => clearHoverTimer, [clearHoverTimer]);
-  useEffect(() => clearPettedTimer, [clearPettedTimer]);
+  useEffect(() => clearReactionTimer, [clearReactionTimer]);
+  useEffect(() => clearChargeTimer, [clearChargeTimer]);
+  useEffect(() => clearNapTimer, [clearNapTimer]);
 
   useEffect(() => {
     if (layout.view === "expanded") {
       clearHoverTimer();
-      clearPettedTimer();
+      clearReactionTimer();
+      clearChargeTimer();
       setHovered(false);
       setFocusedWithin(false);
-      setIsPetted(false);
+      setReaction("none");
+      chargingRef.current = false;
+      setCharging(false);
+      setNapping(false);
     }
-  }, [layout.view, clearHoverTimer, clearPettedTimer]);
+  }, [layout.view, clearHoverTimer, clearReactionTimer, clearChargeTimer]);
 
   useEffect(() => {
     if (layout.dragging) {
-      clearPettedTimer();
-      setIsPetted(false);
+      clearReactionTimer();
+      clearChargeTimer();
+      setReaction("none");
+      chargingRef.current = false;
+      setCharging(false);
+      setNapping(false);
     }
-  }, [layout.dragging, clearPettedTimer]);
+  }, [layout.dragging, clearReactionTimer, clearChargeTimer]);
+
+  const triggerReaction = useCallback(
+    (next: Exclude<CompanionPetReaction, "none">, durationMs: number) => {
+      if (settings.animations !== "lively" || prefersReducedMotion) return;
+      clearReactionTimer();
+      setNapping(false);
+      setReaction(next);
+      reactionTimerRef.current = window.setTimeout(() => {
+        reactionTimerRef.current = null;
+        setReaction("none");
+      }, durationMs);
+    },
+    [clearReactionTimer, settings.animations, prefersReducedMotion],
+  );
 
   const triggerPetted = useCallback(() => {
-    if (!settings.petReaction || settings.animations === "off") return;
-    clearPettedTimer();
-    setIsPetted(true);
-    pettedTimerRef.current = window.setTimeout(() => {
-      pettedTimerRef.current = null;
-      setIsPetted(false);
-    }, PETTED_DURATION_MS);
-  }, [clearPettedTimer, settings.petReaction, settings.animations]);
+    const now = Date.now();
+    const isCombo = now - lastPetClickAtRef.current <= COMBO_CLICK_WINDOW_MS;
+    lastPetClickAtRef.current = now;
+    if (isCombo) {
+      triggerReaction("excited", EXCITED_DURATION_MS);
+    } else {
+      triggerReaction("petted", PETTED_DURATION_MS);
+    }
+  }, [triggerReaction]);
 
   const handleMouseEnter = useCallback(() => {
     clearHoverTimer();
+    setNapping(false);
     setHovered(true);
+    rubStateRef.current = { lastX: 0, dir: 0, reversals: 0, startedAt: 0 };
   }, [clearHoverTimer]);
 
   const handleMouseLeave = useCallback(() => {
     clearHoverTimer();
+    rubStateRef.current = { lastX: 0, dir: 0, reversals: 0, startedAt: 0 };
     hoverTimerRef.current = window.setTimeout(() => {
       hoverTimerRef.current = null;
       setHovered(false);
     }, HOVER_LEAVE_DELAY_MS);
   }, [clearHoverTimer]);
 
+  const handlePetPointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLElement>) => {
+      layout.dragHandlers.onPointerMove(event);
+      if (layout.dragging || settings.animations !== "lively" || prefersReducedMotion) return;
+      if (event.buttons !== 0) return;
+
+      const state = rubStateRef.current;
+      const now = Date.now();
+      if (state.lastX === 0 || now - state.startedAt > RUB_WINDOW_MS) {
+        rubStateRef.current = { lastX: event.clientX, dir: 0, reversals: 0, startedAt: now };
+        return;
+      }
+
+      const deltaX = event.clientX - state.lastX;
+      if (Math.abs(deltaX) < RUB_STEP_THRESHOLD_PX) return;
+
+      const nextDir: -1 | 1 = deltaX > 0 ? 1 : -1;
+      state.lastX = event.clientX;
+      if (state.dir !== 0 && state.dir !== nextDir) {
+        state.reversals += 1;
+        if (state.reversals >= RUB_REVERSALS_REQUIRED) {
+          rubStateRef.current = { lastX: event.clientX, dir: 0, reversals: 0, startedAt: now };
+          triggerReaction(
+            reaction === "petted" ? "excited" : "petted",
+            reaction === "petted" ? EXCITED_DURATION_MS : PETTED_DURATION_MS,
+          );
+          return;
+        }
+      }
+      state.dir = nextDir;
+    },
+    [layout.dragHandlers, layout.dragging, settings.animations, prefersReducedMotion, reaction, triggerReaction],
+  );
+
   const handleFocusCapture = useCallback(() => {
     clearHoverTimer();
+    setNapping(false);
     setFocusedWithin(true);
   }, [clearHoverTimer]);
 
@@ -243,46 +351,13 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
     setFocusedWithin(false);
   }, []);
 
-  const [eyeOffset, setEyeOffset] = useState<EyeOffset>(NEUTRAL_EYE_OFFSET);
-  const lastEyeOffsetRef = useRef<EyeOffset>(NEUTRAL_EYE_OFFSET);
-  const petPositionRef = useRef(layout.position);
-  petPositionRef.current = layout.position;
-
-  const shouldTrackEyes =
-    layout.hydrated &&
-    layout.view !== "expanded" &&
-    settings.displayMode === "pet" &&
-    settings.eyeTracking &&
-    settings.animations !== "off" &&
-    !prefersReducedMotion &&
-    !layout.dragging;
+  const [typingGaze, setTypingGaze] = useState<TypingGazeState>(IDLE_TYPING_GAZE);
 
   useEffect(() => {
-    if (!shouldTrackEyes) {
-      if (lastEyeOffsetRef.current.x !== 0 || lastEyeOffsetRef.current.y !== 0) {
-        lastEyeOffsetRef.current = NEUTRAL_EYE_OFFSET;
-        setEyeOffset(NEUTRAL_EYE_OFFSET);
-      }
-      return;
+    if (layout.view === "expanded" || trayMode === "hidden") {
+      setTypingGaze(IDLE_TYPING_GAZE);
     }
-
-    const handlePointerMove = (event: PointerEvent) => {
-      const pos = petPositionRef.current;
-      const dx = event.clientX - (pos.x + PET_CENTER_OFFSET_X);
-      const dy = event.clientY - (pos.y + PET_CENTER_OFFSET_Y);
-      const nextX: -1 | 0 | 1 = dx > PET_EYE_DEADZONE_PX ? 1 : dx < -PET_EYE_DEADZONE_PX ? -1 : 0;
-      const nextY: -1 | 0 | 1 = dy > PET_EYE_DEADZONE_PX ? 1 : dy < -PET_EYE_DEADZONE_PX ? -1 : 0;
-      if (lastEyeOffsetRef.current.x === nextX && lastEyeOffsetRef.current.y === nextY) return;
-      const next: EyeOffset = { x: nextX, y: nextY };
-      lastEyeOffsetRef.current = next;
-      setEyeOffset(next);
-    };
-
-    window.addEventListener("pointermove", handlePointerMove, { passive: true });
-    return () => {
-      window.removeEventListener("pointermove", handlePointerMove);
-    };
-  }, [shouldTrackEyes]);
+  }, [layout.view, trayMode]);
 
   const [unreadCount, setUnreadCount] = useState(0);
   const [justCompletedPeek, setJustCompletedPeek] = useState(false);
@@ -382,17 +457,221 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
     return () => window.removeEventListener("pointerdown", handlePointerDownOutside, true);
   }, [trayMode, collapse]);
 
+  const [victoryBurst, setVictoryBurst] = useState(false);
+  const wasThinkingRef = useRef(false);
+  const victoryTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const wasThinking = wasThinkingRef.current;
+    wasThinkingRef.current = isThinking;
+
+    if (isThinking) {
+      if (victoryTimerRef.current !== null) {
+        window.clearTimeout(victoryTimerRef.current);
+        victoryTimerRef.current = null;
+      }
+      setVictoryBurst(false);
+      return;
+    }
+
+    if (wasThinking && !hasError && !pendingApprovalRun) {
+      setVictoryBurst(true);
+      if (victoryTimerRef.current !== null) {
+        window.clearTimeout(victoryTimerRef.current);
+      }
+      victoryTimerRef.current = window.setTimeout(() => {
+        victoryTimerRef.current = null;
+        setVictoryBurst(false);
+      }, 3200);
+    }
+  }, [isThinking, hasError, pendingApprovalRun]);
+
+  useEffect(() => {
+    return () => {
+      if (victoryTimerRef.current !== null) {
+        window.clearTimeout(victoryTimerRef.current);
+      }
+    };
+  }, []);
+
   const effectiveMood: CompanionMood = pendingApprovalRun
     ? "approval"
     : isThinking
       ? "thinking"
-      : trayMode === "compose"
+      : trayMode === "compose" || typingGaze.active
         ? "composing"
         : hasError
           ? "error"
-          : unreadCount > 0
+          : unreadCount > 0 || victoryBurst
             ? "done"
             : "idle";
+
+  const canAutonomyRun =
+    layout.hydrated &&
+    layout.view === "collapsed" &&
+    settings.displayMode === "pet" &&
+    settings.animations === "lively" &&
+    !prefersReducedMotion &&
+    !layout.dragging &&
+    trayMode === "hidden" &&
+    !hovered &&
+    !focusedWithin &&
+    !napping &&
+    effectiveMood === "idle" &&
+    reaction === "none" &&
+    !charging;
+
+  const canProximityGaze =
+    layout.hydrated &&
+    layout.view === "collapsed" &&
+    settings.displayMode === "pet" &&
+    settings.animations === "lively" &&
+    !prefersReducedMotion &&
+    !layout.dragging &&
+    trayMode === "hidden" &&
+    !napping &&
+    effectiveMood === "idle";
+
+  const autonomy = usePetAutonomy({
+    enabled: canAutonomyRun,
+    mascot: settings.mascot,
+    anchorPosition: layout.position,
+    viewport: layout.viewport,
+    petSize: { width: PET_ANCHOR_WIDTH, height: 72 },
+    enableProximity: canProximityGaze,
+  });
+  const { resetRoam, showCallout } = autonomy;
+  autonomyOffsetRef.current = autonomy.offset;
+  resetRoamRef.current = resetRoam;
+
+  useEffect(() => {
+    if (
+      layout.dragging ||
+      trayMode !== "hidden" ||
+      layout.view === "expanded" ||
+      settings.displayMode !== "pet" ||
+      settings.animations !== "lively" ||
+      prefersReducedMotion ||
+      effectiveMood !== "idle" ||
+      napping
+    ) {
+      resetRoam();
+    }
+  }, [
+    layout.dragging,
+    trayMode,
+    layout.view,
+    settings.displayMode,
+    settings.animations,
+    prefersReducedMotion,
+    effectiveMood,
+    napping,
+    resetRoam,
+  ]);
+
+  useEffect(() => {
+    if (resetPositionsNonce > 0) {
+      resetRoam();
+    }
+  }, [resetPositionsNonce, resetRoam]);
+
+  // Trigger celebratory / alert callouts when task status transitions.
+  const prevVictoryRef = useRef(false);
+  useEffect(() => {
+    if (victoryBurst && !prevVictoryRef.current && settings.animations === "lively" && !prefersReducedMotion) {
+      showCallout(getMascotCallout(settings.mascot, "done"), 2600);
+    }
+    prevVictoryRef.current = victoryBurst;
+  }, [victoryBurst, settings.animations, settings.mascot, prefersReducedMotion, showCallout]);
+
+  const prevApprovalIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const approvalId = pendingApprovalRun?.id ?? null;
+    if (
+      approvalId &&
+      approvalId !== prevApprovalIdRef.current &&
+      settings.animations === "lively" &&
+      !prefersReducedMotion
+    ) {
+      showCallout(getMascotCallout(settings.mascot, "approval"), 2200);
+    }
+    prevApprovalIdRef.current = approvalId;
+  }, [pendingApprovalRun?.id, settings.animations, settings.mascot, prefersReducedMotion, showCallout]);
+
+  // Cozy inactivity nap after ~45s of user stillness while idle in lively mode.
+  const canNap =
+    layout.hydrated &&
+    layout.view === "collapsed" &&
+    settings.displayMode === "pet" &&
+    settings.animations === "lively" &&
+    !prefersReducedMotion &&
+    effectiveMood === "idle" &&
+    !hovered &&
+    !focusedWithin &&
+    !layout.dragging &&
+    reaction === "none" &&
+    !charging;
+
+  useEffect(() => {
+    clearNapTimer();
+    if (!canNap) {
+      setNapping(false);
+      return;
+    }
+
+    const armNapTimer = () => {
+      clearNapTimer();
+      napTimerRef.current = window.setTimeout(() => {
+        napTimerRef.current = null;
+        setNapping(true);
+      }, INACTIVITY_NAP_MS);
+    };
+
+    const handleUserActivity = () => {
+      setNapping(false);
+      armNapTimer();
+    };
+
+    armNapTimer();
+    window.addEventListener("pointerdown", handleUserActivity, { passive: true });
+    window.addEventListener("keydown", handleUserActivity, { passive: true });
+    return () => {
+      clearNapTimer();
+      window.removeEventListener("pointerdown", handleUserActivity);
+      window.removeEventListener("keydown", handleUserActivity);
+    };
+  }, [canNap, clearNapTimer]);
+
+  // Brief curious perk-up when navigating between admin routes while idle.
+  const prevPathnameRef = useRef(pathname);
+  useEffect(() => {
+    if (prevPathnameRef.current === pathname) return;
+    prevPathnameRef.current = pathname;
+    if (
+      layout.hydrated &&
+      layout.view === "collapsed" &&
+      settings.displayMode === "pet" &&
+      settings.animations === "lively" &&
+      !prefersReducedMotion &&
+      effectiveMood === "idle" &&
+      !layout.dragging
+    ) {
+      triggerReaction("peek", PEEK_DURATION_MS);
+      showCallout(getMascotCallout(settings.mascot, "peek"), 1300);
+    }
+  }, [
+    pathname,
+    layout.hydrated,
+    layout.view,
+    layout.dragging,
+    settings.displayMode,
+    settings.animations,
+    settings.mascot,
+    prefersReducedMotion,
+    effectiveMood,
+    triggerReaction,
+    showCallout,
+  ]);
 
   const handleOpenCompose = useCallback(() => {
     setTrayMode("compose");
@@ -429,9 +708,79 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
     openExpanded();
   }, [openExpanded]);
 
+  const handlePetPointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLElement>) => {
+      layout.dragHandlers.onPointerDown(event);
+      if (event.button !== 0 || settings.animations !== "lively" || prefersReducedMotion) return;
+      clearChargeTimer();
+      didChargeReleaseRef.current = false;
+      chargeTimerRef.current = window.setTimeout(() => {
+        chargeTimerRef.current = null;
+        chargingRef.current = true;
+        setCharging(true);
+        setNapping(false);
+        showCallout(getMascotCallout(settings.mascot, "charging"), 1600);
+      }, CHARGE_HOLD_DELAY_MS);
+    },
+    [layout.dragHandlers, settings.animations, settings.mascot, prefersReducedMotion, clearChargeTimer, showCallout],
+  );
+
+  const handlePetPointerUp = useCallback(
+    (event: ReactPointerEvent<HTMLElement>) => {
+      layout.dragHandlers.onPointerUp(event);
+      clearChargeTimer();
+      if (chargingRef.current) {
+        chargingRef.current = false;
+        setCharging(false);
+        didChargeReleaseRef.current = true;
+        triggerReaction("excited", EXCITED_DURATION_MS + 500);
+        showCallout(getMascotCallout(settings.mascot, "excited"), 2100);
+      }
+    },
+    [layout.dragHandlers, clearChargeTimer, triggerReaction, showCallout, settings.mascot],
+  );
+
+  const handlePetPointerCancel = useCallback(
+    (event: ReactPointerEvent<HTMLElement>) => {
+      layout.dragHandlers.onPointerCancel(event);
+      clearChargeTimer();
+      if (chargingRef.current) {
+        chargingRef.current = false;
+        setCharging(false);
+      }
+    },
+    [layout.dragHandlers, clearChargeTimer],
+  );
+
+  const handlePetLostPointerCapture = useCallback(
+    (event: ReactPointerEvent<HTMLElement>) => {
+      layout.dragHandlers.onLostPointerCapture(event);
+      clearChargeTimer();
+      if (chargingRef.current) {
+        chargingRef.current = false;
+        setCharging(false);
+      }
+    },
+    [layout.dragHandlers, clearChargeTimer],
+  );
+
+  const handleResetPosition = useCallback(() => {
+    resetPosition();
+    resetRoam();
+  }, [resetPosition, resetRoam]);
+
   const handlePetClick = useCallback(() => {
     if (consumeDidDrag()) return;
+    if (didChargeReleaseRef.current) {
+      didChargeReleaseRef.current = false;
+      return;
+    }
+    const now = Date.now();
+    const isCombo = now - lastPetClickAtRef.current <= COMBO_CLICK_WINDOW_MS;
     triggerPetted();
+    if (settings.animations === "lively" && !prefersReducedMotion) {
+      showCallout(getMascotCallout(settings.mascot, isCombo ? "excited" : "petted"), isCombo ? 1900 : 1400);
+    }
     if (trayMode !== "hidden") {
       setTrayMode("hidden");
       collapse();
@@ -441,7 +790,20 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
       setTrayMode("status");
       openQuick();
     }
-  }, [consumeDidDrag, triggerPetted, trayMode, collapse, pendingApprovalRun, isThinking, unreadCount, openQuick]);
+  }, [
+    consumeDidDrag,
+    triggerPetted,
+    settings.animations,
+    settings.mascot,
+    prefersReducedMotion,
+    showCallout,
+    trayMode,
+    collapse,
+    pendingApprovalRun,
+    isThinking,
+    unreadCount,
+    openQuick,
+  ]);
 
   const handlePetKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLElement>) => {
@@ -473,12 +835,17 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
         ? "Admin assistant finished responding."
         : "";
 
-  if (!layout.hydrated) return null;
+  if (!layout.hydrated || !settingsHydrated) return null;
 
-  const isHoverActive = hovered || focusedWithin || isPetted;
-  const flipAbove = layout.position.y > layout.viewport.height - FLIP_ABOVE_THRESHOLD_PX;
+  const isHoverActive = hovered || focusedWithin || reaction === "petted" || reaction === "excited" || charging;
+  const effectiveX = layout.position.x + autonomy.offset.x;
+  const effectiveY = layout.position.y + autonomy.offset.y;
+  const isAutonomyMoving = autonomy.offset.x !== 0 || autonomy.offset.y !== 0 || autonomy.movingDirection !== null;
+  const calloutBelow = effectiveY < 48;
+  const avatarReaction = reaction !== "none" ? reaction : autonomy.autonomousReaction;
+  const flipAbove = effectiveY > layout.viewport.height - FLIP_ABOVE_THRESHOLD_PX;
   const anchorWidth = layout.displayMode === "mini" ? MINI_ANCHOR_WIDTH : PET_ANCHOR_WIDTH;
-  const anchorCenterX = layout.position.x + anchorWidth / 2;
+  const anchorCenterX = effectiveX + anchorWidth / 2;
 
   const computeOffsetX = (width: number) => {
     const clampedWidth = Math.min(width, Math.max(0, layout.viewport.width - TRAY_EDGE_MARGIN * 2));
@@ -501,6 +868,7 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
       ? TRAY_CONTROL_PILL_WIDTH
       : TRAY_RESTING_HANDLE_WIDTH;
   const controlOffsetX = computeOffsetX(controlWidth);
+  const calloutOffsetX = computeOffsetX(TRAY_CONTROL_PILL_WIDTH);
   const widePillOffsetX = computeOffsetX(TRAY_PILL_MAX_WIDTH);
 
   const expandedWindowStyle: CSSProperties = layout.windowPosition
@@ -525,10 +893,46 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
             onFocusCapture={handleFocusCapture}
             onBlurCapture={handleBlurCapture}
             style={{
-              transform: `translate3d(${layout.position.x}px, ${layout.position.y}px, 0)`,
+              transform: `translate3d(${effectiveX}px, ${effectiveY}px, 0)`,
+              transition:
+                layout.dragging || autonomy.teleportFlash || prefersReducedMotion
+                  ? "none"
+                  : isAutonomyMoving
+                    ? "transform 920ms cubic-bezier(0.22, 1, 0.36, 1)"
+                    : "transform 120ms cubic-bezier(0.22, 1, 0.36, 1)",
             }}
             className="fixed top-0 left-0 z-40 flex h-[72px] w-[84px] items-center justify-center"
           >
+            {/* Compact autonomous anime/bot micro-callout pill */}
+            <div
+              className={cn(
+                "pointer-events-none absolute left-1/2 z-50 -translate-x-1/2",
+                calloutBelow ? "-bottom-7" : "-top-7",
+              )}
+            >
+              <div style={calloutOffsetX ? { transform: `translateX(${calloutOffsetX}px)` } : undefined}>
+                <AnimatePresence>
+                  {autonomy.callout &&
+                    trayMode === "hidden" &&
+                    !layout.dragging &&
+                    settings.animations === "lively" &&
+                    !prefersReducedMotion && (
+                      <motion.span
+                        key={autonomy.callout}
+                        aria-hidden="true"
+                        initial={{ opacity: 0, y: calloutBelow ? -6 : 6, scale: 0.9 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: calloutBelow ? 4 : -4, scale: 0.92 }}
+                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        className="block whitespace-nowrap rounded-full border border-border/80 bg-card/95 px-2.5 py-0.5 text-[11px] font-medium text-foreground shadow-sm backdrop-blur-sm"
+                      >
+                        {autonomy.callout}
+                      </motion.span>
+                    )}
+                </AnimatePresence>
+              </div>
+            </div>
+
             <ContextMenu>
               <ContextMenuTrigger asChild>
                 <button
@@ -537,6 +941,11 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
                   aria-expanded={trayMode !== "hidden"}
                   aria-haspopup="dialog"
                   {...layout.dragHandlers}
+                  onPointerDown={handlePetPointerDown}
+                  onPointerMove={handlePetPointerMove}
+                  onPointerUp={handlePetPointerUp}
+                  onPointerCancel={handlePetPointerCancel}
+                  onLostPointerCapture={handlePetLostPointerCapture}
                   onClick={handlePetClick}
                   onKeyDown={handlePetKeyDown}
                   style={{ transform: `scale(${PET_SIZE_SCALE[settings.petSize]})` }}
@@ -546,6 +955,7 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
                   )}
                 >
                   <CanopyPetAvatar
+                    mascot={settings.mascot}
                     mood={effectiveMood}
                     mode="pet"
                     unread={unreadCount > 0}
@@ -555,10 +965,15 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
                     dragging={layout.dragging}
                     dragTilt={layout.dragTilt}
                     dragDirection={layout.dragDirection}
+                    roamingDirection={autonomy.movingDirection}
+                    teleportFlash={autonomy.teleportFlash}
+                    charging={charging}
+                    proximityGazeX={autonomy.proximityGazeX}
                     justDropped={layout.justDropped}
-                    petted={isPetted}
-                    typingActive={trayMode === "compose" && assistant.message.trim().length > 0}
-                    eyeOffset={eyeOffset}
+                    reaction={avatarReaction}
+                    napping={napping}
+                    typingActive={typingGaze.hasText || (trayMode === "compose" && assistant.message.trim().length > 0)}
+                    typingGazeX={typingGaze.x}
                     animationLevel={settings.animations}
                   />
                 </button>
@@ -581,9 +996,13 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
                   <Settings aria-hidden="true" />
                   Pet settings…
                 </ContextMenuItem>
-                <ContextMenuItem onSelect={layout.resetPosition}>
+                <ContextMenuItem onSelect={handleResetPosition}>
                   <RotateCcw aria-hidden="true" />
                   Reset position
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={handleHideCompanion}>
+                  <EyeOff aria-hidden="true" />
+                  Hide pet
                 </ContextMenuItem>
               </ContextMenuContent>
             </ContextMenu>
@@ -611,6 +1030,7 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
                 justCompletedPeek={justCompletedPeek}
                 activityDismissed={activityDismissed}
                 hasSessionTask={hasSessionTask}
+                onTypingGazeChange={setTypingGaze}
               />
             </div>
           </div>
@@ -691,9 +1111,13 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
                   <Settings aria-hidden="true" />
                   Pet settings…
                 </ContextMenuItem>
-                <ContextMenuItem onSelect={layout.resetPosition}>
+                <ContextMenuItem onSelect={handleResetPosition}>
                   <RotateCcw aria-hidden="true" />
                   Reset position
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={handleHideCompanion}>
+                  <EyeOff aria-hidden="true" />
+                  Hide pet
                 </ContextMenuItem>
               </ContextMenuContent>
             </ContextMenu>
@@ -726,7 +1150,13 @@ function AdminAssistantCompanionInner({ ownerId, agents }: AdminAssistantCompani
               assistant={assistant}
               onClose={handleDismissTray}
               headerLeading={
-                <CanopyPetAvatar mood={effectiveMood} mode="pet" size="sm" animationLevel={settings.animations} />
+                <CanopyPetAvatar
+                  mascot={settings.mascot}
+                  mood={effectiveMood}
+                  mode="pet"
+                  size="sm"
+                  animationLevel={settings.animations}
+                />
               }
               headerActions={
                 <Tooltip>

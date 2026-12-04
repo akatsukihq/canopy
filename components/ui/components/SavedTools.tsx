@@ -6,6 +6,7 @@ import { ArrowRight, Bookmark, Braces, Files, LoaderCircle, X } from "lucide-rea
 import { Dialog, Popover } from "radix-ui";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -24,11 +25,15 @@ import { SavedToolsStore, requestSavedTools, STORAGE_KEY, type SavedTool } from 
 const ACTIVE_SAVE_BUTTON_CLASS_NAME =
   "border-primary/25 bg-accent text-primary ring-1 ring-inset ring-primary/25 hover:bg-primary/15 hover:text-primary active:bg-primary/20 active:text-primary";
 
+const SAVED_TOOLS_FRESHNESS_MS = 60_000;
+const TRIGGER_DEDUPE_MS = 2_000;
+
 type SavedContextValue = {
   store: SavedToolsStore;
   state: ReturnType<SavedToolsStore["getSnapshot"]>;
   open: boolean;
   show: (element: HTMLElement) => void;
+  registerConsumer: () => () => void;
 };
 const SavedContext = createContext<SavedContextValue | null>(null);
 
@@ -61,47 +66,73 @@ export function SavedToolsProvider({ children, publicSiteUrl }: { children: Reac
       trigger.current?.isConnected ? trigger.current.getBoundingClientRect() : (anchorRect.current ?? new DOMRect()),
   });
   const closeButton = useRef<HTMLButtonElement>(null);
+  const consumers = useRef(0);
+  const openRef = useRef(false);
 
   useEffect(() => {
-    void store.refresh();
+    openRef.current = open;
+  }, [open]);
+
+  const registerConsumer = useCallback(() => {
+    consumers.current += 1;
+    void store.refreshIfStale(SAVED_TOOLS_FRESHNESS_MS);
+    return () => {
+      consumers.current = Math.max(0, consumers.current - 1);
+    };
+  }, [store]);
+
+  useEffect(() => {
     const media = matchBreakpoint({ max: "compact" });
     const adapt = () => {
       setMobile(media.matches);
       setOpen(false);
     };
     adapt();
-    const refresh = () => {
+    const isActive = () => consumers.current > 0 || openRef.current;
+    const onVisible = () => {
+      if (document.visibilityState !== "visible" || !isActive()) return;
       setRemoved(null);
       setNotice("");
       void store.refresh();
     };
     const storage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY || event.key === null) refresh();
+      if (event.key !== STORAGE_KEY && event.key !== null) return;
+      setRemoved(null);
+      setNotice("");
+      if (isActive()) void store.refresh();
+      else store.invalidate();
     };
     media.addEventListener("change", adapt);
-    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("storage", storage);
     return () => {
       media.removeEventListener("change", adapt);
-      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("storage", storage);
       store.invalidate();
     };
   }, [store]);
 
-  function show(element: HTMLElement) {
-    if (open) {
-      setOpen(false);
-      return;
-    }
-    trigger.current = element;
-    anchorRect.current = element.getBoundingClientRect();
-    setCurrentHref(unlocalizedPathname(window.location.pathname));
-    setRemoved(null);
-    setNotice("");
-    setOpen(true);
-    void store.refresh();
-  }
+  const show = useCallback(
+    (element: HTMLElement) => {
+      if (open) {
+        setOpen(false);
+        return;
+      }
+      trigger.current = element;
+      anchorRect.current = element.getBoundingClientRect();
+      setCurrentHref(unlocalizedPathname(window.location.pathname));
+      setRemoved(null);
+      setNotice("");
+      setOpen(true);
+      void store.refreshIfStale(TRIGGER_DEDUPE_MS);
+    },
+    [open, store],
+  );
+  const contextValue = useMemo(
+    () => ({ store, state, open, show, registerConsumer }),
+    [store, state, open, show, registerConsumer],
+  );
   function restoreFocus(event: Event) {
     event.preventDefault();
     const target = trigger.current?.isConnected
@@ -109,170 +140,173 @@ export function SavedToolsProvider({ children, publicSiteUrl }: { children: Reac
       : document.querySelector<HTMLElement>("[data-mobile-menu-toggle]");
     target?.focus({ preventScroll: true });
   }
-  const saved = state.ids.flatMap((id) => {
-    const tool = state.tools.find((candidate) => candidate.toolId === id);
-    return tool ? [tool] : [];
-  });
-  const currentTool = state.tools.find((tool) => unlocalizedPathname(tool.href) === currentHref);
-  const body = (
-    <TooltipProvider>
-      <div className="flex h-11 items-center gap-2 px-2">
-        <span className="text-base font-semibold">{t("title")}</span>
-        {state.status === "ready" ? <span className="text-sm text-muted-foreground">{saved.length}</span> : null}
-        <Button
-          ref={closeButton}
-          aria-label={t("close")}
-          className="ms-auto text-muted-foreground"
-          onClick={() => setOpen(false)}
-          size="icon"
-          variant="ghost"
-        >
-          <X aria-hidden="true" className="size-4" />
-        </Button>
-      </div>
-      {state.error ? (
-        state.status === "error" ? (
-          <ContentState
-            density="compact"
-            state="error"
-            headingLevel="h3"
-            title={t("loadFailed")}
-            description={t("syncError")}
-            announcement="polite"
-            action={
-              <Button onClick={() => void store.refresh()} size="sm" variant="outline">
-                {t("retry")}
-              </Button>
-            }
-          />
-        ) : (
-          <div role="alert" className="mx-2 my-2 rounded-lg bg-destructive/10 p-3 text-sm">
-            <p>{t("changeError")}</p>
-            <Button onClick={() => void store.refresh()} size="sm" variant="outline" className="mt-2">
-              {t("retry")}
-            </Button>
-          </div>
-        )
-      ) : null}
-      {state.status === "loading" ? (
-        <p role="status" className="flex items-center gap-2 px-2 py-6 text-sm text-muted-foreground">
-          <LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />
-          {t("loading")}
-        </p>
-      ) : null}
-      {state.status === "ready" ? (
-        <>
-          {currentTool && !state.ids.includes(currentTool.toolId) ? (
-            <div className="mx-2 my-2 border-b border-border pb-3">
-              <SaveToolButton href={currentTool.href} />
-            </div>
-          ) : null}
-          {saved.length ? (
-            <div className="max-h-[min(384px,45dvh)] overflow-y-auto overscroll-contain" aria-label={t("listLabel")}>
-              {saved.map((tool) => {
-                const Icon = tool.href.startsWith("/devtools/") ? Braces : Files;
-                return (
-                  <div key={tool.toolId} className="flex min-h-16 items-center gap-1 rounded-lg px-1">
-                    <a
-                      href={siteHref(tool.href, tool.locale)}
-                      onClick={() => setOpen(false)}
-                      className="group/saved-tool flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-3 no-underline outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-primary"
-                      >
-                        <Icon className="size-[18px]" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block break-words text-sm font-semibold">{tool.name}</span>
-                        <span className="block text-xs text-muted-foreground group-hover/saved-tool:text-accent-foreground">
-                          {tool.category}
-                        </span>
-                      </span>
-                    </a>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          aria-label={t("removeLabel", { name: tool.name })}
-                          aria-pressed
-                          disabled={state.pending}
-                          size="icon"
-                          variant="ghost"
-                          className={ACTIVE_SAVE_BUTTON_CLASS_NAME}
-                          onClick={async () => {
-                            if (await store.change(tool.toolId, false)) {
-                              setRemoved(tool);
-                              setNotice(t("removed", { name: tool.name }));
-                              closeButton.current?.focus();
-                            }
-                          }}
-                        >
-                          <Bookmark aria-hidden="true" className="size-[18px] fill-current" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>{t("remove")}</TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button asChild size="icon" variant="ghost" className="text-primary">
-                          <a
-                            aria-label={t("open", { name: tool.name })}
-                            href={siteHref(tool.href, tool.locale)}
-                            onClick={() => setOpen(false)}
-                          >
-                            <ArrowRight aria-hidden="true" className="size-[18px]" />
-                          </a>
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>{t("open", { name: tool.name })}</TooltipContent>
-                    </Tooltip>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
+  let body: ReactNode = null;
+  if (open) {
+    const saved = state.ids.flatMap((id) => {
+      const tool = state.tools.find((candidate) => candidate.toolId === id);
+      return tool ? [tool] : [];
+    });
+    const currentTool = state.tools.find((tool) => unlocalizedPathname(tool.href) === currentHref);
+    body = (
+      <TooltipProvider>
+        <div className="flex h-11 items-center gap-2 px-2">
+          <span className="text-base font-semibold">{t("title")}</span>
+          {state.status === "ready" ? <span className="text-sm text-muted-foreground">{saved.length}</span> : null}
+          <Button
+            ref={closeButton}
+            aria-label={t("close")}
+            className="ms-auto text-muted-foreground"
+            onClick={() => setOpen(false)}
+            size="icon"
+            variant="ghost"
+          >
+            <X aria-hidden="true" className="size-4" />
+          </Button>
+        </div>
+        {state.error ? (
+          state.status === "error" ? (
             <ContentState
               density="compact"
+              state="error"
               headingLevel="h3"
-              title={t("emptyTitle")}
-              description={t("emptyDescription")}
+              title={t("loadFailed")}
+              description={t("syncError")}
+              announcement="polite"
               action={
-                <Button asChild variant="outline" size="sm">
-                  <a href={siteHref("/")} onClick={() => setOpen(false)}>
-                    {t("browse")}
-                  </a>
+                <Button onClick={() => void store.refresh()} size="sm" variant="outline">
+                  {t("retry")}
                 </Button>
               }
             />
-          )}
-          {removed ? (
-            <div className="mx-2 my-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-accent px-3 py-2 text-sm">
-              <span>{t("removed", { name: removed.name })}</span>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={state.pending}
-                onClick={async () => {
-                  if (await store.change(removed.toolId, true)) {
-                    setNotice(t("restored", { name: removed.name }));
-                    setRemoved(null);
-                  }
-                }}
-              >
-                {t("undo")}
+          ) : (
+            <div role="alert" className="mx-2 my-2 rounded-lg bg-destructive/10 p-3 text-sm">
+              <p>{t("changeError")}</p>
+              <Button onClick={() => void store.refresh()} size="sm" variant="outline" className="mt-2">
+                {t("retry")}
               </Button>
             </div>
-          ) : null}
-        </>
-      ) : null}
-      <p aria-live="polite" className="sr-only">
-        {notice}
-      </p>
-    </TooltipProvider>
-  );
+          )
+        ) : null}
+        {state.status === "loading" ? (
+          <p role="status" className="flex items-center gap-2 px-2 py-6 text-sm text-muted-foreground">
+            <LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />
+            {t("loading")}
+          </p>
+        ) : null}
+        {state.status === "ready" ? (
+          <>
+            {currentTool && !state.ids.includes(currentTool.toolId) ? (
+              <div className="mx-2 my-2 border-b border-border pb-3">
+                <SaveToolButton href={currentTool.href} />
+              </div>
+            ) : null}
+            {saved.length ? (
+              <div className="max-h-[min(384px,45dvh)] overflow-y-auto overscroll-contain" aria-label={t("listLabel")}>
+                {saved.map((tool) => {
+                  const Icon = tool.href.startsWith("/devtools/") ? Braces : Files;
+                  return (
+                    <div key={tool.toolId} className="flex min-h-16 items-center gap-1 rounded-lg px-1">
+                      <a
+                        href={siteHref(tool.href, tool.locale)}
+                        onClick={() => setOpen(false)}
+                        className="group/saved-tool flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-3 no-underline outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-primary"
+                        >
+                          <Icon className="size-[18px]" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block break-words text-sm font-semibold">{tool.name}</span>
+                          <span className="block text-xs text-muted-foreground group-hover/saved-tool:text-accent-foreground">
+                            {tool.category}
+                          </span>
+                        </span>
+                      </a>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            aria-label={t("removeLabel", { name: tool.name })}
+                            aria-pressed
+                            disabled={state.pending}
+                            size="icon"
+                            variant="ghost"
+                            className={ACTIVE_SAVE_BUTTON_CLASS_NAME}
+                            onClick={async () => {
+                              if (await store.change(tool.toolId, false)) {
+                                setRemoved(tool);
+                                setNotice(t("removed", { name: tool.name }));
+                                closeButton.current?.focus();
+                              }
+                            }}
+                          >
+                            <Bookmark aria-hidden="true" className="size-[18px] fill-current" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>{t("remove")}</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button asChild size="icon" variant="ghost" className="text-primary">
+                            <a
+                              aria-label={t("open", { name: tool.name })}
+                              href={siteHref(tool.href, tool.locale)}
+                              onClick={() => setOpen(false)}
+                            >
+                              <ArrowRight aria-hidden="true" className="size-[18px]" />
+                            </a>
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>{t("open", { name: tool.name })}</TooltipContent>
+                      </Tooltip>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <ContentState
+                density="compact"
+                headingLevel="h3"
+                title={t("emptyTitle")}
+                description={t("emptyDescription")}
+                action={
+                  <Button asChild variant="outline" size="sm">
+                    <a href={siteHref("/")} onClick={() => setOpen(false)}>
+                      {t("browse")}
+                    </a>
+                  </Button>
+                }
+              />
+            )}
+            {removed ? (
+              <div className="mx-2 my-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-accent px-3 py-2 text-sm">
+                <span>{t("removed", { name: removed.name })}</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={state.pending}
+                  onClick={async () => {
+                    if (await store.change(removed.toolId, true)) {
+                      setNotice(t("restored", { name: removed.name }));
+                      setRemoved(null);
+                    }
+                  }}
+                >
+                  {t("undo")}
+                </Button>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+        <p aria-live="polite" className="sr-only">
+          {notice}
+        </p>
+      </TooltipProvider>
+    );
+  }
   return (
-    <SavedContext.Provider value={{ store, state, open, show }}>
+    <SavedContext.Provider value={contextValue}>
       {children}
       <Popover.Root open={open && !mobile} onOpenChange={setOpen}>
         <Popover.Anchor virtualRef={virtualAnchor} />
@@ -348,11 +382,14 @@ export function SaveToolButton({
 }) {
   const t = useTranslations("Saved");
   const saved = useContext(SavedContext);
+  const registerConsumer = saved?.registerConsumer;
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
-  const tool = saved?.state.tools.find(
-    (item) => unlocalizedPathname(item.href) === (href ? unlocalizedPathname(href) : href),
-  );
+
+  useEffect(() => (href ? registerConsumer?.() : undefined), [href, registerConsumer]);
+  const tool = href
+    ? saved?.state.tools.find((item) => unlocalizedPathname(item.href) === unlocalizedPathname(href))
+    : undefined;
   if (!saved || !tool) return null;
   const active = saved.state.ids.includes(tool.toolId);
   const label = t(active ? "removeLabel" : "saveLabel", { name: tool.name });

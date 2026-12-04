@@ -555,6 +555,11 @@ export async function listMcpServers(): Promise<McpServer[]> {
   return (await db.select().from(aiMcpServersTable).orderBy(asc(aiMcpServersTable.name))).map(toMcpServer);
 }
 
+export async function getMcpServer(id: string): Promise<McpServer | null> {
+  const [row] = await db.select().from(aiMcpServersTable).where(eq(aiMcpServersTable.id, id)).limit(1);
+  return row ? toMcpServer(row) : null;
+}
+
 async function assertMcpNameFree(tx: Tx, name: string, exceptId: string | null): Promise<void> {
   const rows = await tx.select({ id: aiMcpServersTable.id, name: aiMcpServersTable.name }).from(aiMcpServersTable);
   const taken = rows.some((r) => r.id !== exceptId && r.name.trim().toLowerCase() === name.trim().toLowerCase());

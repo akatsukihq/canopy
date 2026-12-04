@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/index.tsx";
 import type {
+  AssistantActivityStep,
   AssistantAvailability,
+  AssistantClientActionCall,
+  AssistantClientActionResult,
+  AssistantEvent,
   AssistantRun,
   AssistantThread,
   AssistantAttachment,
@@ -16,6 +20,13 @@ import type {
   AssistantModels,
 } from "@/lib/assistant/types";
 import { AI_EFFORTS, type AIEffort } from "@/lib/ai/types";
+import {
+  applyApprovalDecisionToActivity,
+  applyAssistantEventToActivity,
+  applyClientActionPauseToActivity,
+  applyClientActionResultsToActivity,
+  finalizeRunningActivitySteps,
+} from "./activity.ts";
 import {
   assistantApiBase,
   assistantCacheKey,
@@ -31,9 +42,91 @@ import { parseComposerContent } from "@/lib/assistant/composerDocument.ts";
 import { sameComposerSelection } from "./composer.ts";
 
 type AssistantSettings = Record<string, unknown>;
+/** Live state for an in-flight run stream, including its chronological activity timeline. */
+export type AssistantStreamState = {
+  run: AssistantRun;
+  text: string;
+  reasoning?: string;
+  activity: AssistantActivityStep[];
+};
 /** The picker's choice; unset fields fall back to the admin model and the agent's effort. */
 export type AssistantModelChoice = { model?: string; effort?: AIEffort };
 const MODEL_CHOICE_KEY = "smarttools.assistant.model";
+const MAX_CLIENT_ACTION_ROUNDS = 20;
+
+function isActivityEvent(event: AssistantEvent): boolean {
+  return (
+    event.type === "reasoning-delta" ||
+    event.type === "step" ||
+    event.type === "tool-call" ||
+    event.type === "tool-result" ||
+    event.type === "citation" ||
+    event.type === "text-delta" ||
+    event.type === "text"
+  );
+}
+
+function activityStepProgress(step: AssistantActivityStep): number {
+  if (step.kind === "thinking" || step.kind === "stage") return step.status === "completed" ? 2 : 1;
+  if (step.kind === "tool") {
+    if (step.status === "awaiting-approval") return 1;
+    if (step.status === "running") return 1.5;
+    return 2;
+  }
+  if (step.kind === "approval") return step.status === "awaiting-approval" ? 1 : 2;
+  return 2;
+}
+
+function mergeRunActivity(
+  current: AssistantActivityStep[],
+  incoming?: AssistantActivityStep[],
+): AssistantActivityStep[] {
+  if (!incoming || incoming.length === 0) return current;
+  if (current.length === 0) return incoming;
+  if (incoming.length < current.length) return current;
+  if (incoming.length > current.length) {
+    const currentTools = new Map(
+      current
+        .filter((step): step is Extract<AssistantActivityStep, { kind: "tool" }> => step.kind === "tool")
+        .map((step) => [step.toolCallId, step]),
+    );
+    const currentApprovals = current.filter(
+      (step): step is Extract<AssistantActivityStep, { kind: "approval" }> => step.kind === "approval",
+    );
+    let approvalIndex = 0;
+    return incoming.map((step) => {
+      if (step.kind === "tool") {
+        const local = currentTools.get(step.toolCallId);
+        if (local && activityStepProgress(local) > activityStepProgress(step)) return local;
+      }
+      if (step.kind === "approval") {
+        const local = currentApprovals[approvalIndex++];
+        if (local && activityStepProgress(local) > activityStepProgress(step)) return local;
+      }
+      return step;
+    });
+  }
+  const currentScore = current.reduce((sum, step) => sum + activityStepProgress(step), 0);
+  const incomingScore = incoming.reduce((sum, step) => sum + activityStepProgress(step), 0);
+  return incomingScore > currentScore ? incoming : current;
+}
+
+function resolveFinalActivity(
+  run: AssistantRun,
+  current: AssistantActivityStep[],
+  isError = false,
+): AssistantActivityStep[] {
+  if (run.activity && run.activity.length > 0) return run.activity;
+  return finalizeRunningActivitySteps(current, Date.now(), {
+    keepClientToolsRunning: run.status === "awaiting-client-action",
+    markRunningToolsFailed: isError || run.status === "failed",
+  });
+}
+
+function withTrackedActivity(run: AssistantRun, activity: AssistantActivityStep[]): AssistantRun {
+  if (run.activity && run.activity.length > 0) return run;
+  return activity.length > 0 ? { ...run, activity } : run;
+}
 
 function storedModelChoice(): AssistantModelChoice {
   try {
@@ -58,7 +151,24 @@ function restoredComposerContent(value: unknown): Pick<AssistantComposerSelectio
   return content ? { content } : {};
 }
 
-export function useAssistant(integrationKey: string, resourceId: string | undefined, ownerId: string) {
+export type UseAssistantOptions = {
+  onClientAction?: (
+    calls: readonly AssistantClientActionCall[],
+    signal: AbortSignal,
+  ) => Promise<{
+    results: AssistantClientActionResult[];
+    context?: Record<string, unknown>;
+  }>;
+};
+
+export function useAssistant(
+  integrationKey: string,
+  resourceId: string | undefined,
+  ownerId: string,
+  options?: UseAssistantOptions,
+) {
+  const onClientActionRef = useRef(options?.onClientAction);
+  onClientActionRef.current = options?.onClientAction;
   const apiBase = assistantApiBase(integrationKey);
   const base = `${apiBase}/threads`;
   const listUrl = `${base}${resourceId ? `?resourceId=${encodeURIComponent(resourceId)}` : ""}`;
@@ -105,7 +215,8 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
   const [submitting, setSubmitting] = useState<Record<string, boolean>>({});
   const alive = useRef(true);
   const controllers = useRef(new Map<string, AbortController>());
-  const [streams, setStreams] = useState<Record<string, { run: AssistantRun; text: string; reasoning?: string }>>({});
+  const activeStreamRuns = useRef(new Map<string, string>());
+  const [streams, setStreams] = useState<Record<string, AssistantStreamState>>({});
   const [freshRunIds, setFreshRunIds] = useState<string[]>([]);
   const detailsRef = useRef(details);
   detailsRef.current = details;
@@ -188,7 +299,9 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
                   (!activeRun(current.status) && activeRun(run.status)) ||
                   (current.status === "unknown" && ["queued", "running"].includes(run.status)))
                 ? current
-                : run;
+                : !run.activity?.length && current?.activity?.length
+                  ? { ...run, activity: current.activity }
+                  : run;
             }),
             ...(value[id]?.runs ?? []).filter(
               (run) => !knownRuns.has(run.id) && !detail.runs.some((entry) => entry.id === run.id),
@@ -289,12 +402,20 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
           ? id
           : (list.threads[0]?.id ?? null);
       remember(id);
-      if (config.status === "rejected")
-        setError(config.reason instanceof Error ? config.reason.message : "Could not load assistant settings.");
+      if (config.status === "rejected") {
+        const message = config.reason instanceof Error ? config.reason.message : "Could not load assistant settings.";
+        setError(message);
+        toast.error(message);
+      }
       if (id) await loadThread(id);
     } catch (cause) {
-      if (alive.current && refreshVersion.current === version)
-        setError(cause instanceof Error ? cause.message : "Could not load private conversations.");
+      if (alive.current && refreshVersion.current === version) {
+        const message = cause instanceof Error ? cause.message : "Could not load private conversations.";
+        setError(message);
+        if (selectedRef.current && detailsRef.current[selectedRef.current]?.messages.length) {
+          toast.error(message);
+        }
+      }
     } finally {
       if (alive.current && refreshVersion.current === version) setLoading(false);
     }
@@ -308,6 +429,7 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
     settingsQueue.current = {};
     locks.current.clear();
     controllers.current.clear();
+    activeStreamRuns.current.clear();
     clearing.current.clear();
     setSubmitting({});
     setAvailability(null);
@@ -372,7 +494,8 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
           (current.status === "unknown" && ["queued", "running"].includes(run.status)))
       )
         return value;
-      const runs = [...detail.runs.filter((entry) => entry.id !== run.id), run].sort((a, b) =>
+      const nextRun = !run.activity?.length && current?.activity?.length ? { ...run, activity: current.activity } : run;
+      const runs = [...detail.runs.filter((entry) => entry.id !== run.id), nextRun].sort((a, b) =>
         a.createdAt.localeCompare(b.createdAt),
       );
       const executions =
@@ -549,7 +672,7 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
     if (!isDraftScope(existingId)) {
       const thread =
         detailsRef.current[existingId]?.thread ?? threadsRef.current.find((entry) => entry.id === existingId);
-      if (!thread) throw new Error("Could not find this conversation. Refresh history and try again.");
+      if (!thread) throw new Error("Could not find this conversation. Please try again.");
       return thread;
     }
     const existingCreation = creating.current.get(targetScope);
@@ -585,7 +708,11 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
       if (cause instanceof AssistantRequestError && cause.status === 404) {
         remember(null);
         await refresh();
-      } else setError(cause instanceof Error ? cause.message : "Could not open this thread.");
+      } else {
+        const message = cause instanceof Error ? cause.message : "Could not open this thread.";
+        setError(message);
+        toast.error(message);
+      }
     }
   }
   function draft(text: string, id = currentScope()) {
@@ -708,11 +835,195 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
       await save;
     } catch (cause) {
       if (!alive.current || scopeVersion.current !== scope) return;
-      if (selectedRef.current === id)
-        setError("Your message is kept in this browser, but could not be synced. Refresh history before leaving.");
+      if (selectedRef.current === id) {
+        const message = "Your message is kept in this browser, but could not be synced.";
+        setError(message);
+        toast.error(message);
+      }
       throw cause;
     }
   }
+  async function consumeRunStream(params: {
+    getThreadId: () => string;
+    scope: number;
+    controller: AbortController;
+    request: Parameters<typeof streamAssistantRun>[1];
+    path?: string;
+    localMessageId?: string;
+    initialRun?: AssistantRun;
+    initialActivity?: AssistantActivityStep[];
+    onBeforeRun?: (run: AssistantRun) => void;
+    onRunAttachments?: (attachments: AssistantAttachment[]) => void;
+    onRunStart?: (run: AssistantRun) => void;
+    onProgress?: (run: AssistantRun | undefined, text: string, activity: AssistantActivityStep[]) => void;
+  }): Promise<{ run: AssistantRun; text: string; activity: AssistantActivityStep[] }> {
+    const {
+      getThreadId,
+      scope,
+      controller,
+      request,
+      path,
+      localMessageId,
+      onBeforeRun,
+      onRunAttachments,
+      onRunStart,
+      onProgress,
+    } = params;
+    let currentRun = params.initialRun;
+    let text = "";
+    let reasoning = "";
+    let activity = params.initialActivity ?? [];
+    const isCurrent = () => alive.current && scopeVersion.current === scope && !controller.signal.aborted;
+    const result = await streamAssistantRun(
+      integrationKey,
+      request,
+      controller.signal,
+      (event) => {
+        if (!isCurrent()) return;
+        if (event.type === "run" || event.type === "completed" || (event.type === "error" && event.run)) {
+          const eventRun = event.run!;
+          onBeforeRun?.(eventRun);
+          const threadId = getThreadId();
+          activity =
+            event.type === "run"
+              ? mergeRunActivity(activity, eventRun.activity)
+              : resolveFinalActivity(eventRun, activity, event.type === "error");
+          const trackedRun = withTrackedActivity(eventRun, activity);
+          currentRun = trackedRun;
+          activeStreamRuns.current.set(threadId, trackedRun.id);
+          onProgress?.(trackedRun, text, activity);
+          if (event.type === "run" && event.attachments?.length) onRunAttachments?.(event.attachments);
+          updateRun(trackedRun, localMessageId, text);
+          if (event.type === "run") {
+            setStreams((value) => ({
+              ...value,
+              [threadId]: {
+                run: trackedRun,
+                text,
+                ...(reasoning ? { reasoning } : {}),
+                activity,
+              },
+            }));
+            onRunStart?.(trackedRun);
+          } else {
+            setStreams((value) =>
+              value[threadId]
+                ? { ...value, [threadId]: { ...value[threadId], run: trackedRun, text, activity } }
+                : value,
+            );
+          }
+        } else if (isActivityEvent(event)) {
+          const threadId = getThreadId();
+          activity = applyAssistantEventToActivity(activity, event);
+          if (event.type === "reasoning-delta") {
+            reasoning += event.text;
+            setStreams((value) =>
+              value[threadId] ? { ...value, [threadId]: { ...value[threadId], reasoning, activity } } : value,
+            );
+          } else if (event.type === "text-delta" || event.type === "text") {
+            text = event.type === "text" ? event.text : text + event.text;
+            onProgress?.(currentRun, text, activity);
+            setStreams((value) =>
+              value[threadId] ? { ...value, [threadId]: { ...value[threadId], text, activity } } : value,
+            );
+          } else {
+            setStreams((value) =>
+              value[threadId] ? { ...value, [threadId]: { ...value[threadId], activity } } : value,
+            );
+          }
+        } else if (event.type === "title") {
+          const threadId = currentRun?.threadId ?? getThreadId();
+          setThreads((value) =>
+            value.map((thread) => (thread.id === threadId ? { ...thread, title: event.title } : thread)),
+          );
+          setDetails((value) =>
+            value[threadId]
+              ? {
+                  ...value,
+                  [threadId]: { ...value[threadId], thread: { ...value[threadId].thread, title: event.title } },
+                }
+              : value,
+          );
+        }
+      },
+      path,
+    );
+    if (!alive.current || scopeVersion.current !== scope) return { run: result, text, activity };
+    onBeforeRun?.(result);
+    activity = resolveFinalActivity(result, activity, result.status === "failed");
+    const trackedResult = withTrackedActivity(result, activity);
+    activeStreamRuns.current.set(getThreadId(), trackedResult.id);
+    onProgress?.(trackedResult, text, activity);
+    updateRun(trackedResult, localMessageId, text);
+    return { run: trackedResult, text, activity };
+  }
+
+  async function continueClientActions(
+    initialRun: AssistantRun,
+    id: string,
+    scope: number,
+    controller: AbortController,
+    localMessageId?: string,
+    initialText = "",
+    onUpdate?: (run: AssistantRun, text: string, activity: AssistantActivityStep[]) => void,
+    initialActivity: AssistantActivityStep[] = [],
+  ): Promise<AssistantRun> {
+    let run = initialRun;
+    let round = 0;
+    let activity = mergeRunActivity(initialActivity, initialRun.activity);
+    const isCurrent = () => alive.current && scopeVersion.current === scope && !controller.signal.aborted;
+    while (
+      run.status === "awaiting-client-action" &&
+      run.clientAction?.calls.length &&
+      onClientActionRef.current &&
+      round < MAX_CLIENT_ACTION_ROUNDS
+    ) {
+      if (!isCurrent()) break;
+      round += 1;
+      activeStreamRuns.current.set(id, run.id);
+      activity = applyClientActionPauseToActivity(activity, run.clientAction.calls);
+      setStreams((value) => ({
+        ...value,
+        [id]: {
+          run,
+          text: value[id]?.run.id === run.id ? value[id].text : initialText,
+          reasoning: value[id]?.reasoning,
+          activity,
+        },
+      }));
+      const { results, context } = await onClientActionRef.current(run.clientAction.calls, controller.signal);
+      if (!isCurrent() || controller.signal.aborted) break;
+      activity = applyClientActionResultsToActivity(activity, results);
+      setStreams((value) => ({
+        ...value,
+        [id]: {
+          run,
+          text: value[id]?.run.id === run.id ? value[id].text : initialText,
+          reasoning: value[id]?.reasoning,
+          activity,
+        },
+      }));
+      if (!isCurrent() || controller.signal.aborted) break;
+      const streamed = await consumeRunStream({
+        getThreadId: () => id,
+        scope,
+        controller,
+        request: { results, ...(context ? { context } : {}) },
+        path: `/runs/${encodeURIComponent(run.id)}/client-action`,
+        localMessageId,
+        initialRun: run,
+        initialActivity: activity,
+        onProgress: (nextRun, nextText, nextActivity) => {
+          if (nextRun) onUpdate?.(nextRun, nextText, nextActivity);
+        },
+      });
+      if (!alive.current || scopeVersion.current !== scope) return streamed.run;
+      activity = streamed.activity;
+      run = streamed.run;
+    }
+    return run;
+  }
+
   async function send(
     input: Omit<AssistantRunRequest, "threadId" | "clientRequestId" | "resourceId">,
     onCreated?: (run: AssistantRun) => void,
@@ -742,7 +1053,7 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
     const controller = new AbortController();
     let observedRun: AssistantRun | undefined;
     let streamedText = "";
-    let streamedReasoning = "";
+    let streamedActivity: AssistantActivityStep[] = [];
     let completed = false;
     controllers.current.set(id, controller);
     try {
@@ -799,6 +1110,7 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
       if (lockId !== id) {
         locks.current.delete(lockId);
         controllers.current.delete(lockId);
+        activeStreamRuns.current.delete(lockId);
         setSubmitting((value) => ({ ...value, [lockId]: false }));
       }
       locks.current.add(id);
@@ -856,90 +1168,89 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
           id = next.threadId;
           locks.current.delete(previousId);
           controllers.current.delete(previousId);
+          activeStreamRuns.current.delete(previousId);
           delete pending.current[previousId];
           locks.current.add(id);
           controllers.current.set(id, controller);
           setSubmitting((value) => ({ ...value, [previousId]: false, [id]: true }));
         }
       }
-      const run = await streamAssistantRun(integrationKey, request, controller.signal, (event) => {
-        if (!alive.current || scopeVersion.current !== scope || controller.signal.aborted) return;
-        if (event.type === "run" || event.type === "completed" || (event.type === "error" && event.run)) {
-          const next = event.run!;
-          observedRun = next;
-          adoptRunThread(next);
-          if (event.type === "run" && event.attachments?.length) {
-            const attachments = event.attachments;
-            recoverySelection = {
-              ...submittedSelection,
-              attachmentIds: [...new Set([...(input.attachmentIds ?? []), ...attachments.map((file) => file.id)])],
-            };
-            setDetails((value) =>
-              value[id]
-                ? {
-                    ...value,
-                    [id]: {
-                      ...value[id],
-                      attachments: [
-                        ...value[id].attachments.filter((file) => !attachments.some((item) => item.id === file.id)),
-                        ...attachments,
-                      ],
-                    },
-                  }
-                : value,
-            );
-          }
-          updateRun(next, localMessageId, streamedText);
-          if (event.type === "completed" && next.status === "completed" && selectedRef.current === id)
-            setFreshRunIds((value) => (value.includes(next.id) ? value : [...value, next.id]));
-          if (event.type === "run") {
-            delete pending.current[id];
-            setStreams((value) => ({ ...value, [id]: { run: next, text: streamedText } }));
-            if (
-              !conversational &&
-              draftsRef.current[id] === submittedDraft &&
-              sameComposerSelection(composerStatesRef.current[id] ?? { attachmentIds: [] }, submittedSelection)
-            ) {
-              draft("", id);
-              composerState({ attachmentIds: [] }, id);
-            }
-            onCreated?.(next);
-            if (links.length) options.onReferenceAdded?.(id, []);
-          }
-        } else if (event.type === "reasoning-delta") {
-          streamedReasoning += event.text;
-          setStreams((value) =>
-            value[id] ? { ...value, [id]: { ...value[id], reasoning: streamedReasoning } } : value,
-          );
-        } else if (event.type === "text-delta" || event.type === "text") {
-          streamedText = event.type === "text" ? event.text : streamedText + event.text;
-          setStreams((value) => (value[id] ? { ...value, [id]: { ...value[id], text: streamedText } } : value));
-        } else if (event.type === "title") {
-          const threadId = observedRun?.threadId ?? id;
-          setThreads((value) =>
-            value.map((thread) => (thread.id === threadId ? { ...thread, title: event.title } : thread)),
-          );
+      const initial = await consumeRunStream({
+        getThreadId: () => id,
+        scope,
+        controller,
+        request,
+        localMessageId,
+        onBeforeRun: adoptRunThread,
+        onRunAttachments: (attachments) => {
+          recoverySelection = {
+            ...submittedSelection,
+            attachmentIds: [...new Set([...(input.attachmentIds ?? []), ...attachments.map((file) => file.id)])],
+          };
           setDetails((value) =>
-            value[threadId]
+            value[id]
               ? {
                   ...value,
-                  [threadId]: { ...value[threadId], thread: { ...value[threadId].thread, title: event.title } },
+                  [id]: {
+                    ...value[id],
+                    attachments: [
+                      ...value[id].attachments.filter((file) => !attachments.some((item) => item.id === file.id)),
+                      ...attachments,
+                    ],
+                  },
                 }
               : value,
           );
-        }
+        },
+        onRunStart: (trackedRun) => {
+          delete pending.current[id];
+          if (
+            !conversational &&
+            draftsRef.current[id] === submittedDraft &&
+            sameComposerSelection(composerStatesRef.current[id] ?? { attachmentIds: [] }, submittedSelection)
+          ) {
+            draft("", id);
+            composerState({ attachmentIds: [] }, id);
+          }
+          onCreated?.(trackedRun);
+          if (links.length) options.onReferenceAdded?.(id, []);
+        },
+        onProgress: (nextRun, nextText, nextActivity) => {
+          if (nextRun) observedRun = nextRun;
+          streamedText = nextText;
+          streamedActivity = nextActivity;
+        },
       });
       if (!alive.current || scopeVersion.current !== scope) return null;
-      adoptRunThread(run);
-      // A run waiting for approval has a saved outcome; the composer keeps its cleared state.
-      completed = run.status === "completed" || run.status === "awaiting-approval";
       delete pending.current[id];
-      updateRun(run, localMessageId, streamedText);
+      const finalRun = await continueClientActions(
+        initial.run,
+        id,
+        scope,
+        controller,
+        localMessageId,
+        initial.text,
+        (nextRun, nextText, nextActivity) => {
+          observedRun = nextRun;
+          streamedText = nextText;
+          streamedActivity = nextActivity;
+        },
+        initial.activity,
+      );
+      if (!alive.current || scopeVersion.current !== scope) return null;
+      // A run waiting for approval or client action has a saved outcome; the composer keeps its cleared state.
+      completed =
+        finalRun.status === "completed" ||
+        finalRun.status === "awaiting-approval" ||
+        finalRun.status === "awaiting-client-action";
+      if (finalRun.status === "completed" && selectedRef.current === id)
+        setFreshRunIds((value) => (value.includes(finalRun.id) ? value : [...value, finalRun.id]));
       if (selectedRef.current === id) setError("");
-      return run;
+      return finalRun;
     } catch (cause) {
       if (!alive.current || scopeVersion.current !== scope) return null;
-      if (observedRun && ["queued", "running"].includes(observedRun.status))
+      if (observedRun && ["queued", "running"].includes(observedRun.status)) {
+        const finalizedActivity = finalizeRunningActivitySteps(observedRun.activity ?? streamedActivity);
         updateRun(
           {
             ...observedRun,
@@ -947,16 +1258,21 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
             errorMessage: controller.signal.aborted
               ? "Request stopped. Confirming its saved status."
               : "Connection interrupted. Check the saved status before retrying.",
+            ...(finalizedActivity.length ? { activity: finalizedActivity } : {}),
           },
           localMessageId,
           streamedText,
         );
+      }
       // A dropped stream is not an outcome: reload the saved run (failed, completed or still running) instead of toasting.
       if (controller.signal.aborted || (cause instanceof AssistantStreamInterruptedError && !isDraftScope(id))) {
         if (!isDraftScope(id))
           void loadThread(id).catch(() => {
-            if (alive.current && scopeVersion.current === scope && selectedRef.current === id)
-              setError("Could not confirm this request's saved outcome. Refresh history to check it.");
+            if (alive.current && scopeVersion.current === scope && selectedRef.current === id) {
+              const message = "Could not confirm this request's saved outcome.";
+              setError(message);
+              toast.error(message);
+            }
           });
         return null;
       }
@@ -969,9 +1285,7 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
         delete pending.current[id];
       if (!observedRun || observedRun.executionMode !== "standalone") {
         if (resolvedScope(currentScope()) === id)
-          setError(
-            cause instanceof Error ? cause.message : "Could not confirm this request. Refresh history to recover it.",
-          );
+          setError(cause instanceof Error ? cause.message : "Could not confirm this request.");
         toast.error(cause instanceof Error ? cause.message : "Could not send. Your message is still here.");
       }
       return null;
@@ -1009,6 +1323,8 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
         locks.current.delete(id);
         controllers.current.delete(id);
         controllers.current.delete(lockId);
+        activeStreamRuns.current.delete(id);
+        activeStreamRuns.current.delete(lockId);
         setSubmitting((value) => ({ ...value, [lockId]: false, [id]: false }));
         setStreams((value) => {
           const next = { ...value };
@@ -1019,7 +1335,11 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
     }
   }
   /** Approves or rejects a paused run's tool calls; the continuation streams like a reply. */
-  async function respondToApproval(run: Pick<AssistantRun, "id" | "threadId">, approved: boolean, reason?: string) {
+  async function respondToApproval(
+    run: Pick<AssistantRun, "id" | "threadId"> & Partial<Pick<AssistantRun, "activity" | "approval">>,
+    approved: boolean,
+    reason?: string,
+  ) {
     const id = run.threadId;
     if (!id || locks.current.has(id)) return;
     const scope = scopeVersion.current;
@@ -1027,45 +1347,49 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
     const current = () => alive.current && scopeVersion.current === scope;
     locks.current.add(id);
     controllers.current.set(id, controller);
+    activeStreamRuns.current.set(id, run.id);
     setSubmitting((value) => ({ ...value, [id]: true }));
-    let text = "";
-    let reasoning = "";
-    try {
-      const next = await streamAssistantRun(
-        integrationKey,
-        { approved, ...(reason?.trim() ? { reason: reason.trim() } : {}) },
-        controller.signal,
-        (event) => {
-          if (!current() || controller.signal.aborted) return;
-          if (event.type === "run") setStreams((value) => ({ ...value, [id]: { run: event.run, text } }));
-          if (event.type === "run" || event.type === "completed" || (event.type === "error" && event.run)) {
-            const eventRun = event.run!;
-            updateRun(eventRun, undefined, text);
-            if (event.type === "completed" && eventRun.status === "completed" && selectedRef.current === id)
-              setFreshRunIds((value) => (value.includes(eventRun.id) ? value : [...value, eventRun.id]));
-          } else if (event.type === "reasoning-delta") {
-            reasoning += event.text;
-            setStreams((value) => (value[id] ? { ...value, [id]: { ...value[id], reasoning } } : value));
-          } else if (event.type === "text-delta" || event.type === "text") {
-            text = event.type === "text" ? event.text : text + event.text;
-            setStreams((value) => (value[id] ? { ...value, [id]: { ...value[id], text } } : value));
-          } else if (event.type === "title") {
-            setThreads((value) =>
-              value.map((thread) => (thread.id === id ? { ...thread, title: event.title } : thread)),
-            );
-            setDetails((value) =>
-              value[id]
-                ? {
-                    ...value,
-                    [id]: { ...value[id], thread: { ...value[id].thread, title: event.title } },
-                  }
-                : value,
-            );
-          }
+    const pausedRun = detailsRef.current[id]?.runs.find((entry) => entry.id === run.id);
+    const pausedExecution = detailsRef.current[id]?.executions?.find((entry) => entry.id === run.id);
+    const initialActivity = applyApprovalDecisionToActivity(
+      run.activity ?? pausedRun?.activity ?? [],
+      run.approval?.calls ?? pausedRun?.approval?.calls ?? pausedExecution?.approval?.calls ?? [],
+      approved,
+      reason,
+    );
+    if (pausedRun) {
+      setStreams((value) => ({
+        ...value,
+        [id]: {
+          run: { ...pausedRun, status: "running", ...(initialActivity.length ? { activity: initialActivity } : {}) },
+          text: "",
+          activity: initialActivity,
         },
-        `/runs/${encodeURIComponent(run.id)}/approval`,
-      );
-      if (current()) updateRun(next, undefined, text);
+      }));
+    }
+    try {
+      const resumed = await consumeRunStream({
+        getThreadId: () => id,
+        scope,
+        controller,
+        request: { approved, ...(reason?.trim() ? { reason: reason.trim() } : {}) },
+        path: `/runs/${encodeURIComponent(run.id)}/approval`,
+        initialActivity,
+      });
+      if (current()) {
+        const finalRun = await continueClientActions(
+          resumed.run,
+          id,
+          scope,
+          controller,
+          undefined,
+          resumed.text,
+          undefined,
+          resumed.activity,
+        );
+        if (current() && finalRun.status === "completed" && selectedRef.current === id)
+          setFreshRunIds((value) => (value.includes(finalRun.id) ? value : [...value, finalRun.id]));
+      }
     } catch (cause) {
       if (current() && !controller.signal.aborted && !(cause instanceof AssistantStreamInterruptedError))
         toast.error(cause instanceof Error ? cause.message : "Could not send your decision. Try again.");
@@ -1073,6 +1397,7 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
       if (current()) {
         locks.current.delete(id);
         controllers.current.delete(id);
+        activeStreamRuns.current.delete(id);
         setSubmitting((value) => ({ ...value, [id]: false }));
         setStreams((value) => {
           const next = { ...value };
@@ -1086,14 +1411,18 @@ export function useAssistant(integrationKey: string, resourceId: string | undefi
   }
   async function stop(run?: AssistantRun) {
     const id = run?.threadId ?? resolvedScope(currentScope());
-    const runId = (id ? streams[id]?.run.id : undefined) ?? run?.id;
+    const runId = (id ? (activeStreamRuns.current.get(id) ?? streams[id]?.run.id) : undefined) ?? run?.id;
     setError("");
-    // Closing the stream alone no longer stops the server run; cancel it explicitly first.
-    if (runId)
-      await cancelAssistantRun(integrationKey, runId).catch((cause: unknown) =>
-        toast.error(cause instanceof Error ? cause.message : "Could not stop the request."),
-      );
+    // Abort client streams and in-flight browser actions first so they cannot race and POST /client-action.
     if (id) controllers.current.get(id)?.abort();
+    if (runId) {
+      const response = (await cancelAssistantRun(integrationKey, runId).catch((cause: unknown) => {
+        toast.error(cause instanceof Error ? cause.message : "Could not stop the request.");
+        return null;
+      })) as { run?: AssistantRun } | null;
+      if (alive.current && response?.run) updateRun(response.run);
+      else if (alive.current && id && !isDraftScope(id)) void loadThread(id).catch(() => {});
+    }
   }
   async function remove(historyOnly: boolean) {
     const scope = scopeVersion.current;

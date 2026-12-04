@@ -33,16 +33,33 @@ import type {
   AssistantAvailability,
   AssistantMessage,
   AssistantApproval,
+  AssistantClientAction,
   AssistantExecutionSummary,
   AssistantRunRequest,
   AssistantResult,
 } from "./types.ts";
 
 import type { AssistantIntegration, AssistantTransaction, StoredRun } from "./integration.ts";
+import { parseActivitySteps } from "./activity.ts";
 import { attachmentProvider, deleteRunResponses } from "./resources.ts";
 import { NEW_THREAD_TITLE } from "./types.ts";
 export const ACTIVE_RUN_STATUSES = ["queued", "running", "unknown"] as const;
 export const privateExpiry = () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+/** Explicit allowlist of operational metadata preserved when erasing private run continuation data. */
+export function erasedRunContinuation(
+  continuation: Record<string, unknown>,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    ...(continuation.handles !== undefined ? { handles: continuation.handles } : {}),
+    ...(continuation.retainUntil !== undefined ? { retainUntil: continuation.retainUntil } : {}),
+    ...(continuation.cleared !== undefined ? { cleared: continuation.cleared } : {}),
+    ...(continuation.contentExpired !== undefined ? { contentExpired: continuation.contentExpired } : {}),
+    ...(continuation.providerDeleted !== undefined ? { providerDeleted: continuation.providerDeleted } : {}),
+    ...overrides,
+  };
+}
 
 const storedApproval = z.object({
   calls: z.array(z.object({ toolCallId: z.string(), toolName: z.string(), input: z.unknown() })).min(1),
@@ -56,6 +73,21 @@ export function approvalView(continuation: Record<string, unknown>): AssistantAp
   return {
     calls: calls.map(({ toolCallId, toolName, input }) => ({ toolCallId, toolName, input })),
     ...(decision ? { decision: decision.approved ? ("approved" as const) : ("rejected" as const) } : {}),
+  };
+}
+
+const storedClientAction = z.object({
+  calls: z.array(z.object({ toolCallId: z.string(), toolName: z.string(), input: z.unknown() })).min(1),
+  completed: z.boolean().optional(),
+});
+/** The browser-safe view of a run's client action request (never its saved conversation). */
+export function clientActionView(continuation: Record<string, unknown>): AssistantClientAction | undefined {
+  const parsed = storedClientAction.safeParse(continuation.clientAction);
+  if (!parsed.success) return undefined;
+  const { calls, completed } = parsed.data;
+  return {
+    calls: calls.map(({ toolCallId, toolName, input }) => ({ toolCallId, toolName, input })),
+    ...(completed !== undefined ? { completed } : {}),
   };
 }
 
@@ -131,6 +163,7 @@ export function createAssistantThreads(integration: AssistantIntegration) {
     >,
   ): AssistantExecutionSummary {
     const available = row.expiresAt.getTime() > Date.now() && row.continuation.cleared !== true;
+    const approval = available ? approvalView(row.continuation) : undefined;
     return {
       id: row.id,
       operation: row.operation,
@@ -143,7 +176,7 @@ export function createAssistantThreads(integration: AssistantIntegration) {
         : "Expired result",
       artifact: available ? row.response?.artifact : undefined,
       errorMessage: available ? row.errorMessage : "This result has expired.",
-      ...(available && approvalView(row.continuation) ? { approval: approvalView(row.continuation) } : {}),
+      ...(approval ? { approval } : {}),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
       completedAt: row.completedAt?.toISOString() ?? null,
@@ -313,6 +346,9 @@ export function createAssistantThreads(integration: AssistantIntegration) {
     };
   }
   function runView(row: StoredRun): AssistantRun {
+    const activity = parseActivitySteps(row.continuation.activity);
+    const approval = approvalView(row.continuation);
+    const clientAction = clientActionView(row.continuation);
     return {
       id: row.id,
       threadId: row.threadId,
@@ -329,7 +365,9 @@ export function createAssistantThreads(integration: AssistantIntegration) {
       assistantMessageId:
         typeof row.continuation.assistantMessageId === "string" ? row.continuation.assistantMessageId : null,
       errorMessage: row.errorMessage,
-      ...(approvalView(row.continuation) ? { approval: approvalView(row.continuation) } : {}),
+      ...(approval ? { approval } : {}),
+      ...(clientAction ? { clientAction } : {}),
+      ...(activity ? { activity } : {}),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
       completedAt: row.completedAt?.toISOString() ?? null,
@@ -614,16 +652,11 @@ export function createAssistantThreads(integration: AssistantIntegration) {
             response: null,
             usage: null,
             errorMessage: null,
-            continuation: {
-              ...run.continuation,
+            continuation: erasedRunContinuation(run.continuation, {
               contentExpired: false,
               cleared: true,
-              messages: [],
-              calls: [],
-              proposals: [],
-              citations: [],
               retainUntil: run.continuation.retainUntil ?? run.expiresAt.toISOString(),
-            },
+            }),
           })
           .where(eq(runs.id, run.id));
       await tx

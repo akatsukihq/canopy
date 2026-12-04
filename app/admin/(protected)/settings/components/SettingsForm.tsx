@@ -3,6 +3,10 @@
 import { SAVED_SECRET_MASK } from "@/utils/secretMask.ts";
 import { AdminPageHeader } from "@/app/admin/(protected)/components/AdminPageHeader";
 import {
+  useEditableScreenForm,
+  type EditableFieldParseResult,
+} from "@/app/admin/(protected)/components/assistant/AdminFrontendActionsContext";
+import {
   Button,
   Caption,
   Input,
@@ -15,7 +19,8 @@ import {
   Switch,
   toast,
 } from "@/components/ui/index.tsx";
-import { useActionState, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import type { ScreenFieldSpec } from "@/lib/admin/frontendActions.ts";
+import { useActionState, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { listModelsAction, saveSettingsAction, type SettingsActionState } from "../actions";
 import type { GroupTest } from "@/lib/admin/settingsSections.ts";
 import { ProviderActions, providerHint, type ProviderState } from "./ProviderActions";
@@ -58,6 +63,33 @@ export type SettingGroup = {
 const IDLE: SettingsActionState = { status: "idle", message: "" };
 const FORM_ID = "settings-form";
 
+const isSecretSettingField = (field: SettingField) =>
+  field.kind === "secret" || field.key === "uploads.cloudinary.apiKey";
+
+function buildSettingFieldSpecs(
+  fields: readonly SettingField[],
+  models: Record<string, string[]>,
+): Record<string, ScreenFieldSpec> {
+  const specs: Record<string, ScreenFieldSpec> = {};
+  for (const field of fields) {
+    if (isSecretSettingField(field)) continue;
+    const options =
+      field.kind === "model" && field.provider && models[field.provider]?.length
+        ? models[field.provider]
+        : field.options?.length
+          ? field.options
+          : undefined;
+    const type: ScreenFieldSpec["type"] =
+      field.kind === "boolean" ? "boolean" : field.kind === "number" ? "number" : "string";
+    specs[field.key] = {
+      type,
+      description: `${field.label}${field.unit ? ` (${field.unit})` : ""}: ${field.description}`,
+      ...(options ? { enum: options } : {}),
+    };
+  }
+  return specs;
+}
+
 const shown = (field: SettingField, value: string) =>
   field.kind === "secret"
     ? value
@@ -83,8 +115,11 @@ export function SettingsForm({
   groups: SettingGroup[];
   title: string;
 }) {
-  const fields = groups.flatMap((group) => group.fields);
-  const initial = Object.fromEntries(fields.map((field) => [field.key, field.value as string | null]));
+  const fields = useMemo(() => groups.flatMap((group) => group.fields), [groups]);
+  const initial = useMemo(
+    () => Object.fromEntries(fields.map((field) => [field.key, field.value as string | null])),
+    [fields],
+  );
   const [drafts, setDrafts] = useState(initial);
   const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
   const [state, action, pending] = useActionState(saveSettingsAction, IDLE);
@@ -124,6 +159,114 @@ export function SettingsForm({
     setDrafts((current) => ({ ...current, [key]: value }));
     setLocalErrors(({ [key]: _removed, ...rest }) => rest);
   };
+
+  const settingFieldSpecs = useMemo(() => buildSettingFieldSpecs(fields, models), [fields, models]);
+  const secretFieldRejections = useMemo(
+    () =>
+      Object.fromEntries(
+        fields
+          .filter(isSecretSettingField)
+          .map((field) => [field.key, "secret settings cannot be modified by the assistant."]),
+      ),
+    [fields],
+  );
+  const settingFieldParsers = useMemo(() => {
+    const parsers: Record<
+      string,
+      (raw: unknown, ctx: { rejected: string[] }) => EditableFieldParseResult<Record<string, string | null>>
+    > = {};
+    for (const field of fields) {
+      if (isSecretSettingField(field)) continue;
+      parsers[field.key] = (rawValue, { rejected }) => {
+        if (field.kind === "boolean") {
+          if (typeof rawValue === "boolean") return { ok: true, value: String(rawValue) };
+          if (rawValue === "true" || rawValue === "false") return { ok: true, value: rawValue };
+          rejected.push(`${field.key}: boolean settings must be true/false or 'true'/'false'.`);
+          return { ok: false };
+        }
+        if (field.kind === "number") {
+          if (typeof rawValue === "number" && Number.isFinite(rawValue)) return { ok: true, value: String(rawValue) };
+          if (typeof rawValue === "string" && rawValue.trim() !== "" && Number.isFinite(Number(rawValue))) {
+            return { ok: true, value: rawValue.trim() };
+          }
+          rejected.push(`${field.key}: number settings require a finite numeric value.`);
+          return { ok: false };
+        }
+        if (typeof rawValue !== "string") {
+          rejected.push(`${field.key}: value must be a string.`);
+          return { ok: false };
+        }
+        if (field.kind === "choice" && field.options && !field.options.includes(rawValue)) {
+          rejected.push(`${field.key}: invalid choice. Allowed values: ${field.options.join(", ")}.`);
+          return { ok: false };
+        }
+        return { ok: true, value: rawValue };
+      };
+    }
+    return parsers;
+  }, [fields]);
+
+  const visibleDirtyKeys = (current: Record<string, string | null>) =>
+    fields.filter((f) => !isSecretSettingField(f) && current[f.key] !== f.value).map((f) => f.key);
+
+  useEditableScreenForm({
+    screenId: "admin.settingsForm",
+    title: "Settings",
+    description: `Admin settings form for ${title}. Secret settings are excluded; non-secret settings can be drafted on screen without saving.`,
+    fields: settingFieldSpecs,
+    canEdit,
+    busy: pending,
+    form: drafts,
+    saved: initial,
+    setForm: setDrafts,
+    errors,
+    rejectedFields: secretFieldRejections,
+    fieldParsers: settingFieldParsers,
+    getDirty: (current) => visibleDirtyKeys(current).length > 0,
+    serializeForm: (current) => {
+      const formValues: Record<string, unknown> = {};
+      for (const field of fields) {
+        if (isSecretSettingField(field)) continue;
+        const raw = current[field.key] ?? field.defaultValue ?? "";
+        if (field.kind === "boolean") {
+          formValues[field.key] = raw === "true";
+        } else if (field.kind === "number") {
+          formValues[field.key] = raw.trim() !== "" && Number.isFinite(Number(raw)) ? Number(raw) : raw;
+        } else {
+          formValues[field.key] = raw;
+        }
+      }
+      return formValues;
+    },
+    getMeta: (current) => ({
+      title,
+      dirtyKeys: visibleDirtyKeys(current),
+      secretFields: fields
+        .filter(isSecretSettingField)
+        .map((f) => ({ key: f.key, label: f.label, secretSet: Boolean(f.secretSet || f.value) })),
+    }),
+    preserveOnDiscard: (current, savedDrafts) => {
+      const next = { ...savedDrafts };
+      for (const field of fields) {
+        if (isSecretSettingField(field)) next[field.key] = current[field.key];
+      }
+      return next;
+    },
+    onMutate: (changedKeys, mode) => {
+      setLocalErrors((current) => {
+        const next = { ...current };
+        if (mode === "discard") {
+          for (const field of fields) {
+            if (!isSecretSettingField(field)) delete next[field.key];
+          }
+          return next;
+        }
+        for (const key of changedKeys) delete next[key];
+        return next;
+      });
+    },
+    note: () => "Settings draft updated on screen. Admin can review and click Save.",
+  });
 
   const changes = {
     limits: dirty

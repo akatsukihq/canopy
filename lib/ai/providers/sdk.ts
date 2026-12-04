@@ -101,7 +101,7 @@ export function resultFromSteps(
   const toolErrors = steps.flatMap((step) =>
     step.content.flatMap((part) => (part.type === "tool-error" && part.toolName !== "web_search" ? [part] : [])),
   );
-  // The loop stops after the step whose tool calls need a person's approval.
+  // The loop stops after the step whose tool calls need a person's approval or browser execution.
   const approvals = final.content.flatMap((part) =>
     part.type === "tool-approval-request" && !part.isAutomatic
       ? [
@@ -114,6 +114,15 @@ export function resultFromSteps(
         ]
       : [],
   );
+  const answeredIds = new Set(final.toolResults.map((r) => r.toolCallId));
+  const approvalIds = new Set(approvals.map((a) => a.toolCallId));
+  const clientCalls = final.toolCalls.filter(
+    (call) =>
+      !answeredIds.has(call.toolCallId) &&
+      !approvalIds.has(call.toolCallId) &&
+      Boolean(request.tools?.[call.toolName]) &&
+      !request.tools?.[call.toolName]?.execute,
+  );
   for (const part of toolErrors)
     logError("ai.tool_failed", part.error, { provider, toolName: part.toolName, ...(request.metadata ?? {}) });
   if (toolErrors.length) {
@@ -123,6 +132,12 @@ export function resultFromSteps(
     };
     result.status = "failed";
     result.error = { code: "TOOL_FAILED", message: "An AI tool could not complete. Try again." };
+  } else if (approvals.length && clientCalls.length) {
+    result.status = "failed";
+    result.error = {
+      code: "TOOL_FAILED",
+      message: "Cannot mix approval-gated tools and browser actions in one step. Try again.",
+    };
   } else if (approvals.length) {
     result.status = "failed";
     result.error = {
@@ -130,6 +145,16 @@ export function resultFromSteps(
       message: "A tool call needs a person's approval, which this agent cannot ask for.",
     };
     result.approval = { requests: approvals, messages: [] };
+  } else if (clientCalls.length) {
+    result.status = "failed";
+    result.error = {
+      code: "CLIENT_ACTION_REQUIRED",
+      message: "A browser action needs to run before this request can continue.",
+    };
+    result.clientAction = {
+      calls: clientCalls.map((c) => ({ toolCallId: c.toolCallId, toolName: c.toolName, input: c.input })),
+      messages: [],
+    };
   } else if (["length", "error", "content-filter"].includes(final.finishReason)) {
     result.status = "failed";
     result.error = { code: "INCOMPLETE", message: "The AI response did not complete. Your input is preserved." };
@@ -203,10 +228,30 @@ function sdkMessages(messages: AIMessage[], fileProvider: string): ModelMessage[
   });
 }
 
-/** The saved messages of a loop paused for approval, followed by the person's decisions. */
+/** The saved messages of a paused loop, followed by approval decisions or client-action tool results. */
 function resumeMessages({ resume }: AIRequest): ModelMessage[] {
   if (!resume) return [];
   const saved = z.array(modelMessageSchema).safeParse(resume.messages);
+  if (resume.kind === "client-action") {
+    if (!saved.success || !resume.results.length)
+      throw new AIError("VALIDATION", "The paused request can no longer continue. Run the agent again.", 400);
+    const toolResultParts = resume.results.map(({ toolCallId, toolName, output, isError }) => ({
+      type: "tool-result" as const,
+      toolCallId,
+      toolName,
+      output: isError
+        ? {
+            type: "error-text" as const,
+            value: typeof output === "string" ? output : (JSON.stringify(output) ?? "Action failed."),
+          }
+        : { type: "text" as const, value: JSON.stringify(output) ?? "null" },
+    }));
+    const last = saved.data.at(-1);
+    if (last && last.role === "tool" && Array.isArray(last.content)) {
+      return [...saved.data.slice(0, -1), { ...last, content: [...last.content, ...toolResultParts] }];
+    }
+    return [...saved.data, { role: "tool", content: toolResultParts }];
+  }
   if (!saved.success || !resume.responses.length)
     throw new AIError("VALIDATION", "The paused request can no longer continue. Run the agent again.", 400);
   return [
@@ -539,30 +584,34 @@ export async function* streamEvents(
   const reportedUsage = new Map<string, LanguageModelUsage>();
   const controller = new AbortController();
   const signal = request.signal ? AbortSignal.any([request.signal, controller.signal]) : controller.signal;
-  const generated = streamText({
-    ...build({ ...request, signal }),
-    include: { rawChunks: true },
-    onError: () => {},
-    onStepEnd: (step) => {
-      reportedUsage.set(step.response.id, step.usage);
-    },
-  });
-  let handleSent = false;
-  const reader = generated.stream.getReader();
-  const partialReader = request.schema ? generated.partialOutputStream.getReader() : null;
-  const nextPart = () =>
-    reader.read().then(
-      (value) => ({ type: "part" as const, value }),
-      (error) => ({ type: "error" as const, error }),
-    );
-  const nextOutput = () =>
-    partialReader!.read().then(
-      (value) => ({ type: "output" as const, value }),
-      (error) => ({ type: "error" as const, error }),
-    );
-  let pendingPart: ReturnType<typeof nextPart> | null = nextPart();
-  let pendingOutput: ReturnType<typeof nextOutput> | null = partialReader ? nextOutput() : null;
+  let reader: ReadableStreamDefaultReader<TextStreamPart<ToolSet>> | null = null;
+  let partialReader: ReadableStreamDefaultReader<unknown> | null = null;
   try {
+    const generated = streamText({
+      ...build({ ...request, signal }),
+      include: { rawChunks: true },
+      onError: () => {},
+      onStepEnd: (step) => {
+        reportedUsage.set(step.response.id, step.usage);
+      },
+    });
+    let handleSent = false;
+    const partReader = generated.stream.getReader();
+    reader = partReader;
+    const outputReader = request.schema ? generated.partialOutputStream.getReader() : null;
+    partialReader = outputReader;
+    const nextPart = () =>
+      partReader.read().then(
+        (value) => ({ type: "part" as const, value }),
+        (error) => ({ type: "error" as const, error }),
+      );
+    const nextOutput = () =>
+      outputReader!.read().then(
+        (value) => ({ type: "output" as const, value }),
+        (error) => ({ type: "error" as const, error }),
+      );
+    let pendingPart: ReturnType<typeof nextPart> | null = nextPart();
+    let pendingOutput: ReturnType<typeof nextOutput> | null = outputReader ? nextOutput() : null;
     while (pendingPart || pendingOutput) {
       const next: Awaited<ReturnType<typeof nextPart>> | Awaited<ReturnType<typeof nextOutput>> = await Promise.race([
         ...(pendingPart ? [pendingPart] : []),
@@ -591,6 +640,16 @@ export async function* streamEvents(
           type: "tool-result",
           call: { id: part.toolCallId, name: part.toolName, input: part.input, output: part.output },
         };
+      else if (part.type === "tool-error")
+        yield {
+          type: "tool-result",
+          call: {
+            id: part.toolCallId,
+            name: part.toolName,
+            input: part.input,
+            output: part.error instanceof Error ? part.error : { isError: true, error: String(part.error) },
+          },
+        };
       else if (part.type === "source" && part.sourceType === "url") {
         const source = citation(part);
         if (source) yield { type: "citation", citation: source };
@@ -602,6 +661,11 @@ export async function* streamEvents(
     if (result.approval)
       result.approval = {
         ...result.approval,
+        messages: [...resumeMessages(request), ...(await generated.responseMessages)],
+      };
+    if (result.clientAction)
+      result.clientAction = {
+        ...result.clientAction,
         messages: [...resumeMessages(request), ...(await generated.responseMessages)],
       };
     if (!handleSent) yield { type: "response", response: result };
@@ -616,8 +680,9 @@ export async function* streamEvents(
   } finally {
     controller.abort();
     // SDK keeps an internal tee for result promises; awaiting branch cancellation can wait on that retained branch.
-    void Promise.allSettled([reader.cancel(), ...(partialReader ? [partialReader.cancel()] : [])]);
-    reader.releaseLock();
+    const cancellations = [...(reader ? [reader.cancel()] : []), ...(partialReader ? [partialReader.cancel()] : [])];
+    if (cancellations.length) void Promise.allSettled(cancellations);
+    reader?.releaseLock();
     partialReader?.releaseLock();
   }
 }

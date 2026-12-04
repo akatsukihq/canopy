@@ -10,6 +10,7 @@ import {
 } from "../../db/index.ts";
 import { createAIClient } from "../config/integrations.ts";
 import { attachmentProvider, deleteRunResponses } from "./resources.ts";
+import { erasedRunContinuation } from "./threads.ts";
 
 /** A run untouched this long lost its process (restart or deploy); each agent step refreshes updatedAt. */
 const STALE_RUN_MINUTES = 30;
@@ -26,7 +27,7 @@ export async function failInterruptedRuns(): Promise<number> {
       updatedAt: now,
     })
     .where(
-      sql`${runs.status} IN ('queued','running','unknown') AND ${runs.updatedAt} < now() - make_interval(mins => ${STALE_RUN_MINUTES})`,
+      sql`${runs.status} IN ('queued','running','unknown','awaiting-client-action') AND ${runs.updatedAt} < now() - make_interval(mins => ${STALE_RUN_MINUTES})`,
     )
     .returning({ id: runs.id });
   return failed.length;
@@ -102,7 +103,7 @@ export async function cleanupAssistant() {
             },
             response: null,
             errorMessage: null,
-            continuation: { ...locked.continuation, messages: [], calls: [], proposals: [], citations: [] },
+            continuation: erasedRunContinuation(locked.continuation),
           })
           .where(eq(runs.id, locked.id));
         await tx.update(messages).set({ parts: [] }).where(eq(messages.runId, locked.id));

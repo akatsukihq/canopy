@@ -40,12 +40,18 @@ export type UseCompanionLayoutOptions = {
   windowSize?: CompanionSize;
   /** Viewport edge margin for the resting companion (default 20px). */
   margin?: number;
+  /** Controlled display mode (pet or mini). When provided, acts as the single source of truth. */
+  displayMode?: CompanionDisplayMode;
   /** Default anchor corner when no custom position is saved or after reset. */
   defaultCorner?: CompanionQuadrant;
   /** Disable global keyboard shortcuts when needed. */
   disableShortcuts?: boolean;
   /** Optional callback invoked when the global toggle shortcut triggers; return true to override default toggle. */
   onShortcutToggle?: () => boolean | void;
+  /** Optional getter for transient visual offset (e.g. autonomous roam) so dragging starts from visual position. */
+  getVisualOffset?: () => CompanionPoint;
+  /** Optional callback invoked right when a drag or visual-offset commit starts so transient offsets can clear. */
+  onDragStart?: () => void;
 };
 
 export type CompanionDragHandlers = {
@@ -209,14 +215,6 @@ function readStoredDisplayMode(): CompanionDisplayMode | null {
   return null;
 }
 
-function writeStoredDisplayMode(mode: CompanionDisplayMode): void {
-  try {
-    window.localStorage.setItem(COMPANION_MODE_STORAGE_KEY, mode);
-  } catch {
-    // Ignore storage access errors in restricted contexts.
-  }
-}
-
 function readStoredPosition(): CompanionPoint | null {
   try {
     const raw = window.localStorage.getItem(COMPANION_POS_STORAGE_KEY);
@@ -317,11 +315,16 @@ export function useCompanionLayout(options: UseCompanionLayoutOptions = {}): Use
   const disableShortcuts = options.disableShortcuts ?? false;
   const onShortcutToggleRef = useRef(options.onShortcutToggle);
   onShortcutToggleRef.current = options.onShortcutToggle;
+  const getVisualOffsetRef = useRef(options.getVisualOffset);
+  getVisualOffsetRef.current = options.getVisualOffset;
+  const onDragStartRef = useRef(options.onDragStart);
+  onDragStartRef.current = options.onDragStart;
   const defaultCornerRef = useRef(defaultCorner);
   defaultCornerRef.current = defaultCorner;
 
   const [view, setView] = useState<CompanionView>("collapsed");
-  const [displayMode, setDisplayModeState] = useState<CompanionDisplayMode>("pet");
+  const [internalDisplayMode, setDisplayModeState] = useState<CompanionDisplayMode>(options.displayMode ?? "pet");
+  const displayMode = options.displayMode ?? internalDisplayMode;
   const [viewport, setViewport] = useState<CompanionSize>(DEFAULT_VIEWPORT);
   const [hydrated, setHydrated] = useState(false);
   const [position, setPositionState] = useState<CompanionPoint>(() =>
@@ -375,15 +378,21 @@ export function useCompanionLayout(options: UseCompanionLayoutOptions = {}): Use
       storedMode === "mini" ? { width: miniWidth, height: miniHeight } : { width: petWidth, height: petHeight };
     const storedPos = readStoredPosition();
 
+    viewportRef.current = currentViewport;
+    activeSizeRef.current = initialSize;
     setViewport(currentViewport);
     setDisplayModeState(storedMode);
 
     if (storedPos) {
       hasCustomPositionRef.current = true;
-      setPositionState(clampCompanionPosition(storedPos, currentViewport, initialSize, margin));
+      const clamped = clampCompanionPosition(storedPos, currentViewport, initialSize, margin);
+      positionRef.current = clamped;
+      setPositionState(clamped);
     } else {
       hasCustomPositionRef.current = false;
-      setPositionState(defaultPosition(currentViewport, initialSize, margin, defaultCornerRef.current));
+      const initial = defaultPosition(currentViewport, initialSize, margin, defaultCornerRef.current);
+      positionRef.current = initial;
+      setPositionState(initial);
     }
 
     setHydrated(true);
@@ -426,6 +435,19 @@ export function useCompanionLayout(options: UseCompanionLayoutOptions = {}): Use
       }
     };
   }, [petWidth, petHeight, miniWidth, miniHeight, customWindowWidth, customWindowHeight, margin]);
+
+  // Keep uncustomized anchor synced when defaultCorner hydrates/changes and re-clamp when activeSize changes.
+  useEffect(() => {
+    if (!hydrated) return;
+    setPositionState((prev) => {
+      const next = hasCustomPositionRef.current
+        ? clampCompanionPosition(prev, viewportRef.current, activeSize, margin)
+        : defaultPosition(viewportRef.current, activeSize, margin, defaultCorner);
+      if (next.x === prev.x && next.y === prev.y) return prev;
+      positionRef.current = next;
+      return next;
+    });
+  }, [hydrated, defaultCorner, activeSize, margin]);
 
   // Global keyboard shortcuts: Alt+Space or (Meta|Ctrl)+. toggles quick <-> collapsed; Escape collapses.
   useEffect(() => {
@@ -484,17 +506,18 @@ export function useCompanionLayout(options: UseCompanionLayoutOptions = {}): Use
   const setDisplayMode = useCallback(
     (mode: CompanionDisplayMode) => {
       setDisplayModeState(mode);
-      writeStoredDisplayMode(mode);
 
       const nextSize: CompanionSize =
         mode === "mini" ? { width: miniWidth, height: miniHeight } : { width: petWidth, height: petHeight };
       const currentViewport = viewportRef.current;
 
-      setPositionState((prev) =>
-        hasCustomPositionRef.current
+      setPositionState((prev) => {
+        const next = hasCustomPositionRef.current
           ? clampCompanionPosition(prev, currentViewport, nextSize, margin)
-          : defaultPosition(currentViewport, nextSize, margin, defaultCornerRef.current),
-      );
+          : defaultPosition(currentViewport, nextSize, margin, defaultCornerRef.current);
+        positionRef.current = next;
+        return next;
+      });
     },
     [miniWidth, miniHeight, petWidth, petHeight, margin],
   );
@@ -516,8 +539,12 @@ export function useCompanionLayout(options: UseCompanionLayoutOptions = {}): Use
 
   const nudgePosition = useCallback(
     (dx: number, dy: number) => {
+      const visualOffset = getVisualOffsetRef.current?.() ?? { x: 0, y: 0 };
+      if (visualOffset.x !== 0 || visualOffset.y !== 0) {
+        onDragStartRef.current?.();
+      }
       const clamped = clampCompanionPosition(
-        { x: positionRef.current.x + dx, y: positionRef.current.y + dy },
+        { x: positionRef.current.x + visualOffset.x + dx, y: positionRef.current.y + visualOffset.y + dy },
         viewportRef.current,
         activeSizeRef.current,
         margin,
@@ -533,7 +560,9 @@ export function useCompanionLayout(options: UseCompanionLayoutOptions = {}): Use
   const resetPosition = useCallback(() => {
     hasCustomPositionRef.current = false;
     clearStoredPosition();
-    setPositionState(defaultPosition(viewportRef.current, activeSizeRef.current, margin, defaultCornerRef.current));
+    const next = defaultPosition(viewportRef.current, activeSizeRef.current, margin, defaultCornerRef.current);
+    positionRef.current = next;
+    setPositionState(next);
   }, [margin]);
 
   const setWindowPosition = useCallback((point: CompanionPoint | null) => {
@@ -687,6 +716,12 @@ export function useCompanionLayout(options: UseCompanionLayoutOptions = {}): Use
 
       if (!session.moved) {
         if (Math.hypot(dx, dy) < COMPANION_DRAG_THRESHOLD_PX) return;
+        const visualOffset = getVisualOffsetRef.current?.() ?? { x: 0, y: 0 };
+        if (visualOffset.x !== 0 || visualOffset.y !== 0) {
+          session.startPosX = positionRef.current.x + visualOffset.x;
+          session.startPosY = positionRef.current.y + visualOffset.y;
+        }
+        onDragStartRef.current?.();
         session.moved = true;
         setDragging(true);
       }

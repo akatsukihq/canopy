@@ -43,6 +43,8 @@ export interface AssistantIntegration {
   operationLabel(operation: string, agentId?: string): string;
   /** Whether this request's top-level agent may pause for tool approval (interactive sections only). */
   approvals?(request: AssistantRunRequest): boolean;
+  /** Whether this request's top-level agent may pause for browser client actions. */
+  clientActions?(request: AssistantRunRequest): boolean;
   /** Reasoning effort used when the user leaves the picker on its default; medium otherwise. */
   agentEffort?(agentId?: string): AIEffort | undefined;
   authorize(

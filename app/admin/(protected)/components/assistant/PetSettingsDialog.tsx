@@ -21,22 +21,18 @@ export function PetSettingsDialog() {
 
   return (
     <AlertDialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-      <AlertDialogContent className="max-w-lg" data-admin-companion="">
+      <AlertDialogContent className="sm:max-w-lg" data-admin-companion="">
         <AlertDialogHeader>
           <AlertDialogTitle>Pet settings</AlertDialogTitle>
-          <AlertDialogDescription>
-            Customize how the admin assistant pet looks, animates, and behaves across your browser.
-          </AlertDialogDescription>
+          <AlertDialogDescription>Adjust how the floating assistant looks and behaves.</AlertDialogDescription>
         </AlertDialogHeader>
 
-        <div className="max-h-[65dvh] overflow-y-auto pr-1">
-          <PetSettingsFields compact />
-        </div>
+        <PetSettingsFields compact />
 
         <AlertDialogFooter className="sm:justify-between">
           <Button asChild size="sm" variant="ghost" onClick={() => setSettingsOpen(false)}>
             <Link href={appHref("/admin/agents/pet")}>
-              Open full Pet page
+              Full Pet page
               <ExternalLink className="size-3.5" aria-hidden="true" />
             </Link>
           </Button>

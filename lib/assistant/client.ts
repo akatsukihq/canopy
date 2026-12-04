@@ -51,10 +51,13 @@ export const activeRun = (status: string) => ["queued", "running", "unknown"].in
 /** One request owns one stream; callers own UI state and cancellation triggers. */
 export async function streamAssistantRun(
   integrationKey: string,
-  request: import("@/lib/assistant/types").AssistantRunRequest | { approved: boolean; reason?: string },
+  request:
+    | import("@/lib/assistant/types").AssistantRunRequest
+    | { approved: boolean; reason?: string }
+    | { results: import("@/lib/assistant/types").AssistantClientActionResult[]; context?: Record<string, unknown> },
   signal: AbortSignal,
   onEvent: (event: import("@/lib/assistant/types").AssistantEvent) => void,
-  /** `/runs` starts a run; `/runs/<id>/approval` continues a paused one. */
+  /** `/runs` starts a run; `/runs/<id>/approval` or `/runs/<id>/client-action` continues a paused one. */
   path = "/runs",
 ): Promise<import("@/lib/assistant/types").AssistantRun> {
   const response = await fetch(`${assistantApiBase(integrationKey)}${path}`, {
@@ -72,7 +75,7 @@ export async function streamAssistantRun(
       response.status,
     );
   }
-  if (!response.body) throw new Error("The server returned no stream. Refresh history before retrying.");
+  if (!response.body) throw new Error("The server returned no stream. Please try again.");
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -83,16 +86,34 @@ export async function streamAssistantRun(
     const event = JSON.parse(line) as import("@/lib/assistant/types").AssistantEvent;
     if (
       !event ||
-      !["run", "text", "text-delta", "reasoning-delta", "step", "proposal", "completed", "title", "error"].includes(
-        event.type,
-      )
+      ![
+        "run",
+        "text",
+        "text-delta",
+        "reasoning-delta",
+        "step",
+        "tool-call",
+        "tool-result",
+        "citation",
+        "proposal",
+        "completed",
+        "title",
+        "error",
+      ].includes(event.type)
     )
-      throw new Error("The server sent an unreadable update. Refresh history before retrying.");
+      throw new Error("The server sent an unreadable update. Please try again.");
     if (
       (event.type === "text-delta" || event.type === "reasoning-delta" || event.type === "text") &&
       typeof event.text !== "string"
     )
       throw new Error("Invalid text update.");
+    if (
+      (event.type === "tool-call" || event.type === "tool-result") &&
+      (typeof event.id !== "string" || typeof event.name !== "string")
+    )
+      throw new Error("Invalid tool update.");
+    if (event.type === "citation" && (!event.citation || typeof event.citation.url !== "string"))
+      throw new Error("Invalid citation update.");
     if (
       (event.type === "run" || event.type === "completed") &&
       (!event.run || typeof event.run.id !== "string" || typeof event.run.status !== "string")

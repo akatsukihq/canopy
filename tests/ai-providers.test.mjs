@@ -1,10 +1,14 @@
+import { simulateReadableStream } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { z } from "zod";
 
 vi.mock("server-only", () => ({}));
 
 import { AIClient } from "@/lib/ai/client.ts";
 import { AIError } from "@/lib/ai/errors.ts";
 import { AI_PROVIDERS, effortLevels, listModels, pickerModels } from "@/lib/ai/models.ts";
+import { resultFromSteps, sdkOptions, streamEvents } from "@/lib/ai/providers/sdk.ts";
 
 const KEY = "sk-secret-fixture-key";
 const ENV = ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_MODEL"];
@@ -26,8 +30,9 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-  for (const name of ENV) if (saved[name] === undefined) delete process.env[name];
-  else process.env[name] = saved[name];
+  for (const name of ENV)
+    if (saved[name] === undefined) delete process.env[name];
+    else process.env[name] = saved[name];
 });
 
 test("exports the supported providers", () => {
@@ -206,20 +211,52 @@ test("the assistant picker offers a short, readable model list", () => {
   ]);
   const openai = pickerModels("openai", [{ id: "gpt-4.1" }, { id: "gpt-5.6-terra" }, { id: "o3" }], "gpt-5.6-terra");
   expect(openai).toEqual([{ id: "gpt-5.6-terra", name: "GPT-5.6 Terra", efforts: ["low", "medium", "high"] }]);
-  expect(pickerModels("compatible", [{ id: "llama-3" }], "llama-3")).toEqual([{ id: "llama-3", name: "llama-3", efforts: [] }]);
+  expect(pickerModels("compatible", [{ id: "llama-3" }], "llama-3")).toEqual([
+    { id: "llama-3", name: "llama-3", efforts: [] },
+  ]);
 });
 
 test("Anthropic effort turns on readable thinking and streams it as reasoning", async () => {
   const sse = [
-    ["message_start", { type: "message_start", message: { id: "msg_t", type: "message", role: "assistant", model: "claude-sonnet-5", content: [], stop_reason: null, usage: { input_tokens: 1, output_tokens: 0 } } }],
-    ["content_block_start", { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "", signature: "" } }],
-    ["content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "thinking_delta", thinking: "Checking the title length." } }],
-    ["content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "signature_delta", signature: "sig" } }],
+    [
+      "message_start",
+      {
+        type: "message_start",
+        message: {
+          id: "msg_t",
+          type: "message",
+          role: "assistant",
+          model: "claude-sonnet-5",
+          content: [],
+          stop_reason: null,
+          usage: { input_tokens: 1, output_tokens: 0 },
+        },
+      },
+    ],
+    [
+      "content_block_start",
+      { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "", signature: "" } },
+    ],
+    [
+      "content_block_delta",
+      {
+        type: "content_block_delta",
+        index: 0,
+        delta: { type: "thinking_delta", thinking: "Checking the title length." },
+      },
+    ],
+    [
+      "content_block_delta",
+      { type: "content_block_delta", index: 0, delta: { type: "signature_delta", signature: "sig" } },
+    ],
     ["content_block_stop", { type: "content_block_stop", index: 0 }],
     ["content_block_start", { type: "content_block_start", index: 1, content_block: { type: "text", text: "" } }],
     ["content_block_delta", { type: "content_block_delta", index: 1, delta: { type: "text_delta", text: "Done." } }],
     ["content_block_stop", { type: "content_block_stop", index: 1 }],
-    ["message_delta", { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 5 } }],
+    [
+      "message_delta",
+      { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 5 } },
+    ],
     ["message_stop", { type: "message_stop" }],
   ]
     .map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
@@ -281,4 +318,106 @@ test("Max effort reaches Anthropic as its own effort with readable thinking", as
   const body = JSON.parse(calls[0].options.body);
   expect(body.thinking).toMatchObject({ type: "adaptive", display: "summarized" });
   expect(body.output_config).toMatchObject({ effort: "max" });
+});
+
+test("streamEvents catches synchronous build() errors and normalizes them into AIError", async () => {
+  const setupError = new TypeError("Unsupported schema keyword during setup");
+  const hooks = {
+    handle: () => null,
+    result: () => {
+      throw new Error("should not reach hooks.result");
+    },
+  };
+  const consume = async (build) => {
+    for await (const _event of streamEvents({ messages: [{ role: "user", content: "Hi" }] }, build, hooks)) {
+      // consume stream
+    }
+  };
+
+  const caughtRaw = await consume(() => {
+    throw setupError;
+  }).catch((error) => error);
+  expect(caughtRaw).toBeInstanceOf(AIError);
+  expect(caughtRaw).toMatchObject({ code: "PROVIDER", status: 502, retryable: true });
+  expect(caughtRaw.cause).toBe(setupError);
+
+  const validationError = new AIError("VALIDATION", "Invalid or reserved AI tool name.", 400);
+  const caughtValidation = await consume(() => {
+    throw validationError;
+  }).catch((error) => error);
+  expect(caughtValidation).toBe(validationError);
+});
+
+test("streamEvents converts tool-error parts into tool-result events carrying the error", async () => {
+  const usage = {
+    inputTokens: { total: 4, noCache: 4, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: 3, text: 3, reasoning: 0 },
+  };
+  const steps = [
+    [
+      {
+        type: "tool-call",
+        toolCallId: "ws-err-1",
+        toolName: "web_search",
+        input: JSON.stringify({ query: "canopy" }),
+        providerExecuted: true,
+      },
+      {
+        type: "tool-result",
+        toolCallId: "ws-err-1",
+        toolName: "web_search",
+        result: "search_quota_exceeded",
+        isError: true,
+      },
+      { type: "text-start", id: "t-1" },
+      { type: "text-delta", id: "t-1", delta: "Fallback answer without search." },
+      { type: "text-end", id: "t-1" },
+      { type: "finish", finishReason: { unified: "stop", raw: "stop" }, usage },
+    ],
+  ];
+  const model = new MockLanguageModelV4({
+    doStream: async () => ({
+      stream: simulateReadableStream({ chunks: [{ type: "stream-start", warnings: [] }, ...steps.shift()] }),
+    }),
+  });
+
+  const request = {
+    messages: [{ role: "user", content: "Search the web" }],
+    webSearch: true,
+  };
+  const build = (next) =>
+    sdkOptions(next, {
+      name: "test",
+      model,
+      webSearch: () => ({
+        type: "provider",
+        id: "test.web_search",
+        args: {},
+        inputSchema: z.object({ query: z.string() }),
+        outputSchema: z.unknown(),
+      }),
+      providerOptions: {},
+    });
+
+  const events = [];
+  for await (const event of streamEvents(request, build, {
+    handle: () => null,
+    result: (allSteps, total) => resultFromSteps("test", allSteps, total, request, []),
+  })) {
+    events.push(event);
+  }
+
+  const toolCallEvent = events.find((event) => event.type === "tool-call" && event.call.id === "ws-err-1");
+  const toolResultEvent = events.find((event) => event.type === "tool-result" && event.call.id === "ws-err-1");
+  expect(toolCallEvent).toBeDefined();
+  expect(toolResultEvent).toBeDefined();
+  expect(toolResultEvent.call).toMatchObject({
+    id: "ws-err-1",
+    name: "web_search",
+    output: { isError: true, error: "search_quota_exceeded" },
+  });
+  expect(events.at(-1)).toMatchObject({
+    type: "completed",
+    result: { status: "completed", text: "Fallback answer without search." },
+  });
 });

@@ -127,6 +127,8 @@
 }
 .assistantResponse {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   flex-direction: column;
   gap: calc(var(--spacing) * 2.5);
   font-size: var(--text-sm);
@@ -141,8 +143,16 @@
 .agentPanel .assistantMarkdown {
   min-width: 0;
   max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: var(--text-caption);
   line-height: 1.5;
+}
+.agentPanel .assistantMarkdown code {
+  overflow-wrap: anywhere;
+}
+.agentPanel .assistantMarkdown pre {
+  max-width: 100%;
+  overflow-x: auto;
 }
 .agentPanel .assistantMarkdown :is(h1, h2) {
   font-size: var(--text-heading-5);
@@ -215,6 +225,25 @@
   font-size: var(--text-caption);
   line-height: 1.5;
   color: var(--muted-foreground);
+}
+.activityThinkingBody {
+  max-height: 11rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.activityCodeBlock {
+  margin: 0;
+  max-height: 12rem;
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 2.5);
+  font-size: 11px;
+  line-height: 1.45;
 }
 @media (prefers-reduced-motion: no-preference) {
   .assistantGeneratingText {

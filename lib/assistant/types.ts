@@ -6,12 +6,83 @@ export const NEW_THREAD_TITLE = "New thread";
 
 export type AssistantExecutionMode = "conversational" | "standalone";
 export type AssistantRunStatus =
-  "queued" | "running" | "completed" | "failed" | "cancelled" | "unknown" | "awaiting-approval";
+  | "queued"
+  | "running"
+  | "completed"
+  | "failed"
+  | "cancelled"
+  | "unknown"
+  | "awaiting-approval"
+  | "awaiting-client-action";
 /** Tool calls a paused run asks its owner to approve; `decision` is set once the owner answered. */
 export type AssistantApproval = {
   calls: Array<{ toolCallId: string; toolName: string; input: unknown }>;
   decision?: "approved" | "rejected";
 };
+/** Browser-executed tool calls a paused run asks the client to perform; `completed` is set once results arrive. */
+export type AssistantClientActionCall = { toolCallId: string; toolName: string; input: unknown };
+export type AssistantClientActionResult = {
+  toolCallId: string;
+  toolName: string;
+  output: unknown;
+  isError?: boolean;
+  durationMs?: number;
+};
+export type AssistantClientAction = { calls: AssistantClientActionCall[]; completed?: boolean };
+export type AssistantActivityStatus = "running" | "completed" | "failed" | "awaiting-approval" | "denied";
+export type AssistantActivityStep =
+  | {
+      id: string;
+      kind: "thinking";
+      status: "running" | "completed";
+      text: string;
+      summary?: string;
+      startedAt?: string;
+      durationMs?: number;
+    }
+  | {
+      id: string;
+      kind: "tool";
+      source: "server" | "client";
+      toolCallId: string;
+      toolName: string;
+      status: AssistantActivityStatus;
+      input?: unknown;
+      output?: unknown;
+      isError?: boolean;
+      startedAt?: string;
+      durationMs?: number;
+    }
+  | {
+      id: string;
+      kind: "approval";
+      status: "awaiting-approval" | "completed" | "denied";
+      toolNames: string[];
+      reason?: string;
+      startedAt?: string;
+      durationMs?: number;
+    }
+  | {
+      id: string;
+      kind: "stage";
+      label: string;
+      status: "running" | "completed";
+      startedAt?: string;
+      durationMs?: number;
+    }
+  | {
+      id: string;
+      kind: "note";
+      text: string;
+      startedAt?: string;
+    }
+  | {
+      id: string;
+      kind: "citation";
+      url: string;
+      title: string;
+      startedAt?: string;
+    };
 export type AssistantRunRequest = {
   schemaVersion?: number;
   clientRequestId: string;
@@ -72,6 +143,8 @@ export type AssistantRun = {
   response: AssistantResult | null;
   errorMessage: string | null;
   approval?: AssistantApproval;
+  clientAction?: AssistantClientAction;
+  activity?: AssistantActivityStep[];
   createdAt: string;
   updatedAt: string;
   completedAt: string | null;
@@ -134,6 +207,9 @@ export type AssistantEvent =
   | { type: "text-delta"; text: string }
   | { type: "reasoning-delta"; text: string }
   | { type: "step"; index: number; label: string }
+  | { type: "tool-call"; id: string; name: string; input: unknown; source?: "server" | "client" }
+  | { type: "tool-result"; id: string; name: string; output: unknown; isError?: boolean; durationMs?: number }
+  | { type: "citation"; citation: { url: string; title: string } }
   | { type: "text"; text: string }
   | { type: "proposal"; proposal: AssistantProposal }
   | { type: "completed"; run: AssistantRun }

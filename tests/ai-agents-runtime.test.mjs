@@ -16,7 +16,7 @@ const createMCPClient = vi.fn(async () => mcpClient);
 vi.mock("@ai-sdk/mcp", () => ({ createMCPClient: (...args) => createMCPClient(...args) }));
 
 const { assertPublicMcpUrl, openMcpTools } = await import("../lib/agents/mcp.ts");
-const { agentOutputZod, compileAgent } = await import("../lib/agents/compile.ts");
+const { agentOutputZod, compileAgent, runCompiledAgent } = await import("../lib/agents/compile.ts");
 
 beforeEach(() => {
   lookup.mockReset();
@@ -335,4 +335,88 @@ test("agentOutputZod: free text, custom schema, and reserved document", () => {
   const withDoc = agentOutputZod(agent("a", { outputSchema, proposesDocument: true }));
   expect(withDoc.safeParse({ score: 3, document: doc }).success).toBe(true);
   expect(withDoc.safeParse({ score: 3, document: { title: "" } }).success).toBe(false);
+});
+
+test("runCompiledAgent accumulates deduped citations and usage across multi-stage pipelines", async () => {
+  const plan = agent("plan", { subagents: { mode: "pipeline", agentIds: ["write", "edit"] } });
+  const write = agent("write");
+  const edit = agent("edit");
+
+  generate
+    .mockResolvedValueOnce(
+      result({
+        text: "brief",
+        citations: [
+          { url: "https://a.example", title: "A" },
+          { url: "https://shared.example", title: "Shared First" },
+        ],
+        usage: { inputTokens: 100, outputTokens: 20, totalTokens: 120 },
+      }),
+    )
+    .mockResolvedValueOnce(
+      result({
+        text: "draft",
+        citations: [
+          { url: "https://shared.example", title: "Shared Duplicate" },
+          { url: "https://b.example", title: "B" },
+        ],
+        usage: { inputTokens: 200, outputTokens: 50, totalTokens: 250 },
+      }),
+    )
+    .mockResolvedValueOnce(
+      result({
+        text: "final copy",
+        citations: [{ url: "https://c.example", title: "C" }],
+        usage: { inputTokens: 300, outputTokens: 80, totalTokens: 380 },
+      }),
+    );
+
+  const final = await runCompiledAgent(runtime(plan, [write, edit]), input());
+  expect(generate).toHaveBeenCalledTimes(3);
+  expect(final.text).toBe("final copy");
+  expect(final.citations).toEqual([
+    { url: "https://a.example", title: "A" },
+    { url: "https://shared.example", title: "Shared First" },
+    { url: "https://b.example", title: "B" },
+    { url: "https://c.example", title: "C" },
+  ]);
+  expect(final.usage).toMatchObject({ inputTokens: 600, outputTokens: 150, totalTokens: 750 });
+});
+
+test("runCompiledAgent returns approval pause cleanly and always closes MCP clients on success, error, and approval pause", async () => {
+  lookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
+  mcpClient.listTools.mockResolvedValue({
+    tools: [{ name: "search-docs", description: "Search", inputSchema: { type: "object" } }],
+  });
+
+  const root = agent("root", { mcpTools: [{ serverId: "s1", tool: "search-docs" }] });
+  const rt = runtime(root, [], [], { s1: server() });
+
+  // 1. Success closes MCP client
+  generate.mockResolvedValueOnce(result({ text: "ok" }));
+  const okRes = await runCompiledAgent(rt, input());
+  expect(okRes.status).toBe("completed");
+  expect(okRes.text).toBe("ok");
+  expect(mcpClient.close).toHaveBeenCalledTimes(1);
+
+  // 2. Approval pause resolves with result.approval (no throw) and closes MCP client
+  const approvalPayload = {
+    requests: [{ approvalId: "ap-1", toolCallId: "tc-1", toolName: "cs_write", input: { id: 1 } }],
+    messages: [],
+  };
+  generate.mockResolvedValueOnce(
+    result({
+      status: "failed",
+      error: { code: "APPROVAL_REQUIRED", message: "Needs approval" },
+      approval: approvalPayload,
+    }),
+  );
+  const pausedRes = await runCompiledAgent(rt, input());
+  expect(pausedRes.approval).toEqual(approvalPayload);
+  expect(mcpClient.close).toHaveBeenCalledTimes(2);
+
+  // 3. Error rejects and still closes MCP client
+  generate.mockRejectedValueOnce(new Error("Upstream failure"));
+  await expect(runCompiledAgent(rt, input())).rejects.toThrow("Upstream failure");
+  expect(mcpClient.close).toHaveBeenCalledTimes(3);
 });

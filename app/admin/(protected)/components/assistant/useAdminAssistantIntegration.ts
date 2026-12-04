@@ -405,7 +405,7 @@ export function useAdminAssistantIntegration({
           message,
           context: includeContext
             ? {
-                pathname: latestPathname.current,
+                pathname: internalSubdomainPath("admin", latestPathname.current || "/admin"),
                 ...(latestSearch.current ? { search: latestSearch.current } : {}),
               }
             : undefined,

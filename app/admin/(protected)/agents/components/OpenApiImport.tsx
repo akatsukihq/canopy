@@ -116,40 +116,44 @@ export function OpenApiImport() {
         description="Creates one connection and a tool for each chosen operation. Nothing is saved until you import."
         title="Import OpenAPI"
       />
-      <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto pb-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:overflow-hidden lg:pb-0">
-        <FormSection description="OpenAPI 3.x, JSON or YAML. Swagger 2.0 is not supported." title="1. Document">
-          <Textarea
-            aria-label="OpenAPI document"
-            className="h-[min(50vh,28rem)] font-mono text-xs"
-            onChange={(e) => {
-              setSource(e.target.value);
-              setPreview(null);
-            }}
-            placeholder={"openapi: 3.0.3\ninfo:\n  title: My API\nservers:\n  - url: https://api.example.com\npaths: …"}
-            value={source}
-          />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <input
-              accept=".json,.yaml,.yml,application/json,application/yaml,text/yaml"
-              className="sr-only"
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pb-2 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:overflow-hidden lg:pb-0">
+        <div className="min-w-0 shrink-0 lg:min-h-0 lg:overflow-y-auto lg:pb-2">
+          <FormSection description="OpenAPI 3.x, JSON or YAML. Swagger 2.0 is not supported." title="1. Document">
+            <Textarea
+              aria-label="OpenAPI document"
+              className="h-[min(50vh,28rem)] font-mono text-xs"
               onChange={(e) => {
-                void readFile(e.target.files?.[0]);
-                e.target.value = "";
+                setSource(e.target.value);
+                setPreview(null);
               }}
-              ref={fileInput}
-              tabIndex={-1}
-              type="file"
+              placeholder={
+                "openapi: 3.0.3\ninfo:\n  title: My API\nservers:\n  - url: https://api.example.com\npaths: …"
+              }
+              value={source}
             />
-            <Button onClick={() => fileInput.current?.click()} size="sm" type="button" variant="outline">
-              <Upload aria-hidden="true" /> Upload file
-            </Button>
-            <Button disabled={!source.trim()} loading={busy === "preview"} onClick={runPreview} type="button">
-              Preview
-            </Button>
-          </div>
-        </FormSection>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <input
+                accept=".json,.yaml,.yml,application/json,application/yaml,text/yaml"
+                className="sr-only"
+                onChange={(e) => {
+                  void readFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+                ref={fileInput}
+                tabIndex={-1}
+                type="file"
+              />
+              <Button onClick={() => fileInput.current?.click()} size="sm" type="button" variant="outline">
+                <Upload aria-hidden="true" /> Upload file
+              </Button>
+              <Button disabled={!source.trim()} loading={busy === "preview"} onClick={runPreview} type="button">
+                Preview
+              </Button>
+            </div>
+          </FormSection>
+        </div>
 
-        <div className="min-h-0 lg:overflow-y-auto lg:pb-2">
+        <div className="min-w-0 shrink-0 lg:min-h-0 lg:overflow-y-auto lg:pb-2">
           <FormSection
             description={
               preview

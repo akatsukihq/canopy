@@ -1,5 +1,6 @@
 "use client";
 
+import { useEditableScreenForm } from "@/app/admin/(protected)/components/assistant/AdminFrontendActionsContext";
 import {
   AlertBanner,
   BackButton,
@@ -22,6 +23,7 @@ import {
   Toaster,
 } from "@/components/ui/index.tsx";
 import { cn } from "@/components/ui/lib/utils.ts";
+import type { ScreenFieldSpec } from "@/lib/admin/frontendActions.ts";
 import { SAVED_SECRET_MASK } from "@/utils/secretMask.ts";
 import { mcpServerInputSchema, MCP_TRANSPORTS, type McpServer, type McpToolInfo } from "@/lib/agents/types.ts";
 import { appHref } from "@/lib/routing/subdomains.ts";
@@ -43,6 +45,21 @@ type McpForm = {
   headers: HeaderRow[];
 };
 
+const MCP_SERVER_FIELDS: Record<string, ScreenFieldSpec> = {
+  name: { type: "string", description: "Display name of the MCP server (max 80 chars).", required: true },
+  url: {
+    type: "string",
+    description: "Public https:// URL of the MCP server (no query string or hash).",
+    required: true,
+  },
+  transport: {
+    type: "string",
+    enum: MCP_TRANSPORTS,
+    description: "MCP transport protocol ('http' for Streamable HTTP or 'sse').",
+  },
+  enabled: { type: "boolean", description: "Whether this MCP server is enabled." },
+};
+
 function initialForm(server: McpServer | null): McpForm {
   return {
     name: server?.name ?? "",
@@ -51,6 +68,27 @@ function initialForm(server: McpServer | null): McpForm {
     enabled: server?.enabled ?? true,
     headers: (server?.headerNames ?? []).map((name) => ({ name, value: "", stored: true })),
   };
+}
+
+function parseMcpForm(form: McpForm) {
+  const headers: Record<string, string | null> = {};
+  for (const row of form.headers) {
+    if (row.name.trim()) headers[row.name.trim()] = row.stored && !row.value ? null : row.value;
+  }
+  const parsed = mcpServerInputSchema.safeParse({
+    name: form.name,
+    url: form.url,
+    transport: form.transport,
+    enabled: form.enabled,
+    headers,
+  });
+  if (parsed.success) return { ok: true as const, data: parsed.data };
+  const errors: Record<string, string> = {};
+  for (const issue of parsed.error.issues) {
+    const field = String(issue.path[0] ?? "form");
+    errors[field] ??= field === "url" ? "Enter a full https:// address." : issue.message;
+  }
+  return { ok: false as const, errors };
 }
 
 export function McpServerEditor({ server, canEdit }: { server: McpServer | null; canEdit: boolean }) {
@@ -74,25 +112,55 @@ export function McpServerEditor({ server, canEdit }: { server: McpServer | null;
   const setHeader = (index: number, patch: Partial<HeaderRow>) =>
     set({ headers: form.headers.map((row, i) => (i === index ? { ...row, ...patch } : row)) });
 
+  useEditableScreenForm({
+    screenId: "admin.mcpServerEditor",
+    title: "MCP server",
+    description:
+      "MCP server editor for non-secret fields (name, url, transport, enabled). Auth headers and secret values are never exposed or accepted; only header names and stored status appear in meta.",
+    fields: MCP_SERVER_FIELDS,
+    canEdit,
+    busy: saving,
+    form,
+    saved,
+    setForm,
+    errors,
+    onMutate: () => setErrors({}),
+    rejectedFields: { headers: "auth headers and secret values cannot be modified by the assistant." },
+    serializeForm: (current) => ({
+      name: current.name,
+      url: current.url,
+      transport: current.transport,
+      enabled: current.enabled,
+    }),
+    getOptions: () => ({ transports: MCP_TRANSPORTS }),
+    getMeta: (current) => ({
+      mode: server ? "edit" : "create",
+      serverId: server?.id ?? null,
+      headers: current.headers.map((row) => ({
+        name: row.name,
+        stored: row.stored,
+        hasPendingValue: Boolean(row.value),
+      })),
+      connectionStatus: {
+        checkedAt,
+        testError,
+        toolCount: tools?.length ?? null,
+        tools: tools ? tools.map((tool) => ({ name: tool.name, description: tool.description })) : null,
+      },
+    }),
+    preserveOnDiscard: (current, savedForm) => ({ ...savedForm, headers: current.headers }),
+    validate: (nextForm) => {
+      const parsed = parseMcpForm(nextForm);
+      return parsed.ok ? undefined : parsed.errors;
+    },
+    note: () =>
+      "MCP server form updated on screen. If this server requires auth headers or tokens, ask the admin to paste them directly in the Headers tab, then review and click Save.",
+  });
+
   async function save() {
-    const headers: Record<string, string | null> = {};
-    for (const row of form.headers) {
-      if (row.name.trim()) headers[row.name.trim()] = row.stored && !row.value ? null : row.value;
-    }
-    const parsed = mcpServerInputSchema.safeParse({
-      name: form.name,
-      url: form.url,
-      transport: form.transport,
-      enabled: form.enabled,
-      headers,
-    });
-    if (!parsed.success) {
-      const next: Record<string, string> = {};
-      for (const issue of parsed.error.issues) {
-        const field = String(issue.path[0]);
-        next[field] ??= field === "url" ? "Enter a full https:// address." : issue.message;
-      }
-      setErrors(next);
+    const parsed = parseMcpForm(form);
+    if (!parsed.ok) {
+      setErrors(parsed.errors);
       toast.error("Some fields need attention. See the messages beside each field.");
       return;
     }

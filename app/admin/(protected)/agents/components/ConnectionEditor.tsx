@@ -1,5 +1,6 @@
 "use client";
 
+import { useEditableScreenForm } from "@/app/admin/(protected)/components/assistant/AdminFrontendActionsContext";
 import {
   Button,
   Card,
@@ -23,12 +24,13 @@ import {
   TooltipProvider,
 } from "@/components/ui/index.tsx";
 import { cn } from "@/components/ui/lib/utils.ts";
+import type { ScreenFieldSpec } from "@/lib/admin/frontendActions.ts";
 import {
   toolConnectionInputSchema,
   type ToolConnection,
   type ToolConnectionInput,
 } from "@/lib/agents/toolConnections.ts";
-import { customToolName, type CustomTool } from "@/lib/agents/toolTypes.ts";
+import { customToolName, TOOL_INPUT_TYPES, type CustomTool } from "@/lib/agents/toolTypes.ts";
 import { appHref } from "@/lib/routing/subdomains.ts";
 import { Plus } from "lucide-react";
 import Link from "next/link";
@@ -44,9 +46,13 @@ import {
   follows,
   inputsFromForm,
   inputsToForm,
-  newInputField,
   keyFromName,
+  missingSecretIds,
+  newInputField,
   pairsOf,
+  parseInputsInput,
+  parsePairsInput,
+  serializeInputsForScreen,
   sharedSecretsFromForm,
   toRecord,
   type InputFieldForm,
@@ -67,7 +73,37 @@ type ConnectionForm = {
   savedSecretValues: string[];
 };
 
-type Tab = "endpoints" | "inputs" | "secrets" | "headers";
+const CONNECTION_TABS = ["endpoints", "inputs", "secrets", "headers"] as const;
+type Tab = (typeof CONNECTION_TABS)[number];
+
+const CONNECTION_FIELDS: Record<string, ScreenFieldSpec> = {
+  name: { type: "string", description: "Display name of the connection (max 80 chars).", required: true },
+  key: {
+    type: "string",
+    description:
+      "Lowercase snake_case prefix for endpoint keys (2-32 chars, starting with a letter). Auto-derived from name when creating if omitted.",
+    required: true,
+  },
+  description: { type: "string", description: "Admin-facing description of this API connection (max 1000 chars)." },
+  baseUrl: {
+    type: "string",
+    description: "Fixed https:// base URL or {{inputs.<urlInput>}} template without a query string.",
+    required: true,
+  },
+  enabled: { type: "boolean", description: "Whether this connection and its endpoints are enabled." },
+  inputs: {
+    type: "array",
+    items: `{ id, label, type: ${TOOL_INPUT_TYPES.join("|")}, required?, defaultValue?, description? }`,
+    description:
+      "Shared input and secret slot declarations for all endpoints. Use type 'secret' to declare {{secrets.<id>}} slots; never pass raw secret values.",
+  },
+  headers: {
+    type: "array",
+    items: "{ name: string, value: string }",
+    description:
+      "Shared HTTP headers sent with every endpoint as { name, value } rows. Use {{secrets.<id>}} placeholders instead of raw secrets.",
+  },
+};
 
 const toForm = (connection: ToolConnection | null): ConnectionForm => ({
   key: connection?.key ?? "",
@@ -197,6 +233,91 @@ export function ConnectionEditor({
     setForm((current) => ({ ...current, ...patch }));
     setErrors({});
   };
+
+  useEditableScreenForm({
+    screenId: "admin.connectionEditor",
+    title: "Connection",
+    description:
+      "Current API connection editor form values, active tab, validation errors, and endpoints (secret values omitted). Declare secret slots via inputs (type 'secret'); never set raw secret values. To add a new endpoint to a saved connection, call ui_navigate to meta.newEndpointPath ('/admin/agents/tools/new?connection=<id>'); save the connection first if meta.connectionId is null.",
+    fields: CONNECTION_FIELDS,
+    canEdit,
+    busy: saving,
+    form,
+    saved,
+    setForm,
+    errors,
+    onMutate: () => setErrors({}),
+    activeTab: { current: tab, allowed: CONNECTION_TABS, set: (next) => setTab(next as Tab) },
+    serializeForm: (current) => ({
+      key: current.key,
+      name: current.name,
+      description: current.description,
+      baseUrl: current.baseUrl,
+      enabled: current.enabled,
+      inputs: serializeInputsForScreen(current.inputs),
+      savedSecretIds: current.savedSecretValues,
+      headers: current.headers,
+    }),
+    getOptions: () => ({
+      inputTypes: TOOL_INPUT_TYPES,
+      tabs: CONNECTION_TABS,
+    }),
+    getMeta: () => ({
+      mode: connection ? "edit" : "create",
+      connectionId: connection?.id ?? null,
+      newEndpointPath: connection ? `/admin/agents/tools/new?connection=${connection.id}` : null,
+      endpoints: endpoints.map((endpoint) => ({
+        id: endpoint.id,
+        key: endpoint.key,
+        name: endpoint.name,
+        method: endpoint.http?.method ?? null,
+        path: endpoint.http?.url ?? null,
+        enabled: endpoint.enabled,
+        requiresApproval: endpoint.requiresApproval,
+        editPath: `/admin/agents/tools/${endpoint.id}`,
+      })),
+    }),
+    fieldParsers: {
+      inputs: (raw, { form: current, rejected }) => {
+        const parsed = parseInputsInput(raw, current.inputs, rejected);
+        return parsed !== null ? { ok: true, value: parsed } : { ok: false };
+      },
+      headers: (raw, { rejected }) => {
+        const parsed = parsePairsInput(raw, "headers", rejected);
+        return parsed !== null ? { ok: true, value: parsed } : { ok: false };
+      },
+    },
+    applyPatch: (current, patch, changedKeys, mode) => {
+      const next: ConnectionForm = { ...current, ...patch };
+      if (
+        mode === "set" &&
+        !connection &&
+        changedKeys.includes("name") &&
+        !changedKeys.includes("key") &&
+        current.key === ""
+      ) {
+        const suggestedKey = keyFromName(next.name, 32);
+        if (suggestedKey) {
+          next.key = suggestedKey;
+          changedKeys.push("key");
+        }
+      }
+      return next;
+    },
+    preserveOnDiscard: (current, savedForm) => ({ ...savedForm, secretValues: current.secretValues }),
+    validate: (nextForm) => {
+      const parsed = parse(nextForm);
+      return parsed.ok ? undefined : parsed.errors;
+    },
+    note: (nextForm) => {
+      const missing = missingSecretIds(nextForm);
+      const reminder =
+        missing.length > 0
+          ? ` Remind the admin to paste secret values for (${missing.join(", ")}) in the Secrets tab.`
+          : "";
+      return `Connection form updated on screen.${reminder} Ask the admin to review and click Save.`;
+    },
+  });
   const hasErrorIn = (list: Record<string, string>) => (name: Tab) =>
     Object.keys(list).some((key) => tabOf(key, form) === name);
   const hasError = hasErrorIn(errors);

@@ -17,9 +17,11 @@ const {
   formatRunTraceName,
   formatToolObservationName,
   humanizeName,
+  initializeLangfuse,
   initializeLangfuseForTest,
   isLangfuseEnabled,
   langfuseTraceUrl,
+  recordToolExecution,
   recordTraceEvent,
   sanitizeLangfuseData,
   shutdownLangfuse,
@@ -141,6 +143,60 @@ describe("Langfuse tracing — privacy redaction", () => {
     expect(sanitizedArr).toHaveLength(101);
     expect(sanitizedArr[100]).toBe("[+20 more items]");
   });
+
+  test("redacts compound secret keys and JSON-encoded secrets inside strings while preserving token metrics", () => {
+    const sanitized = sanitizeLangfuseData({
+      smtpPassword: "smtp-password-123",
+      webhookSecret: "whsec-456",
+      clientSecret: "client-secret-789",
+      githubAccessToken: "ghp_access_token_xyz",
+      fieldsJson: JSON.stringify({
+        password: "json-password-secret",
+        apiKey: "sk-json-secret",
+        token: "tok-json-secret",
+        name: "safe-field",
+      }),
+      argsJson: JSON.stringify({
+        webhookSecret: "nested-whsec",
+        query: "canopy",
+      }),
+      inputTokens: 900,
+      outputTokens: 250,
+      totalTokens: 1150,
+    });
+
+    const serialized = JSON.stringify(sanitized);
+    for (const leaked of [
+      "smtp-password-123",
+      "whsec-456",
+      "client-secret-789",
+      "ghp_access_token_xyz",
+      "json-password-secret",
+      "sk-json-secret",
+      "tok-json-secret",
+      "nested-whsec",
+    ]) {
+      expect(serialized).not.toContain(leaked);
+    }
+
+    expect(sanitized.smtpPassword).toBe("[Filtered]");
+    expect(sanitized.webhookSecret).toBe("[Filtered]");
+    expect(sanitized.clientSecret).toBe("[Filtered]");
+    expect(sanitized.githubAccessToken).toBe("[Filtered]");
+    expect(JSON.parse(sanitized.fieldsJson)).toEqual({
+      password: "[Filtered]",
+      apiKey: "[Filtered]",
+      token: "[Filtered]",
+      name: "safe-field",
+    });
+    expect(JSON.parse(sanitized.argsJson)).toEqual({
+      webhookSecret: "[Filtered]",
+      query: "canopy",
+    });
+    expect(sanitized.inputTokens).toBe(900);
+    expect(sanitized.outputTokens).toBe(250);
+    expect(sanitized.totalTokens).toBe(1150);
+  });
 });
 
 describe("Langfuse tracing — dynamic human-readable naming (zero hardcoding)", () => {
@@ -161,9 +217,18 @@ describe("Langfuse tracing — dynamic human-readable naming (zero hardcoding)",
     expect(formatRunTraceName({ integrationKey: "support-desk", operation: "agent", isResume: true })).toBe(
       "Support desk · Resume approved tool",
     );
+    expect(formatRunTraceName({ integrationKey: "support-desk", operation: "agent", resumeKind: "approval" })).toBe(
+      "Support desk · Resume approved tool",
+    );
+    expect(
+      formatRunTraceName({ integrationKey: "admin", operation: "chat", isResume: true, resumeKind: "client-action" }),
+    ).toBe("Admin · Resume browser action");
+    expect(
+      formatRunTraceName({ integrationKey: "newsletter-studio", operation: "chat", resumeKind: "client-action" }),
+    ).toBe("Newsletter studio · Resume browser action");
   });
 
-  test("formats tool observation names dynamically for skills, subagents, custom tools, MCP servers, and unknown tools", () => {
+  test("formats tool observation names dynamically for skills, subagents, custom tools, MCP servers, UI actions, and unknown tools", () => {
     expect(formatToolObservationName("load_skill", undefined, { key: "brand-voice-guide" })).toBe(
       "Load skill · Brand voice guide",
     );
@@ -180,6 +245,12 @@ describe("Langfuse tracing — dynamic human-readable naming (zero hardcoding)",
       formatToolObservationName("mcp_a1b2c3d4_query_metrics", { serverName: "PostHog", rawName: "query_metrics" }),
     ).toBe("MCP · PostHog / query_metrics");
     expect(formatToolObservationName("mcp_99ff_list_issues")).toBe("MCP · List issues");
+    expect(formatToolObservationName("ui_setAgentFields")).toBe("UI action · Set Agent Fields");
+    expect(formatToolObservationName("ui_navigate")).toBe("UI action · Navigate");
+    expect(formatToolObservationName("ui_set_custom_tool_fields")).toBe("UI action · Set custom tool fields");
+    expect(formatToolObservationName("ui_custom", { rawName: "ui_updateRoleForm" })).toBe(
+      "UI action · Update Role Form",
+    );
     expect(formatToolObservationName("anything_custom", { displayName: "Builtin tool · Generate Image" })).toBe(
       "Builtin tool · Generate Image",
     );
@@ -631,6 +702,161 @@ describe("Langfuse tracing — OpenTelemetry waterfall & AI SDK v7 integration",
     expect(attr(llmSpan, "langfuse.observation.level")).toBe("ERROR");
     expect(attr(llmSpan, "langfuse.observation.status_message")).toContain("Rate limit exceeded");
   });
+
+  test("recordToolExecution emits a nested tool observation with redacted data, clamped durationMs, and ERROR details", async () => {
+    // Safe no-op when Langfuse is uninitialized
+    expect(() =>
+      recordToolExecution({
+        toolName: "ui_navigate",
+        toolCallId: "noop-1",
+        input: { path: "/admin/agents/tools/new" },
+        output: { ok: true },
+        durationMs: 25,
+      }),
+    ).not.toThrow();
+
+    const exporter = new InMemorySpanExporter();
+    initializeLangfuseForTest(exporter);
+
+    let rootTraceId;
+    let stageSpanId;
+
+    await traceRun({ name: "Admin · Resume browser action", sessionId: "thread-ui-1" }, async (root) => {
+      rootTraceId = root.traceId;
+      await traceObservation("Browser actions", { asType: "span" }, async (stage) => {
+        stageSpanId = stage.spanId;
+
+        recordToolExecution({
+          toolName: "ui_setAgentFields",
+          toolCallId: "call-ui-ok",
+          input: {
+            fields: { name: "Billing Helper", apiKey: "sk-proj-secretinput12345" },
+            note: "Use Bearer topsecret-token-987654",
+          },
+          output: {
+            ok: true,
+            updatedFields: ["name"],
+            secret: "do-not-export-secret",
+          },
+          durationMs: 999_999,
+          label: { kind: "builtin", rawName: "ui_setAgentFields" },
+          metadata: { source: "client" },
+        });
+
+        recordToolExecution({
+          toolName: "ui_navigate",
+          toolCallId: "call-ui-neg",
+          input: { path: "/admin/agents/tools/new" },
+          output: { ok: true },
+          durationMs: -42,
+        });
+
+        recordToolExecution({
+          toolName: "ui_setCustomToolFields",
+          toolCallId: "call-ui-err",
+          input: { fields: { key: "bad_key" } },
+          output: { ok: false, error: "Field is read-only for token=hidden-secret-1234" },
+          isError: true,
+          statusMessage: "Validation failed on screen",
+          durationMs: 128.6,
+        });
+
+        recordToolExecution({
+          toolName: "ui_resetForm",
+          toolCallId: "call-ui-err-default",
+          output: "Form unavailable",
+          isError: true,
+        });
+      });
+    });
+
+    await flushLangfuse();
+    const spans = exporter.getFinishedSpans();
+
+    const okSpan = spans.find((s) => s.name === "UI action · Set Agent Fields");
+    const navSpan = spans.find((s) => s.name === "UI action · Navigate");
+    const errSpan = spans.find((s) => s.name === "UI action · Set Custom Tool Fields");
+    const defaultErrSpan = spans.find((s) => s.name === "UI action · Reset Form");
+
+    expect(okSpan).toBeDefined();
+    expect(navSpan).toBeDefined();
+    expect(errSpan).toBeDefined();
+    expect(defaultErrSpan).toBeDefined();
+
+    for (const span of [okSpan, navSpan, errSpan, defaultErrSpan]) {
+      expect(span.spanContext().traceId).toBe(rootTraceId);
+      expect(parentSpanId(span)).toBe(stageSpanId);
+      expect(attr(span, "langfuse.observation.type")).toBe("tool");
+    }
+
+    // Duration clamping: 999_999 -> 300_000, -42 -> 0 (omitted), 128.6 -> 129
+    expect(metaAttr(okSpan, "durationMs")).toBe(300_000);
+    expect(metaAttr(okSpan, "toolName")).toBe("ui_setAgentFields");
+    expect(metaAttr(okSpan, "toolCallId")).toBe("call-ui-ok");
+    expect(metaAttr(okSpan, "toolKind")).toBe("builtin");
+    expect(metaAttr(okSpan, "source")).toBe("client");
+    const okDurationMs = Math.round(
+      (okSpan.endTime[0] - okSpan.startTime[0]) * 1000 + (okSpan.endTime[1] - okSpan.startTime[1]) / 1e6,
+    );
+    expect(okDurationMs).toBe(300_000);
+
+    expect(metaAttr(navSpan, "durationMs")).toBeUndefined();
+    const navDurationMs = Math.round(
+      (navSpan.endTime[0] - navSpan.startTime[0]) * 1000 + (navSpan.endTime[1] - navSpan.startTime[1]) / 1e6,
+    );
+    expect(navDurationMs).toBe(0);
+
+    expect(metaAttr(errSpan, "durationMs")).toBe(129);
+    expect(attr(errSpan, "langfuse.observation.level")).toBe("ERROR");
+    expect(attr(errSpan, "langfuse.observation.status_message")).toBe("Validation failed on screen");
+
+    expect(attr(defaultErrSpan, "langfuse.observation.level")).toBe("ERROR");
+    expect(attr(defaultErrSpan, "langfuse.observation.status_message")).toBe('Tool "ui_resetForm" failed');
+
+    // Secrets scrubbed from input & output on exported spans
+    const serialized = JSON.stringify([okSpan, errSpan].map((s) => s.attributes));
+    expect(serialized).not.toContain("secretinput12345");
+    expect(serialized).not.toContain("topsecret-token-987654");
+    expect(serialized).not.toContain("do-not-export-secret");
+    expect(serialized).not.toContain("hidden-secret-1234");
+    expect(serialized).toContain("[Filtered]");
+  });
+
+  test("recordToolExecution sanitizes statusMessage before exporting langfuse.observation.status_message", async () => {
+    const exporter = new InMemorySpanExporter();
+    initializeLangfuseForTest(exporter);
+
+    await traceRun({ name: "Admin · Tool error status sanitization" }, async () => {
+      recordToolExecution({
+        toolName: "ui_setFields",
+        toolCallId: "call-status-bearer",
+        isError: true,
+        statusMessage: "Rejected request with Bearer secret-token-987654321",
+      });
+      recordToolExecution({
+        toolName: "runCustomTool",
+        toolCallId: "call-status-json",
+        isError: true,
+        statusMessage: '{"apiKey":"abc-secret-key","name":"safe"}',
+      });
+    });
+
+    await flushLangfuse();
+    const spans = exporter.getFinishedSpans();
+    const bearerSpan = spans.find((s) => metaAttr(s, "toolCallId") === "call-status-bearer");
+    const jsonSpan = spans.find((s) => metaAttr(s, "toolCallId") === "call-status-json");
+
+    expect(bearerSpan).toBeDefined();
+    expect(jsonSpan).toBeDefined();
+
+    const bearerStatus = String(attr(bearerSpan, "langfuse.observation.status_message"));
+    expect(bearerStatus).not.toContain("secret-token-987654321");
+    expect(bearerStatus).toContain("Bearer [Filtered]");
+
+    const jsonStatus = String(attr(jsonSpan, "langfuse.observation.status_message"));
+    expect(jsonStatus).not.toContain("abc-secret-key");
+    expect(JSON.parse(jsonStatus)).toEqual({ apiKey: "[Filtered]", name: "safe" });
+  });
 });
 
 describe("Langfuse tracing — automatic structured log correlation", () => {
@@ -1011,5 +1237,61 @@ describe("Langfuse tracing — dynamic agent, skill, builtin & custom tool metad
     expect(parentSpanId(toolSpan)).toBe(stageSpanId);
     expect(parentSpanId(nestedSpan)).toBe(toolSpan.spanContext().spanId);
     expect(otelTrace.getSpan(otelContext.active())).toBeUndefined();
+  });
+});
+
+describe("Langfuse tracing — Next.js dev .env hot-reload resilience", () => {
+  test("lazily initializes and updates Langfuse when credentials appear or change after server boot", async () => {
+    const saved = {
+      NEXT_RUNTIME: process.env.NEXT_RUNTIME,
+      NODE_ENV: process.env.NODE_ENV,
+      LANGFUSE_PUBLIC_KEY: process.env.LANGFUSE_PUBLIC_KEY,
+      LANGFUSE_SECRET_KEY: process.env.LANGFUSE_SECRET_KEY,
+      LANGFUSE_BASE_URL: process.env.LANGFUSE_BASE_URL,
+      LANGFUSE_TIMEOUT: process.env.LANGFUSE_TIMEOUT,
+    };
+    const restoreEnv = (key, value) => {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    };
+
+    try {
+      process.env.NEXT_RUNTIME = "nodejs";
+      process.env.NODE_ENV = "development";
+      process.env.LANGFUSE_TIMEOUT = "1";
+      delete process.env.LANGFUSE_PUBLIC_KEY;
+      delete process.env.LANGFUSE_SECRET_KEY;
+      delete process.env.LANGFUSE_BASE_URL;
+
+      // Simulates instrumentation.ts running on boot before .env has Langfuse keys.
+      expect(initializeLangfuse()).toBe(false);
+      expect(isLangfuseEnabled()).toBe(false);
+
+      // Simulates Next.js `Reload env: .env` populating keys without re-running register().
+      process.env.LANGFUSE_PUBLIC_KEY = "pk-lf-dev-reloaded";
+      process.env.LANGFUSE_SECRET_KEY = "sk-lf-dev-reloaded";
+      process.env.LANGFUSE_BASE_URL = "http://127.0.0.1:1";
+
+      expect(isLangfuseEnabled()).toBe(true);
+      let traceId;
+      await traceRun({ name: "Admin · Chat" }, async (handle) => {
+        traceId = handle.traceId;
+      });
+      expect(traceId).toMatch(/^[0-9a-f]{32}$/);
+      expect(langfuseTraceUrl(traceId)).toBe(`http://127.0.0.1:1/trace/${traceId}`);
+
+      // Updating LANGFUSE_BASE_URL in .env during dev reloads the runtime.
+      process.env.LANGFUSE_BASE_URL = "http://127.0.0.1:2";
+      expect(isLangfuseEnabled()).toBe(true);
+      expect(langfuseTraceUrl(traceId)).toBe(`http://127.0.0.1:2/trace/${traceId}`);
+
+      // Removing credentials in .env disables tracing cleanly.
+      delete process.env.LANGFUSE_SECRET_KEY;
+      expect(isLangfuseEnabled()).toBe(false);
+      expect(langfuseTraceUrl(traceId)).toBeUndefined();
+    } finally {
+      await shutdownLangfuse();
+      for (const [key, value] of Object.entries(saved)) restoreEnv(key, value);
+    }
   });
 });

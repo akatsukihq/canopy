@@ -1,7 +1,17 @@
 "use client";
 
+import { useEditableScreenForm } from "@/app/admin/(protected)/components/assistant/AdminFrontendActionsContext";
 import { Card, Tabs, TabsContent, TabsList, TabsTrigger, toast, Toaster } from "@/components/ui/index.tsx";
-import { argumentNames, type CustomTool } from "@/lib/agents/toolTypes.ts";
+import type { ScreenFieldSpec } from "@/lib/admin/frontendActions.ts";
+import {
+  argumentNames,
+  CODE_TOOL_LANGUAGES,
+  HTTP_METHODS,
+  OUTPUT_PARSERS,
+  TOOL_INPUT_TYPES,
+  TOOL_KINDS,
+  type CustomTool,
+} from "@/lib/agents/toolTypes.ts";
 import { appHref } from "@/lib/routing/subdomains.ts";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -10,13 +20,97 @@ import { DeleteButton } from "./DeleteButton";
 import { EditorHeader } from "./EditorHeader";
 import { SaveActions } from "./SaveActions";
 import { ArgumentsFields, DefinitionSection, InputsFields } from "./ToolDefinitionSections";
-import { addArgumentProperty, newInputField, parseToolForm, toolToForm, type ToolForm } from "./toolForm";
+import {
+  addArgumentProperty,
+  keyFromName,
+  missingSecretIds,
+  newInputField,
+  parseInputsInput,
+  parsePairsInput,
+  parseToolForm,
+  serializeInputsForScreen,
+  toolToForm,
+  type ToolForm,
+} from "./toolForm";
 import { OutputFields } from "./ToolOutputSection";
 import { RequestFields, type ConnectionSummary } from "./ToolRequestSection";
 import { TemplateScopeProvider } from "./TemplateText";
 import { TestSection } from "./ToolTestSection";
 
-type ConfigTab = "request" | "arguments" | "inputs" | "secrets" | "output";
+const CONFIG_TABS = ["request", "arguments", "inputs", "secrets", "output"] as const;
+const CONNECTION_CONFIG_TABS: readonly ConfigTab[] = ["request", "arguments", "output"];
+type ConfigTab = (typeof CONFIG_TABS)[number];
+
+const CUSTOM_TOOL_FIELDS: Record<string, ScreenFieldSpec> = {
+  name: { type: "string", description: "Display name of the custom tool (max 80 chars).", required: true },
+  key: {
+    type: "string",
+    description:
+      "Unique lowercase snake_case key (2-48 chars, starting with a letter). Auto-derived from name when creating if omitted.",
+    required: true,
+  },
+  description: {
+    type: "string",
+    description: "Model-facing description explaining when to call this tool (max 1000 chars).",
+    required: true,
+  },
+  kind: {
+    type: "string",
+    enum: TOOL_KINDS,
+    description: "Tool kind ('http' or 'code'). Connection endpoints must use 'http'.",
+  },
+  enabled: { type: "boolean", description: "Whether this custom tool is active." },
+  requiresApproval: { type: "boolean", description: "Whether calling this tool requires user approval." },
+  argsText: {
+    type: "string",
+    description: "JSON Schema object string describing the arguments the model passes to the tool.",
+  },
+  inputs: {
+    type: "array",
+    items: `{ id, label, type: ${TOOL_INPUT_TYPES.join("|")}, required?, defaultValue?, description? }`,
+    description:
+      "Standalone tool input and secret slot declarations (rejected for connection endpoints). Use type 'secret' to declare {{secrets.<id>}} slots; never pass raw secret values.",
+  },
+  method: { type: "string", enum: HTTP_METHODS, description: "HTTP method for HTTP tools." },
+  url: {
+    type: "string",
+    description: "Full https URL template for standalone tools, or leading '/' path for connection endpoints.",
+  },
+  headers: {
+    type: "array",
+    items: "{ name: string, value: string }",
+    description: "HTTP headers as { name, value } rows. Reference secrets via {{secrets.<id>}} placeholders.",
+  },
+  query: {
+    type: "array",
+    items: "{ name: string, value: string }",
+    description: "HTTP query parameters as { name, value } rows.",
+  },
+  bodyText: {
+    type: "string",
+    description: "Optional JSON body template string for non-GET HTTP requests (empty string clears it).",
+  },
+  responsePath: {
+    type: "string",
+    description: "Optional dot path into the JSON response, e.g. 'data.items' (empty string clears it).",
+  },
+  timeoutSeconds: { type: "string", description: "HTTP timeout in seconds (1 to 60), e.g. '15'." },
+  language: { type: "string", enum: CODE_TOOL_LANGUAGES, description: "Language for code tools." },
+  source: { type: "string", description: "Source code for code tools." },
+  parser: { type: "string", enum: OUTPUT_PARSERS, description: "Output parser mode." },
+  transformLanguage: {
+    type: "string",
+    enum: CODE_TOOL_LANGUAGES,
+    description: "Language for the code output transform.",
+  },
+  transformSource: { type: "string", description: "Source code for the code output transform." },
+  outputMode: {
+    type: "string",
+    enum: ["freeform", "schema"],
+    description: "Whether output is freeform or validated against schemaText.",
+  },
+  schemaText: { type: "string", description: "JSON Schema object string used when outputMode is 'schema'." },
+};
 const TAB_ERROR_PREFIXES: Record<ConfigTab, string[]> = {
   request: ["http", "code", "kind"],
   arguments: ["argsSchema"],
@@ -67,6 +161,145 @@ export function ToolEditor({
     setForm((current) => ({ ...current, ...patch }));
     setErrors({});
   };
+
+  const availableTabs: readonly ConfigTab[] = connection ? CONNECTION_CONFIG_TABS : CONFIG_TABS;
+
+  useEditableScreenForm({
+    screenId: "admin.customToolEditor",
+    title: "Custom tool",
+    description:
+      "Current custom tool editor form values, connection context, available options, and validation state (secrets omitted). Declare secret input slots via inputs (type 'secret') for {{secrets.<id>}} placeholders; never set raw secret values.",
+    fields: CUSTOM_TOOL_FIELDS,
+    canEdit,
+    busy: saving,
+    form,
+    saved,
+    setForm,
+    errors,
+    onMutate: () => setErrors({}),
+    activeTab: { current: tab, allowed: availableTabs, set: (next) => setTab(next as ConfigTab) },
+    rejectedFields:
+      connection !== null ? { inputs: "connection endpoints inherit inputs from their connection." } : undefined,
+    serializeForm: (current) => ({
+      key: current.key,
+      name: current.name,
+      description: current.description,
+      kind: current.kind,
+      enabled: current.enabled,
+      requiresApproval: current.requiresApproval,
+      argsText: current.argsText,
+      inputs: serializeInputsForScreen(current.inputs),
+      savedSecretIds: current.savedSecretValues,
+      method: current.method,
+      url: current.url,
+      headers: current.headers,
+      query: current.query,
+      bodyText: current.bodyText,
+      responsePath: current.responsePath,
+      timeoutSeconds: current.timeoutSeconds,
+      language: current.language,
+      source: current.source,
+      parser: current.parser,
+      transformLanguage: current.transformLanguage,
+      transformSource: current.transformSource,
+      outputMode: current.outputMode,
+      schemaText: current.schemaText,
+    }),
+    getOptions: () => ({
+      kinds: connection ? (["http"] as const) : TOOL_KINDS,
+      httpMethods: HTTP_METHODS,
+      inputTypes: TOOL_INPUT_TYPES,
+      codeLanguages: CODE_TOOL_LANGUAGES,
+      outputParsers: OUTPUT_PARSERS,
+      tabs: availableTabs,
+    }),
+    getMeta: () => ({
+      mode: tool ? "edit" : "create",
+      toolId: tool?.id ?? null,
+      codeConfigured,
+      connection: connection
+        ? {
+            id: connection.id,
+            name: connection.name,
+            baseUrl: connection.baseUrl,
+            inputs: connection.inputs.map((field) => ({
+              id: field.id,
+              label: field.label,
+              type: field.type,
+              required: field.required,
+              defaultValue: field.type === "secret" ? null : field.defaultValue,
+              description: field.description,
+            })),
+            savedSecretIds: connection.savedSecretValues,
+          }
+        : null,
+    }),
+    fieldParsers: {
+      timeoutSeconds: (raw, { rejected }) => {
+        if (typeof raw === "string") return { ok: true, value: raw };
+        if (typeof raw === "number" && Number.isFinite(raw)) return { ok: true, value: String(raw) };
+        rejected.push("timeoutSeconds: expected a string or finite number.");
+        return { ok: false };
+      },
+      kind: (raw, { rejected }) => {
+        if (connection !== null && raw === "code") {
+          rejected.push("kind: connection endpoints must be HTTP tools.");
+          return { ok: false };
+        }
+        if (typeof raw === "string" && (TOOL_KINDS as readonly string[]).includes(raw)) {
+          return { ok: true, value: raw as ToolForm["kind"] };
+        }
+        rejected.push("kind: invalid tool kind.");
+        return { ok: false };
+      },
+      inputs: (raw, { form: current, rejected }) => {
+        const parsed = parseInputsInput(raw, current.inputs, rejected);
+        return parsed !== null ? { ok: true, value: parsed } : { ok: false };
+      },
+      headers: (raw, { rejected }) => {
+        const parsed = parsePairsInput(raw, "headers", rejected);
+        return parsed !== null ? { ok: true, value: parsed } : { ok: false };
+      },
+      query: (raw, { rejected }) => {
+        const parsed = parsePairsInput(raw, "query", rejected);
+        return parsed !== null ? { ok: true, value: parsed } : { ok: false };
+      },
+    },
+    applyPatch: (current, patch, changedKeys, mode) => {
+      const next: ToolForm = { ...current, ...patch };
+      if (
+        mode === "set" &&
+        !tool &&
+        changedKeys.includes("name") &&
+        !changedKeys.includes("key") &&
+        current.key === ""
+      ) {
+        const suggestedKey = keyFromName(next.name);
+        if (suggestedKey) {
+          next.key = suggestedKey;
+          changedKeys.push("key");
+        }
+      }
+      if (next.outputMode === "schema" && next.parser !== "code" && next.parser !== "json") {
+        next.parser = "json";
+        if (mode === "set" && !changedKeys.includes("parser")) changedKeys.push("parser");
+      }
+      return next;
+    },
+    preserveOnDiscard: (current, savedForm) => ({ ...savedForm, secretValues: current.secretValues }),
+    validate: (nextForm) => {
+      const parsed = parseToolForm(nextForm);
+      return parsed.ok ? undefined : parsed.errors;
+    },
+    note: (nextForm) => {
+      const missing = connection ? [] : missingSecretIds(nextForm);
+      const reminder =
+        missing.length > 0
+          ? ` Remind the admin to paste secret values for (${missing.join(", ")}) in the Secrets tab.`
+          : "";
+      return `Custom tool form updated on screen.${reminder} Ask the admin to review and click Save.`;
+    },
+  });
 
   async function save() {
     const parsed = parseToolForm(form);
@@ -170,8 +403,8 @@ export function ToolEditor({
           description={canEdit ? undefined : "You can view this tool but not change it."}
           title={tool ? tool.name : connection ? `New ${connection.name} endpoint` : "New custom tool"}
         />
-        <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto overscroll-contain pb-2 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] lg:overflow-hidden lg:pb-0">
-          <div className="grid min-h-0 auto-rows-max content-start gap-5 lg:overflow-y-auto lg:overscroll-contain lg:pb-2">
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain pb-2 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] lg:overflow-hidden lg:pb-0">
+          <div className="grid min-w-0 shrink-0 auto-rows-max content-start gap-5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pb-2">
             <DefinitionSection {...section} autoKey={!tool} />
             <Card className="min-w-0 gap-0 p-0 shadow-none">
               <Tabs onValueChange={(value) => setTab(value as ConfigTab)} value={tab}>
@@ -219,7 +452,10 @@ export function ToolEditor({
               </Tabs>
             </Card>
           </div>
-          <aside aria-label="Test the tool" className="min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pb-2">
+          <aside
+            aria-label="Test the tool"
+            className="min-w-0 shrink-0 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pb-2"
+          >
             <TestSection
               canEdit={canEdit}
               fields={connection?.inputs}

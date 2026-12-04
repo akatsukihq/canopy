@@ -1,6 +1,8 @@
 "use client";
 
+import { useEditableScreenForm } from "@/app/admin/(protected)/components/assistant/AdminFrontendActionsContext";
 import { Field, Input, SectionCard, Textarea, toast, Toaster } from "@/components/ui/index.tsx";
+import type { ScreenFieldSpec } from "@/lib/admin/frontendActions.ts";
 import { skillInputSchema, type Skill } from "@/lib/agents/types.ts";
 import { appHref } from "@/lib/routing/subdomains.ts";
 import { useRouter } from "next/navigation";
@@ -12,6 +14,21 @@ import { MarkdownCodeEditor } from "./MarkdownCodeEditor";
 import { SaveActions } from "./SaveActions";
 
 type SkillForm = { key: string; name: string; description: string; body: string };
+
+const SKILL_FIELDS: Record<string, ScreenFieldSpec> = {
+  key: { type: "string", description: "Unique lowercase slug key (letters, numbers, hyphens).", required: true },
+  name: { type: "string", description: "Display name of the skill (max 80 chars).", required: true },
+  description: { type: "string", description: "Short summary shown to agents (max 300 chars).", required: true },
+  body: { type: "string", description: "Full skill instructions in Markdown (max 60,000 chars).", required: true },
+};
+
+function parseSkillForm(form: SkillForm) {
+  const parsed = skillInputSchema.safeParse(form);
+  if (parsed.success) return { ok: true as const, data: parsed.data };
+  const errors: Record<string, string> = {};
+  for (const issue of parsed.error.issues) errors[String(issue.path[0] ?? "form")] ??= issue.message;
+  return { ok: false as const, errors };
+}
 
 export function SkillEditor({ skill, canEdit }: { skill: Skill | null; canEdit: boolean }) {
   const router = useRouter();
@@ -31,12 +48,30 @@ export function SkillEditor({ skill, canEdit }: { skill: Skill | null; canEdit: 
   const dirty = JSON.stringify(form) !== JSON.stringify(saved);
   const disabled = !canEdit || saving;
 
+  useEditableScreenForm({
+    screenId: "admin.skillEditor",
+    title: "Skill",
+    description: "Current skill editor form values and validation state.",
+    fields: SKILL_FIELDS,
+    canEdit,
+    busy: saving,
+    form,
+    saved,
+    setForm,
+    errors,
+    onMutate: () => setErrors({}),
+    getMeta: () => ({ mode: skill ? "edit" : "create", skillId: skill?.id ?? null }),
+    validate: (nextForm) => {
+      const parsed = parseSkillForm(nextForm);
+      return parsed.ok ? undefined : parsed.errors;
+    },
+    note: () => "Skill form updated on screen. Admin can review and click Save.",
+  });
+
   async function save() {
-    const parsed = skillInputSchema.safeParse(form);
-    if (!parsed.success) {
-      const next: Record<string, string> = {};
-      for (const issue of parsed.error.issues) next[String(issue.path[0])] ??= issue.message;
-      setErrors(next);
+    const parsed = parseSkillForm(form);
+    if (!parsed.ok) {
+      setErrors(parsed.errors);
       toast.error("Some fields need attention. See the messages beside each field.");
       return;
     }

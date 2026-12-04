@@ -39,24 +39,36 @@ export function emptyAgentForm(): AgentForm {
 }
 
 export function agentToForm(agent: Agent): AgentForm {
-  const { outputSchema, aliases, model, command, customTools, connections, ...rest } = agent;
   return {
-    ...emptyAgentForm(),
-    ...rest,
+    key: agent.key,
+    name: agent.name,
+    description: agent.description,
+    command: agent.command ?? "",
+    aliases: agent.aliases.join(", "),
+    persona: agent.persona,
+    model: agent.model ?? "",
+    effort: agent.effort,
+    sections: [...agent.sections],
+    defaultFor: [...agent.defaultFor],
+    outputMode: agent.outputSchema ? "structured" : "text",
+    schemaText: agent.outputSchema ? JSON.stringify(agent.outputSchema, null, 2) : DEFAULT_SCHEMA_TEXT,
+    proposesDocument: agent.proposesDocument,
+    requiresDocument: agent.requiresDocument,
+    webSearch: agent.webSearch,
+    builtinTools: [...agent.builtinTools],
+    skillIds: [...agent.skillIds],
+    mcpTools: agent.mcpTools.map((ref) => ({ serverId: ref.serverId, tool: ref.tool })),
+    subagents: { mode: agent.subagents.mode, agentIds: [...agent.subagents.agentIds] },
     // Saved secrets are null: "keep the stored value".
-    customTools: customTools.map(({ toolId, inputs, savedSecrets }) => ({
+    customTools: agent.customTools.map(({ toolId, inputs, savedSecrets }) => ({
       toolId,
       inputs: { ...inputs, ...Object.fromEntries(savedSecrets.map((id) => [id, null])) },
     })),
-    connections: connections.map(({ connectionId, inputs, savedSecrets }) => ({
+    connections: agent.connections.map(({ connectionId, inputs, savedSecrets }) => ({
       connectionId,
       inputs: { ...inputs, ...Object.fromEntries(savedSecrets.map((id) => [id, null])) },
     })),
-    aliases: aliases.join(", "),
-    model: model ?? "",
-    command: command ?? "",
-    outputMode: outputSchema ? "structured" : "text",
-    schemaText: outputSchema ? JSON.stringify(outputSchema, null, 2) : DEFAULT_SCHEMA_TEXT,
+    enabled: agent.enabled,
   };
 }
 
@@ -80,18 +92,32 @@ export function parseAgentForm(
     if (jsonError) errors.outputSchema = jsonError;
     else outputSchema = JSON.parse(form.schemaText);
   }
-  const { aliases, model, command, outputMode: _mode, schemaText: _text, ...rest } = form;
   const parsed = agentInputSchema.safeParse({
-    ...rest,
-    aliases: aliases
+    key: form.key,
+    name: form.name,
+    description: form.description,
+    command: form.command.trim() || null,
+    aliases: form.aliases
       .split(",")
       .map((alias) => alias.trim())
       .filter(Boolean),
-    model: model.trim() || null,
-    command: command.trim() || null,
-    outputSchema,
+    persona: form.persona,
+    model: form.model.trim() || null,
+    effort: form.effort,
+    sections: form.sections,
     // Only meaningful when an article is proposed or required.
-    defaultFor: rest.defaultFor.filter((section) => rest.sections.includes(section)),
+    defaultFor: form.defaultFor.filter((section) => form.sections.includes(section)),
+    outputSchema,
+    proposesDocument: form.proposesDocument,
+    requiresDocument: form.requiresDocument,
+    webSearch: form.webSearch,
+    builtinTools: form.builtinTools,
+    skillIds: form.skillIds,
+    mcpTools: form.mcpTools,
+    subagents: form.subagents,
+    customTools: form.customTools,
+    connections: form.connections,
+    enabled: form.enabled,
   });
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {

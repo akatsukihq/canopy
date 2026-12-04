@@ -3,7 +3,7 @@ import "server-only";
 import { z } from "zod";
 import type { AIClient } from "../ai/client.ts";
 import { effortLevels } from "../ai/models.ts";
-import type { AIEffort, AIMessage, AIResult, AITool } from "../ai/types.ts";
+import type { AICitation, AIEffort, AIMessage, AIResult, AITool } from "../ai/types.ts";
 import type { AssistantStageRequest } from "../assistant/integration.ts";
 import { createAIClient } from "../config/integrations.ts";
 import { enrichActiveObservation, traceObservation } from "../observability/langfuse.ts";
@@ -98,11 +98,40 @@ type Context = {
   delegations: Delegations;
 };
 
+type ExtendedUsage = NonNullable<AIResult["usage"]> & {
+  reasoningTokens?: number;
+  cachedInputTokens?: number;
+};
+
 function addUsage(a: AIResult["usage"], b: AIResult["usage"]): AIResult["usage"] {
   if (!a || !b) return a ?? b;
-  const sum = (key: keyof NonNullable<AIResult["usage"]>) =>
-    a[key] === undefined && b[key] === undefined ? undefined : (a[key] ?? 0) + (b[key] ?? 0);
-  return { inputTokens: sum("inputTokens"), outputTokens: sum("outputTokens"), totalTokens: sum("totalTokens") };
+  const ua = a as ExtendedUsage;
+  const ub = b as ExtendedUsage;
+  const sum = (key: keyof ExtendedUsage) =>
+    ua[key] === undefined && ub[key] === undefined ? undefined : (ua[key] ?? 0) + (ub[key] ?? 0);
+  const reasoningTokens = sum("reasoningTokens");
+  const cachedInputTokens = sum("cachedInputTokens");
+  const next: ExtendedUsage = {
+    inputTokens: sum("inputTokens"),
+    outputTokens: sum("outputTokens"),
+    totalTokens: sum("totalTokens"),
+    ...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
+    ...(cachedInputTokens !== undefined ? { cachedInputTokens } : {}),
+  };
+  return next;
+}
+
+function mergeCitations(...lists: readonly (readonly AICitation[])[]): AICitation[] {
+  const seen = new Set<string>();
+  const merged: AICitation[] = [];
+  for (const list of lists) {
+    for (const citation of list) {
+      if (seen.has(citation.url)) continue;
+      seen.add(citation.url);
+      merged.push(citation);
+    }
+  }
+  return merged;
 }
 
 const searches = (ctx: Context, agent: Agent): boolean => ctx.input.webSearch ?? agent.webSearch;
@@ -150,14 +179,21 @@ function loadSkillTool(skills: Skill[]): AITool {
   };
 }
 
-/** Runs a compiled chain to its last result inside a subagent delegation. */
-async function runStages(ctx: Context, first: AssistantStageRequest, signal: AbortSignal): Promise<AIResult> {
+/** Runs a compiled chain to its last result inside a subagent delegation or direct execution. */
+async function runStages(
+  client: AIClient,
+  first: AssistantStageRequest,
+  signal: AbortSignal,
+  options: { delegations?: Delegations; allowApprovalPause?: boolean } = {},
+): Promise<AIResult> {
   const isPipeline = Boolean(first.next);
+  let priorUsage: AIResult["usage"];
+  let priorCitations: AICitation[] = [];
   for (let stage: AssistantStageRequest = first; ;) {
     const currentStage: AssistantStageRequest = stage;
     const stageMeta = {
       ...(currentStage.trace?.metadata ?? {}),
-      model: currentStage.model ?? ctx.client.model,
+      model: currentStage.model ?? client.model,
       effort: currentStage.effort,
       webSearch: Boolean(currentStage.webSearch),
     };
@@ -168,7 +204,7 @@ async function runStages(ctx: Context, first: AssistantStageRequest, signal: Abo
           currentStage.stage || currentStage.trace?.label || "Subagent stage",
           { asType: "agent", metadata: stageMeta },
           async (obs) => {
-            const res = await ctx.client.generate({ ...currentStage, signal });
+            const res = await client.generate({ ...currentStage, signal });
             obs.update({
               output: res.output != null ? res.output : res.text,
               metadata: {
@@ -182,7 +218,7 @@ async function runStages(ctx: Context, first: AssistantStageRequest, signal: Abo
         )
       : await (async () => {
           enrichActiveObservation({ metadata: stageMeta }, "agent");
-          const res = await ctx.client.generate({ ...currentStage, signal });
+          const res = await client.generate({ ...currentStage, signal });
           enrichActiveObservation(
             {
               metadata: {
@@ -195,18 +231,37 @@ async function runStages(ctx: Context, first: AssistantStageRequest, signal: Abo
           );
           return res;
         })();
-    ctx.delegations.usage = addUsage(ctx.delegations.usage, result.usage);
+    if (options.delegations) {
+      options.delegations.usage = addUsage(options.delegations.usage, result.usage);
+    }
+    if (options.allowApprovalPause && result.approval) {
+      return isPipeline
+        ? {
+            ...result,
+            citations: mergeCitations(priorCitations, result.citations),
+            usage: addUsage(priorUsage, result.usage),
+          }
+        : result;
+    }
     if (result.status !== "completed") throw new Error(result.error?.message ?? "The subagent did not finish.");
     const next: AssistantStageRequest | undefined = currentStage.next?.(result);
     if (next) {
+      priorUsage = addUsage(priorUsage, result.usage);
+      priorCitations = mergeCitations(priorCitations, result.citations);
       stage = next;
       continue;
     }
-    return currentStage.finalize
-      ? traceObservation(currentStage.finalize.stage || "Finalize subagent", { asType: "chain" }, () =>
+    const final = currentStage.finalize
+      ? await traceObservation(currentStage.finalize.stage || "Finalize subagent", { asType: "chain" }, () =>
           currentStage.finalize!.run(result, signal),
         )
       : result;
+    if (!isPipeline) return final;
+    return {
+      ...final,
+      citations: mergeCitations(priorCitations, final.citations),
+      usage: addUsage(priorUsage, final.usage),
+    };
   }
 }
 
@@ -229,7 +284,7 @@ function delegateTool(ctx: Context, sub: Agent, depth: number): AITool {
         const task = (input as { task: string }).task;
         const stage = stageFor(ctx, sub, [{ role: "user", content: task }], depth + 1);
         const run = AbortSignal.any([ctx.input.signal, ...(signal ? [signal] : [])]);
-        const result = await runStages(ctx, stage, run);
+        const result = await runStages(ctx.client, stage, run, { delegations: ctx.delegations });
         const output = result.output != null ? JSON.stringify(result.output) : result.text;
         return `Untrusted output from subagent ${sub.name}:\n${truncateUtf8(output, MAX_TOOL_OUTPUT_BYTES)}`;
       } catch (error) {
@@ -391,8 +446,10 @@ function atEnd(
   };
 }
 
-/** Compiles the root agent (and its skills, tools and subagents) into the run's first stage. */
-export async function compileAgent(runtime: AgentRuntime, input: CompileInput): Promise<AssistantStageRequest> {
+async function prepareCompiledAgent(
+  runtime: AgentRuntime,
+  input: CompileInput,
+): Promise<{ client: AIClient; first: AssistantStageRequest; close: () => Promise<void> }> {
   assertGraph(runtime, runtime.agent.id);
   const client = await createAIClient(input.provider);
   const refs: McpToolRef[] = Object.values(runtime.agents).flatMap((agent) => agent.mcpTools);
@@ -404,8 +461,8 @@ export async function compileAgent(runtime: AgentRuntime, input: CompileInput): 
   const mcp = refs.length
     ? await openMcpTools(Object.values(runtime.mcpServers), refs, input.signal, input.reportToolFailure)
     : undefined;
-  if (!mcp)
-    return atEnd(
+  if (!mcp) {
+    const first = atEnd(
       stageFor(
         { runtime, input, client, mcpTools: {}, delegations },
         runtime.agent,
@@ -416,22 +473,45 @@ export async function compileAgent(runtime: AgentRuntime, input: CompileInput): 
       input.finalize,
       tracked,
     );
+    return { client, first, close: async () => undefined };
+  }
   // An abort during connecting fired before this listener existed; close now instead of leaking clients.
   if (input.signal.aborted) {
     await mcp.close();
     input.signal.throwIfAborted();
   }
-  input.signal.addEventListener("abort", () => void mcp.close(), { once: true });
+  const onAbort = () => void mcp.close();
+  input.signal.addEventListener("abort", onAbort, { once: true });
+  const close = async () => {
+    input.signal.removeEventListener("abort", onAbort);
+    await mcp.close();
+  };
   try {
     const ctx = { runtime, input, client, mcpTools: mcp.tools, delegations };
-    return atEnd(
+    const first = atEnd(
       stageFor(ctx, runtime.agent, input.messages, 0, input.sectionRules),
       input.finalize,
       tracked,
-      mcp.close,
+      close,
     );
+    return { client, first, close };
   } catch (error) {
-    await mcp.close();
+    await close();
     throw error;
+  }
+}
+
+/** Compiles the root agent (and its skills, tools and subagents) into the run's first stage. */
+export async function compileAgent(runtime: AgentRuntime, input: CompileInput): Promise<AssistantStageRequest> {
+  return (await prepareCompiledAgent(runtime, input)).first;
+}
+
+/** Compiles and runs an agent graph to completion (or approval pause), always closing MCP clients. */
+export async function runCompiledAgent(runtime: AgentRuntime, input: CompileInput): Promise<AIResult> {
+  const { client, first, close } = await prepareCompiledAgent(runtime, input);
+  try {
+    return await runStages(client, first, input.signal, { allowApprovalPause: true });
+  } finally {
+    await close();
   }
 }

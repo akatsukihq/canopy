@@ -47,6 +47,22 @@ function readLocal(storage: Storage): LocalBookmarks {
   return { ids: [...new Set(parsed.ids)], imports: { ...parsed.imports } as Record<string, string[]> };
 }
 
+class SavedToolsRequestError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function getErrorStatus(error: unknown): number | undefined {
+  if (error && typeof error === "object" && "status" in error && typeof error.status === "number") {
+    return error.status;
+  }
+  return undefined;
+}
+
 export async function requestSavedTools(operation?: SavedMutation, locale = "en"): Promise<SavedResponse> {
   const response = await fetch(
     `/api/user-preferences/saved-tools${!operation && locale !== "en" ? `?locale=${encodeURIComponent(locale)}` : ""}`,
@@ -57,7 +73,7 @@ export async function requestSavedTools(operation?: SavedMutation, locale = "en"
       ...(operation ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(operation) } : {}),
     },
   );
-  if (!response.ok) throw new Error("Saved tools request failed");
+  if (!response.ok) throw new SavedToolsRequestError("Saved tools request failed", response.status);
   const data: unknown = await response.json();
   if (
     !data ||
@@ -93,14 +109,19 @@ export async function requestSavedTools(operation?: SavedMutation, locale = "en"
 export class SavedToolsStore {
   private storage: Storage;
   private request: (operation?: SavedMutation) => Promise<SavedResponse>;
+  private now: () => number;
   private snapshot = initial();
   private listeners = new Set<() => void>();
   private epoch = 0;
   private busy = false;
+  private loadedAt = 0;
+  private inFlight: Promise<void> | null = null;
+  private queuedRefresh = false;
 
-  constructor(storage: Storage, request = requestSavedTools) {
+  constructor(storage: Storage, request = requestSavedTools, now: () => number = Date.now) {
     this.storage = storage;
     this.request = request;
+    this.now = now;
   }
   getSnapshot = () => this.snapshot;
   subscribe = (listener: () => void) => {
@@ -117,56 +138,110 @@ export class SavedToolsStore {
     this.storage.setItem(STORAGE_KEY, JSON.stringify(value));
   }
   invalidate = () => {
+    if (
+      !this.busy &&
+      !this.inFlight &&
+      !this.queuedRefresh &&
+      this.loadedAt === 0 &&
+      this.snapshot.status === "loading" &&
+      !this.snapshot.pending &&
+      !this.snapshot.error &&
+      this.snapshot.ids.length === 0 &&
+      this.snapshot.tools.length === 0 &&
+      this.snapshot.userId === undefined
+    ) {
+      return;
+    }
     this.epoch++;
     this.busy = false;
+    this.loadedAt = 0;
+    this.inFlight = null;
+    this.queuedRefresh = false;
     this.snapshot = initial();
     this.listeners.forEach((listener) => listener());
   };
 
-  refresh = async () => {
+  refreshIfStale = async (maxAgeMs: number) => {
+    if (this.inFlight) return this.inFlight;
     if (this.busy) return;
+    if (
+      this.snapshot.status === "ready" &&
+      !this.snapshot.error &&
+      this.loadedAt > 0 &&
+      this.now() - this.loadedAt < maxAgeMs
+    )
+      return;
+    await this.refresh();
+  };
+
+  refresh = (): Promise<void> => {
+    if (this.busy) {
+      this.queuedRefresh = true;
+      this.loadedAt = 0;
+      return this.inFlight ?? Promise.resolve();
+    }
     this.busy = true;
     const epoch = ++this.epoch;
-    this.set({ status: "loading", error: "", ids: [], userId: undefined });
-    try {
-      let response = await this.request();
-      if (epoch !== this.epoch) return;
-      const tools = response.tools ?? [];
-      this.set({ userId: response.userId, tools });
-      let local = readLocal(this.storage);
-      if (response.userId) {
-        const owner = response.userId;
-        const staged = Object.hasOwn(local.imports, owner) ? local.imports[owner] : [];
-        const imported = [...new Set([...local.ids, ...staged])];
-        if (imported.length) {
-          // Persist ownership BEFORE network I/O. A failed or ambiguous response
-          // can be retried only by this account, including after logout/reload.
-          this.write({ ids: [], imports: { ...local.imports, [owner]: imported } });
-          response = await this.request({ userId: owner, operation: "merge", toolIds: imported });
-          if (epoch !== this.epoch) return;
-          if (response.userId !== owner) throw new Error("Account changed");
-          local = readLocal(this.storage);
-          const remaining = (Object.hasOwn(local.imports, owner) ? local.imports[owner] : []).filter(
-            (id) => !imported.includes(id),
-          );
-          if (remaining.length) local.imports[owner] = remaining;
-          else delete local.imports[owner];
-          this.write(local);
+    let finished = false;
+    const run = (async () => {
+      try {
+        do {
+          this.queuedRefresh = false;
+          this.set({ status: "loading", error: "", ids: [], userId: undefined });
+          try {
+            let response = await this.request();
+            if (epoch !== this.epoch) return;
+            const tools = response.tools ?? [];
+            this.set({ userId: response.userId, tools });
+            let local = readLocal(this.storage);
+            if (response.userId) {
+              const owner = response.userId;
+              const staged = Object.hasOwn(local.imports, owner) ? local.imports[owner] : [];
+              const imported = [...new Set([...local.ids, ...staged])];
+              if (imported.length) {
+                // Persist ownership BEFORE network I/O. A failed or ambiguous response
+                // can be retried only by this account, including after logout/reload.
+                this.write({ ids: [], imports: { ...local.imports, [owner]: imported } });
+                response = await this.request({ userId: owner, operation: "merge", toolIds: imported });
+                if (epoch !== this.epoch) return;
+                if (response.userId !== owner) throw new Error("Account changed");
+                local = readLocal(this.storage);
+                const remaining = (Object.hasOwn(local.imports, owner) ? local.imports[owner] : []).filter(
+                  (id) => !imported.includes(id),
+                );
+                if (remaining.length) local.imports[owner] = remaining;
+                else delete local.imports[owner];
+                this.write(local);
+              }
+              if (this.queuedRefresh) continue;
+              this.loadedAt = this.now();
+              this.set({ ids: response.savedTools, status: "ready", error: "" });
+            } else {
+              if (this.queuedRefresh) continue;
+              this.loadedAt = this.now();
+              this.set({ ids: local.ids, status: "ready", error: "" });
+            }
+          } catch {
+            if (epoch === this.epoch) {
+              this.loadedAt = 0;
+              this.set({
+                status: "error",
+                error:
+                  "Couldn’t load or sync Saved. Check your connection and browser storage, then try again. Local bookmarks have not been discarded.",
+              });
+            }
+          }
+        } while (this.queuedRefresh && epoch === this.epoch);
+      } finally {
+        finished = true;
+        if (epoch === this.epoch) {
+          this.busy = false;
+          this.inFlight = null;
         }
-        this.set({ ids: response.savedTools, status: "ready", error: "" });
-      } else {
-        this.set({ ids: local.ids, status: "ready", error: "" });
       }
-    } catch {
-      if (epoch === this.epoch)
-        this.set({
-          status: "error",
-          error:
-            "Couldn’t load or sync Saved. Check your connection and browser storage, then try again. Local bookmarks have not been discarded.",
-        });
-    } finally {
-      if (epoch === this.epoch) this.busy = false;
-    }
+    })();
+    if (!finished && epoch === this.epoch) this.inFlight = run;
+    return run;
   };
 
   change = async (toolId: string, save: boolean): Promise<boolean> => {
@@ -183,6 +258,7 @@ export class SavedToolsStore {
         if (epoch !== this.epoch) return false;
         if (response.userId !== userId) {
           this.invalidate();
+          await this.refresh();
           return false;
         }
         ids = response.savedTools;
@@ -194,17 +270,29 @@ export class SavedToolsStore {
       if (epoch !== this.epoch) return false;
       this.set({ ids });
       return true;
-    } catch {
-      if (epoch === this.epoch)
+    } catch (error) {
+      if (epoch === this.epoch) {
+        this.loadedAt = 0;
+        const status = getErrorStatus(error);
+        if (status === 401 || status === 409) {
+          this.invalidate();
+          await this.refresh();
+          return false;
+        }
         this.set({
           error:
             "Couldn’t confirm the change. Check your connection and browser storage, then retry. If your session ended, reload Saved or sign in again.",
         });
+      }
       return false;
     } finally {
       if (epoch === this.epoch) {
         this.busy = false;
         this.set({ pending: false });
+        if (this.queuedRefresh) {
+          this.queuedRefresh = false;
+          void this.refresh();
+        }
       }
     }
   };

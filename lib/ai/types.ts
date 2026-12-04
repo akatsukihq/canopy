@@ -22,6 +22,9 @@ export type AITool = {
 /** A tool call waiting for a person's decision. */
 export type AIApprovalRequest = { approvalId: string; toolCallId: string; toolName: string; input: unknown };
 export type AIApprovalResponse = { approvalId: string; approved: boolean; reason?: string };
+/** A browser-executed tool call waiting for the client to run and report its result. */
+export type AIClientActionCall = { toolCallId: string; toolName: string; input: unknown };
+export type AIClientActionResult = { toolCallId: string; toolName: string; output: unknown; isError?: boolean };
 export type AIRequest = {
   messages: AIMessage[];
   schema?: z.ZodType;
@@ -38,8 +41,10 @@ export type AIRequest = {
     toolLabels?: Record<string, ToolTraceLabel>;
   };
   signal?: AbortSignal;
-  /** Continues a loop that stopped for approval: the saved `AIResult.approval.messages` plus the decisions. */
-  resume?: { messages: unknown[]; responses: AIApprovalResponse[] };
+  /** Continues a paused loop: saved provider messages plus either approval decisions or client-action results. */
+  resume?:
+    | { kind?: "approval"; messages: unknown[]; responses: AIApprovalResponse[] }
+    | { kind: "client-action"; messages: unknown[]; results: AIClientActionResult[] };
 };
 export const AI_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 export type AIEffort = (typeof AI_EFFORTS)[number];
@@ -61,6 +66,11 @@ export type AIResult = AIHandle & {
    * cannot pause fail cleanly; a streaming caller resumes with `messages` (opaque provider messages).
    */
   approval?: { requests: AIApprovalRequest[]; messages: unknown[] };
+  /**
+   * Set when the loop stopped for browser-side tool execution. `status` is then "failed" (CLIENT_ACTION_REQUIRED)
+   * so callers that cannot pause fail cleanly; a streaming caller resumes with `messages` and action results.
+   */
+  clientAction?: { calls: AIClientActionCall[]; messages: unknown[] };
 };
 export type AIStreamEvent =
   | { type: "response"; response: AIHandle }

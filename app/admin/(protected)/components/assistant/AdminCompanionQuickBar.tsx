@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
@@ -25,14 +25,18 @@ import { humanizeToolName } from "@/components/assistant/ApprovalCard";
 import type { AssistantIntegrationUI } from "@/components/assistant/types";
 import {
   NEW_THREAD_TITLE,
+  type AssistantActivityStep,
   type AssistantApproval,
   type AssistantMessage,
   type AssistantRun,
 } from "@/lib/assistant/types";
+import { summarizeActivityFlow } from "@/lib/assistant/activity";
 import type { AssistantController } from "@/lib/assistant/useAssistant";
 import type { AdminScreenDescriptor } from "./useAdminAssistantIntegration";
+import { measureInputCaretGazeX } from "./CanopyPetAvatar";
 
 export type PetTrayMode = "hidden" | "compose" | "status";
+export type TypingGazeState = { active: boolean; x: number; hasText: boolean };
 
 export type AdminCompanionPetTrayProps = {
   assistant: AssistantController;
@@ -56,6 +60,7 @@ export type AdminCompanionPetTrayProps = {
   justCompletedPeek?: boolean;
   activityDismissed?: boolean;
   hasSessionTask?: boolean;
+  onTypingGazeChange?: (gaze: TypingGazeState) => void;
 };
 
 type SecondaryActivityItem = {
@@ -67,6 +72,7 @@ type SecondaryActivityItem = {
 };
 
 const MAX_ACTIVITY_ITEMS = 3;
+const GAZE_CHANGE_EPSILON = 0.015;
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
 const GLASS_PILL_SURFACE =
@@ -104,7 +110,22 @@ function getLatestMessageText(messages: readonly AssistantMessage[] | undefined,
   return "";
 }
 
-function extractStreamSubtitle(reasoning: string | undefined, text: string | undefined): string {
+function extractStreamSubtitle(
+  reasoning: string | undefined,
+  text: string | undefined,
+  activity: AssistantActivityStep[] | undefined,
+): string {
+  if (activity && activity.length > 0) {
+    const summary = summarizeActivityFlow(activity, true);
+    const activeToolOrStep =
+      summary.activeStep &&
+      (summary.activeStep.kind === "tool" ||
+        summary.activeStep.kind === "approval" ||
+        summary.activeStep.kind === "stage");
+    if (activeToolOrStep || !text || text.trim().length === 0) {
+      return summary.headline;
+    }
+  }
   if (text && text.trim().length > 0) {
     return stripInlineMarkdown(text);
   }
@@ -199,6 +220,7 @@ export function AdminCompanionPetTray({
   justCompletedPeek = false,
   activityDismissed = false,
   hasSessionTask = false,
+  onTypingGazeChange,
 }: AdminCompanionPetTrayProps) {
   const prefersReducedMotion = useReducedMotion() ?? false;
   const composeInputRef = useRef<HTMLInputElement>(null);
@@ -232,9 +254,14 @@ export function AdminCompanionPetTray({
 
   const taskTitle = useMemo(() => getTaskTitle(assistant, latestRun), [assistant, latestRun]);
   const streamSubtitle = useMemo(() => {
-    if (assistant.submitting && !assistant.stream) return "Starting chat…";
-    return extractStreamSubtitle(assistant.stream?.reasoning, assistant.stream?.text);
-  }, [assistant.submitting, assistant.stream]);
+    if (assistant.submitting && !assistant.stream) {
+      if (latestRun?.status === "awaiting-client-action" && latestRun.activity?.length) {
+        return summarizeActivityFlow(latestRun.activity, true).headline;
+      }
+      return "Starting chat…";
+    }
+    return extractStreamSubtitle(assistant.stream?.reasoning, assistant.stream?.text, assistant.stream?.activity);
+  }, [assistant.submitting, assistant.stream, latestRun]);
 
   // Secondary active/unread threads so multi-task activity stays scannable (up to 3 total cards).
   const secondaryActivityItems = useMemo<SecondaryActivityItem[]>(() => {
@@ -341,12 +368,138 @@ export function AdminCompanionPetTray({
         transition: { duration: 0.16, ease: EASE_OUT },
       };
 
-  // Focus single-line compose input when entering compose mode.
+  const pillOffsetXRef = useRef(pillOffsetX);
+  useEffect(() => {
+    pillOffsetXRef.current = pillOffsetX;
+  }, [pillOffsetX]);
+
+  const [composeInputEl, setComposeInputEl] = useState<HTMLInputElement | null>(null);
+  const setComposeInputNode = useCallback((node: HTMLInputElement | null) => {
+    composeInputRef.current = node;
+    setComposeInputEl(node);
+  }, []);
+
+  const lastGazeRef = useRef<TypingGazeState>({ active: false, x: 0, hasText: false });
+  const gazeRafRef = useRef<number | null>(null);
+  const pendingGazeInputRef = useRef<HTMLInputElement | null>(null);
+  const focusRafRef = useRef<number | null>(null);
+  const focusTimerRef = useRef<number | null>(null);
+
+  const cancelScheduledGaze = useCallback(() => {
+    if (gazeRafRef.current !== null) {
+      window.cancelAnimationFrame(gazeRafRef.current);
+      gazeRafRef.current = null;
+    }
+    pendingGazeInputRef.current = null;
+  }, []);
+
+  const cancelScheduledFocus = useCallback(() => {
+    if (focusRafRef.current !== null) {
+      window.cancelAnimationFrame(focusRafRef.current);
+      focusRafRef.current = null;
+    }
+    if (focusTimerRef.current !== null) {
+      window.clearTimeout(focusTimerRef.current);
+      focusTimerRef.current = null;
+    }
+  }, []);
+
+  const emitTypingGaze = useCallback(
+    (next: TypingGazeState) => {
+      const prev = lastGazeRef.current;
+      if (
+        prev.active === next.active &&
+        prev.hasText === next.hasText &&
+        Math.abs(prev.x - next.x) < GAZE_CHANGE_EPSILON
+      ) {
+        return;
+      }
+      lastGazeRef.current = next;
+      onTypingGazeChange?.(next);
+    },
+    [onTypingGazeChange],
+  );
+
+  const syncInputGaze = useCallback(
+    (input: HTMLInputElement | null, active: boolean) => {
+      if (!active || !input) {
+        cancelScheduledGaze();
+        emitTypingGaze({ active: false, x: 0, hasText: false });
+        return;
+      }
+      pendingGazeInputRef.current = input;
+      if (gazeRafRef.current !== null) return;
+      gazeRafRef.current = window.requestAnimationFrame(() => {
+        gazeRafRef.current = null;
+        const target = pendingGazeInputRef.current;
+        pendingGazeInputRef.current = null;
+        if (!target || !target.isConnected) return;
+        const x = measureInputCaretGazeX(target, pillOffsetXRef.current);
+        emitTypingGaze({ active: true, x, hasText: target.value.trim().length > 0 });
+      });
+    },
+    [cancelScheduledGaze, emitTypingGaze],
+  );
+
+  const focusInputImmediately = useCallback(
+    (input: HTMLInputElement | null) => {
+      cancelScheduledFocus();
+      if (!input || isUnavailable) return;
+      const runFocus = () => {
+        if (!input.isConnected || input.disabled) return;
+        input.focus({ preventScroll: true });
+        const len = input.value.length;
+        try {
+          input.setSelectionRange(len, len);
+        } catch {
+          // Ignore selection errors on unsupported input states.
+        }
+        syncInputGaze(input, true);
+      };
+      runFocus();
+      // Retry after Radix ContextMenu or AnimatePresence finishes restoring/mounting focus.
+      focusRafRef.current = window.requestAnimationFrame(() => {
+        focusRafRef.current = null;
+        runFocus();
+      });
+      focusTimerRef.current = window.setTimeout(() => {
+        focusTimerRef.current = null;
+        runFocus();
+      }, 32);
+    },
+    [cancelScheduledFocus, isUnavailable, syncInputGaze],
+  );
+
+  const handleInputBlur = useCallback(() => {
+    cancelScheduledFocus();
+    cancelScheduledGaze();
+    emitTypingGaze({ active: false, x: 0, hasText: false });
+  }, [cancelScheduledFocus, cancelScheduledGaze, emitTypingGaze]);
+
+  // Focus single-line compose input once it mounts (after AnimatePresence exit) and aim eyes at caret.
   useEffect(() => {
     if (trayMode === "compose" && !isUnavailable) {
-      composeInputRef.current?.focus();
+      if (composeInputEl) {
+        focusInputImmediately(composeInputEl);
+        return cancelScheduledFocus;
+      }
+      return undefined;
     }
-  }, [trayMode, isUnavailable]);
+    cancelScheduledFocus();
+    if (trayMode !== "status" || !replyOpen) {
+      cancelScheduledGaze();
+      emitTypingGaze({ active: false, x: 0, hasText: false });
+    }
+  }, [
+    trayMode,
+    composeInputEl,
+    isUnavailable,
+    replyOpen,
+    focusInputImmediately,
+    cancelScheduledFocus,
+    cancelScheduledGaze,
+    emitTypingGaze,
+  ]);
 
   // Collapse inline follow-up whenever leaving completed/error status state.
   useEffect(() => {
@@ -355,12 +508,21 @@ export function AdminCompanionPetTray({
     }
   }, [trayMode, isStreaming, hasPendingApproval]);
 
-  // Focus inline follow-up input when expanded.
+  // Focus inline follow-up input when expanded and aim eyes at caret.
   useEffect(() => {
     if (trayMode === "status" && replyOpen && !isUnavailable) {
-      followUpInputRef.current?.focus();
+      focusInputImmediately(followUpInputRef.current);
+      return cancelScheduledFocus;
     }
-  }, [trayMode, replyOpen, isUnavailable]);
+  }, [trayMode, replyOpen, isUnavailable, focusInputImmediately, cancelScheduledFocus]);
+
+  useEffect(() => {
+    return () => {
+      cancelScheduledFocus();
+      cancelScheduledGaze();
+      onTypingGazeChange?.({ active: false, x: 0, hasText: false });
+    };
+  }, [cancelScheduledFocus, cancelScheduledGaze, onTypingGazeChange]);
 
   function dispatchPrompt(rawMessage: string, options: { switchToStatus?: boolean; clearFollowUp?: boolean }) {
     const trimmed = rawMessage.trim();
@@ -629,8 +791,17 @@ export function AdminCompanionPetTray({
                     ref={followUpInputRef}
                     id={followUpInputId}
                     type="text"
+                    autoFocus
                     value={followUpText}
-                    onChange={(event) => setFollowUpText(event.target.value)}
+                    onChange={(event) => {
+                      setFollowUpText(event.target.value);
+                      syncInputGaze(event.currentTarget, true);
+                    }}
+                    onFocus={(event) => syncInputGaze(event.currentTarget, true)}
+                    onBlur={handleInputBlur}
+                    onSelect={(event) => syncInputGaze(event.currentTarget, true)}
+                    onKeyUp={(event) => syncInputGaze(event.currentTarget, true)}
+                    onClick={(event) => syncInputGaze(event.currentTarget, true)}
                     onKeyDown={handleFollowUpKeyDown}
                     placeholder="Follow up…"
                     disabled={assistant.loading}
@@ -740,11 +911,20 @@ export function AdminCompanionPetTray({
                     Start new chat
                   </label>
                   <input
-                    ref={composeInputRef}
+                    ref={setComposeInputNode}
                     id={composeInputId}
                     type="text"
+                    autoFocus
                     value={assistant.message}
-                    onChange={(event) => assistant.draft(event.target.value)}
+                    onChange={(event) => {
+                      assistant.draft(event.target.value);
+                      syncInputGaze(event.currentTarget, true);
+                    }}
+                    onFocus={(event) => syncInputGaze(event.currentTarget, true)}
+                    onBlur={handleInputBlur}
+                    onSelect={(event) => syncInputGaze(event.currentTarget, true)}
+                    onKeyUp={(event) => syncInputGaze(event.currentTarget, true)}
+                    onClick={(event) => syncInputGaze(event.currentTarget, true)}
                     onKeyDown={handleComposeKeyDown}
                     placeholder="Start new chat"
                     disabled={assistant.loading}

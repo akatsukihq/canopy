@@ -2,6 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+export const COMPANION_MASCOTS = ["spark", "minato", "goku", "pain"] as const;
+export type CompanionMascot = (typeof COMPANION_MASCOTS)[number];
+
 export const COMPANION_DISPLAY_SETTINGS = ["pet", "mini", "hidden"] as const;
 export type CompanionDisplaySetting = (typeof COMPANION_DISPLAY_SETTINGS)[number];
 
@@ -15,11 +18,10 @@ export const COMPANION_CORNERS = ["bottom-right", "bottom-left", "top-right", "t
 export type CompanionCorner = (typeof COMPANION_CORNERS)[number];
 
 export type CompanionSettings = {
+  mascot: CompanionMascot;
   displayMode: CompanionDisplaySetting;
   petSize: CompanionPetSize;
-  eyeTracking: boolean;
   animations: CompanionAnimationLevel;
-  petReaction: boolean;
   autoShowStatus: boolean;
   keyboardShortcut: boolean;
   defaultCorner: CompanionCorner;
@@ -29,11 +31,10 @@ export const COMPANION_SETTINGS_STORAGE_KEY = "smarttools.admin.companion.settin
 const LEGACY_MODE_STORAGE_KEY = "smarttools.admin.companion.mode";
 
 export const DEFAULT_COMPANION_SETTINGS: CompanionSettings = {
+  mascot: "spark",
   displayMode: "pet",
   petSize: "md",
-  eyeTracking: true,
   animations: "lively",
-  petReaction: true,
   autoShowStatus: true,
   keyboardShortcut: true,
   defaultCorner: "bottom-right",
@@ -50,11 +51,10 @@ export function parseCompanionSettings(raw: unknown, legacyMode?: string | null)
   }
   const data = raw as Record<string, unknown>;
   return {
+    mascot: oneOf(data.mascot, COMPANION_MASCOTS, DEFAULT_COMPANION_SETTINGS.mascot),
     displayMode: oneOf(data.displayMode, COMPANION_DISPLAY_SETTINGS, baseMode),
     petSize: oneOf(data.petSize, COMPANION_PET_SIZES, DEFAULT_COMPANION_SETTINGS.petSize),
-    eyeTracking: typeof data.eyeTracking === "boolean" ? data.eyeTracking : DEFAULT_COMPANION_SETTINGS.eyeTracking,
     animations: oneOf(data.animations, COMPANION_ANIMATION_LEVELS, DEFAULT_COMPANION_SETTINGS.animations),
-    petReaction: typeof data.petReaction === "boolean" ? data.petReaction : DEFAULT_COMPANION_SETTINGS.petReaction,
     autoShowStatus:
       typeof data.autoShowStatus === "boolean" ? data.autoShowStatus : DEFAULT_COMPANION_SETTINGS.autoShowStatus,
     keyboardShortcut:
@@ -83,64 +83,63 @@ export function AdminCompanionSettingsProvider({ children }: { children: ReactNo
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [resetPositionsNonce, setResetPositionsNonce] = useState(0);
   const lastVisibleModeRef = useRef<"pet" | "mini">("pet");
+  const shouldPersistRef = useRef(false);
 
   useEffect(() => {
     try {
       const storedRaw = window.localStorage.getItem(COMPANION_SETTINGS_STORAGE_KEY);
       const legacyMode = window.localStorage.getItem(LEGACY_MODE_STORAGE_KEY);
       const parsed = parseCompanionSettings(storedRaw ? JSON.parse(storedRaw) : null, legacyMode);
-      if (parsed.displayMode !== "hidden") {
-        lastVisibleModeRef.current = parsed.displayMode;
-      }
+      lastVisibleModeRef.current =
+        parsed.displayMode !== "hidden" ? parsed.displayMode : legacyMode === "mini" ? "mini" : "pet";
       setSettings(parsed);
     } catch {
+      lastVisibleModeRef.current = "pet";
       setSettings(DEFAULT_COMPANION_SETTINGS);
     } finally {
       setSettingsHydrated(true);
     }
   }, []);
 
-  const persistSettings = useCallback((next: CompanionSettings) => {
-    if (next.displayMode !== "hidden") {
-      lastVisibleModeRef.current = next.displayMode;
+  useEffect(() => {
+    if (!settingsHydrated) return;
+    if (settings.displayMode !== "hidden") {
+      lastVisibleModeRef.current = settings.displayMode;
     }
+    if (!shouldPersistRef.current) return;
+    shouldPersistRef.current = false;
     try {
-      window.localStorage.setItem(COMPANION_SETTINGS_STORAGE_KEY, JSON.stringify(next));
-      if (next.displayMode !== "hidden") {
-        window.localStorage.setItem(LEGACY_MODE_STORAGE_KEY, next.displayMode);
+      window.localStorage.setItem(COMPANION_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+      if (settings.displayMode !== "hidden") {
+        window.localStorage.setItem(LEGACY_MODE_STORAGE_KEY, settings.displayMode);
       }
     } catch {
       // Ignore storage quota or private-mode errors.
     }
+  }, [settings, settingsHydrated]);
+
+  const updateSettings = useCallback((patch: Partial<CompanionSettings>) => {
+    if (patch.displayMode && patch.displayMode !== "hidden") {
+      lastVisibleModeRef.current = patch.displayMode;
+    }
+    shouldPersistRef.current = true;
+    setSettings((current) => ({ ...current, ...patch }));
   }, []);
 
-  const updateSettings = useCallback(
-    (patch: Partial<CompanionSettings>) => {
-      setSettings((current) => {
-        const next: CompanionSettings = { ...current, ...patch };
-        persistSettings(next);
-        return next;
-      });
-    },
-    [persistSettings],
-  );
-
   const resetSettings = useCallback(() => {
-    const next: CompanionSettings = { ...DEFAULT_COMPANION_SETTINGS };
-    persistSettings(next);
-    setSettings(next);
+    lastVisibleModeRef.current = DEFAULT_COMPANION_SETTINGS.displayMode === "mini" ? "mini" : "pet";
+    shouldPersistRef.current = true;
+    setSettings({ ...DEFAULT_COMPANION_SETTINGS });
     setResetPositionsNonce((count) => count + 1);
-  }, [persistSettings]);
+  }, []);
 
   const restoreCompanion = useCallback(() => {
+    shouldPersistRef.current = true;
     setSettings((current) => {
-      const targetMode: CompanionDisplaySetting =
-        current.displayMode === "hidden" ? lastVisibleModeRef.current : current.displayMode;
-      const next: CompanionSettings = { ...current, displayMode: targetMode };
-      persistSettings(next);
-      return next;
+      if (current.displayMode !== "hidden") return current;
+      return { ...current, displayMode: lastVisibleModeRef.current };
     });
-  }, [persistSettings]);
+  }, []);
 
   const requestResetPositions = useCallback(() => {
     setResetPositionsNonce((count) => count + 1);
