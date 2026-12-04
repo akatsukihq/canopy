@@ -2,8 +2,9 @@ import type { Locale } from "./config";
 
 const english = {
   Contact: {
-    metadataTitle: "Contact SmartTools",
-    metadataDescription: "Send questions, product feedback, or bug reports to SmartTools support.",
+    metadataTitle: "Contact SmartTools Support & Feedback",
+    metadataDescription:
+      "Have a question, product idea, or bug report? Reach the support team by email or form and get a reply within one business day.",
     eyebrow: "Contact",
     heading: "We’d love to hear from you.",
     description: "Questions, feedback, or a bug to report? Send a note and we’ll reply within one business day.",
@@ -34,8 +35,9 @@ const english = {
     invalidEmail: "Enter a valid email address.",
   },
   Privacy: {
-    metadataTitle: "Privacy Policy | SmartTools",
-    metadataDescription: "How SmartTools handles documents, account information, cookies, and your data controls.",
+    metadataTitle: "Privacy Policy & Data Controls | SmartTools",
+    metadataDescription:
+      "Plain-language summary of how local browser processing, optional accounts, cookies, and data export or deletion controls work.",
     updated: "Legal · Updated September 2026",
     heading: "Privacy Policy",
     description:
@@ -53,8 +55,9 @@ const english = {
     rightsBody: "You can export or delete your account and its associated data at any time from your profile settings.",
   },
   About: {
-    metadataTitle: "About Paperwork",
-    metadataDescription: "Learn how SmartTools Paperwork helps small businesses create dependable documents quickly.",
+    metadataTitle: "About Paperwork Document Tools | SmartTools",
+    metadataDescription:
+      "Fast, focused document generators for freelancers and small businesses: invoices, receipts, expenses, mileage, W-9, and 1099 forms.",
     description: "Fast, focused document tools for freelancers, contractors, and small businesses.",
     eyebrow: "About",
     heading: "Paperwork without accounting-suite overhead",
@@ -67,8 +70,9 @@ const english = {
     back: "Back to Paperwork tools",
   },
   Terms: {
-    metadataTitle: "Paperwork Terms",
-    metadataDescription: "Review the current usage terms and limitations for SmartTools Paperwork.",
+    metadataTitle: "Paperwork Usage Terms & Notice | SmartTools",
+    metadataDescription:
+      "Review current usage terms, document verification duties, and non-accounting notice before exporting or filing generated records.",
     description:
       "Use Paperwork as a document-preparation aid and verify important outputs before sending or filing them.",
     eyebrow: "Terms",

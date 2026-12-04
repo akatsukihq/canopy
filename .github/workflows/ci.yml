@@ -1,0 +1,87 @@
+name: CI Verification
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: canopy
+          POSTGRES_PASSWORD: canopy_ci_password
+          POSTGRES_DB: canopy_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U canopy -d canopy_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      pnpm_config_verify_deps_before_run: "false"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Bootstrap CI database and verify tool data migrations
+        env:
+          DATABASE_URL: postgres://canopy:canopy_ci_password@127.0.0.1:5432/canopy_ci
+        run: |
+          node db/scripts/ci-bootstrap.mjs
+          pnpm db:migrate:tools --dry-run --env process
+          pnpm db:migrate:tools --apply --env process
+
+      - name: Check types (lint)
+        run: pnpm lint
+
+      - name: Run test suite
+        run: |
+          printf 'DATABASE_URL=postgres://canopy:canopy_ci_password@127.0.0.1:5432/canopy_ci\n' > .env.local
+          trap 'rm -f .env.local' EXIT
+          pnpm test
+
+      - name: Build application
+        env:
+          APP_URL: http://localhost:3000
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: |
+          export BETTER_AUTH_SECRET="$(node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))')"
+          pnpm build

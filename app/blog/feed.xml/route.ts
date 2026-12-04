@@ -10,7 +10,7 @@ export async function GET() {
     return new Response(buildBlogFeed(items), {
       headers: {
         "Content-Type": "application/rss+xml; charset=utf-8",
-        "Cache-Control": "no-store",
+        "Cache-Control": "public, max-age=900, stale-while-revalidate=3600",
       },
     });
   } catch (error) {

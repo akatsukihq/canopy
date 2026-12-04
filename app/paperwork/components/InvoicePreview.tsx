@@ -81,9 +81,9 @@ export default function InvoicePreview({ data }: InvoicePreviewProps) {
                 </div>
               )}
               <div>
-                <h1 className="text-xl md:text-2xl font-extrabold tracking-tight text-slate-950 uppercase font-sans">
+                <p className="text-xl md:text-2xl font-extrabold tracking-tight text-slate-950 uppercase font-sans">
                   {data.business.name || "[Your Business Name]"}
-                </h1>
+                </p>
                 {hasBizContact && <p className="text-xs text-slate-500 font-medium">{data.business.contactName}</p>}
                 {hasBizTaxId && <p className="text-xs text-slate-500 font-mono">Tax ID/EIN: {data.business.taxId}</p>}
               </div>
@@ -205,9 +205,9 @@ export default function InvoicePreview({ data }: InvoicePreviewProps) {
                 </div>
               ) : null}
               <div>
-                <h1 className="text-2xl font-black text-slate-900 font-sans tracking-tight">
+                <p className="text-2xl font-black text-slate-900 font-sans tracking-tight">
                   {data.business.name || "[Your Business Name]"}
-                </h1>
+                </p>
                 <div className="text-xs text-slate-600 leading-normal space-y-0.5">
                   {hasBizContact && <p>{data.business.contactName}</p>}
                   {data.business.addressLine1 && (

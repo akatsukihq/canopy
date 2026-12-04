@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { localizeHref, type Locale } from "@/lib/i18n/config";
@@ -27,17 +27,38 @@ import { listPublishedBlogPosts, listPublishedBlogTaxonomy } from "@/lib/blog/qu
 import { BlogByline } from "@/app/blog/components/BlogTeaser";
 import { BlogStories } from "@/app/blog/components/BlogStories";
 import { BlogPageContainer } from "@/components/blog/BlogPageContainer";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { infoPageStructuredData } from "@/lib/seo/structuredData";
 import { blogListingHref, parseBlogFilters, type BlogFilters } from "@/app/blog/lib/filters";
 
 export const dynamic = "force-dynamic";
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const [params, t] = await Promise.all([searchParams, getTranslations("Blog")]);
+export async function generateMetadata({ searchParams }: Props, parent?: ResolvingMetadata): Promise<Metadata> {
+  const [params, t, inherited] = await Promise.all([
+    searchParams,
+    getTranslations("Blog"),
+    parent ?? Promise.resolve(undefined),
+  ]);
+  const title = t("metaTitle");
+  const description = t("metaDescription");
   return {
-    title: t("metaTitle"),
-    description: t("metaDescription"),
+    title,
+    description,
     alternates: { canonical: "/blog", types: { "application/rss+xml": "/blog/feed.xml" } },
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      url: "/blog",
+      siteName: "SmartTools",
+      images: inherited?.openGraph?.images,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+    },
     ...(Object.values(params).some(Boolean) ? { robots: { index: false, follow: true } } : {}),
   };
 }
@@ -79,6 +100,19 @@ export default async function BlogPage({ searchParams }: Props) {
     <BlogPageContainer
       className={`flex flex-col gap-7 py-8 lg:gap-8 ${filters.search ? "lg:py-12" : "lg:pt-10 lg:pb-12"}`}
     >
+      {!filtered && !filters.cursor && (
+        <JsonLd
+          data={infoPageStructuredData({
+            type: "Blog",
+            name: t("metaTitle"),
+            description: t("metaDescription"),
+            href: "/blog",
+            locale: "en",
+            breadcrumbs: [{ name: "SmartTools", href: "/" }, { name: t("brandHeading") }],
+            items: posts.items.map((p) => ({ name: p.title, href: `/blog/${p.slug}` })),
+          })}
+        />
+      )}
       {!filters.search && (
         <header className="order-0 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-center lg:gap-14">
           <div className="space-y-2">

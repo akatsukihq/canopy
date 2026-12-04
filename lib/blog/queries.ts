@@ -18,7 +18,7 @@ import {
 import { z } from "zod";
 import { isValidToolSlug } from "../tool-catalog/index.ts";
 import { requireTransactionPermission } from "../admin/adminMutations.ts";
-import { BlogValidationError, validateBlogDocument, validateBlogImage } from "./document.ts";
+import { BlogValidationError, renderBlogMarkdown, validateBlogDocument, validateBlogImage } from "./document.ts";
 
 const id = z
   .string()
@@ -195,6 +195,36 @@ const currentTerms = sql<unknown>`COALESCE((
   WHERE bpt.post_id = ${posts.id}
 ), '[]'::jsonb)`;
 const publicTerms = z.array(z.object({ id, label: z.string().min(1).max(100), slug }).strict()).max(20);
+const relatedToolIdsSchema = z
+  .array(z.string().min(1).max(150).regex(/^[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+$/))
+  .max(12);
+
+async function resolveRelatedToolLinks(relatedToolIds: readonly string[]) {
+  if (!relatedToolIds.length) return [];
+  const relatedTools = await db
+    .select({
+      id: managedToolsTable.toolId,
+      name: managedToolsTable.name,
+      app: managedToolsTable.app,
+      slug: managedToolsTable.slug,
+    })
+    .from(managedToolsTable)
+    .where(
+      and(
+        inArray(managedToolsTable.toolId, [...relatedToolIds]),
+        eq(managedToolsTable.enabled, true),
+        eq(managedToolsTable.archived, false),
+        isNotNull(managedToolsTable.slug),
+      ),
+    );
+  const byId = new Map(relatedTools.map((tool) => [tool.id, tool]));
+  return relatedToolIds.flatMap((toolId) => {
+    const tool = byId.get(toolId);
+    return tool && isValidToolSlug(tool.app, tool.slug)
+      ? [{ id: tool.id, name: tool.name, href: `/${tool.app}/${tool.slug}` }]
+      : [];
+  });
+}
 
 export async function getPublishedBlogPost(postSlug: string) {
   const requestedSlug = slug.parse(postSlug);
@@ -216,31 +246,7 @@ export async function getPublishedBlogPost(postSlug: string) {
   if (!row) return null;
   const document = validateBlogDocument(row.document);
   const selectedTags = publicTerms.parse(row.tags);
-  const relatedTools = document.relatedToolIds.length
-    ? await db
-        .select({
-          id: managedToolsTable.toolId,
-          name: managedToolsTable.name,
-          app: managedToolsTable.app,
-          slug: managedToolsTable.slug,
-        })
-        .from(managedToolsTable)
-        .where(
-          and(
-            inArray(managedToolsTable.toolId, document.relatedToolIds),
-            eq(managedToolsTable.enabled, true),
-            eq(managedToolsTable.archived, false),
-            isNotNull(managedToolsTable.slug),
-          ),
-        )
-    : [];
-  const byId = new Map(relatedTools.map((tool) => [tool.id, tool]));
-  const relatedToolLinks = document.relatedToolIds.flatMap((toolId) => {
-    const tool = byId.get(toolId);
-    return tool && isValidToolSlug(tool.app, tool.slug)
-      ? [{ id: tool.id, name: tool.name, href: `/${tool.app}/${tool.slug}` }]
-      : [];
-  });
+  const relatedToolLinks = await resolveRelatedToolLinks(document.relatedToolIds);
   return {
     ...row,
     tags: selectedTags,
@@ -251,6 +257,58 @@ export async function getPublishedBlogPost(postSlug: string) {
       tags: selectedTags.map(({ id, label }) => ({ id, label })),
       relatedToolIds: relatedToolLinks.map((tool) => tool.id),
     },
+  };
+}
+
+/** Fast read for /blog/[slug]/llms.txt: reads precomputed published_markdown without transferring body JSONB. */
+export async function getPublishedBlogLlmsTxt(postSlug: string) {
+  const requestedSlug = slug.parse(postSlug);
+  const [row] = await db
+    .select({
+      id: posts.id,
+      slug: posts.slug,
+      publishedRevisionId: posts.publishedRevisionId,
+      publishedMarkdown: posts.publishedMarkdown,
+      title: sql<unknown>`${revisions.document}->>'title'`,
+      excerpt: sql<unknown>`${revisions.document}->>'excerpt'`,
+      authorName: sql<unknown>`${revisions.document}->>'authorName'`,
+      coverImage: sql<unknown>`${revisions.document}->'coverImage'`,
+      relatedToolIds: sql<unknown>`${revisions.document}->'relatedToolIds'`,
+      fallbackDocument: sql<unknown>`CASE WHEN ${posts.publishedMarkdown} IS NULL THEN ${revisions.document} ELSE NULL END`,
+      category: { id: categories.id, label: categories.name, slug: categories.slug },
+      tags: currentTerms,
+      firstPublishedAt: posts.firstPublishedAt,
+      publishedUpdatedAt: posts.publishedUpdatedAt,
+    })
+    .from(posts)
+    .innerJoin(revisions, and(eq(revisions.id, posts.publishedRevisionId), eq(revisions.postId, posts.id)))
+    .innerJoin(categories, eq(categories.id, posts.publishedCategoryId))
+    .where(and(live, eq(posts.slug, requestedSlug)))
+    .limit(1);
+  if (!row) return null;
+
+  const selectedTags = publicTerms.parse(row.tags);
+  const relatedToolIds = relatedToolIdsSchema.parse(row.relatedToolIds ?? []);
+  const relatedToolLinks = await resolveRelatedToolLinks(relatedToolIds);
+  const markdown =
+    row.publishedMarkdown !== null
+      ? row.publishedMarkdown
+      : renderBlogMarkdown(validateBlogDocument(row.fallbackDocument));
+
+  return {
+    id: row.id,
+    slug: row.slug,
+    publishedRevisionId: row.publishedRevisionId,
+    title: titleText.parse(row.title),
+    excerpt: excerptText.parse(row.excerpt),
+    authorName: authorText.parse(row.authorName),
+    coverImage: row.coverImage === null ? null : validateBlogImage(row.coverImage),
+    category: row.category,
+    tags: selectedTags,
+    relatedToolLinks,
+    firstPublishedAt: row.firstPublishedAt,
+    publishedUpdatedAt: row.publishedUpdatedAt,
+    markdown,
   };
 }
 

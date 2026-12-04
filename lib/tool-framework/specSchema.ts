@@ -8,10 +8,10 @@
  */
 import { z } from "zod";
 
-import { TOOL_CATEGORIES, type CategoryKey } from "./categories";
-import type { FieldSpec, SettingsSpec } from "./settings";
-import type { ToolSpec } from "./spec";
-import type { WatermarkPosition } from "./workerProtocol";
+import { TOOL_CATEGORIES, type CategoryKey } from "./categories.ts";
+import type { FieldSpec, SettingsSpec } from "./settings.ts";
+import type { ToolSpec } from "./spec.ts";
+import type { WatermarkPosition } from "./workerProtocol.ts";
 
 const LANGUAGES = [
   "json",

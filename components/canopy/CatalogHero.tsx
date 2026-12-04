@@ -30,8 +30,9 @@ export function CatalogHero({ suite }: { suite: "media" | "devtools" }) {
         <Image
           alt=""
           className="mx-auto h-auto w-full max-w-[560px]"
+          fetchPriority="high"
           height={isMedia ? 1572 : 1617}
-          loading="eager"
+          priority
           sizes="(min-width: 1280px) 560px, (min-width: 768px) 46vw, 90vw"
           src={`/assets/${suite}-illustration@4x.png`}
           width={2428}

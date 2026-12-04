@@ -168,6 +168,7 @@ function CodeRunner({ language, ...props }: WorkspaceProps & { language: CodeLan
     <div className="flex h-full min-h-0 flex-col" onKeyDownCapture={onKeyDownCapture}>
       <input
         accept={`.${language.fileName.split(".").pop()},text/plain`}
+        aria-label={t("upload")}
         className="sr-only"
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];

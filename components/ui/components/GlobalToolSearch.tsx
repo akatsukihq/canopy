@@ -920,7 +920,16 @@ function ToolIcon({ icon }: { icon: SearchResult["icon"] }) {
       className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-md bg-accent text-primary"
     >
       {icon.kind === "url" ? (
-        <img alt="" className="size-full object-cover" crossOrigin="anonymous" src={icon.url} />
+        <img
+          alt=""
+          className="size-full object-cover"
+          crossOrigin="anonymous"
+          decoding="async"
+          height={24}
+          loading="lazy"
+          src={icon.url}
+          width={24}
+        />
       ) : (
         <span className="size-full" dangerouslySetInnerHTML={{ __html: icon.svg }} />
       )}

@@ -1057,9 +1057,9 @@ export default function ReceiptGeneratorPage({
                     <span className="text-[10px] uppercase font-black tracking-widest text-[#0066cc]">
                       {t("receipt.receiptGenerator")}
                     </span>
-                    <h1 className="text-xl font-black text-slate-950 uppercase tracking-tight leading-none mt-1">
+                    <p className="text-xl font-black text-slate-950 uppercase tracking-tight leading-none mt-1">
                       {data.business.name || t("receipt.companySellerName")}
-                    </h1>
+                    </p>
                     {data.business.taxId && (
                       <span className="block text-[11px] font-mono font-bold text-slate-400 mt-1">
                         EIN/TAX ID: {data.business.taxId}

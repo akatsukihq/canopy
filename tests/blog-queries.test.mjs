@@ -2,13 +2,14 @@ import { test, expect, vi, onTestFinished } from "vitest";
 
 vi.mock("server-only", () => ({}));
 import { db } from "../db/index.ts";
-import { BlogValidationError } from "../lib/blog/document.ts";
+import { BlogValidationError, createBlogDocument, validateBlogDocument } from "../lib/blog/document.ts";
 import {
   decodeBlogCursor,
   encodeBlogCursor,
   paginateBlogRows,
   getBlogPost,
   getBlogRevision,
+  getPublishedBlogLlmsTxt,
   getPublishedBlogPost,
   listBlogPosts,
   listBlogRevisions,
@@ -102,6 +103,7 @@ test("query boundaries reject malformed filters and IDs before opening a databas
     () => listPublishedBlogPosts({ cursor: "bad-cursor" }),
     () => listPublishedBlogPosts({ limit: 100000 }),
     () => getPublishedBlogPost("../draft"),
+    () => getPublishedBlogLlmsTxt("../draft"),
     () => listBlogPosts("admin", { status: "everything" }),
     () => listBlogPosts("admin", { categoryId: "invalid id" }),
     () => getBlogPost("admin", ""),
@@ -111,4 +113,53 @@ test("query boundaries reject malformed filters and IDs before opening a databas
     () => listPublishedBlogTaxonomy("category", { createdBy: "admin" }),
   ];
   for (const operation of operations) await expect(operation()).rejects.toThrow();
+});
+
+test("getPublishedBlogLlmsTxt uses persisted published_markdown when present and falls back when null", async () => {
+  const originalSelect = db.select;
+  onTestFinished(() => {
+    db.select = originalSelect;
+  });
+
+  const baseRow = {
+    id: "post-1",
+    slug: "fast-guide",
+    publishedRevisionId: "rev-1",
+    title: "Fast Guide",
+    excerpt: "Short summary.",
+    authorName: "SmartTools Team",
+    coverImage: null,
+    relatedToolIds: [],
+    category: { id: "cat-1", label: "Guides", slug: "guides" },
+    tags: [{ id: "tag-1", label: "PDF", slug: "pdf" }],
+    firstPublishedAt: new Date("2026-09-16T00:00:00Z"),
+    publishedUpdatedAt: new Date("2026-09-16T00:00:00Z"),
+  };
+
+  let nextRows = [];
+  db.select = () => {
+    const chain = {
+      from: () => chain,
+      innerJoin: () => chain,
+      where: () => chain,
+      limit: async () => nextRows,
+    };
+    return chain;
+  };
+
+  nextRows = [{ ...baseRow, publishedMarkdown: "## Precomputed\n\nStored body.", fallbackDocument: null }];
+  const fast = await getPublishedBlogLlmsTxt("fast-guide");
+  expect(fast?.markdown).toBe("## Precomputed\n\nStored body.");
+
+  const fallbackDoc = validateBlogDocument({
+    ...createBlogDocument("Fast Guide"),
+    excerpt: "Short summary.",
+    body: {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "Fallback rendered body." }] }],
+    },
+  });
+  nextRows = [{ ...baseRow, publishedMarkdown: null, fallbackDocument: fallbackDoc }];
+  const fallback = await getPublishedBlogLlmsTxt("fast-guide");
+  expect(fallback?.markdown).toBe("Fallback rendered body.");
 });

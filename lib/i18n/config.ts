@@ -32,7 +32,12 @@ export function unlocalizedPathname(pathname: string): string {
 /** Public page scopes only: APIs, account flows, subdomains and assets keep their URLs. */
 export function isPublicPagePath(pathname: string): boolean {
   const path = unlocalizedPathname(pathname);
-  if (/^\/media\/(?:vendor|licenses)(?:\/|$)/.test(path) || path === "/blog/feed.xml") return false;
+  if (
+    /^\/media\/(?:vendor|licenses)(?:\/|$)/.test(path) ||
+    path === "/blog/feed.xml" ||
+    /^\/blog\/[^/]+\/llms\.txt$/.test(path)
+  )
+    return false;
   return (
     path === "/" ||
     /^\/(?:devtools|media|paperwork|blog)(?:\/|$)/.test(path) ||
@@ -51,16 +56,25 @@ export function localizeHref(href: string, locale: Locale): string {
   return `${locale === defaultLocale ? path : `/${locale}${path === "/" ? "" : path}`}${suffix}`;
 }
 
+/** Canonical plus hreflang alternates (and x-default) for a page served in a subset of locales. */
+export function localizedAlternatesFor(
+  path: string,
+  locale: Locale,
+  availableLocales: readonly Locale[],
+): { canonical: string; languages: Record<string, string> } {
+  return {
+    canonical: localizeHref(path, locale),
+    languages: {
+      ...Object.fromEntries(availableLocales.map((language) => [language, localizeHref(path, language)])),
+      "x-default": localizeHref(path, defaultLocale),
+    },
+  };
+}
+
 /** Canonical plus hreflang alternates (and x-default) for a page served in every locale. */
 export function localizedAlternates(
   path: string,
   locale: Locale,
 ): { canonical: string; languages: Record<string, string> } {
-  return {
-    canonical: localizeHref(path, locale),
-    languages: {
-      ...Object.fromEntries(locales.map((language) => [language, localizeHref(path, language)])),
-      "x-default": localizeHref(path, defaultLocale),
-    },
-  };
+  return localizedAlternatesFor(path, locale, locales);
 }

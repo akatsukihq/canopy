@@ -359,6 +359,7 @@ export function PdfFileWorkspace({
           >
             <input
               accept={inputSpec.accept}
+              aria-label={t("mediaSourcePdf")}
               className="sr-only"
               disabled={props.disabled}
               onChange={(event) => {

@@ -27,6 +27,7 @@ import {
   blogDocumentText,
   blogSlugFromTitle,
   createBlogDocument,
+  renderBlogMarkdown,
   validateBlogDocument,
   BlogValidationError,
   type BlogDocument,
@@ -322,6 +323,7 @@ async function promote(
       publishedRevisionId: revision.id,
       publishedCategoryId: document.category!.id,
       publishedSearch: sql`setweight(to_tsvector('english', ${document.title}), 'A') || setweight(to_tsvector('english', ${document.excerpt}), 'B') || to_tsvector('english', ${blogDocumentText(document)})`,
+      publishedMarkdown: renderBlogMarkdown(document),
       firstPublishedAt: post.firstPublishedAt ?? now,
       publishedUpdatedAt: post.publishedRevisionId === revision.id ? (post.publishedUpdatedAt ?? now) : now,
       version: post.version + 1,
@@ -450,7 +452,9 @@ async function lifecycle(
     const [saved] = await tx
       .update(posts)
       .set({
-        ...(clearLive ? { publishedRevisionId: null, publishedCategoryId: null, publishedSearch: null } : {}),
+        ...(clearLive
+          ? { publishedRevisionId: null, publishedCategoryId: null, publishedSearch: null, publishedMarkdown: null }
+          : {}),
         ...(operation === "trash" ? { trashedAt: now } : operation === "restore_trash" ? { trashedAt: null } : {}),
         version: post.version + 1,
         updatedAt: now,

@@ -405,6 +405,7 @@ export function WorkspaceInputSurface({
         <>
           <input
             accept={acceptedFile.accept}
+            aria-label={t("upload")}
             className="sr-only"
             disabled={disabled}
             onChange={(event) => {

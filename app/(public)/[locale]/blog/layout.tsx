@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { headers } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -5,6 +6,10 @@ import { localizeHref, type Locale } from "@/lib/i18n/config";
 import { getOptionalSession } from "@/lib/auth/session.ts";
 import { AccountNavigation, ProductHeader } from "@/components/ui/index.tsx";
 import { CanopyFooter } from "@/components/canopy/CanopyFooter";
+
+export const metadata: Metadata = {
+  title: { default: "SmartTools Blog", template: "%s | SmartTools" },
+};
 
 export default async function BlogLayout({ children }: { children: ReactNode }) {
   const [session, t, locale] = await Promise.all([

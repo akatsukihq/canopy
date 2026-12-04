@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   ...documentMetadata,
   title: "Account | SmartTools",
   description: "Sign in and manage your SmartTools account.",
+  robots: { index: false, follow: false },
 };
 
 export default function AuthLayout({ children }: Readonly<{ children: ReactNode }>) {

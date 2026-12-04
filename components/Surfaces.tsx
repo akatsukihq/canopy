@@ -261,6 +261,7 @@ function FileIntakeSurface({
       <div className="grid min-h-0 flex-1 place-items-center p-4">
         <input
           accept={accept}
+          aria-label={typeof intakeTitle === "string" ? intakeTitle : t("upload")}
           className="sr-only"
           disabled={disabled}
           multiple={multiple}

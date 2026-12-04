@@ -524,6 +524,7 @@ test("publishing promotes a snapshot and clears schedule, with audit failure rol
         }
         const result = await invoke();
         expect(result.publishedRevisionId).toBe(snapshot.id);
+        expect(result.publishedMarkdown).toBe("Useful content.");
         expect(result.draftDocument.title).toBe(current.draftDocument.title);
         expect(result.version).toBe(6);
         expect(result.firstPublishedAt).toEqual(current.firstPublishedAt);
@@ -593,6 +594,7 @@ test("unpublishing removes live projections and schedule while trash restoration
       expect(result.publishedRevisionId).toBe(null);
       expect(result.publishedCategoryId).toBe(null);
       expect(result.publishedSearch).toBe(null);
+      expect(result.publishedMarkdown).toBe(null);
       expect(writes(state, schedules, "delete").length).toBe(1);
       expect(writes(state, publishedTags, "delete").length).toBe(1);
       expect(result.firstPublishedAt).toEqual(current.firstPublishedAt);
@@ -612,6 +614,17 @@ test("unpublishing removes live projections and schedule while trash restoration
       expect(writes(state, schedules).length).toBe(0);
     },
     { post: trashed },
+  );
+  const livePost = post({ publishedMarkdown: "Live body." });
+  await withDatabase(
+    [permission(), [livePost], permission(), clock()],
+    async () => {
+      const result = await trashBlogPost("actor", { postId: livePost.id, version: livePost.version });
+      expect(result.publishedRevisionId).toBe(null);
+      expect(result.publishedMarkdown).toBe(null);
+      expect(result.trashedAt).toEqual(NOW);
+    },
+    { post: livePost },
   );
 });
 

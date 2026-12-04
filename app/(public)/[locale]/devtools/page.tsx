@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { isLocale, defaultLocale, localizeHref, localizedAlternates } from "@/lib/i18n/config";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { suiteStructuredData } from "@/lib/seo/structuredData";
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import { CatalogHero } from "@/components/canopy/CatalogHero";
 import { CatalogListing } from "@/components/canopy/CatalogListing";
 import { CanopyFooter } from "@/components/canopy/CanopyFooter";
@@ -68,9 +68,68 @@ function ToolCard({ tool }: { tool: CatalogToolListing }) {
   );
 }
 
-export async function generateMetadata(): Promise<Metadata> {
-  const requestedLocale = await getLocale();
-  return { alternates: localizedAlternates("/devtools", isLocale(requestedLocale) ? requestedLocale : defaultLocale) };
+export async function generateMetadata(
+  {
+    searchParams,
+  }: {
+    searchParams: Promise<Record<string, string | string[] | undefined>>;
+  },
+  parent: ResolvingMetadata,
+): Promise<Metadata> {
+  const [requestedLocale, catalog, params, inherited] = await Promise.all([
+    getLocale(),
+    getTranslations("Catalog"),
+    searchParams,
+    parent,
+  ]);
+  const locale = isLocale(requestedLocale) ? requestedLocale : defaultLocale;
+  const title = `${catalog("developerMetadataTitle")} | SmartTools`;
+  const description = catalog("developerMetadataDescription");
+  const url = localizeHref("/devtools", locale);
+  const openGraph: Metadata["openGraph"] = {
+    title,
+    description,
+    type: "website",
+    url,
+    siteName: "SmartTools",
+    images: inherited.openGraph?.images,
+  };
+  const twitter: Metadata["twitter"] = {
+    card: "summary_large_image",
+    title,
+    description,
+  };
+
+  const q = first(params.q).trim();
+  const hasParamFilter = Boolean(first(params.category).trim() || first(params.view).trim());
+
+  if (q) {
+    return {
+      title: { absolute: title },
+      description,
+      robots: { index: false, follow: true },
+      openGraph,
+      twitter,
+    };
+  }
+
+  if (hasParamFilter) {
+    return {
+      title: { absolute: title },
+      description,
+      alternates: { canonical: url },
+      openGraph,
+      twitter,
+    };
+  }
+
+  return {
+    title: { absolute: title },
+    description,
+    alternates: localizedAlternates("/devtools", locale),
+    openGraph,
+    twitter,
+  };
 }
 
 export default async function HomePage({
@@ -110,6 +169,7 @@ export default async function HomePage({
     .filter(({ count }) => count > 0);
   const hasFilter = Boolean(query || category);
   const showAllTools = !hasFilter && (first(params.view) === "all" || featuredTools.length === 0);
+  const structuredTools = hasFilter ? filteredTools : tools;
   const categoryLabel = category ? categories(category) : "";
   const searchForm = (
     <FamilyToolSearch family="devtools" initialQuery={query}>
@@ -150,15 +210,17 @@ export default async function HomePage({
       />
 
       <main>
-        <JsonLd
-          data={suiteStructuredData({
-            suite: "devtools",
-            name: catalog("developerOverline"),
-            description: catalog("developerMetadataDescription"),
-            locale,
-            tools: tools.map((tool) => ({ name: tool.name, href: tool.href })),
-          })}
-        />
+        {(!hasFilter || structuredTools.length > 0) && (
+          <JsonLd
+            data={suiteStructuredData({
+              suite: "devtools",
+              name: catalog("developerOverline"),
+              description: catalog("developerMetadataDescription"),
+              locale,
+              tools: structuredTools.map((tool) => ({ name: tool.name, href: tool.href })),
+            })}
+          />
+        )}
         <CatalogHero suite="devtools" />
         {hasFilter || showAllTools ? (
           <section className="border-b border-border bg-muted/50">
@@ -213,42 +275,44 @@ export default async function HomePage({
         {hasFilter || showAllTools ? (
           <CatalogListing category={category} className="pt-6 pb-12 sm:pb-16" query={query}>
             <AppContainer>
-              <SectionHeading
-                back={
-                  hasFilter ? (
-                    <BackButton
-                      href={localizeHref(category && !query ? "/devtools?view=all" : "/devtools", locale)}
-                      label={category && !query ? common("allTools") : t("clearFilters")}
-                    />
-                  ) : undefined
-                }
-                action={
-                  showAllTools || category ? (
-                    <CategoryFilter
-                      categories={availableCategories.map(({ key, label }) => ({
-                        label,
-                        value: key,
-                      }))}
-                      value={category}
-                    />
-                  ) : null
-                }
-                className="mb-6 flex-col items-stretch sm:flex-row sm:items-center"
-                description={
-                  showAllTools && !category && !query
-                    ? t("allDeveloper")
-                    : query
-                      ? t(categoryLabel ? "matchingCategory" : "matching", { query, category: categoryLabel })
-                      : t("categoryTools", { category: categoryLabel })
-                }
-                title={
-                  showAllTools && !category && !query
-                    ? common("allTools")
-                    : category && !query
-                      ? categoryLabel
-                      : t("searchResults")
-                }
-              />
+              <div className="scroll-mt-24" id="all-developer-tools">
+                <SectionHeading
+                  back={
+                    hasFilter ? (
+                      <BackButton
+                        href={localizeHref(category && !query ? "/devtools?view=all" : "/devtools", locale)}
+                        label={category && !query ? common("allTools") : t("clearFilters")}
+                      />
+                    ) : undefined
+                  }
+                  action={
+                    showAllTools || category ? (
+                      <CategoryFilter
+                        categories={availableCategories.map(({ key, label }) => ({
+                          label,
+                          value: key,
+                        }))}
+                        value={category}
+                      />
+                    ) : null
+                  }
+                  className="mb-6 flex-col items-stretch sm:flex-row sm:items-center"
+                  description={
+                    showAllTools && !category && !query
+                      ? t("allDeveloper")
+                      : query
+                        ? t(categoryLabel ? "matchingCategory" : "matching", { query, category: categoryLabel })
+                        : t("categoryTools", { category: categoryLabel })
+                  }
+                  title={
+                    showAllTools && !category && !query
+                      ? common("allTools")
+                      : category && !query
+                        ? categoryLabel
+                        : t("searchResults")
+                  }
+                />
+              </div>
               {filteredTools.length ? (
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {filteredTools.map((tool) => (
@@ -269,70 +333,74 @@ export default async function HomePage({
             </AppContainer>
           </CatalogListing>
         ) : (
-          <>
-            <section className="py-14 sm:py-20" id="popular-tools">
-              <AppContainer>
-                <SectionHeading
-                  action={
-                    <a
-                      className={buttonVariants({
-                        className: "h-11",
-                        variant: "outline",
-                      })}
-                      href={localizeHref("/devtools?view=all", locale)}
-                    >
-                      {common("allTools")}
-                    </a>
-                  }
-                  className={SECTION_HEADING_CLASS}
-                  description={t("popularDescription")}
-                  eyebrow={t("startHere")}
-                  title={t("popularTools")}
-                />
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {featuredTools.map((tool) => (
-                    <ToolCard key={tool.toolId} tool={tool} />
-                  ))}
-                </div>
-              </AppContainer>
-            </section>
+          <section className="py-14 sm:py-20" id="popular-tools">
+            <AppContainer>
+              <SectionHeading
+                action={
+                  <a
+                    className={buttonVariants({
+                      className: "h-11",
+                      variant: "outline",
+                    })}
+                    href={localizeHref("/devtools?view=all", locale)}
+                  >
+                    {common("allTools")}
+                  </a>
+                }
+                className={SECTION_HEADING_CLASS}
+                description={t("popularDescription")}
+                eyebrow={t("startHere")}
+                title={t("popularTools")}
+              />
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {featuredTools.map((tool) => (
+                  <ToolCard key={tool.toolId} tool={tool} />
+                ))}
+              </div>
+            </AppContainer>
+          </section>
+        )}
 
-            <section className="border-y border-border bg-card py-14 sm:py-20">
-              <AppContainer>
-                <SectionHeading
-                  className={SECTION_HEADING_CLASS}
-                  description={t("categoryDescription")}
-                  eyebrow={t("toolIndex")}
-                  title={t("categoryTitle")}
-                />
-                <div className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
-                  {availableCategories.map(({ count, description, key, label }) => (
-                    <TextLink
-                      className="no-underline group flex min-h-28 items-start gap-4 bg-card p-5 text-card-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:relative focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset lg:last:col-span-2"
-                      href={localizeHref(`/devtools?category=${encodeURIComponent(key)}`, locale)}
-                      key={key}
-                    >
-                      <IconTile className="rounded-xl group-hover:bg-background" size="sm">
-                        <LayoutGrid aria-hidden="true" className="size-5" />
-                      </IconTile>
-                      <span className="min-w-0 flex-1">
-                        <Strong className="block">{label}</Strong>
-                        <Text className="mt-1 block text-muted-foreground group-hover:text-accent-foreground">
-                          {description}
-                        </Text>
-                        <Caption className="mt-2 block text-primary group-hover:text-accent-foreground">
-                          {common("toolCount", { count })}
-                        </Caption>
-                      </span>
-                      <ArrowUpRight
-                        aria-hidden="true"
-                        className="size-4 shrink-0 text-muted-foreground transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent-foreground"
-                      />
-                    </TextLink>
-                  ))}
-                </div>
-              </AppContainer>
-            </section>
+        {!hasFilter && (
+          <>
+            {availableCategories.length > 0 && (
+              <section className="border-y border-border bg-card py-14 sm:py-20">
+                <AppContainer>
+                  <SectionHeading
+                    className={SECTION_HEADING_CLASS}
+                    description={t("categoryDescription")}
+                    eyebrow={t("toolIndex")}
+                    title={t("categoryTitle")}
+                  />
+                  <div className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
+                    {availableCategories.map(({ count, description, key, label }) => (
+                      <TextLink
+                        className="no-underline group flex min-h-28 items-start gap-4 bg-card p-5 text-card-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:relative focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset lg:last:col-span-2"
+                        href={localizeHref(`/devtools?category=${encodeURIComponent(key)}`, locale)}
+                        key={key}
+                      >
+                        <IconTile className="rounded-xl group-hover:bg-background" size="sm">
+                          <LayoutGrid aria-hidden="true" className="size-5" />
+                        </IconTile>
+                        <span className="min-w-0 flex-1">
+                          <Strong className="block">{label}</Strong>
+                          <Text className="mt-1 block text-muted-foreground group-hover:text-accent-foreground">
+                            {description}
+                          </Text>
+                          <Caption className="mt-2 block text-primary group-hover:text-accent-foreground">
+                            {common("toolCount", { count })}
+                          </Caption>
+                        </span>
+                        <ArrowUpRight
+                          aria-hidden="true"
+                          className="size-4 shrink-0 text-muted-foreground transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent-foreground"
+                        />
+                      </TextLink>
+                    ))}
+                  </div>
+                </AppContainer>
+              </section>
+            )}
 
             <section className="py-14 sm:py-20">
               <AppContainer>
@@ -347,7 +415,10 @@ export default async function HomePage({
                       <Lead className="mt-3 max-w-2xl text-card/70">{t("privateDescription")}</Lead>
                     </div>
                   </div>
-                  <a className={buttonVariants({ size: "lg" })} href={localizeHref("/devtools?view=all", locale)}>
+                  <a
+                    className={buttonVariants({ size: "lg" })}
+                    href={showAllTools ? "#all-developer-tools" : localizeHref("/devtools?view=all", locale)}
+                  >
                     {common("viewAllTools", { count: tools.length })}
                     <ArrowRight aria-hidden="true" className="size-4" />
                   </a>

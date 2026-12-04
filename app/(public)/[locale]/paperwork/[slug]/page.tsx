@@ -1,7 +1,8 @@
 import { getOptionalSession } from "@/lib/auth/session.ts";
 import { getPublishedTemplates } from "@/lib/admin/index.ts";
 import { NextIntlClientProvider } from "next-intl";
-import { isLocale, localizeHref, type Locale } from "@/lib/i18n/config";
+import { getTranslations } from "next-intl/server";
+import { isLocale, localizedAlternatesFor, type Locale } from "@/lib/i18n/config";
 import { getCommonMessages } from "@/lib/i18n/messages";
 import { formatToolMessage, toolMessageTree } from "@/lib/tool-framework/translations";
 import type { DocumentType } from "@/lib/invoice-templates/index.ts";
@@ -30,12 +31,51 @@ const getPaperworkTool = cache(async (slug: string, locale: Locale) =>
 
 type PaperworkTool = NonNullable<Awaited<ReturnType<typeof getPaperworkTool>>>;
 
-/** Search copy written for the tool, falling back to its short UI name and description. */
+const DEFAULT_ENGLISH_SEARCH_COPY: Record<string, { title: string; description: string }> = {
+  "invoice-generator": {
+    title: "Free Online Invoice Generator (PDF Export)",
+    description:
+      "Create itemized client invoices with tax, discounts, payment terms, and instant PDF download in your browser. No account or accounting setup required.",
+  },
+  "receipt-generator": {
+    title: "Free Online Payment Receipt Generator",
+    description:
+      "Generate clean payment receipts with line items, payment methods, reference numbers, and ready-to-share PDF exports directly in your browser.",
+  },
+  "expense-report": {
+    title: "Free Expense Report Generator (PDF & CSV)",
+    description:
+      "Organize reimbursable business expenses by category, date, and totals, then export clean PDF or CSV reports in your browser without sign-up.",
+  },
+  "mileage-log": {
+    title: "Free Business Mileage Log & Deduction Tracker",
+    description:
+      "Record business trips, odometer readings, and standard mileage rates to calculate reimbursement totals and export IRS-ready PDF or CSV logs.",
+  },
+  "quarterly-tax-estimator": {
+    title: "Free Quarterly Estimated Tax Calculator (US)",
+    description:
+      "Estimate federal quarterly self-employment and income tax payments for freelancers and sole proprietors with clear schedules. For planning only.",
+  },
+  "w9-request": {
+    title: "Free W-9 Form Request & Preparation Tool",
+    description:
+      "Prepare contractor W-9 taxpayer details, business classification, and printable PDF records in your browser with clear verification checklists.",
+  },
+  "1099-nec-tracker": {
+    title: "Free 1099-NEC Contractor Payment Tracker",
+    description:
+      "Track nonemployee compensation by vendor, monitor the annual reporting threshold, and export clean year-end 1099-NEC summaries in your browser.",
+  },
+};
+
+/** Search copy written for the tool, falling back to descriptive English SEO copy or short UI copy. */
 function searchCopy(tool: PaperworkTool, locale: Locale) {
   const { seoTitle, seoDescription } = tool.messages;
+  const fallback = locale === "en" ? DEFAULT_ENGLISH_SEARCH_COPY[tool.componentKey] : undefined;
   return {
-    title: seoTitle ? formatToolMessage(locale, seoTitle) : tool.name,
-    description: seoDescription ? formatToolMessage(locale, seoDescription) : tool.description,
+    title: seoTitle ? formatToolMessage(locale, seoTitle) : (fallback?.title ?? tool.name),
+    description: seoDescription ? formatToolMessage(locale, seoDescription) : (fallback?.description ?? tool.description),
   };
 }
 
@@ -64,14 +104,15 @@ export async function generateMetadata(
       description,
       type: "website",
       url: tool.href,
+      siteName: "SmartTools",
       images: (await parent).openGraph?.images,
     },
-    alternates: {
-      canonical: tool.href,
-      languages: Object.fromEntries(
-        tool.availableLocales.map((language) => [language, localizeHref(tool.href, language)]),
-      ),
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} | SmartTools`,
+      description,
     },
+    alternates: localizedAlternatesFor(tool.href, locale, tool.availableLocales),
   };
 }
 
@@ -79,10 +120,11 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
   const { slug, locale } = await params;
   if (!isLocale(locale)) notFound();
   const requestHeaders = await headers();
-  const [tool, tools, session] = await Promise.all([
+  const [tool, tools, session, common] = await Promise.all([
     getPaperworkTool(slug, locale),
     getPaperworkTools(locale),
     getOptionalSession(requestHeaders),
+    getTranslations("Common"),
   ]);
 
   if (!tool) notFound();
@@ -95,7 +137,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
       <JsonLd
         data={toolStructuredData({
           suite: "paperwork",
-          suiteName: "Paperwork",
+          suiteName: common("documents"),
           name: tool.name,
           description: searchCopy(tool, locale).description,
           href: tool.href,

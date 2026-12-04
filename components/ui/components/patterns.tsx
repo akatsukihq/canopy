@@ -1,4 +1,4 @@
-import { Caption, H1, H2, H3, Metric, Muted, Overline, P, Strong } from "./typography.tsx";
+import { Caption, H1, H2, Metric, Muted, Overline, P, Strong } from "./typography.tsx";
 import { CircleCheck, Lightbulb, LoaderCircle, Sparkles, TrendingUp, Upload, X } from "lucide-react";
 import type { ButtonHTMLAttributes, ComponentProps, HTMLAttributes, ReactNode } from "react";
 
@@ -286,7 +286,7 @@ function ToolOptionsPanel({
       )}
       {...props}
     >
-      <H3 className="text-muted-foreground">{title}</H3>
+      <H2 className="text-heading-3 text-muted-foreground">{title}</H2>
       {children}
       {action}
     </section>
@@ -565,7 +565,7 @@ function ProductFooter({
   brand: ReactNode;
   brandMark?: ReactNode;
   columns: readonly {
-    links: readonly { href: string; label: ReactNode }[];
+    links: readonly { href: string; label: ReactNode; rel?: string }[];
     title: ReactNode;
   }[];
   copyright: ReactNode;
@@ -599,6 +599,7 @@ function ProductFooter({
                     className="font-sans text-sm text-on-ink-muted outline-none hover:text-on-ink focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
                     href={link.href}
                     key={link.href}
+                    rel={link.rel}
                   >
                     {link.label}
                   </a>

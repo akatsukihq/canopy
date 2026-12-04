@@ -871,9 +871,9 @@ export default function MileageLogPage({
                       <span className="text-[11px] font-black tracking-widest text-[#0066cc] uppercase">
                         IRS TAX SCHEDULE REPORTING
                       </span>
-                      <h1 className="text-xl font-black text-slate-950 mt-1 uppercase">
+                      <p className="text-xl font-black text-slate-950 mt-1 uppercase">
                         MILEAGE &amp; TRIP COMPLIANCE LOG
-                      </h1>
+                      </p>
                       <span className="text-[10px] text-slate-400 font-bold block font-mono mt-1">
                         TAX FILING CALENDAR YEAR {data.taxYear}
                       </span>

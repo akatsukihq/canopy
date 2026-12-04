@@ -13,24 +13,30 @@ import type { Metadata, ResolvingMetadata } from "next";
 import { resolveToolPage, type CatalogTool } from "./catalog";
 import type { ToolApp } from "./categories";
 import { toolFaviconHref } from "./icons";
-import { defaultLocale, isLocale, localizeHref } from "../i18n/config";
+import { defaultLocale, isLocale, localizedAlternatesFor } from "../i18n/config";
 
 function toolMetadataFor(tool: CatalogTool, parent: Awaited<ResolvingMetadata>): Metadata {
+  const fullTitle = `${tool.seoTitle} | SmartTools`;
+  const parentImages = parent.openGraph?.images?.length ? parent.openGraph.images : parent.twitter?.images;
   return {
     title: tool.seoTitle,
     description: tool.seoDescription,
     keywords: [...tool.keywords],
-    alternates: {
-      canonical: tool.href,
-      languages: Object.fromEntries(tool.availableLocales.map((locale) => [locale, localizeHref(tool.href, locale)])),
-    },
+    alternates: localizedAlternatesFor(tool.href, tool.locale, tool.availableLocales),
     icons: { icon: toolFaviconHref(tool.icon) },
     openGraph: {
-      title: `${tool.seoTitle} | SmartTools`,
+      title: fullTitle,
       description: tool.seoDescription,
       type: "website",
+      siteName: "SmartTools",
       url: tool.href,
       images: parent.openGraph?.images,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: fullTitle,
+      description: tool.seoDescription,
+      images: parentImages?.length ? parentImages : undefined,
     },
   };
 }

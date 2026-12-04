@@ -26,16 +26,26 @@ import type { Metadata, ResolvingMetadata } from "next";
 // A page-level `openGraph` replaces the inherited one, so carry the segment's image forward.
 export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
   const [t, locale, inherited] = await Promise.all([getTranslations("Home"), getLocale(), parent]);
+  const title = t("metadataTitle");
+  const description = t("metadataDescription");
+  const url = localizeHref("/", locale as Locale);
   return {
-    title: t("metadataTitle"),
-    description: t("metadataDescription"),
+    title,
+    description,
     alternates: localizedAlternates("/", locale as Locale),
     openGraph: {
-      title: t("metadataTitle"),
-      description: t("metadataDescription"),
+      title,
+      description,
       type: "website",
+      url,
       siteName: "SmartTools",
       images: inherited.openGraph?.images,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: inherited.twitter?.images,
     },
   };
 }
@@ -75,7 +85,7 @@ export default async function HomePage() {
         account={{ returnTo: "/", user: session?.user ?? null }}
         actions={<AccountNavigation returnTo="/" user={session?.user ?? null} />}
         className="platform-header sticky top-0 z-50"
-        href="/"
+        href={localizeHref("/", locale)}
         name="SmartTools"
       />
 
@@ -83,13 +93,13 @@ export default async function HomePage() {
         <JsonLd data={siteStructuredData({ description: t("metadataDescription"), locale })} />
         <section className="overflow-hidden border-b border-border bg-card">
           <div className="mx-auto grid max-w-7xl lg:grid-cols-[minmax(0,1.08fr)_minmax(28rem,0.92fr)]">
-            <div className="flex min-h-[36rem] flex-col justify-center px-4 py-16 sm:px-6 sm:py-20 lg:min-h-[44rem] lg:border-e lg:border-border lg:px-8 lg:py-24">
-              <Overline className="block mb-6 text-primary">{t("eyebrow")}</Overline>
+            <div className="flex min-h-[28rem] flex-col justify-center px-4 py-10 sm:px-6 sm:py-14 lg:min-h-[34rem] lg:border-e lg:border-border lg:px-8 lg:py-14">
+              <Overline className="block mb-4 text-primary">{t("eyebrow")}</Overline>
               <Display className="max-w-4xl">
                 {t.rich("heroTitle", { accent: (chunks) => <span className="text-primary">{chunks}</span> })}
               </Display>
-              <Muted className="mt-8 max-w-xl text-muted-foreground">{t("intro")}</Muted>
-              <div className="mt-9 flex flex-wrap gap-3">
+              <Muted className="mt-6 max-w-xl text-muted-foreground">{t("intro")}</Muted>
+              <div className="mt-7 flex flex-wrap gap-3">
                 <Button asChild className="h-auto min-h-12 rounded-none px-5 hover:bg-foreground">
                   <a href={localizeHref(projects[0].href, locale)}>{t("explorePaperwork")}</a>
                 </Button>
@@ -166,21 +176,21 @@ export default async function HomePage() {
                   01
                 </P>
                 <H3 className="mt-10">{t("documentTitle")}</H3>
-                <Muted className="mt-3 text-muted-foreground">{t("documentsDescription")}</Muted>
+                <Muted className="mt-3 text-muted-foreground">{t("documentCapabilities")}</Muted>
               </article>
               <article className="border-b border-border p-6 sm:border-e sm:border-b-0 lg:p-8">
                 <P aria-hidden="true" className="text-primary">
                   02
                 </P>
                 <H3 className="mt-10">{t("mediaTitle")}</H3>
-                <Muted className="mt-3 text-muted-foreground">{t("mediaDescription")}</Muted>
+                <Muted className="mt-3 text-muted-foreground">{t("mediaCapabilities")}</Muted>
               </article>
               <article className="p-6 lg:p-8">
                 <P aria-hidden="true" className="text-primary">
                   03
                 </P>
                 <H3 className="mt-10">{t("dataTitle")}</H3>
-                <Muted className="mt-3 text-muted-foreground">{t("developerDescription")}</Muted>
+                <Muted className="mt-3 text-muted-foreground">{t("dataCapabilities")}</Muted>
               </article>
             </div>
           </div>
