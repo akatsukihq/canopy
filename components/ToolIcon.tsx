@@ -15,7 +15,9 @@ export function ToolIcon(props: ToolIconProps): ReactElement {
         alt=""
         // CORS mode keeps Cloudinary icons visible under /media's COEP without weakening worker isolation.
         crossOrigin="anonymous"
+        decoding="async"
         height={size}
+        loading="lazy"
         src={icon.url}
         width={size}
       />

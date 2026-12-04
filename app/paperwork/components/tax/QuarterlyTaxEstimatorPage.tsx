@@ -420,7 +420,7 @@ export default function QuarterlyTaxEstimatorPage({
                       <span className="text-[10px] font-black text-slate-400 block uppercase font-mono">
                         SMARTTOOLS ESTIMATE SUMMARY
                       </span>
-                      <h1 className="text-lg font-black text-slate-950 leading-tight">{t("tax.summaryHeading")}</h1>
+                      <p className="text-lg font-black text-slate-950 leading-tight">{t("tax.summaryHeading")}</p>
                       <p className="text-[10px] text-slate-500 font-bold font-mono">
                         {t("tax.calendarYearVersion", { year: draft.taxYear, version: results.calculationVersion })}
                       </p>

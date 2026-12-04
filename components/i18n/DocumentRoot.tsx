@@ -33,6 +33,7 @@ const geistMono = Geist_Mono({
 
 const funnelSans = Funnel_Sans({
   display: "swap",
+  preload: false,
   subsets: ["latin"],
   variable: "--font-funnel-sans",
 });
@@ -44,11 +45,51 @@ const caveat = Caveat({
   variable: "--font-caveat",
 });
 
+const DEFAULT_OG_IMAGE = {
+  url: "/opengraph-image.png",
+  width: 1200,
+  height: 630,
+  alt: "SmartTools — Free Online Developer, PDF, Image & Paperwork Tools",
+};
+
+const SPECULATION_RULES = JSON.stringify({
+  prefetch: [
+    {
+      source: "document",
+      where: {
+        and: [
+          { href_matches: "/*" },
+          { not: { href_matches: "/auth*" } },
+          { not: { href_matches: "/admin*" } },
+          { not: { href_matches: "/api*" } },
+          { not: { href_matches: "/account*" } },
+          { not: { href_matches: "/cdn-cgi/*" } },
+        ],
+      },
+      eagerness: "moderate",
+    },
+  ],
+});
+
 export const documentMetadata: Metadata = {
   metadataBase: new URL(config.appUrl),
   title: "SmartTools",
   description: "Focused utilities for everyday work.",
   applicationName: "SmartTools",
+  alternates: {
+    types: {
+      "application/rss+xml": "/blog/feed.xml",
+    },
+  },
+  openGraph: {
+    siteName: "SmartTools",
+    type: "website",
+    images: [DEFAULT_OG_IMAGE],
+  },
+  twitter: {
+    card: "summary_large_image",
+    images: [DEFAULT_OG_IMAGE.url],
+  },
   icons: {
     icon: [{ url: "/logo.svg", type: "image/svg+xml", sizes: "any" }],
     shortcut: [{ url: "/logo.svg", type: "image/svg+xml", sizes: "any" }],
@@ -69,11 +110,14 @@ export function DocumentRoot({
     >
       <head>
         {publicTracking ? (
-          <script
-            async
-            src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5442003096820885"
-            crossOrigin="anonymous"
-          />
+          <>
+            <script type="speculationrules" dangerouslySetInnerHTML={{ __html: SPECULATION_RULES }} />
+            <script
+              async
+              src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5442003096820885"
+              crossOrigin="anonymous"
+            />
+          </>
         ) : null}
       </head>
       <body className="min-h-screen bg-background font-sans text-foreground antialiased print:bg-white print:text-black">

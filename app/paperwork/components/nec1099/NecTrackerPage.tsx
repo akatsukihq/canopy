@@ -667,9 +667,9 @@ export default function NecTrackerPage({
                   <span className="text-[11px] font-black text-slate-400 block uppercase font-mono tracking-wider">
                     ANNUAL CONTRACTOR COMPLIANCE VERIFICATIONS
                   </span>
-                  <h1 className="text-lg font-black text-slate-950 leading-tight">
+                  <p className="text-lg font-black text-slate-950 leading-tight">
                     1099-NEC INTERNAL REPORTING LEDGER
-                  </h1>
+                  </p>
                   <p className="text-[10px] text-slate-400 font-bold font-mono">
                     INTERNAL REVIEW PERIOD {data.reportingYear}
                   </p>

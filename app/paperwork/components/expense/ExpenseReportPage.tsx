@@ -1317,9 +1317,9 @@ export default function ExpenseReportPage({
                     <span className="text-[10px] font-black text-blue-600 block uppercase tracking-wider">
                       EXPENSE RECONCILIATION STATEMENT
                     </span>
-                    <h1 className="text-xl font-black text-slate-950 uppercase mt-0.5">
+                    <p className="text-xl font-black text-slate-950 uppercase mt-0.5">
                       {data.title || "EXPENSE REPORT"}
-                    </h1>
+                    </p>
                     <span className="text-[10px] text-slate-500 font-bold block font-mono mt-1">
                       Report Period: {data.startDate} to {data.endDate}
                     </span>

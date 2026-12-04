@@ -1,7 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { useLocale } from "next-intl";
 import { localizeHref, type Locale } from "@/lib/i18n/config";
-import { Avatar, AvatarFallback, Caption, H3, Overline, P, TextLink } from "@/components/ui/index.tsx";
+import { Avatar, AvatarFallback, Caption, H2, H3, Overline, P, TextLink } from "@/components/ui/index.tsx";
 import type { listPublishedBlogPosts } from "@/lib/blog/queries";
 
 type Post = Awaited<ReturnType<typeof listPublishedBlogPosts>>["items"][number];
@@ -90,6 +90,8 @@ export function BlogTeaser({
     );
   }
 
+  const TitleHeading = variant === "search" ? H2 : H3;
+
   return (
     <article
       className={`min-w-0 space-y-3 ${variant === "list" ? "lg:space-y-2 lg:border-b lg:border-border lg:py-5" : ""}`}
@@ -99,6 +101,7 @@ export function BlogTeaser({
           {...coverDelivery}
           sizes="(min-width: 640px) 400px, calc(100vw - 40px)"
           alt={post.coverImage.alt}
+          decoding="async"
           width={post.coverImage.media.width}
           height={post.coverImage.media.height}
           className="h-[230px] w-full rounded-lg object-cover sm:w-[400px]"
@@ -113,7 +116,7 @@ export function BlogTeaser({
         </TextLink>
       </Overline>
       <div className="flex flex-col gap-1">
-        <H3
+        <TitleHeading
           className={`font-sans text-[25px] leading-[1.2] ${variant === "list" ? "lg:text-[23px] lg:leading-[1.25]" : ""}`}
         >
           <TextLink
@@ -122,7 +125,7 @@ export function BlogTeaser({
           >
             {post.title}
           </TextLink>
-        </H3>
+        </TitleHeading>
         <P className="break-words text-[15px] leading-normal text-muted-foreground">{post.excerpt}</P>
       </div>
       <BlogByline post={post} />

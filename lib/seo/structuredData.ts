@@ -5,7 +5,7 @@
  */
 
 import config from "../config/config.ts";
-import { localizeHref, type Locale } from "../i18n/config.ts";
+import { locales, localizeHref, type Locale } from "../i18n/config.ts";
 
 const SITE_NAME = "SmartTools";
 
@@ -29,18 +29,60 @@ function absolute(path: string, appUrl: string): string {
   return new URL(path, appUrl).href;
 }
 
+function resolveIsoDate(value?: Date | string): string | undefined {
+  if (value instanceof Date) {
+    return Number.isFinite(value.getTime()) ? value.toISOString() : undefined;
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed ? trimmed : undefined;
+  }
+  return undefined;
+}
+
 export function organizationId(appUrl = config.appUrl): string {
   return absolute("/#organization", appUrl);
 }
 
 /** The publisher reference every other node points at. */
-export function organizationReference(appUrl = config.appUrl) {
+export function organizationReference(appUrl = config.appUrl, options?: { supportEmail?: string }) {
+  const supportEmail = options?.supportEmail?.trim();
   return {
     "@type": "Organization",
     "@id": organizationId(appUrl),
     name: SITE_NAME,
     url: absolute("/", appUrl),
-    logo: absolute("/logo.svg", appUrl),
+    logo: {
+      "@type": "ImageObject",
+      "@id": absolute("/#logo", appUrl),
+      url: absolute("/logo.svg", appUrl),
+      width: 160,
+      height: 160,
+    },
+    ...(supportEmail
+      ? {
+          contactPoint: [
+            {
+              "@type": "ContactPoint",
+              contactType: "customer support",
+              email: supportEmail,
+              url: absolute("/contact", appUrl),
+            },
+          ],
+        }
+      : {}),
+  };
+}
+
+/** Shared WebSite node so `@id` references from interior pages never dangle. */
+export function websiteReference(appUrl = config.appUrl) {
+  return {
+    "@type": "WebSite",
+    "@id": absolute("/#website", appUrl),
+    name: SITE_NAME,
+    url: absolute("/", appUrl),
+    inLanguage: [...locales],
+    publisher: { "@id": organizationId(appUrl) },
   };
 }
 
@@ -85,6 +127,14 @@ function breadcrumbs(items: readonly Crumb[], appUrl: string) {
   };
 }
 
+/** Standalone BreadcrumbList schema for pages that emit breadcrumbs independently. */
+export function breadcrumbStructuredData(items: readonly Crumb[], appUrl = config.appUrl) {
+  return {
+    "@context": "https://schema.org",
+    ...breadcrumbs(items, appUrl),
+  };
+}
+
 /** A single free, browser-based tool page. `href` is already localized. */
 export function toolStructuredData({
   suite,
@@ -93,6 +143,7 @@ export function toolStructuredData({
   description,
   href,
   locale,
+  updatedAt,
   appUrl = config.appUrl,
 }: {
   suite: Suite;
@@ -101,23 +152,29 @@ export function toolStructuredData({
   description: string;
   href: string;
   locale: Locale;
+  updatedAt?: Date | string;
   appUrl?: string;
 }) {
+  const url = absolute(href, appUrl);
+  const dateModified = resolveIsoDate(updatedAt);
   return {
     "@context": "https://schema.org",
     "@graph": [
       {
         "@type": "WebApplication",
+        "@id": `${url}#app`,
         name,
         description,
-        url: absolute(href, appUrl),
+        url,
         applicationCategory: APPLICATION_CATEGORY[suite],
         operatingSystem: "Any",
         browserRequirements: "Requires JavaScript",
         isAccessibleForFree: true,
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
         inLanguage: locale,
+        isPartOf: { "@id": absolute("/#website", appUrl) },
         publisher: { "@id": organizationId(appUrl) },
+        ...(dateModified ? { dateModified } : {}),
       },
       breadcrumbs(
         [
@@ -127,6 +184,8 @@ export function toolStructuredData({
         ],
         appUrl,
       ),
+      organizationReference(appUrl),
+      websiteReference(appUrl),
     ],
   };
 }
@@ -171,6 +230,66 @@ export function suiteStructuredData({
         },
       },
       breadcrumbs([{ name: SITE_NAME, href: localizeHref("/", locale) }, { name }], appUrl),
+      organizationReference(appUrl),
+      websiteReference(appUrl),
+    ],
+  };
+}
+
+/** Informational, legal, contact, and blog index pages with a complete linked graph. */
+export function infoPageStructuredData({
+  type,
+  name,
+  description,
+  href,
+  locale,
+  breadcrumbs: crumbItems,
+  supportEmail,
+  items,
+  appUrl = config.appUrl,
+}: {
+  type: "AboutPage" | "ContactPage" | "WebPage" | "Blog";
+  name: string;
+  description: string;
+  href: string;
+  locale: Locale;
+  breadcrumbs: readonly Crumb[];
+  supportEmail?: string;
+  items?: readonly { name: string; href: string }[];
+  appUrl?: string;
+}) {
+  const url = absolute(href, appUrl);
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": type,
+        "@id": `${url}#webpage`,
+        name,
+        description,
+        url,
+        inLanguage: locale,
+        isPartOf: { "@id": absolute("/#website", appUrl) },
+        publisher: { "@id": organizationId(appUrl) },
+        ...(type === "ContactPage" ? { mainEntity: { "@id": organizationId(appUrl) } } : {}),
+        ...(items?.length
+          ? {
+              mainEntity: {
+                "@type": "ItemList",
+                numberOfItems: items.length,
+                itemListElement: items.map((item, i) => ({
+                  "@type": "ListItem",
+                  position: i + 1,
+                  name: item.name,
+                  url: absolute(item.href, appUrl),
+                })),
+              },
+            }
+          : {}),
+      },
+      breadcrumbs(crumbItems, appUrl),
+      organizationReference(appUrl, { supportEmail }),
+      websiteReference(appUrl),
     ],
   };
 }

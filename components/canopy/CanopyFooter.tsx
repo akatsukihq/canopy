@@ -15,16 +15,23 @@ import { localizeHref, type Locale } from "@/lib/i18n/config";
 export function CanopyFooter({ publicOrigin }: { publicOrigin?: string } = {}) {
   const t = useTranslations("Common");
   const footer = useTranslations("Footer");
+  const about = useTranslations("About");
+  const terms = useTranslations("Terms");
   const locale = useLocale() as Locale;
-  const footerColumns = [
+  const footerColumns: {
+    title: string;
+    links: { href: string; label: string; rel?: string }[];
+  }[] = [
     {
       title: t("company"),
       links: [
         { href: "/", label: t("home") },
         { href: "/blog", label: t("blog") },
+        { href: "/paperwork/about", label: about("eyebrow") },
         { href: "/contact", label: t("contact") },
         { href: "/privacy", label: t("privacy") },
-        { href: "/auth", label: t("signIn") },
+        { href: "/paperwork/terms", label: terms("eyebrow") },
+        { href: "/auth", label: t("signIn"), rel: "nofollow" },
       ],
     },
     {

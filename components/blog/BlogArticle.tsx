@@ -20,6 +20,7 @@ import { blogImageDelivery } from "@/lib/blog/utils";
 import { blogCanonicalUrl } from "@/lib/blog/publication";
 import { CanopyFooter } from "@/components/canopy/CanopyFooter";
 import { CopyBlogLink } from "./CopyBlogLink";
+import { CopyBlogLlmsTxt } from "./CopyBlogLlmsTxt";
 import { BlogPageContainer } from "./BlogPageContainer";
 import { RichContent } from "@/components/content/RichContent";
 import styles from "./article.module.css";
@@ -85,7 +86,7 @@ export function BlogArticle({ document, publication }: Props) {
                   .join("")}
               </AvatarFallback>
             </Avatar>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[160px] flex-1">
               <P dir="auto" className={styles.author}>
                 {document.authorName}
               </P>
@@ -101,7 +102,12 @@ export function BlogArticle({ document, publication }: Props) {
                 {t("readingTime", { count: content.readingMinutes })}
               </Caption>
             </div>
-            {url && <CopyBlogLink url={url} title={document.title} />}
+            {url && publication && (
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <CopyBlogLlmsTxt slug={publication.slug} />
+                <CopyBlogLink url={url} title={document.title} />
+              </div>
+            )}
           </div>
           {publication?.publishedUpdatedAt &&
             publication.firstPublishedAt &&

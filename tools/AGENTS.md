@@ -123,6 +123,30 @@ picks up the current contract automatically; no per-tool editor is needed.
 Translations live only in the database — there are no `translations.json` files
 for tools.
 
+### Tool data migrations
+
+Keep `db/migration/` strictly for schema DDL and platform-wide structural backfills.
+When a PR ships code-coupled database updates for a tool (`spec`, `spec_draft`,
+`translations`, `managed_tools` metadata, or `tool_content`), colocate an append-only
+migration file only inside the tool that needs it (do not create empty `migrations/`
+folders):
+
+- Single tool (Devtools / Media): `tools/<definition-key>/migrations/YYYYMMDD_NN_<slug>.json` (or `.mjs`)
+- Paperwork tool: `app/paperwork/migrations/YYYYMMDD_NN_<slug>.json` (or `.mjs`)
+- Cross-tool batch update: `tools/_migrations/YYYYMMDD_NN_<slug>.mjs`
+
+Declarative `.json` migrations use `{ version: 1, tool_id, summary?, operations }`
+with direct Postgres schema names (`on`: `"managed_tools" | "spec" | "spec_draft" | "translations" | "tool_content"`,
+`op`: `"create" | "update" | "replace" | "delete"`). Preview and apply with:
+
+```sh
+pnpm db:migrate:tools --dry-run --env <name>
+pnpm db:migrate:tools --apply --env <name> [--tool <tool_id|definition_key>] [--allow-dirty-draft]
+```
+
+Applied files are tracked with SHA-256 checksums in `tool_data_migrations`. Never
+edit an already-applied migration file — add a new timestamped file instead.
+
 ## Identity and Resolution
 
 Keep these separate:

@@ -685,3 +685,222 @@ export function renderBlogDocument(input: BlogDocument): {
     readingMinutes: Math.max(1, Math.ceil(blogDocumentText(document).split(/\s+/).filter(Boolean).length / 200)),
   };
 }
+
+function escapeInlineText(value: string): string {
+  return value.replace(/\\/g, "\\\\");
+}
+
+function formatCodeSpan(value: string): string {
+  let maxRun = 0;
+  for (const match of value.matchAll(/`+/g)) {
+    if (match[0].length > maxRun) maxRun = match[0].length;
+  }
+  const fence = "`".repeat(maxRun + 1);
+  const needsPadding =
+    value.startsWith("`") ||
+    value.endsWith("`") ||
+    (value.startsWith(" ") && value.endsWith(" ") && /[^ ]/.test(value));
+  return needsPadding ? `${fence} ${value} ${fence}` : `${fence}${value}${fence}`;
+}
+
+function wrapInline(value: string, delimiter: string): string {
+  const match = /^(\s*)([\s\S]*?)(\s*)$/.exec(value);
+  if (!match || !match[2]) return value;
+  return `${match[1]}${delimiter}${match[2]}${delimiter}${match[3]}`;
+}
+
+function formatLinkDestination(href: string): string {
+  return /[\s()<>]/.test(href) ? `<${href.replace(/[<>]/g, (char) => encodeURIComponent(char))}>` : href;
+}
+
+function formatLinkLabel(value: string): string {
+  return value.replace(/[[\]]/g, "\\$&");
+}
+
+function applyMarkdownMarks(value: string, marks: readonly BlogMark[] | undefined): string {
+  if (!marks?.length) return value;
+  if (marks.some((item) => item.type === "code")) return formatCodeSpan(value);
+  let output = value;
+  const has = (type: BlogMark["type"]) => marks.some((item) => item.type === type);
+  if (has("bold")) output = wrapInline(output, "**");
+  if (has("italic")) output = wrapInline(output, "*");
+  if (has("strike")) output = wrapInline(output, "~~");
+  if (has("superscript")) output = output.trim() ? `<sup>${output}</sup>` : output;
+  if (has("subscript")) output = output.trim() ? `<sub>${output}</sub>` : output;
+  const linkMark = marks.find((item): item is Extract<BlogMark, { type: "link" }> => item.type === "link");
+  if (linkMark) {
+    output = `[${formatLinkLabel(output)}](${formatLinkDestination(linkMark.attrs.href)})`;
+  }
+  return output;
+}
+
+function indentLines(value: string, indent: string): string {
+  return value
+    .split("\n")
+    .map((line) => (line ? `${indent}${line}` : ""))
+    .join("\n");
+}
+
+function renderMarkdownInline(nodes: readonly BlogNode[] | undefined, singleLine = false): string {
+  return (nodes ?? [])
+    .map((node) => {
+      if (node.type === "hardBreak") return singleLine ? " " : "  \n";
+      if (node.type === "inlineMath") {
+        const latex = String(node.attrs?.latex ?? "").trim();
+        const math = `$${singleLine ? latex.replace(/\s+/g, " ") : latex}$`;
+        return applyMarkdownMarks(math, node.marks);
+      }
+      if (node.type === "text") {
+        const text = node.text ?? "";
+        const hasCode = node.marks?.some((item) => item.type === "code");
+        const base = hasCode ? text : escapeInlineText(text);
+        const formatted = applyMarkdownMarks(base, node.marks);
+        return singleLine ? formatted.replace(/\r?\n/g, " ") : formatted;
+      }
+      return "";
+    })
+    .join("");
+}
+
+function renderMarkdownBlocks(nodes: readonly BlogNode[] | undefined): string {
+  const parts: string[] = [];
+  for (const node of nodes ?? []) {
+    const rendered = renderMarkdownBlock(node);
+    if (rendered) parts.push(rendered);
+  }
+  return parts.join("\n\n");
+}
+
+function renderMarkdownListItem(node: BlogNode, marker: string): string {
+  const children = node.content ?? [];
+  const first = children[0] ? renderMarkdownBlock(children[0]) : "";
+  const rest = children
+    .slice(1)
+    .map(renderMarkdownBlock)
+    .filter(Boolean);
+  const continuationIndent = " ".repeat(marker.length);
+  const firstLines = first.split("\n");
+  const head = `${marker}${firstLines[0] ?? ""}`;
+  const headTail = firstLines.slice(1).map((line) => (line ? `${continuationIndent}${line}` : ""));
+  const segments = [[head, ...headTail].join("\n")];
+  for (const block of rest) {
+    segments.push(indentLines(block, continuationIndent));
+  }
+  return segments.join("\n\n");
+}
+
+function renderMarkdownTable(node: BlogNode): string {
+  const rows = node.content ?? [];
+  if (!rows.length) return "";
+  const occupied: boolean[][] = rows.map(() => []);
+  const grid: string[][] = rows.map(() => []);
+  const alignments: (string | null)[] = [];
+
+  for (let r = 0; r < rows.length; r++) {
+    let c = 0;
+    for (const cell of rows[r].content ?? []) {
+      while (occupied[r][c]) c++;
+      const colspan = Number(cell.attrs?.colspan ?? 1);
+      const rowspan = Number(cell.attrs?.rowspan ?? 1);
+      const cellText = (cell.content ?? [])
+        .map((child) => {
+          if (child.type === "paragraph" || child.type === "heading") {
+            return renderMarkdownInline(child.content, true).trim();
+          }
+          return renderMarkdownBlock(child).replace(/\n+/g, "<br>");
+        })
+        .filter(Boolean)
+        .join("<br>")
+        .replace(/\|/g, "\\|")
+        .trim();
+      if (cell.attrs?.align && !alignments[c]) alignments[c] = String(cell.attrs.align);
+      for (let y = r; y < r + rowspan; y++) {
+        for (let x = c; x < c + colspan; x++) {
+          occupied[y][x] = true;
+          grid[y][x] = y === r && x === c ? cellText : "";
+        }
+      }
+      c += colspan;
+    }
+  }
+
+  const width = grid[0]?.length ?? 0;
+  if (!width) return "";
+  const formatRow = (cells: string[]) => `| ${Array.from({ length: width }, (_, i) => cells[i] ?? "").join(" | ")} |`;
+  const separator = `| ${Array.from({ length: width }, (_, i) => {
+    const align = alignments[i];
+    if (align === "left") return ":---";
+    if (align === "center") return ":---:";
+    if (align === "right") return "---:";
+    return "---";
+  }).join(" | ")} |`;
+
+  return [formatRow(grid[0]), separator, ...grid.slice(1).map(formatRow)].join("\n");
+}
+
+function renderMarkdownBlock(node: BlogNode): string {
+  switch (node.type) {
+    case "doc":
+      return renderMarkdownBlocks(node.content);
+    case "paragraph":
+      return renderMarkdownInline(node.content).trim();
+    case "heading": {
+      const level = Number(node.attrs?.level ?? 2);
+      const text = renderMarkdownInline(node.content, true).trim();
+      return text ? `${"#".repeat(level)} ${text}` : "";
+    }
+    case "bulletList":
+      return (node.content ?? []).map((item) => renderMarkdownListItem(item, "- ")).join("\n");
+    case "orderedList": {
+      const start = Number(node.attrs?.start ?? 1);
+      return (node.content ?? []).map((item, idx) => renderMarkdownListItem(item, `${start + idx}. `)).join("\n");
+    }
+    case "taskList":
+      return (node.content ?? [])
+        .map((item) => renderMarkdownListItem(item, item.attrs?.checked ? "- [x] " : "- [ ] "))
+        .join("\n");
+    case "blockquote": {
+      const inner = renderMarkdownBlocks(node.content);
+      if (!inner) return "";
+      return inner
+        .split("\n")
+        .map((line) => (line ? `> ${line}` : ">"))
+        .join("\n");
+    }
+    case "horizontalRule":
+      return "---";
+    case "blockMath": {
+      const latex = String(node.attrs?.latex ?? "").trim();
+      return latex ? `$$\n${latex}\n$$` : "";
+    }
+    case "codeBlock": {
+      const code = (node.content ?? []).map((child) => child.text ?? "").join("");
+      const language = (node.attrs?.language as string | null) ?? "";
+      let maxRun = 0;
+      for (const match of code.matchAll(/`+/g)) {
+        if (match[0].length > maxRun) maxRun = match[0].length;
+      }
+      const fence = "`".repeat(Math.max(3, maxRun + 1));
+      const body = code.endsWith("\n") ? code.slice(0, -1) : code;
+      return `${fence}${language}\n${body}\n${fence}`;
+    }
+    case "table":
+      return renderMarkdownTable(node);
+    case "image": {
+      const { displayWidth: _w, alignment: _a, ...asset } = node.attrs!;
+      const image = validateBlogImage(asset);
+      const alt = formatLinkLabel(image.alt.replace(/\s+/g, " ").trim());
+      const line = `![${alt}](${formatLinkDestination(blogImageUrl(image))})`;
+      const caption = image.caption.replace(/\s+/g, " ").trim();
+      return caption ? `${line}\n*${caption}*` : line;
+    }
+    default:
+      return "";
+  }
+}
+
+/** Deterministic, zero-DOM Markdown serialization of a validated BlogDocument body (run at publish time). */
+export function renderBlogMarkdown(input: BlogDocument): string {
+  const document = validateBlogDocument(input);
+  return renderMarkdownBlock(normalizeBlogMath(document.body)).trim();
+}

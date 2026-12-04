@@ -3,11 +3,25 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ComponentType, type FormEvent, type ReactNode } from "react";
 import { localizeHref, type Locale } from "@/lib/i18n/config";
-import { ArrowUpRight, Eye, Grid, PenLine, Printer, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  BookOpen,
+  CircleHelp,
+  Eye,
+  Grid,
+  PenLine,
+  Printer,
+  RefreshCw,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
 import {
   Caption,
   H2,
   H3,
+  List,
   Muted,
   P,
   Text,
@@ -173,6 +187,8 @@ function AppContent({ availableLocales = ["en"], account, componentKey, template
   const locale = useLocale() as Locale;
   const common = useTranslations("Common");
   const workbench = useTranslations("Workbench");
+  const terms = useTranslations("Terms");
+  const about = useTranslations("About");
   const currentTool = tools.find((tool) => tool.componentKey === componentKey);
   const [edited, setEdited] = useState(false);
   const isInvoice = componentKey === "invoice-generator";
@@ -391,6 +407,157 @@ function AppContent({ availableLocales = ["en"], account, componentKey, template
     </div>
   );
 
+  const supportContent = (() => {
+    switch (componentKey) {
+      case "invoice-generator":
+        return {
+          howToUse: [
+            t("invoice.seo.alwaysIncludeYourFullLegalBusinessName"),
+            t("invoice.seo.writeHighlyDetailedDescriptionEntriesForClient"),
+            t("invoice.seo.selectPaymentGuidelinesLikeNet15Or"),
+          ],
+          advice: [terms("adviceBody"), t("invoice.seo.thisFreeToolkitIsProvidedForGeneral"), terms("controlBody")],
+          faq: [
+            {
+              q: t("invoice.faq.isThisInvoiceGeneratorFree"),
+              a: t("invoice.faq.yesYouCanCreatePreviewPrintAnd"),
+            },
+            {
+              q: t("invoice.faq.doINeedAnAccountToSave"),
+              a: t("invoice.faq.noRegistrationIsRequiredAnyInformationYou"),
+            },
+            {
+              q: t("invoice.faq.canICustomizeTheSalesTaxCurrency"),
+              a: t("invoice.faq.yesTheBuilderHasCustomConfigStructures"),
+            },
+            {
+              q: t("invoice.faq.isMyBusinessDataSecure"),
+              a: t("invoice.faq.invoiceDraftsAndPdfGenerationStayIn"),
+            },
+            {
+              q: t("invoice.faq.isThisOfficialTaxOrAccountingAdvice"),
+              a: t("invoice.faq.noThisToolIsDesignedToEase"),
+            },
+          ],
+        };
+      case "receipt-generator":
+        return {
+          howToUse: [
+            t("receipt.thisReceiptGeneratorIsExplicitlyDesignedForDocumented"),
+            t("receipt.currencyScope"),
+            about("prioritiesBody"),
+          ],
+          advice: [terms("adviceBody"), terms("controlBody")],
+          faq: [
+            {
+              q: t("receipt.areStandardReceiptsCreatedHereTotallyFree"),
+              a: t("receipt.yesAbsolutelyUnlikeCloudSuitesSmarttoolsPaperworkDoes"),
+            },
+            {
+              q: t("receipt.canIConvertAPaidInvoiceDirectlyInto"),
+              a: t("receipt.certainlyUsingOurSmartLocalDataBridgeClick"),
+            },
+            {
+              q: t("receipt.isMyCustomerSPrivacyPreservedSecurely"),
+              a: t("receipt.label100YesYourInputsNeverFloatToBackup"),
+            },
+            {
+              q: t("receipt.underWhatConditionsShouldIUseThisReceipt"),
+              a: t("receipt.onlyForGenuineSettledTransactionsFromYourOwn"),
+            },
+          ],
+        };
+      case "expense-report":
+        return {
+          howToUse: [
+            t("expense.thisDocumentStructuresOperatingWriteOffsUnderIrs"),
+            t("expense.evidenceReferenceOnly"),
+            about("prioritiesBody"),
+          ],
+          advice: [terms("adviceBody"), terms("controlBody")],
+          faq: [
+            {
+              q: t("expense.howDoIExportMyExpensesSummaryFor"),
+              a: t("expense.simplyClickTheExportCsvOptionToSerialize"),
+            },
+            {
+              q: t("expense.howDoesPrePaidAdvanceCalculationBehave"),
+              a: t("expense.ifYourCorporateOfficeAlreadyWiredCashFor"),
+            },
+            {
+              q: t("expense.areReceiptsFilesUploadedOntoAnyCloudDatabase"),
+              a: t("expense.noAbsolutelyNoneYourAssetsRemainLocalUnder"),
+            },
+            {
+              q: t("expense.isThisSoftwareCompliantWithIrsPublicationGuidelines"),
+              a: t("expense.itHelpsContractorsItemizeOperationalMetricsClearlySince"),
+            },
+          ],
+        };
+      case "mileage-log":
+        return {
+          howToUse: [
+            t("mileage.recordScope"),
+            t("mileage.taxpayersMustMaintainWrittenRecordsDetailingTripDates"),
+            t("mileage.supportedYears"),
+          ],
+          advice: [terms("adviceBody"), terms("controlBody")],
+          faq: [],
+        };
+      case "quarterly-tax-estimator":
+        return {
+          howToUse: [
+            t("tax.scope"),
+            t("tax.theFederalScheduleCompares90OfCurrentYear"),
+            t("tax.assumptions.equalInstallments"),
+          ],
+          advice: [
+            terms("adviceBody"),
+            t("tax.assumptions.estimateOnly"),
+            t("tax.assumptions.stateEstimate"),
+            t("tax.assumptions.paymentFloor"),
+          ],
+          faq: [],
+        };
+      case "w9-request":
+        return {
+          howToUse: [
+            t("w9.maintainComplianceFoldersForSelfEmployedSubcontractorEntities"),
+            t("w9.asRegisteredOnTheirIrsFilingDocuments"),
+            about("prioritiesBody"),
+          ],
+          advice: [terms("adviceBody"), t("w9.requestDisclaimer"), terms("controlBody")],
+          faq: [],
+        };
+      case "1099-nec-tracker":
+        return {
+          howToUse: [
+            t("nec.candidateScope"),
+            t("nec.warnings.classificationReview"),
+            t("nec.warnings.rentExcluded"),
+          ],
+          advice: [
+            terms("adviceBody"),
+            t("nec.reportDisclaimer"),
+            t("nec.warnings.cardExcluded"),
+            t("nec.warnings.corporationExcluded"),
+          ],
+          faq: [],
+        };
+      default:
+        return {
+          howToUse: [about("prioritiesBody")],
+          advice: [terms("adviceBody"), terms("controlBody")],
+          faq: [],
+        };
+    }
+  })();
+
+  const supportItems = [
+    { eyebrow: workbench("howToUse"), icon: BookOpen, items: supportContent.howToUse, warning: false },
+    { eyebrow: terms("adviceTitle"), icon: AlertTriangle, items: supportContent.advice, warning: true },
+  ];
+
   return (
     <div
       className="flex min-h-screen flex-col bg-background text-foreground selection:bg-foreground selection:text-primary-foreground"
@@ -403,7 +570,8 @@ function AppContent({ availableLocales = ["en"], account, componentKey, template
         account={account}
         headerActions={<AccountNavigation {...account} />}
         productName="Paperwork"
-        productHref="/paperwork"
+        productHref={localizeHref("/paperwork", locale)}
+        showCategoryInBreadcrumb={false}
         title={currentTool?.name ?? t("shared.app.documentWorkspace")}
         description={currentTool?.description ?? ""}
         category={common("documents")}
@@ -590,8 +758,61 @@ function AppContent({ availableLocales = ["en"], account, componentKey, template
             </PaperworkWorkspace>
           </>
         ) : null}
-        <section className="mt-4 border-t border-border pt-4 print:hidden" data-testid="tool-support">
-          <Overline className="text-primary">{workbench("beforeContinue")}</Overline>
+        <section
+          aria-labelledby="before-you-continue-heading"
+          className="mt-4 border-t border-border pt-4 print:hidden"
+          data-testid="tool-support"
+        >
+          <h2 id="before-you-continue-heading">
+            <Overline className="text-primary">{workbench("beforeContinue")}</Overline>
+          </h2>
+          <div className="mt-3 grid grid-cols-2 gap-3 max-[52rem]:grid-cols-1">
+            {supportItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <article className="rounded-lg border border-border bg-muted/55 px-4 py-3" key={item.eyebrow}>
+                  <h3>
+                    <Overline className="flex items-center gap-2">
+                      <Icon
+                        aria-hidden="true"
+                        className={`size-4 ${item.warning ? "text-amber-700" : "text-primary"}`}
+                      />
+                      {item.eyebrow}
+                    </Overline>
+                  </h3>
+                  <List className="mt-1.5 list-disc space-y-1 pl-4 text-muted-foreground">
+                    {item.items.map((text, index) => (
+                      <li key={`${item.eyebrow}-${index}`}>{text}</li>
+                    ))}
+                  </List>
+                </article>
+              );
+            })}
+          </div>
+
+          {supportContent.faq.length ? (
+            <section aria-labelledby="tool-faq-heading" className="mt-4" data-testid="tool-faq">
+              <h2 id="tool-faq-heading">
+                <Overline className="flex items-center gap-2">
+                  <CircleHelp aria-hidden="true" className="size-4 text-primary" />
+                  {workbench("faq")}
+                </Overline>
+              </h2>
+              <dl className="mt-3 grid grid-cols-2 gap-3 max-[52rem]:grid-cols-1">
+                {supportContent.faq.map((entry, index) => (
+                  <div className="rounded-lg border border-border bg-muted/55 px-4 py-3" key={`faq-${index}`}>
+                    <dt>
+                      <H3 className="text-sm font-semibold">{entry.q}</H3>
+                    </dt>
+                    <dd className="mt-1.5">
+                      <Muted className="text-muted-foreground">{entry.a}</Muted>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ) : null}
+
           <div className="mt-4 flex min-h-20 items-center justify-between gap-6 py-3 max-[52rem]:items-start max-[52rem]:flex-col">
             <div>
               <Overline>{workbench("relatedTools")}</Overline>

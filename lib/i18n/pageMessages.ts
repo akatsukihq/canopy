@@ -63,8 +63,14 @@ const messages = {
       capabilitiesEyebrow: "What you can do",
       capabilitiesTitle: "Start with the task in front of you.",
       documentTitle: "Create the document",
+      documentCapabilities:
+        "Fill in line items, preview totals live, and export print-ready PDF invoices, receipts, and tax records.",
       mediaTitle: "Process the media",
+      mediaCapabilities:
+        "Merge, split, resize, convert, and compress PDFs and images locally on your device with zero file uploads.",
       dataTitle: "Handle the data",
+      dataCapabilities:
+        "Format JSON, encode Base64, test regex, and decode JWTs or hashes right in your browser with no sign-up.",
     },
     CatalogPage: {
       openTool: "Open tool",
@@ -183,8 +189,14 @@ const messages = {
       capabilitiesEyebrow: "आप क्या कर सकते हैं",
       capabilitiesTitle: "अपने सामने मौजूद काम से शुरुआत करें।",
       documentTitle: "दस्तावेज़ बनाएँ",
+      documentCapabilities:
+        "आइटम भरें, कुल राशि का लाइव प्रीव्यू देखें और प्रिंट के लिए तैयार PDF इनवॉइस, रसीदें व टैक्स रिकॉर्ड एक्सपोर्ट करें।",
       mediaTitle: "मीडिया प्रोसेस करें",
+      mediaCapabilities:
+        "फ़ाइल अपलोड किए बिना अपने डिवाइस पर ही PDF और चित्र जोड़ें, बाँटें, आकार बदलें, रूपांतरित और छोटा करें।",
       dataTitle: "डेटा पर काम करें",
+      dataCapabilities:
+        "बिना साइन-अप के सीधे ब्राउज़र में JSON फ़ॉर्मैट करें, Base64 एन्कोड करें, रेगेक्स परखें और JWT या हैश जाँचें।",
     },
     CatalogPage: {
       openTool: "टूल खोलें",
@@ -305,8 +317,14 @@ const messages = {
       capabilitiesEyebrow: "Qué puedes hacer",
       capabilitiesTitle: "Empieza por la tarea que tienes delante.",
       documentTitle: "Crea el documento",
+      documentCapabilities:
+        "Completa conceptos, revisa los totales en directo y exporta facturas, recibos y registros fiscales en PDF listos para imprimir.",
       mediaTitle: "Procesa los archivos multimedia",
+      mediaCapabilities:
+        "Une, divide, redimensiona, convierte y comprime archivos PDF e imágenes en tu dispositivo sin subir ningún archivo.",
       dataTitle: "Trabaja con los datos",
+      dataCapabilities:
+        "Formatea JSON, codifica Base64, prueba expresiones regulares y decodifica JWT o hashes al instante en tu navegador, sin registro.",
     },
     CatalogPage: {
       openTool: "Abrir herramienta",
@@ -432,8 +450,14 @@ const messages = {
       capabilitiesEyebrow: "Ce que vous pouvez faire",
       capabilitiesTitle: "Commencez par la tâche qui vous attend.",
       documentTitle: "Créez le document",
+      documentCapabilities:
+        "Saisissez vos lignes, vérifiez les totaux en direct et exportez des factures, reçus et justificatifs fiscaux PDF prêts à imprimer.",
       mediaTitle: "Traitez les fichiers multimédias",
+      mediaCapabilities:
+        "Fusionnez, divisez, redimensionnez, convertissez et compressez vos PDF et images localement sur votre appareil, sans aucun envoi de fichier.",
       dataTitle: "Manipulez les données",
+      dataCapabilities:
+        "Formatez du JSON, encodez en Base64, testez vos expressions régulières et décodez des JWT ou hachages instantanément, sans inscription.",
     },
     CatalogPage: {
       openTool: "Ouvrir l’outil",
@@ -558,8 +582,14 @@ const messages = {
       capabilitiesEyebrow: "Was du tun kannst",
       capabilitiesTitle: "Beginne mit der Aufgabe, die vor dir liegt.",
       documentTitle: "Das Dokument erstellen",
+      documentCapabilities:
+        "Erfasse Positionen, prüfe Summen in Echtzeit und exportiere druckfertige PDF-Rechnungen, Belege und Steuerunterlagen.",
       mediaTitle: "Medien bearbeiten",
+      mediaCapabilities:
+        "Führe PDFs und Bilder lokal auf deinem Gerät zusammen, teile, skaliere, konvertiere und komprimiere sie ganz ohne Datei-Upload.",
       dataTitle: "Mit Daten arbeiten",
+      dataCapabilities:
+        "Formatiere JSON, kodiere Base64, teste reguläre Ausdrücke und prüfe JWTs oder Hashes sofort im Browser – ganz ohne Anmeldung.",
     },
     CatalogPage: {
       openTool: "Tool öffnen",
@@ -682,8 +712,14 @@ const messages = {
       capabilitiesEyebrow: "O que você pode fazer",
       capabilitiesTitle: "Comece pela tarefa que está à sua frente.",
       documentTitle: "Crie o documento",
+      documentCapabilities:
+        "Preencha itens, confira os totais ao vivo e exporte faturas, recibos e registros fiscais em PDF prontos para impressão.",
       mediaTitle: "Processe a mídia",
+      mediaCapabilities:
+        "Una, divida, redimensione, converta e comprima PDFs e imagens localmente no seu dispositivo, sem enviar arquivos.",
       dataTitle: "Trabalhe com os dados",
+      dataCapabilities:
+        "Formate JSON, codifique Base64, teste regex e decodifique JWTs ou hashes na hora no navegador, sem precisar de cadastro.",
     },
     CatalogPage: {
       openTool: "Abrir ferramenta",
@@ -803,8 +839,14 @@ const messages = {
       capabilitiesEyebrow: "ما يمكنك فعله",
       capabilitiesTitle: "ابدأ بالمهمة التي أمامك.",
       documentTitle: "أنشئ المستند",
+      documentCapabilities:
+        "أدخل البنود، وعاين الإجماليات مباشرةً، وصدّر فواتير وإيصالات وسجلات ضريبية بصيغة PDF جاهزة للطباعة.",
       mediaTitle: "عالج الوسائط",
+      mediaCapabilities:
+        "ادمج ملفات PDF والصور وقسّمها وغيّر حجمها وحوّلها واضغطها محليًا على جهازك دون رفع أي ملف.",
       dataTitle: "اعمل على البيانات",
+      dataCapabilities:
+        "نسّق JSON ورمّز Base64 واختبر التعبيرات النمطية وفك ترميز JWT أو التجزئات فورًا في متصفحك دون تسجيل.",
     },
     CatalogPage: {
       openTool: "فتح الأداة",
@@ -922,8 +964,11 @@ const messages = {
       capabilitiesEyebrow: "你可以做什么",
       capabilitiesTitle: "从眼前的任务开始。",
       documentTitle: "创建文档",
+      documentCapabilities: "填写明细项并实时预览合计，一键导出可直接打印的 PDF 发票、收据与税务记录。",
       mediaTitle: "处理媒体",
+      mediaCapabilities: "完全在本地设备上合并、拆分、缩放、转换和压缩 PDF 与图片，无需上传任何文件。",
       dataTitle: "处理数据",
+      dataCapabilities: "无需注册，直接在浏览器中即时格式化 JSON、编码 Base64、测试正则并解析 JWT 与哈希值。",
     },
     CatalogPage: {
       openTool: "打开工具",
@@ -1040,8 +1085,14 @@ const messages = {
       capabilitiesEyebrow: "できること",
       capabilitiesTitle: "目の前の作業から始めよう。",
       documentTitle: "書類を作成",
+      documentCapabilities:
+        "明細を入力して合計をリアルタイムで確認し、印刷対応の PDF 請求書・領収書・税務書類を書き出せます。",
       mediaTitle: "メディアを処理",
+      mediaCapabilities:
+        "PDF や画像の結合・分割・リサイズ・変換・圧縮を端末内で完結でき、ファイルは一切アップロードされません。",
       dataTitle: "データを扱う",
+      dataCapabilities:
+        "登録不要で、JSON の整形、Base64 エンコード、正規表現テスト、JWT やハッシュの確認をブラウザー上で即座に行えます。",
     },
     CatalogPage: {
       openTool: "ツールを開く",
@@ -1164,8 +1215,14 @@ const messages = {
       capabilitiesEyebrow: "Что можно сделать",
       capabilitiesTitle: "Начните с текущей задачи.",
       documentTitle: "Создать документ",
+      documentCapabilities:
+        "Заполняйте позиции, проверяйте итоги в реальном времени и экспортируйте готовые к печати счета, квитанции и налоговые формы в PDF.",
       mediaTitle: "Обработать медиа",
+      mediaCapabilities:
+        "Объединяйте, разделяйте, меняйте размер, конвертируйте и сжимайте PDF и изображения локально на устройстве без загрузки файлов на сервер.",
       dataTitle: "Работать с данными",
+      dataCapabilities:
+        "Форматируйте JSON, кодируйте Base64, тестируйте регулярные выражения и разбирайте JWT или хеши прямо в браузере без регистрации.",
     },
     CatalogPage: {
       openTool: "Открыть инструмент",

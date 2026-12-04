@@ -1,18 +1,36 @@
 import { loadRuntimeSettings } from "@/lib/config/runtimeSettings.ts";
 import { Display, Muted, Overline, Strong, Text, TextLink } from "@/components/ui/index.tsx";
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import { Clock3, LifeBuoy, Mail } from "lucide-react";
 import PublicInfoChrome from "@/components/canopy/PublicInfoChrome";
 import ContactForm from "@/app/contact/ContactForm";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { infoPageStructuredData } from "@/lib/seo/structuredData";
 import { getLocale, getTranslations } from "next-intl/server";
 import { defaultLocale, isLocale, localizeHref, localizedAlternates } from "@/lib/i18n/config";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const [t, locale] = await Promise.all([getTranslations("Contact"), getLocale()]);
+export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
+  const [t, requestedLocale, inherited] = await Promise.all([getTranslations("Contact"), getLocale(), parent]);
+  const locale = isLocale(requestedLocale) ? requestedLocale : defaultLocale;
+  const title = t("metadataTitle");
+  const description = t("metadataDescription");
   return {
-    title: t("metadataTitle"),
-    description: t("metadataDescription"),
-    alternates: localizedAlternates("/contact", isLocale(locale) ? locale : defaultLocale),
+    title,
+    description,
+    alternates: localizedAlternates("/contact", locale),
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      url: localizeHref("/contact", locale),
+      siteName: "SmartTools",
+      images: inherited.openGraph?.images,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+    },
   };
 }
 
@@ -30,6 +48,17 @@ export default async function ContactPage() {
 
   return (
     <PublicInfoChrome>
+      <JsonLd
+        data={infoPageStructuredData({
+          type: "ContactPage",
+          name: t("metadataTitle"),
+          description: t("metadataDescription"),
+          href: localizeHref("/contact", locale),
+          locale,
+          breadcrumbs: [{ name: "SmartTools", href: localizeHref("/", locale) }, { name: t("eyebrow") }],
+          supportEmail,
+        })}
+      />
       <div className="mx-auto grid w-full max-w-[1440px] gap-12 px-6 py-16 lg:grid-cols-[440px_minmax(0,1fr)] lg:gap-[72px] lg:px-[150px] lg:py-20">
         <section className="flex flex-col gap-6">
           <header>
@@ -63,7 +92,7 @@ export default async function ContactPage() {
                 key === "email" && supportEmail
                   ? `mailto:${supportEmail}`
                   : key === "help"
-                    ? localizeHref("/#tools", locale)
+                    ? localizeHref("/blog", locale)
                     : undefined;
               return destination ? (
                 <TextLink

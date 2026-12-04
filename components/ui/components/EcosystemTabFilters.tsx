@@ -124,19 +124,24 @@ export function EcosystemTabFilters({
         <span
           className="static xl:relative"
           key={group.id}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setActiveId(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") setActiveId(null);
+          }}
           onMouseEnter={() => setActiveId(group.id)}
           onMouseLeave={() => setActiveId(null)}
         >
           <a
             aria-expanded={activeId === group.id}
-            aria-haspopup="menu"
             className="inline-flex items-center gap-1.5 rounded-full px-[13px] py-2.5 text-muted-foreground no-underline hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
             href={group.href}
             onFocus={() => setActiveId(group.id)}
           >
             {group.label} <ChevronDown aria-hidden="true" className="size-3" />
           </a>
-          {activeId === group.id ? <EcosystemMenu group={group} onClose={() => setActiveId(null)} /> : null}
+          {activeId === group.id ? <EcosystemMenu group={group} /> : null}
         </span>
       ))}
       <a
@@ -150,7 +155,7 @@ export function EcosystemTabFilters({
   );
 }
 
-function EcosystemMenu({ group, onClose }: { group: Ecosystem; onClose: () => void }) {
+function EcosystemMenu({ group }: { group: Ecosystem }) {
   const t = useTranslations("Common");
   const showsCategories = group.id !== "documents" && group.categories.length > 0;
 
@@ -158,11 +163,9 @@ function EcosystemMenu({ group, onClose }: { group: Ecosystem; onClose: () => vo
     <div className="absolute top-full left-1/2 z-50 -mt-2 w-[390px] max-w-[calc(100vw-2rem)] -translate-x-1/2 pt-2 xl:top-[36px] xl:left-0 xl:translate-x-0">
       {/* The transparent top padding connects the trigger and panel for pointer movement. */}
       <div
+        aria-label={t("groupTools", { group: group.label })}
         className="overflow-hidden rounded-xl border border-border bg-card p-3 shadow-[0_16px_40px_rgb(17_18_20_/_14%)]"
-        onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) onClose();
-        }}
-        role="menu"
+        role="region"
       >
         <div className="flex items-start justify-between pb-2">
           <div>
@@ -203,7 +206,6 @@ function ToolPreviewList({ tools }: { tools: readonly ToolPreview[] }) {
           className="group/preview flex min-h-9 min-w-0 items-center gap-2 rounded-md px-1.5 py-1 no-underline outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
           href={tool.href}
           key={tool.toolId}
-          role="menuitem"
         >
           <PreviewIcon icon={tool.icon} />
           <Caption className="min-w-0 break-words text-foreground group-hover/preview:text-accent-foreground group-focus-visible/preview:text-accent-foreground">
@@ -226,7 +228,6 @@ function CategoryList({ categories }: { categories: readonly CategoryPreview[] }
               className="group/category flex min-h-7 items-center gap-1.5 rounded-md px-1 py-0.5 font-normal no-underline outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
               href={category.href}
               key={category.label}
-              role="menuitem"
             >
               <Caption className="truncate text-muted-foreground group-hover/category:text-accent-foreground group-focus-visible/category:text-accent-foreground">
                 {category.label}
@@ -250,7 +251,16 @@ export function PreviewIcon({ icon }: { icon: ToolIcon }) {
   return (
     <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center overflow-hidden rounded-sm bg-accent">
       {icon.kind === "url" ? (
-        <img alt="" className="size-full object-cover" crossOrigin="anonymous" src={icon.url} />
+        <img
+          alt=""
+          className="size-full object-cover"
+          crossOrigin="anonymous"
+          decoding="async"
+          height={24}
+          loading="lazy"
+          src={icon.url}
+          width={24}
+        />
       ) : (
         <span className="size-full" dangerouslySetInnerHTML={{ __html: icon.svg }} />
       )}

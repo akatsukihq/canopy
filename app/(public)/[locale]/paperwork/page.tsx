@@ -1,12 +1,23 @@
 import { getLocale, getTranslations } from "next-intl/server";
-import { isLocale, defaultLocale, localizedAlternates } from "@/lib/i18n/config";
+import { isLocale, defaultLocale, localizeHref, localizedAlternates } from "@/lib/i18n/config";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { suiteStructuredData } from "@/lib/seo/structuredData";
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import { CanopyFooter } from "@/components/canopy/CanopyFooter";
 import { getOptionalSession } from "@/lib/auth/session.ts";
 import { definitionKeyOf, getPublicToolListings } from "@/lib/tool-framework/catalog";
-import { AccountNavigation, CatalogCard, H2, PageHero, ProductHeader, StatusBadge } from "@/components/ui/index.tsx";
+import {
+  AccountNavigation,
+  Card,
+  CatalogCard,
+  H2,
+  Muted,
+  Overline,
+  PageHero,
+  ProductHeader,
+  StatusBadge,
+  TextLink,
+} from "@/components/ui/index.tsx";
 import {
   ClipboardCheck,
   ClipboardList,
@@ -29,16 +40,43 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
   "1099-nec-tracker": Sparkles,
 };
 
-export async function generateMetadata(): Promise<Metadata> {
-  const requestedLocale = await getLocale();
-  return { alternates: localizedAlternates("/paperwork", isLocale(requestedLocale) ? requestedLocale : defaultLocale) };
+export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
+  const [requestedLocale, t, inherited] = await Promise.all([
+    getLocale(),
+    getTranslations("CatalogPage"),
+    parent,
+  ]);
+  const locale = isLocale(requestedLocale) ? requestedLocale : defaultLocale;
+  const title = `${t("paperworkMetadataTitle")} | SmartTools`;
+  const description = t("paperworkMetadataDescription");
+  const url = localizeHref("/paperwork", locale);
+  return {
+    title: { absolute: title },
+    description,
+    alternates: localizedAlternates("/paperwork", locale),
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      url,
+      siteName: "SmartTools",
+      images: inherited.openGraph?.images,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+    },
+  };
 }
 
 export default async function HomePage() {
-  const [requestedLocale, t, common] = await Promise.all([
+  const [requestedLocale, t, common, about, terms] = await Promise.all([
     getLocale(),
     getTranslations("CatalogPage"),
     getTranslations("Common"),
+    getTranslations("About"),
+    getTranslations("Terms"),
   ]);
   const locale = isLocale(requestedLocale) ? requestedLocale : defaultLocale;
   const requestHeaders = await headers();
@@ -52,14 +90,14 @@ export default async function HomePage() {
       <ProductHeader
         account={{ returnTo: "/paperwork", user: session?.user ?? null }}
         actions={<AccountNavigation returnTo="/paperwork" user={session?.user ?? null} />}
-        href="/paperwork"
+        href={localizeHref("/paperwork", locale)}
         name="Paperwork"
       />
       <main>
         <JsonLd
           data={suiteStructuredData({
             suite: "paperwork",
-            name: "Paperwork",
+            name: common("documents"),
             description: t("paperworkDescription"),
             locale,
             tools: tools.map((tool) => ({ name: tool.name, href: tool.href })),
@@ -92,6 +130,30 @@ export default async function HomePage() {
                 />
               );
             })}
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="paperwork-overview-title"
+          className="mx-auto max-w-7xl border-t border-border px-4 py-12 sm:px-6 lg:px-8"
+        >
+          <div className="grid gap-4 md:grid-cols-2">
+            <Card className="gap-3 p-6 shadow-none">
+              <Overline className="block text-primary">{about("eyebrow")}</Overline>
+              <H2 id="paperwork-overview-title">{about("focusTitle")}</H2>
+              <Muted className="text-muted-foreground">{about("focusBody")}</Muted>
+              <div className="pt-1">
+                <TextLink href={localizeHref("/paperwork/about", locale)}>{about("heading")} →</TextLink>
+              </div>
+            </Card>
+            <Card className="gap-3 p-6 shadow-none">
+              <Overline className="block text-primary">{terms("eyebrow")}</Overline>
+              <H2>{terms("adviceTitle")}</H2>
+              <Muted className="text-muted-foreground">{terms("adviceBody")}</Muted>
+              <div className="pt-1">
+                <TextLink href={localizeHref("/paperwork/terms", locale)}>{terms("heading")} →</TextLink>
+              </div>
+            </Card>
           </div>
         </section>
       </main>

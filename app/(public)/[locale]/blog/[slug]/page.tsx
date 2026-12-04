@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -9,6 +9,8 @@ import { blogArticleMetadata, blogStructuredData } from "@/lib/blog/publication"
 import { getPublishedBlogPost, listPublishedBlogPosts } from "@/lib/blog/queries";
 import { BlogTeaser } from "@/app/blog/components/BlogTeaser";
 import { BlogArticle } from "@/components/blog/BlogArticle";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { breadcrumbStructuredData } from "@/lib/seo/structuredData";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
@@ -19,8 +21,12 @@ const loadPost = cache(async (slug: string) => {
   return post;
 });
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return blogArticleMetadata(await loadPost((await params).slug));
+export async function generateMetadata({ params }: Props, parent?: ResolvingMetadata): Promise<Metadata> {
+  const [post, inherited] = await Promise.all([
+    loadPost((await params).slug),
+    parent ?? Promise.resolve(undefined),
+  ]);
+  return blogArticleMetadata(post, undefined, inherited?.openGraph?.images);
 }
 
 export default async function BlogArticlePage({ params }: Props) {
@@ -31,6 +37,13 @@ export default async function BlogArticlePage({ params }: Props) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: blogStructuredData(post) }} />
+      <JsonLd
+        data={breadcrumbStructuredData([
+          { name: "SmartTools", href: "/" },
+          { name: "Blog", href: "/blog" },
+          { name: post.document.title },
+        ])}
+      />
       <BlogArticle document={post.document} publication={{ ...post, categorySlug: post.category.slug }} />
       {related.length > 0 && (
         <section aria-labelledby="related-stories" className="border-t border-border bg-muted px-6 py-8 lg:px-12">

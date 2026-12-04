@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { isLocale, defaultLocale, localizeHref, localizedAlternates } from "@/lib/i18n/config";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { suiteStructuredData } from "@/lib/seo/structuredData";
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import { CatalogHero } from "@/components/canopy/CatalogHero";
 import { CatalogListing } from "@/components/canopy/CatalogListing";
 import { CanopyFooter } from "@/components/canopy/CanopyFooter";
@@ -54,9 +54,68 @@ function ToolCard({ tool }: { tool: CatalogToolListing }) {
   );
 }
 
-export async function generateMetadata(): Promise<Metadata> {
-  const requestedLocale = await getLocale();
-  return { alternates: localizedAlternates("/media", isLocale(requestedLocale) ? requestedLocale : defaultLocale) };
+export async function generateMetadata(
+  {
+    searchParams,
+  }: {
+    searchParams: Promise<Record<string, string | string[] | undefined>>;
+  },
+  parent: ResolvingMetadata,
+): Promise<Metadata> {
+  const [requestedLocale, catalog, params, inherited] = await Promise.all([
+    getLocale(),
+    getTranslations("Catalog"),
+    searchParams,
+    parent,
+  ]);
+  const locale = isLocale(requestedLocale) ? requestedLocale : defaultLocale;
+  const title = `${catalog("mediaMetadataTitle")} | SmartTools`;
+  const description = catalog("mediaMetadataDescription");
+  const url = localizeHref("/media", locale);
+  const openGraph: Metadata["openGraph"] = {
+    title,
+    description,
+    type: "website",
+    url,
+    siteName: "SmartTools",
+    images: inherited.openGraph?.images,
+  };
+  const twitter: Metadata["twitter"] = {
+    card: "summary_large_image",
+    title,
+    description,
+  };
+
+  const q = first(params.q).trim();
+  const hasParamFilter = Boolean(first(params.category).trim());
+
+  if (q) {
+    return {
+      title: { absolute: title },
+      description,
+      robots: { index: false, follow: true },
+      openGraph,
+      twitter,
+    };
+  }
+
+  if (hasParamFilter) {
+    return {
+      title: { absolute: title },
+      description,
+      alternates: { canonical: url },
+      openGraph,
+      twitter,
+    };
+  }
+
+  return {
+    title: { absolute: title },
+    description,
+    alternates: localizedAlternates("/media", locale),
+    openGraph,
+    twitter,
+  };
 }
 
 export default async function HomePage({
@@ -83,6 +142,8 @@ export default async function HomePage({
     tools.filter((tool) => !category || tool.category === category),
     query,
   );
+  const hasFilter = Boolean(query || category);
+  const structuredTools = hasFilter ? filteredTools : tools;
   return (
     <div className="min-h-screen bg-background text-foreground">
       <ProductHeader
@@ -93,15 +154,17 @@ export default async function HomePage({
       />
 
       <main>
-        <JsonLd
-          data={suiteStructuredData({
-            suite: "media",
-            name: catalog("mediaOverline"),
-            description: catalog("mediaMetadataDescription"),
-            locale,
-            tools: tools.map((tool) => ({ name: tool.name, href: tool.href })),
-          })}
-        />
+        {(!hasFilter || structuredTools.length > 0) && (
+          <JsonLd
+            data={suiteStructuredData({
+              suite: "media",
+              name: catalog("mediaOverline"),
+              description: catalog("mediaMetadataDescription"),
+              locale,
+              tools: structuredTools.map((tool) => ({ name: tool.name, href: tool.href })),
+            })}
+          />
+        )}
         <CatalogHero suite="media" />
         <section aria-label={t("findMedia")} className="bg-muted/50">
           <AppContainer className="py-6">

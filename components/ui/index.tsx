@@ -235,7 +235,7 @@ export function BrandLockup({ className, href, name }: { className?: string; hre
       )}
       href={href}
     >
-      <SmartToolsLogoMark className="aspect-square h-full w-auto shrink-0" />
+      <SmartToolsLogoMark aria-hidden="true" className="aspect-square h-full w-auto shrink-0" />
       <span className="flex h-full flex-col justify-center gap-1 leading-none">
         <Text className="block">{name}</Text>
         {name !== "SmartTools" ? <Caption className="block text-muted-foreground">by SmartTools</Caption> : null}
@@ -401,9 +401,9 @@ export function ToolPageShell({
                 <li>
                   <a
                     className="rounded-sm px-1.5 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                    href={localizeHref(`${productHref}?view=all`, locale)}
+                    href={localizeHref("/", locale)}
                   >
-                    {t("allTools")}
+                    SmartTools
                   </a>
                 </li>
                 <li aria-hidden="true" className="text-input">
@@ -417,7 +417,7 @@ export function ToolPageShell({
                     {productName}
                   </a>
                 </li>
-                {showCategoryInBreadcrumb ? (
+                {showCategoryInBreadcrumb && localizeHref(categoryHref, locale) !== localizeHref(productHref, locale) ? (
                   <>
                     <li aria-hidden="true" className="text-input">
                       ›

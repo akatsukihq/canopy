@@ -31,7 +31,7 @@ test("SmartTools is a root-owned direct-layout Next.js application", async () =>
 test("root scripts run the root-owned application directly", async () => {
   const packageJson = await readJson("package.json");
 
-  expect(packageJson.scripts.dev).toMatch(/\bnext dev -p 3000$/);
+  expect(packageJson.scripts.dev).toMatch(/\bnext dev -p 5000$/);
   expect(packageJson.scripts["test:media"]).toMatch(/\bvitest run\b/);
   // The media processing source lives in the tool framework; `app/media/` is
   // now only the route shell and holds nothing worth covering.

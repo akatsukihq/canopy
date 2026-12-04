@@ -47,7 +47,9 @@ const workerIsolationHeaders = [{ key: "Cross-Origin-Embedder-Policy", value: "r
 // Baseline for every route. No Content-Security-Policy here: the strict one above blocks AdSense, which public pages load.
 // `/media` rules come later in headers(), so their stricter Referrer-Policy and frame rules win for the same key.
 const siteSecurityHeaders = [
-  ...(development ? [] : [{ key: "Strict-Transport-Security", value: "max-age=31536000" }]),
+  ...(development
+    ? []
+    : [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains; preload" }]),
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -81,6 +83,13 @@ const nextConfig: NextConfig = {
   },
   reactStrictMode: true,
   poweredByHeader: false,
+  // Extend Next.js's built-in HTML-limited bot list with AI search and user-triggered crawlers
+  // so routes with `loading.tsx` (e.g. /blog) send complete blocking HTML instead of Suspense shells.
+  htmlLimitedBots:
+    /[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|OAI-SearchBot|ChatGPT-User|GPTBot|Claude-SearchBot|Claude-User|ClaudeBot|PerplexityBot|Perplexity-User|Meta-ExternalAgent|TelegramBot|ClaudeSEO/i,
+  images: {
+    formats: ["image/avif", "image/webp"],
+  },
   typescript: {
     ignoreBuildErrors: true,
   },
@@ -147,6 +156,10 @@ const nextConfig: NextConfig = {
         source: "/_next/static/:path*",
         headers: workerIsolationHeaders,
       },
+      {
+        source: "/sitemap.xml",
+        headers: [{ key: "Cache-Control", value: "public, s-maxage=3600, stale-while-revalidate=86400" }],
+      },
     ];
   },
 };
@@ -172,9 +185,8 @@ const withSerwist = withSerwistInit({
       };
     },
   ],
-  // Every public file is precached except PGlite (~16 MB): only visitors who pick PostgreSQL download it,
-  // then the browser keeps it (immutable /code/vendor headers). Globs here cannot negate, so list the rest.
-  globPublicPatterns: ["*", "!(code)/**/*", "code/!(vendor)/**/*", "code/vendor/!(pglite)/**/*"],
+  // Precache only lightweight root logos; navigation caching and offline fallbacks handle the rest at runtime.
+  globPublicPatterns: ["logo*.svg"],
   cacheOnNavigation: true,
   reloadOnOnline: true,
   disable: development,

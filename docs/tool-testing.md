@@ -33,7 +33,7 @@ The existing Vitest configuration discovers both `tests/**/*.test.mjs` and `tool
 # Run the existing repository suite, including colocated tool tests.
 pnpm test
 
-# Run tests affected by current changes (also used by the commit hook).
+# Run tests affected by current changes.
 pnpm test:affected
 
 # Compare against another Git revision.
@@ -51,8 +51,6 @@ pnpm test:watch tools/json-formatter/
 # Coverage remains opt-in; restrict both tests and instrumented files.
 pnpm test tools/json-formatter/ --coverage --coverage.include='tools/json-formatter/*.ts' --coverage.include='tools/json-formatter/*.tsx'
 ```
-
-This checkout already enables `.githooks/pre-commit`, which invokes `pnpm test:affected` for staged source/configuration changes, including tool changes. That existing hook is advisory: failed tests do not block a commit. This change does not install a new hook, recurring job, or CI workflow.
 
 These tool tests require no application server, database, browser launch, or Playwright test. The commands use the repository's installed Vitest.
 

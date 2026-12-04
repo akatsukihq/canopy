@@ -556,6 +556,7 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
     <>
       <input
         accept={fileInputSpec?.accept}
+        aria-label={t("upload")}
         className="sr-only"
         disabled={props.disabled}
         multiple={fileInputSpec?.multiple}

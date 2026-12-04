@@ -299,6 +299,7 @@ export function AccountNavigation({
         <a
           className="inline-flex h-10 items-center justify-center rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground no-underline outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           href={target}
+          rel="nofollow"
         >
           {t("signIn")}
         </a>

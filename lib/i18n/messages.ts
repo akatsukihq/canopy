@@ -69,9 +69,9 @@ const messages = {
       onYourTerms: "On your terms.",
       mediaDescription: "Edit images, organize PDFs, and make files smaller.",
       developerDescription: "Format, compare, convert, and inspect your data.",
-      developerMetadataTitle: "Free Online Developer Tools: JSON, Base64, Regex & More",
+      developerMetadataTitle: "Free Online Developer Tools: JSON & Regex",
       developerMetadataDescription:
-        "Free developer tools that run in your browser: format and validate JSON, encode Base64, test regular expressions, generate hashes and UUIDs, and convert data formats. No sign-up.",
+        "Free browser-based developer tools: format JSON, encode Base64, test regex, generate hashes and UUIDs, and convert formats instantly. No sign-up.",
       mediaMetadataTitle: "Free Online PDF & Image Tools",
       mediaMetadataDescription:
         "Free PDF and image tools that run in your browser: compress, convert, merge, split, crop, and resize files. Your files stay on your device. No sign-up.",

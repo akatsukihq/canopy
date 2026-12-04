@@ -10,6 +10,7 @@
     "postinstall": "[ ! -d tools ] || pnpm run prepare:vendor",
     "dev": "pnpm run prepare:vendor && next dev -p 5000",
     "db:migrate": "node db/scripts/migrate.mjs",
+    "db:migrate:tools": "node db/scripts/migrate-tools.mjs",
     "db:seed": "node scripts/seed.mjs",
     "db:copy": "node db/scripts/copy-database.mjs",
     "tool:new": "canopy tool new",
@@ -25,9 +26,6 @@
     "test:media": "vitest run --coverage --coverage.include='lib/tool-framework/media/**/*.{ts,mts,mjs}' --coverage.thresholds.lines=80 --coverage.thresholds.branches=80 tests/media-*.test.mjs",
     "test:integration": "CANOPY_INTEGRATION=1 vitest run tests/*integration.test.mjs",
     "test:e2e": "playwright test"
-  },
-  "lint-staged": {
-    "*": "prettier --write --ignore-unknown"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.56",
@@ -153,7 +151,6 @@
     "@vitest/coverage-v8": "^5.0.1",
     "esbuild": "0.28.1",
     "jsdom": "^30.1.1",
-    "lint-staged": "^17.5.1",
     "postcss": "8.5.23",
     "prettier": "3.9.7",
     "serwist": "^9.5.12",

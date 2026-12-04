@@ -380,6 +380,7 @@ export const blogPostsTable = pgTable(
     publishedUpdatedAt: timestamp("published_updated_at", { withTimezone: true }),
     publishedCategoryId: text("published_category_id").references(() => blogCategoriesTable.id),
     publishedSearch: tsvector("published_search"),
+    publishedMarkdown: text("published_markdown"),
     createdBy: text("created_by").references(() => authUser.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -842,5 +843,32 @@ export const aiAgentConnectionsTable = pgTable(
     primaryKey({ columns: [table.agentId, table.connectionId] }),
     index("ai_agent_connections_connection_id_idx").on(table.connectionId),
     check("ai_agent_connections_inputs_check", sql`jsonb_typeof(${table.inputs}) = 'object'`),
+  ],
+);
+
+/** Applied colocated tool and cross-tool data migrations (`pnpm db:migrate:tools`). */
+export const toolDataMigrationsTable = pgTable(
+  "tool_data_migrations",
+  {
+    id: text("id").primaryKey(),
+    scope: text("scope").$type<"tool" | "global">().notNull(),
+    /** Plain text without ON DELETE CASCADE so deleting a tool preserves migration history. */
+    toolId: text("tool_id"),
+    format: text("format").$type<"json" | "mjs">().notNull(),
+    checksum: text("checksum").notNull(),
+    summary: text("summary"),
+    appliedBy: text("applied_by"),
+    durationMs: integer("duration_ms").default(0).notNull(),
+    appliedAt: timestamp("applied_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("tool_data_migrations_tool_id_idx")
+      .on(table.toolId, table.appliedAt.desc())
+      .where(sql`${table.toolId} IS NOT NULL`),
+    check(
+      "tool_data_migrations_scope_check",
+      sql`(${table.scope} = 'tool' AND ${table.toolId} IS NOT NULL) OR (${table.scope} = 'global' AND ${table.toolId} IS NULL)`,
+    ),
+    check("tool_data_migrations_format_check", sql`${table.format} IN ('json', 'mjs')`),
   ],
 );
