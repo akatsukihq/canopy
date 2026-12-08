@@ -1,5 +1,6 @@
 import { Caption, H1, H2, Metric, Muted, Overline, P, Strong } from "./typography.tsx";
 import { CircleCheck, Lightbulb, LoaderCircle, Sparkles, TrendingUp, Upload, X } from "lucide-react";
+import Link from "next/link.js";
 import type { ButtonHTMLAttributes, ComponentProps, HTMLAttributes, ReactNode } from "react";
 
 import { Button } from "./button.tsx";
@@ -73,23 +74,35 @@ function SidebarNavItem({
   active = false,
   children,
   className,
+  href,
   icon,
   ...props
 }: ComponentProps<"a"> & {
   active?: boolean;
   icon?: ReactNode;
 }) {
+  const sharedProps = {
+    "aria-current": active ? ("page" as const) : undefined,
+    "data-active": active || undefined,
+    "data-slot": "sidebar-nav-item",
+    className: cn(
+      "flex min-h-10 items-center gap-3 rounded-lg px-3 py-[11px] font-sans text-sm font-medium text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[active]:bg-accent data-[active]:font-semibold data-[active]:text-primary [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted-foreground data-[active]:[&_svg]:text-primary",
+      className,
+    ),
+    ...props,
+  };
+
+  if (typeof href === "string" && !href.startsWith("#") && !props.target && !props.download) {
+    return (
+      <Link href={href} {...sharedProps}>
+        {icon}
+        {children}
+      </Link>
+    );
+  }
+
   return (
-    <a
-      aria-current={active ? "page" : undefined}
-      data-active={active || undefined}
-      data-slot="sidebar-nav-item"
-      className={cn(
-        "flex min-h-10 items-center gap-3 rounded-lg px-3 py-[11px] font-sans text-sm font-medium text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[active]:bg-accent data-[active]:font-semibold data-[active]:text-primary [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted-foreground data-[active]:[&_svg]:text-primary",
-        className,
-      )}
-      {...props}
-    >
+    <a href={href} {...sharedProps}>
       {icon}
       {children}
     </a>

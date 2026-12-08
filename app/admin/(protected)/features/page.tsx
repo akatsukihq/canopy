@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { appHref } from "@/lib/routing/subdomains.ts";
 import { AdminListing } from "@/app/admin/(protected)/components/AdminListing";
 import { adminPageHref, paginateAdminItems } from "../lib/pagination";
@@ -8,13 +9,13 @@ import {
   InlineCode,
   Overline,
   P,
-  TextLink,
   Card,
   EmptyState,
   Field,
   Input,
   StatusBadge,
   Textarea,
+  typographyStyles,
 } from "@/components/ui/index.tsx";
 import { Flag, History } from "lucide-react";
 import { requirePagePermission } from "../../../../lib/admin/access";
@@ -33,13 +34,13 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
       <AdminPageHeader
         className="mb-0 shrink-0"
         actions={
-          <TextLink
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-input bg-card px-4 hover:bg-muted"
+          <Link
+            className={`${typographyStyles.textLink} inline-flex h-10 items-center gap-2 rounded-full border border-input bg-card px-4 hover:bg-muted`}
             href={appHref("/admin/audit")}
           >
             <History aria-hidden="true" className="size-4" />
             View history
-          </TextLink>
+          </Link>
         }
         description="Control releases per app and keep operational context current. New registrations start disabled."
         title="Feature flags"
