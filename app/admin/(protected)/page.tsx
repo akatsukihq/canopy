@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { appHref } from "@/lib/routing/subdomains.ts";
 import { AdminPageHeader } from "@/app/admin/(protected)/components/AdminPageHeader";
 import {
@@ -6,10 +7,10 @@ import {
   Metric,
   Strong,
   Text,
-  TextLink,
   Card,
   EmptyState,
   buttonVariants,
+  typographyStyles,
 } from "@/components/ui/index.tsx";
 import {
   Activity,
@@ -88,9 +89,9 @@ export default async function HomePage() {
     <div className="flex min-h-full flex-col gap-6">
       <AdminPageHeader
         actions={
-          <a className={buttonVariants({ variant: "secondary" })} href={appHref("/admin/audit")}>
+          <Link className={buttonVariants({ variant: "secondary" })} href={appHref("/admin/audit")}>
             View audit history
-          </a>
+          </Link>
         }
         className="mb-0"
         description="Monitor access, role coverage, and recent security activity."
@@ -117,9 +118,12 @@ export default async function HomePage() {
         >
           <div className="flex items-center justify-between border-b border-border px-5 py-[18px]">
             <H3 id="recent-access-heading">Recent access changes</H3>
-            <TextLink className="text-primary hover:underline" href={appHref("/admin/audit")}>
+            <Link
+              className={`${typographyStyles.textLink} text-primary hover:underline`}
+              href={appHref("/admin/audit")}
+            >
               View all →
-            </TextLink>
+            </Link>
           </div>
           {recentEvents.length ? (
             <div className="divide-y divide-border">
@@ -135,12 +139,12 @@ export default async function HomePage() {
                       <Caption className="mt-0.5 block truncate text-muted-foreground">
                         {eventActor(event)} changed{" "}
                         {event.target.href ? (
-                          <TextLink
-                            className="text-foreground underline-offset-4 hover:text-primary hover:underline"
+                          <Link
+                            className={`${typographyStyles.textLink} text-foreground underline-offset-4 hover:text-primary hover:underline`}
                             href={event.target.href}
                           >
                             {event.target.name}
-                          </TextLink>
+                          </Link>
                         ) : (
                           event.target.name
                         )}
@@ -176,14 +180,14 @@ export default async function HomePage() {
           </div>
           <nav aria-label="Quick actions" className="grid gap-2">
             {quickActions.map(({ href, icon: Icon, label }) => (
-              <TextLink
-                className="flex items-center gap-2.5 rounded-lg bg-white/[0.07] px-[13px] py-3 text-on-ink outline-none transition-colors hover:bg-white/[0.12] focus-visible:ring-2 focus-visible:ring-ring"
+              <Link
+                className="flex items-center gap-2.5 rounded-lg bg-white/[0.07] px-[13px] py-3 font-sans text-sm font-medium text-on-ink outline-none transition-colors hover:bg-white/[0.12] focus-visible:ring-2 focus-visible:ring-ring"
                 href={href}
                 key={href}
               >
                 <Icon aria-hidden="true" className="size-[17px]" />
                 {label}
-              </TextLink>
+              </Link>
             ))}
           </nav>
           <div className="mt-auto flex items-center gap-2 text-on-ink-muted">

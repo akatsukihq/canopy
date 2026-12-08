@@ -1,3 +1,4 @@
+import Link from "next/link.js";
 import { useLocale, useTranslations } from "next-intl";
 import { localizeHref, type Locale } from "@/lib/i18n/config";
 import { LanguageSelector } from "@/components/canopy/LanguageSelector";
@@ -227,20 +228,32 @@ export function SmartToolsLogoMark({ alt, className, mode = "light", title, ...p
 }
 
 export function BrandLockup({ className, href, name }: { className?: string; href: string; name: string }) {
-  return (
-    <a
-      className={cn(
-        "inline-flex h-[30px] items-stretch gap-2 rounded-lg text-foreground no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-        className,
-      )}
-      href={href}
-    >
+  const linkClassName = cn(
+    "inline-flex h-[30px] items-stretch gap-2 rounded-lg text-foreground no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+    className,
+  );
+  const content = (
+    <>
       <SmartToolsLogoMark aria-hidden="true" className="aspect-square h-full w-auto shrink-0" />
       <span className="flex h-full flex-col justify-center gap-1 leading-none">
         <Text className="block">{name}</Text>
         {name !== "SmartTools" ? <Caption className="block text-muted-foreground">by SmartTools</Caption> : null}
       </span>
-    </a>
+    </>
+  );
+
+  if (href.startsWith("#")) {
+    return (
+      <a className={linkClassName} href={href}>
+        {content}
+      </a>
+    );
+  }
+
+  return (
+    <Link className={linkClassName} href={href}>
+      {content}
+    </Link>
   );
 }
 
@@ -417,7 +430,8 @@ export function ToolPageShell({
                     {productName}
                   </a>
                 </li>
-                {showCategoryInBreadcrumb && localizeHref(categoryHref, locale) !== localizeHref(productHref, locale) ? (
+                {showCategoryInBreadcrumb &&
+                localizeHref(categoryHref, locale) !== localizeHref(productHref, locale) ? (
                   <>
                     <li aria-hidden="true" className="text-input">
                       ›

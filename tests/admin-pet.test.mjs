@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import Link from "next/link.js";
 import { describe, test, vi } from "vitest";
+import { SidebarNavItem } from "../components/ui/components/patterns.tsx";
+import { BrandLockup } from "../components/ui/index.tsx";
 import {
   COMPANION_MASCOTS,
   DEFAULT_COMPANION_SETTINGS,
@@ -384,5 +387,27 @@ describe("admin companion pet settings, mascots, idle sequence, and typing gaze"
     assert.ok((computeProximityGazeX(410, 500, 500, 500, 190) ?? 0) < 0);
     assert.ok((computeProximityGazeX(590, 500, 500, 500, 190) ?? 0) > 0);
     assert.equal(computeProximityGazeX(500, 500, 500, 500, 190), 0);
+  });
+
+  test("admin shell navigation primitives use Next.js Link for route transitions so the floating pet stays mounted", () => {
+    const routeItem = SidebarNavItem({ href: "http://admin.localhost:5000/tools", children: "Tools" });
+    assert.equal(routeItem.type, Link);
+    assert.equal(routeItem.props.href, "http://admin.localhost:5000/tools");
+
+    const hashItem = SidebarNavItem({ href: "#profile", children: "Profile" });
+    assert.equal(hashItem.type, "a");
+
+    const externalItem = SidebarNavItem({ href: "https://example.test", target: "_blank", children: "External" });
+    assert.equal(externalItem.type, "a");
+
+    const downloadItem = SidebarNavItem({ href: "/export.csv", download: true, children: "Export" });
+    assert.equal(downloadItem.type, "a");
+
+    const brandRoute = BrandLockup({ href: "http://admin.localhost:5000/tools", name: "SmartTools" });
+    assert.equal(brandRoute.type, Link);
+    assert.equal(brandRoute.props.href, "http://admin.localhost:5000/tools");
+
+    const brandHash = BrandLockup({ href: "#top", name: "SmartTools" });
+    assert.equal(brandHash.type, "a");
   });
 });
