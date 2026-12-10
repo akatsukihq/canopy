@@ -76,8 +76,9 @@ jobs:
           provenance: false
           build-args: |
             PISTON_SHA=${{ steps.meta.outputs.sha }}
-          cache-from: type=gha,scope=canopy-piston
-          cache-to: type=gha,mode=max,scope=canopy-piston
+          cache-from: |
+            type=registry,ref=ghcr.io/akatsukihq/canopy-piston:buildcache
+            type=gha,scope=canopy-piston
           tags: canopy-piston:ci
 
       - name: Set up Node.js
@@ -116,8 +117,10 @@ jobs:
           provenance: mode=max
           build-args: |
             PISTON_SHA=${{ steps.meta.outputs.sha }}
-          cache-from: type=gha,scope=canopy-piston
-          cache-to: type=gha,mode=max,scope=canopy-piston
+          cache-from: |
+            type=registry,ref=ghcr.io/akatsukihq/canopy-piston:buildcache
+            type=gha,scope=canopy-piston
+          cache-to: type=registry,ref=ghcr.io/akatsukihq/canopy-piston:buildcache,mode=max,compression=zstd,oci-mediatypes=true
           tags: |
             ghcr.io/akatsukihq/canopy-piston:latest
             ghcr.io/akatsukihq/canopy-piston:${{ steps.meta.outputs.tag }}

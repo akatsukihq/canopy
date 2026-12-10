@@ -44,100 +44,146 @@ COPY lib.sh /opt/piston-build/lib.sh
 COPY finish-package.sh /opt/piston-build/finish-package.sh
 
 FROM pkg-base AS pkg-python-3.12.0
+COPY overrides/python/3.12.0/build.sh /piston/packages/python/3.12.0/build.sh
+RUN /opt/piston-build/finish-package.sh --build python 3.12.0
 COPY --from=piston-src /src/packages/python/3.12.0 /piston/packages/python/3.12.0
 COPY overrides/python/3.12.0 /piston/packages/python/3.12.0
-RUN /opt/piston-build/finish-package.sh python 3.12.0
+RUN /opt/piston-build/finish-package.sh --finalize python 3.12.0
 
 FROM pkg-base AS pkg-python-3.13.18
+COPY overrides/python/3.13.18/build.sh /piston/packages/python/3.13.18/build.sh
+RUN /opt/piston-build/finish-package.sh --build python 3.13.18
 COPY overrides/python/3.13.18 /piston/packages/python/3.13.18
-RUN /opt/piston-build/finish-package.sh python 3.13.18
+RUN /opt/piston-build/finish-package.sh --finalize python 3.13.18
 
 FROM pkg-base AS pkg-python-3.14.10
+COPY overrides/python/3.14.10/build.sh /piston/packages/python/3.14.10/build.sh
+RUN /opt/piston-build/finish-package.sh --build python 3.14.10
 COPY overrides/python/3.14.10 /piston/packages/python/3.14.10
-RUN /opt/piston-build/finish-package.sh python 3.14.10
+RUN /opt/piston-build/finish-package.sh --finalize python 3.14.10
 
 FROM pkg-base AS pkg-python-3.15.2
+COPY overrides/python/3.15.2/build.sh /piston/packages/python/3.15.2/build.sh
+RUN /opt/piston-build/finish-package.sh --build python 3.15.2
 COPY overrides/python/3.15.2 /piston/packages/python/3.15.2
-RUN /opt/piston-build/finish-package.sh python 3.15.2
+RUN /opt/piston-build/finish-package.sh --finalize python 3.15.2
 
 FROM pkg-base AS pkg-node-26.13.0
+COPY overrides/node/26.13.0/build.sh /piston/packages/node/26.13.0/build.sh
+RUN /opt/piston-build/finish-package.sh --build node 26.13.0
 COPY overrides/node/26.13.0 /piston/packages/node/26.13.0
-RUN /opt/piston-build/finish-package.sh node 26.13.0
+RUN /opt/piston-build/finish-package.sh --finalize node 26.13.0
 
 FROM pkg-base AS pkg-node-24.22.2
+COPY overrides/node/24.22.2/build.sh /piston/packages/node/24.22.2/build.sh
+RUN /opt/piston-build/finish-package.sh --build node 24.22.2
 COPY overrides/node/24.22.2 /piston/packages/node/24.22.2
-RUN /opt/piston-build/finish-package.sh node 24.22.2
+RUN /opt/piston-build/finish-package.sh --finalize node 24.22.2
 
 FROM pkg-base AS pkg-node-22.23.4
+COPY overrides/node/22.23.4/build.sh /piston/packages/node/22.23.4/build.sh
+RUN /opt/piston-build/finish-package.sh --build node 22.23.4
 COPY overrides/node/22.23.4 /piston/packages/node/22.23.4
-RUN /opt/piston-build/finish-package.sh node 22.23.4
+RUN /opt/piston-build/finish-package.sh --finalize node 22.23.4
 
 FROM pkg-base AS pkg-typescript-7.0.2
+COPY overrides/typescript/7.0.2/build.sh /piston/packages/typescript/7.0.2/build.sh
+RUN /opt/piston-build/finish-package.sh --build typescript 7.0.2
 COPY overrides/typescript/7.0.2 /piston/packages/typescript/7.0.2
-RUN /opt/piston-build/finish-package.sh typescript 7.0.2
+RUN /opt/piston-build/finish-package.sh --finalize typescript 7.0.2
 
 FROM pkg-base AS pkg-typescript-6.0.3
+COPY overrides/typescript/6.0.3/build.sh /piston/packages/typescript/6.0.3/build.sh
+RUN /opt/piston-build/finish-package.sh --build typescript 6.0.3
 COPY overrides/typescript/6.0.3 /piston/packages/typescript/6.0.3
-RUN /opt/piston-build/finish-package.sh typescript 6.0.3
+RUN /opt/piston-build/finish-package.sh --finalize typescript 6.0.3
 
 FROM pkg-base AS pkg-typescript-5.9.3
+COPY overrides/typescript/5.9.3/build.sh /piston/packages/typescript/5.9.3/build.sh
+RUN /opt/piston-build/finish-package.sh --build typescript 5.9.3
 COPY overrides/typescript/5.9.3 /piston/packages/typescript/5.9.3
-RUN /opt/piston-build/finish-package.sh typescript 5.9.3
+RUN /opt/piston-build/finish-package.sh --finalize typescript 5.9.3
 
 FROM pkg-base AS pkg-java-25.0.5
+COPY overrides/java/25.0.5/build.sh /piston/packages/java/25.0.5/build.sh
+RUN /opt/piston-build/finish-package.sh --build java 25.0.5
 COPY overrides/java/25.0.5 /piston/packages/java/25.0.5
-RUN /opt/piston-build/finish-package.sh java 25.0.5
+RUN /opt/piston-build/finish-package.sh --finalize java 25.0.5
 
 FROM pkg-base AS pkg-java-21.0.13
+COPY overrides/java/21.0.13/build.sh /piston/packages/java/21.0.13/build.sh
+RUN /opt/piston-build/finish-package.sh --build java 21.0.13
 COPY overrides/java/21.0.13 /piston/packages/java/21.0.13
-RUN /opt/piston-build/finish-package.sh java 21.0.13
+RUN /opt/piston-build/finish-package.sh --finalize java 21.0.13
 
 FROM pkg-base AS pkg-java-17.0.21
+COPY overrides/java/17.0.21/build.sh /piston/packages/java/17.0.21/build.sh
+RUN /opt/piston-build/finish-package.sh --build java 17.0.21
 COPY overrides/java/17.0.21 /piston/packages/java/17.0.21
-RUN /opt/piston-build/finish-package.sh java 17.0.21
+RUN /opt/piston-build/finish-package.sh --finalize java 17.0.21
 
 # Thin wrapper over the system gcc 12.2.0 (no upstream files; see docs/code-execution.md).
 FROM pkg-base AS pkg-gcc-12.2.0
+COPY overrides/gcc/12.2.0/build.sh /piston/packages/gcc/12.2.0/build.sh
+RUN /opt/piston-build/finish-package.sh --build gcc 12.2.0
 COPY overrides/gcc/12.2.0 /piston/packages/gcc/12.2.0
-RUN /opt/piston-build/finish-package.sh gcc 12.2.0
+RUN /opt/piston-build/finish-package.sh --finalize gcc 12.2.0
 
 FROM pkg-base AS pkg-dotnet-10.0.403
+COPY overrides/dotnet/10.0.403/build.sh /piston/packages/dotnet/10.0.403/build.sh
+RUN /opt/piston-build/finish-package.sh --build dotnet 10.0.403
 COPY overrides/dotnet/10.0.403 /piston/packages/dotnet/10.0.403
-RUN /opt/piston-build/finish-package.sh dotnet 10.0.403
+RUN /opt/piston-build/finish-package.sh --finalize dotnet 10.0.403
 
 FROM pkg-base AS pkg-dotnet-8.0.427
+COPY overrides/dotnet/8.0.427/build.sh /piston/packages/dotnet/8.0.427/build.sh
+RUN /opt/piston-build/finish-package.sh --build dotnet 8.0.427
 COPY overrides/dotnet/8.0.427 /piston/packages/dotnet/8.0.427
-RUN /opt/piston-build/finish-package.sh dotnet 8.0.427
+RUN /opt/piston-build/finish-package.sh --finalize dotnet 8.0.427
 
 FROM pkg-base AS pkg-go-1.27.3
+COPY overrides/go/1.27.3/build.sh /piston/packages/go/1.27.3/build.sh
+RUN /opt/piston-build/finish-package.sh --build go 1.27.3
 COPY overrides/go/1.27.3 /piston/packages/go/1.27.3
-RUN /opt/piston-build/finish-package.sh go 1.27.3
+RUN /opt/piston-build/finish-package.sh --finalize go 1.27.3
 
 FROM pkg-base AS pkg-rust-1.99.1
-COPY overrides/rust/1.99.1 /piston/packages/rust/1.99.1
+COPY overrides/rust/1.99.1/build.sh /piston/packages/rust/1.99.1/build.sh
 # The verified tarball comes from the named build context `rust-dist` (scripts/piston/fetch-rust.sh).
-RUN --mount=type=bind,from=rust-dist,target=/rust-dist /opt/piston-build/finish-package.sh rust 1.99.1
+RUN --mount=type=bind,from=rust-dist,target=/rust-dist /opt/piston-build/finish-package.sh --build rust 1.99.1
+COPY overrides/rust/1.99.1 /piston/packages/rust/1.99.1
+RUN /opt/piston-build/finish-package.sh --finalize rust 1.99.1
 
 FROM pkg-base AS pkg-php-8.5.12
+COPY overrides/php/8.5.12/build.sh /piston/packages/php/8.5.12/build.sh
+RUN /opt/piston-build/finish-package.sh --build php 8.5.12
 COPY overrides/php/8.5.12 /piston/packages/php/8.5.12
-RUN /opt/piston-build/finish-package.sh php 8.5.12
+RUN /opt/piston-build/finish-package.sh --finalize php 8.5.12
 
 FROM pkg-base AS pkg-ruby-4.0.9
+COPY overrides/ruby/4.0.9/build.sh /piston/packages/ruby/4.0.9/build.sh
+RUN /opt/piston-build/finish-package.sh --build ruby 4.0.9
 COPY overrides/ruby/4.0.9 /piston/packages/ruby/4.0.9
-RUN /opt/piston-build/finish-package.sh ruby 4.0.9
+RUN /opt/piston-build/finish-package.sh --finalize ruby 4.0.9
 
 FROM pkg-base AS pkg-ruby-3.4.12
+COPY overrides/ruby/3.4.12/build.sh /piston/packages/ruby/3.4.12/build.sh
+RUN /opt/piston-build/finish-package.sh --build ruby 3.4.12
 COPY overrides/ruby/3.4.12 /piston/packages/ruby/3.4.12
-RUN /opt/piston-build/finish-package.sh ruby 3.4.12
+RUN /opt/piston-build/finish-package.sh --finalize ruby 3.4.12
 
 FROM pkg-base AS pkg-kotlin-2.4.21
+COPY overrides/kotlin/2.4.21/build.sh /piston/packages/kotlin/2.4.21/build.sh
+RUN /opt/piston-build/finish-package.sh --build kotlin 2.4.21
 COPY overrides/kotlin/2.4.21 /piston/packages/kotlin/2.4.21
-RUN /opt/piston-build/finish-package.sh kotlin 2.4.21
+RUN /opt/piston-build/finish-package.sh --finalize kotlin 2.4.21
 
 FROM pkg-base AS pkg-bash-5.2.0
+COPY overrides/bash/5.2.0/build.sh /piston/packages/bash/5.2.0/build.sh
+RUN /opt/piston-build/finish-package.sh --build bash 5.2.0
 COPY --from=piston-src /src/packages/bash/5.2.0 /piston/packages/bash/5.2.0
 COPY overrides/bash/5.2.0 /piston/packages/bash/5.2.0
-RUN /opt/piston-build/finish-package.sh bash 5.2.0
+RUN /opt/piston-build/finish-package.sh --finalize bash 5.2.0
 
 # ---- final image ----
 FROM node:20-bookworm-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
@@ -152,17 +198,9 @@ RUN printf 'Acquire::Retries "5";\nAcquire::http::Pipeline-Depth "0";\n' > /etc/
 COPY --from=isolate /usr/local/bin/isolate /usr/local/bin/
 COPY --from=isolate /usr/local/etc/isolate /usr/local/etc/isolate
 
-WORKDIR /piston_api
-COPY --from=api-deps /piston_api/node_modules ./node_modules
-COPY --from=piston-src /src/api/package.json /src/api/package-lock.json ./
-COPY --from=piston-src /src/api/src ./src
-COPY patch-connect.mjs /tmp/patch-connect.mjs
-RUN node /tmp/patch-connect.mjs /piston_api/src && rm /tmp/patch-connect.mjs
-# Packages are owned by piston at build time, so drop the entrypoint's recursive chown
-# (on overlayfs it would copy every package file into the writable layer on each start).
-RUN sed -i '/chown -R piston:piston \/piston/d' src/docker-entrypoint.sh \
- && ! grep -q 'chown -R' src/docker-entrypoint.sh \
- && mkdir -p /piston/jobs && chown piston:piston /piston /piston/jobs
+# Copy the heavy language packages BEFORE the lightweight Piston API + patch layers so
+# edits to `patch-connect.mjs` or API sources only rebuild and push the tiny top layer.
+RUN mkdir -p /piston/jobs && chown piston:piston /piston /piston/jobs
 COPY --from=pkg-python-3.12.0 --chown=piston:piston /piston/packages/python/3.12.0 /piston/packages/python/3.12.0
 COPY --from=pkg-python-3.13.18 --chown=piston:piston /piston/packages/python/3.13.18 /piston/packages/python/3.13.18
 COPY --from=pkg-python-3.14.10 --chown=piston:piston /piston/packages/python/3.14.10 /piston/packages/python/3.14.10
@@ -186,6 +224,17 @@ COPY --from=pkg-ruby-4.0.9 --chown=piston:piston /piston/packages/ruby/4.0.9 /pi
 COPY --from=pkg-ruby-3.4.12 --chown=piston:piston /piston/packages/ruby/3.4.12 /piston/packages/ruby/3.4.12
 COPY --from=pkg-kotlin-2.4.21 --chown=piston:piston /piston/packages/kotlin/2.4.21 /piston/packages/kotlin/2.4.21
 COPY --from=pkg-bash-5.2.0 --chown=piston:piston /piston/packages/bash/5.2.0 /piston/packages/bash/5.2.0
+
+WORKDIR /piston_api
+COPY --from=api-deps /piston_api/node_modules ./node_modules
+COPY --from=piston-src /src/api/package.json /src/api/package-lock.json ./
+COPY --from=piston-src /src/api/src ./src
+COPY patch-connect.mjs /tmp/patch-connect.mjs
+# Packages are owned by piston at build time, so drop the entrypoint's recursive chown
+# (on overlayfs it would copy every package file into the writable layer on each start).
+RUN node /tmp/patch-connect.mjs /piston_api/src && rm /tmp/patch-connect.mjs \
+ && sed -i '/chown -R piston:piston \/piston/d' src/docker-entrypoint.sh \
+ && ! grep -q 'chown -R' src/docker-entrypoint.sh
 
 CMD ["/piston_api/src/docker-entrypoint.sh"]
 EXPOSE 2000/tcp
