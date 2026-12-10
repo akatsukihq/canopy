@@ -872,3 +872,94 @@ export const toolDataMigrationsTable = pgTable(
     check("tool_data_migrations_format_check", sql`${table.format} IN ('json', 'mjs')`),
   ],
 );
+
+export type ToolSaveVisibility = "public" | "unlisted" | "private";
+export type ToolSaveStatus = "active" | "flagged" | "deleted";
+export type ToolSaveReportReason = "spam" | "phishing" | "malware" | "illegal" | "other";
+export type ToolSavePayload = {
+  v: 1;
+  input: { text: string; secondary?: string };
+  settings: Record<string, unknown>;
+};
+
+export const toolSavesTable = pgTable(
+  "tool_saves",
+  {
+    id: text("id").primaryKey(),
+    slug: text("slug").notNull(),
+    toolId: text("tool_id")
+      .notNull()
+      .references(() => managedToolsTable.toolId, { onDelete: "cascade" }),
+    definitionKey: text("definition_key").notNull(),
+    userId: text("user_id").references(() => authUser.id, { onDelete: "cascade" }),
+    anonHash: text("anon_hash"),
+    title: text("title").notNull(),
+    description: text("description").default("").notNull(),
+    tags: jsonb("tags").$type<string[]>().default([]).notNull(),
+    visibility: text("visibility").$type<ToolSaveVisibility>().notNull(),
+    payload: jsonb("payload").$type<ToolSavePayload>().notNull(),
+    byteSize: integer("byte_size").notNull(),
+    status: text("status").$type<ToolSaveStatus>().default("active").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    lastTouchedAt: timestamp("last_touched_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("tool_saves_slug_unique").on(table.slug),
+    index("tool_saves_active_user_idx")
+      .on(table.userId, table.updatedAt.desc())
+      .where(sql`${table.status} = 'active' AND ${table.userId} IS NOT NULL`),
+    index("tool_saves_active_anon_idx")
+      .on(table.anonHash, table.updatedAt.desc())
+      .where(sql`${table.status} = 'active' AND ${table.anonHash} IS NOT NULL`),
+    index("tool_saves_anon_expiry_idx")
+      .on(table.expiresAt)
+      .where(sql`${table.userId} IS NULL AND ${table.expiresAt} IS NOT NULL`),
+    index("tool_saves_deleted_cleanup_idx")
+      .on(table.updatedAt)
+      .where(sql`${table.status} = 'deleted'`),
+    check("tool_saves_slug_format_check", sql`${table.slug} ~ '^[0-9A-Za-z]{10}$'`),
+    check("tool_saves_owner_xor_check", sql`(${table.userId} IS NOT NULL) <> (${table.anonHash} IS NOT NULL)`),
+    check(
+      "tool_saves_anon_hash_format_check",
+      sql`${table.anonHash} IS NULL OR ${table.anonHash} ~ '^anon_v1_[0-9a-f]{64}$'`,
+    ),
+    check(
+      "tool_saves_expiry_owner_check",
+      sql`(${table.userId} IS NOT NULL AND ${table.expiresAt} IS NULL) OR (${table.anonHash} IS NOT NULL AND ${table.expiresAt} IS NOT NULL)`,
+    ),
+    check("tool_saves_title_length_check", sql`char_length(${table.title}) BETWEEN 1 AND 100`),
+    check("tool_saves_description_length_check", sql`char_length(${table.description}) <= 500`),
+    check(
+      "tool_saves_tags_array_check",
+      sql`jsonb_typeof(${table.tags}) = 'array' AND jsonb_array_length(${table.tags}) <= 5`,
+    ),
+    check("tool_saves_visibility_check", sql`${table.visibility} IN ('public', 'unlisted', 'private')`),
+    check("tool_saves_payload_object_check", sql`jsonb_typeof(${table.payload}) = 'object'`),
+    check("tool_saves_byte_size_check", sql`${table.byteSize} BETWEEN 1 AND 262144`),
+    check("tool_saves_status_check", sql`${table.status} IN ('active', 'flagged', 'deleted')`),
+  ],
+);
+
+export const toolSaveReportsTable = pgTable(
+  "tool_save_reports",
+  {
+    id: text("id").primaryKey(),
+    saveId: text("save_id")
+      .notNull()
+      .references(() => toolSavesTable.id, { onDelete: "cascade" }),
+    reporterHash: text("reporter_hash").notNull(),
+    reason: text("reason").$type<ToolSaveReportReason>().notNull(),
+    note: text("note").default("").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("tool_save_reports_save_reporter_unique").on(table.saveId, table.reporterHash),
+    check(
+      "tool_save_reports_reason_check",
+      sql`${table.reason} IN ('spam', 'phishing', 'malware', 'illegal', 'other')`,
+    ),
+    check("tool_save_reports_note_length_check", sql`char_length(${table.note}) <= 300`),
+  ],
+);

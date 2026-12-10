@@ -9,6 +9,7 @@ import { decodeToolShare, encodeToolShare, MAX_SHARE_URL_LENGTH, type ToolShareS
 type ShareSnapshot = { input: WorkspaceInputState; settings: ToolShareState["settings"] };
 type Options = ShareSnapshot & {
   spec: ToolSpec;
+  disabled?: boolean;
   lifecycle: ToolLifecycle;
   completed: ShareSnapshot | null;
   initialize: (state: ToolShareState | null) => void;
@@ -84,7 +85,7 @@ export function useToolShare(options: Options) {
   }, [defaults, removeShare]);
 
   useEffect(() => {
-    if (!options.spec.sharing) return;
+    if (!options.spec.sharing || options.disabled) return;
     observed.current = { input: current.current.input, settings: current.current.settings };
     const readLocation = (initial = false) => {
       const hash = window.location.hash;
@@ -114,10 +115,10 @@ export function useToolShare(options: Options) {
       window.removeEventListener("hashchange", navigate);
       window.removeEventListener("popstate", navigate);
     };
-  }, [options.spec, defaults, notify, removeShare]);
+  }, [options.disabled, options.spec, defaults, notify, removeShare]);
 
   useEffect(() => {
-    if (!options.spec.sharing) return;
+    if (!options.spec.sharing || options.disabled) return;
     const pending = restoring.current;
     if (pending && !matches(pending.state, options)) {
       if (!pending.applied) return;
@@ -190,6 +191,7 @@ export function useToolShare(options: Options) {
     );
     return () => window.clearTimeout(timer);
   }, [
+    options.disabled,
     options.spec,
     options.input,
     options.settings,

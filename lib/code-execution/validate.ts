@@ -1,9 +1,15 @@
 import { ToolError } from "@/lib/tool-framework/run";
+import type { CodeProjectFile } from "./projectFiles";
 
 export const MAX_SOURCE_BYTES = 64 * 1024;
 export const MAX_STDIN_BYTES = 64 * 1024;
 
-export type CodeInput = { readonly source: string; readonly stdin: string };
+export type CodeInput = {
+  readonly source: string;
+  readonly stdin: string;
+  readonly files?: readonly CodeProjectFile[];
+  readonly args?: readonly string[];
+};
 
 const encoder = new TextEncoder();
 

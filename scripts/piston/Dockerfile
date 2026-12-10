@@ -156,6 +156,8 @@ WORKDIR /piston_api
 COPY --from=api-deps /piston_api/node_modules ./node_modules
 COPY --from=piston-src /src/api/package.json /src/api/package-lock.json ./
 COPY --from=piston-src /src/api/src ./src
+COPY patch-connect.mjs /tmp/patch-connect.mjs
+RUN node /tmp/patch-connect.mjs /piston_api/src && rm /tmp/patch-connect.mjs
 # Packages are owned by piston at build time, so drop the entrypoint's recursive chown
 # (on overlayfs it would copy every package file into the writable layer on each start).
 RUN sed -i '/chown -R piston:piston \/piston/d' src/docker-entrypoint.sh \

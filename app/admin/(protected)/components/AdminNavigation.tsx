@@ -4,6 +4,7 @@ import { SidebarNavItem } from "@/components/ui/index.tsx";
 import { cn } from "@/components/ui/lib/utils.ts";
 import { appHref, subdomainHref } from "@/lib/routing/subdomains.ts";
 import {
+  BookmarkCheck,
   Bot,
   ChevronDown,
   FileText,
@@ -44,6 +45,7 @@ const agentSectionFor = (child: string | undefined) =>
 
 const links = [
   { href: "/admin/tools", label: "Tools catalog", icon: Wrench },
+  { href: "/admin/saves", label: "Tool saves", icon: BookmarkCheck },
   { href: "/admin/templates", label: "Templates", icon: FileText },
   { href: "/admin/features", label: "Feature flags", icon: Flag },
   { href: "/admin/users", label: "Users", icon: Users },

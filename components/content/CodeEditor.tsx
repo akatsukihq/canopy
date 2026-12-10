@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { WrapText } from "lucide-react";
-import { useState, type AriaAttributes, type ReactNode, type Ref } from "react";
+import { useState, type AriaAttributes, type CSSProperties, type ReactNode, type Ref } from "react";
 
 import { Button } from "@/components/ui/components/button.tsx";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/components/tooltip.tsx";
@@ -70,6 +70,11 @@ export interface CodeEditorProps extends Pick<
   /** VS Code-style hover docs, go-to-definition, signature help and, for JS/TS, type checking. */
   ide?: boolean;
   runActions?: CodeEditorRunActions;
+  editorTheme?: "light" | "dark";
+  /** Override editor code font size in CSS pixels (clamped to 11–22). */
+  fontSize?: number;
+  /** 1-based line number to highlight as an error line. */
+  errorLine?: number | null;
 }
 
 const LazyCodeEditor = dynamic(() => import("./CodeEditorImpl"), {
@@ -81,7 +86,18 @@ const LazyCodeEditor = dynamic(() => import("./CodeEditorImpl"), {
   ),
 });
 
-export function CodeEditor({ className, toolbar, fadeToolbar = false, ...props }: CodeEditorProps) {
+const MIN_EDITOR_FONT_SIZE = 11;
+const MAX_EDITOR_FONT_SIZE = 22;
+
+export function CodeEditor({
+  className,
+  toolbar,
+  fadeToolbar = false,
+  editorTheme,
+  fontSize,
+  errorLine,
+  ...props
+}: CodeEditorProps) {
   const [wrapOverride, setWrapOverride] = useState<boolean | null>(null);
   const language = props.language.trim().toLowerCase();
   const delimited = language === "csv" || language === "tsv";
@@ -90,8 +106,23 @@ export function CodeEditor({ className, toolbar, fadeToolbar = false, ...props }
     (props.wrap
       ? props.wrap !== "off"
       : language === "jwt" || language === "qr" || language === "url" || (delimited && Boolean(props.onChange)));
+  const isDark = editorTheme === "dark";
+  const clampedFontSize =
+    typeof fontSize === "number" && Number.isFinite(fontSize)
+      ? Math.min(MAX_EDITOR_FONT_SIZE, Math.max(MIN_EDITOR_FONT_SIZE, fontSize))
+      : null;
+  const wrapperStyle =
+    clampedFontSize !== null ? ({ "--text-code": `${clampedFontSize}px` } as CSSProperties) : undefined;
   return (
-    <div className={cn("relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden", className)}>
+    <div
+      className={cn(
+        "relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden",
+        isDark && "bg-background text-foreground",
+        className,
+      )}
+      data-editor-theme={isDark ? "dark" : undefined}
+      style={wrapperStyle}
+    >
       <div
         className={cn(
           "absolute z-10 flex items-center gap-1",
@@ -132,7 +163,7 @@ export function CodeEditor({ className, toolbar, fadeToolbar = false, ...props }
         </div>
       </div>
       <div className="min-h-0 min-w-0 flex-1">
-        <LazyCodeEditor {...props} wrap={wrapped ? "soft" : "off"} />
+        <LazyCodeEditor {...props} editorTheme={editorTheme} errorLine={errorLine} wrap={wrapped ? "soft" : "off"} />
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { localizeHref, unlocalizedPathname, type Locale } from "@/lib/i18n/config";
 
 import { ArrowRight, Bookmark, Braces, Files, LoaderCircle, X } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { Dialog, Popover } from "radix-ui";
 import {
   createContext,
@@ -15,6 +16,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { AnimatedButtonLabel } from "./AnimatedButtonLabel.tsx";
 import { Button } from "./button.tsx";
 import { ContentState } from "./ContentState.tsx";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip.tsx";
@@ -381,18 +383,23 @@ export function SaveToolButton({
   className?: string;
 }) {
   const t = useTranslations("Saved");
+  const reduced = useReducedMotion();
   const saved = useContext(SavedContext);
   const registerConsumer = saved?.registerConsumer;
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
 
   useEffect(() => (href ? registerConsumer?.() : undefined), [href, registerConsumer]);
-  const tool = href
-    ? saved?.state.tools.find((item) => unlocalizedPathname(item.href) === unlocalizedPathname(href))
+  const normalizedHref = href
+    ? unlocalizedPathname(href).replace(/^(\/(?:devtools|media|paperwork)\/[^/]+)\/[^/]+$/, "$1")
+    : undefined;
+  const tool = normalizedHref
+    ? saved?.state.tools.find((item) => unlocalizedPathname(item.href) === normalizedHref)
     : undefined;
   if (!saved || !tool) return null;
   const active = saved.state.ids.includes(tool.toolId);
   const label = t(active ? "removeLabel" : "saveLabel", { name: tool.name });
+  const text = t(active ? "bookmarked" : "save");
   const control = (
     <Button
       aria-label={label}
@@ -407,8 +414,14 @@ export function SaveToolButton({
         setMessage(success ? t(active ? "removed" : "saved", { name: tool.name }) : t("saveFailed"));
       }}
     >
-      <Bookmark aria-hidden="true" className={active ? "fill-current" : undefined} />
-      {!iconOnly && t(active ? "short" : "save")}
+      <motion.span
+        animate={reduced ? undefined : { scale: active ? [1, 1.18, 1] : 1 }}
+        className="inline-flex shrink-0 items-center"
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <Bookmark aria-hidden="true" className={active ? "fill-current" : undefined} />
+      </motion.span>
+      {!iconOnly && <AnimatedButtonLabel text={text} />}
     </Button>
   );
   return (

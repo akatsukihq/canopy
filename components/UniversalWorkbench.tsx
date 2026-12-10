@@ -65,6 +65,7 @@ type UniversalWorkbenchProps<Input, Settings extends ToolSettings, Result> = Omi
   completedStatus?: string;
   statusMeta?: ReactNode;
   validationReason?: string | null;
+  BreadcrumbActions?: ComponentType;
   Toolbar: ComponentType;
   workbenchIcon?: ReactNode;
   workbenchMark?: ToolWorkbenchMark;
@@ -182,6 +183,7 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
   statusMeta,
   validationReason,
   title,
+  BreadcrumbActions,
   Toolbar,
   workbenchIcon,
   workbenchMark,
@@ -254,6 +256,7 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
             </Badge>
           </div>
         }
+        breadcrumbActions={BreadcrumbActions ? <BreadcrumbActions /> : undefined}
         breadcrumbCurrent={title}
         category={category}
         categoryHref={`${productHref}?category=${encodeURIComponent(categoryKey)}`}

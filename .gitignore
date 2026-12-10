@@ -40,3 +40,5 @@ public/swe-worker-*.js
 /public/code/vendor/
 /public/tool-icons/
 /lib/tool-framework/toolIconKeys.generated.ts
+
+/tasks

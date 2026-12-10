@@ -86,6 +86,12 @@ const config = {
       geminiApiKey: process.env.GEMINI_API_KEY,
     };
   },
+  get turnstile() {
+    return {
+      siteKey: publicConfig.turnstileSiteKey,
+      secretKey: process.env.TURNSTILE_SECRET_KEY,
+    };
+  },
   get sentry() {
     return {
       org: process.env.SENTRY_ORG,

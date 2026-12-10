@@ -6,6 +6,7 @@
 # Automation and deployment files are not application build inputs.
 .github
 .githooks
+workers
 
 # Designs and documentation do not affect the application build.
 designs

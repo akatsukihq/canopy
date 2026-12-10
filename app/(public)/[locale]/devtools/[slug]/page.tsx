@@ -65,6 +65,7 @@ export default async function DevtoolsToolPage({ params }: { params: Promise<{ s
           }))}
           spec={tool.spec}
           title={tool.name}
+          toolSlug={slug}
         />
       </NextIntlClientProvider>
     </>

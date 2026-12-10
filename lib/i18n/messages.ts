@@ -155,9 +155,10 @@ const messages = {
       restored: "{name} restored.",
       undo: "Undo",
       description: "Open a saved tool or remove its bookmark.",
-      saveLabel: "Save {name}",
-      saved: "{name} saved.",
-      save: "Save tool",
+      saveLabel: "Bookmark {name}",
+      saved: "{name} bookmarked.",
+      save: "Bookmark",
+      bookmarked: "Bookmarked",
       saveFailed: "Couldn’t save this change. Open saved tools to retry.",
     },
     Offline: {
@@ -339,7 +340,8 @@ const messages = {
       description: "सहेजा गया टूल खोलें या उसका बुकमार्क हटाएँ।",
       saveLabel: "{name} सहेजें",
       saved: "{name} सहेज लिया गया।",
-      save: "टूल सहेजें",
+      save: "बुकमार्क",
+      bookmarked: "बुकमार्क किया",
       saveFailed: "बदलाव सहेजा नहीं जा सका। फिर कोशिश करने के लिए सहेजे गए टूल खोलें।",
     },
     Offline: {
@@ -522,7 +524,8 @@ const messages = {
       description: "Abre una herramienta guardada o elimina su marcador.",
       saveLabel: "Guardar {name}",
       saved: "Se guardó {name}.",
-      save: "Guardar herramienta",
+      save: "Marcar",
+      bookmarked: "Marcado",
       saveFailed: "No se pudo guardar el cambio. Abre las herramientas guardadas para reintentar.",
     },
     Offline: {
@@ -707,7 +710,8 @@ const messages = {
       description: "Ouvrez un outil enregistré ou retirez son favori.",
       saveLabel: "Enregistrer {name}",
       saved: "{name} a été enregistré.",
-      save: "Enregistrer l’outil",
+      save: "Favori",
+      bookmarked: "En favoris",
       saveFailed: "Impossible d’enregistrer la modification. Ouvrez les outils enregistrés pour réessayer.",
     },
     Offline: {
@@ -891,7 +895,8 @@ const messages = {
       description: "Öffne ein gespeichertes Tool oder entferne das Lesezeichen.",
       saveLabel: "{name} speichern",
       saved: "{name} wurde gespeichert.",
-      save: "Tool speichern",
+      save: "Merken",
+      bookmarked: "Gemerkt",
       saveFailed: "Die Änderung konnte nicht gespeichert werden. Öffne gespeicherte Tools und versuche es erneut.",
     },
     Offline: {
@@ -1075,7 +1080,8 @@ const messages = {
       description: "Abra uma ferramenta salva ou remova seu favorito.",
       saveLabel: "Salvar {name}",
       saved: "{name} salva.",
-      save: "Salvar ferramenta",
+      save: "Favoritar",
+      bookmarked: "Favoritado",
       saveFailed: "Não foi possível salvar a alteração. Abra as ferramentas salvas para tentar novamente.",
     },
     Offline: {
@@ -1261,7 +1267,8 @@ const messages = {
       description: "افتح أداة محفوظة أو أزل إشارتها المرجعية.",
       saveLabel: "حفظ {name}",
       saved: "تم حفظ {name}.",
-      save: "حفظ الأداة",
+      save: "إشارة",
+      bookmarked: "محفوظ",
       saveFailed: "تعذّر حفظ التغيير. افتح الأدوات المحفوظة للمحاولة مجددًا.",
     },
     Offline: {
@@ -1440,7 +1447,8 @@ const messages = {
       description: "打开已保存的工具或移除其书签。",
       saveLabel: "保存{name}",
       saved: "已保存{name}。",
-      save: "保存工具",
+      save: "收藏",
+      bookmarked: "已收藏",
       saveFailed: "无法保存更改。请打开已保存的工具重试。",
     },
     Offline: {
@@ -1622,7 +1630,8 @@ const messages = {
       description: "保存したツールを開くか、ブックマークを削除します。",
       saveLabel: "{name}を保存",
       saved: "{name}を保存しました。",
-      save: "ツールを保存",
+      save: "ブックマーク",
+      bookmarked: "ブックマーク済",
       saveFailed: "変更を保存できませんでした。保存したツールを開いて再試行してください。",
     },
     Offline: {
@@ -1807,7 +1816,8 @@ const messages = {
       description: "Откройте сохранённый инструмент или удалите его закладку.",
       saveLabel: "Сохранить {name}",
       saved: "{name} сохранён.",
-      save: "Сохранить инструмент",
+      save: "В закладки",
+      bookmarked: "В закладках",
       saveFailed: "Не удалось сохранить изменение. Откройте сохранённые инструменты и повторите попытку.",
     },
     Offline: {

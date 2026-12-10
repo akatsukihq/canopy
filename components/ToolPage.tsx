@@ -81,6 +81,10 @@ import { clearToolHandoffAsync, readToolHandoffAsync } from "@/lib/tool-framewor
 import { useToolRun } from "@/lib/tool-framework/useToolRun";
 import { useToolShare } from "@/lib/tool-framework/useToolShare";
 import type { ToolShareState } from "@/lib/tool-framework/toolShare";
+import type { ToolSaveRecord } from "@/lib/tool-saves/repository";
+import { SavePopover } from "@/components/tool-saves/SavePopover";
+import { MySavesDrawer } from "@/components/tool-saves/MySavesDrawer";
+import { useToolSave } from "@/components/tool-saves/useToolSave";
 import { cleanupArtifactJobWithRetry, sweepStaleArtifactJobsOnce } from "@/lib/tool-framework/artifacts";
 import { createToolRunFile, type ToolRunRequestInput } from "@/lib/tool-framework/workerProtocol";
 import { useToolRuntime } from "@/lib/tool-runtime/useToolRuntime";
@@ -338,6 +342,11 @@ interface ToolChrome {
   readonly shareInitialized: boolean;
   readonly initializeSharing: (state: ToolShareState | null) => void;
   readonly completedShare: { current: { input: WorkspaceInputState; settings: RuntimeSettings } | null };
+  readonly initialSave: ToolSaveRecord | null;
+  readonly hasSavedSnapshot: boolean;
+  readonly toolSlug?: string;
+  readonly isAuthenticated: boolean;
+  readonly returnTo: string;
 }
 
 const ToolChromeContext = createContext<ToolChrome | null>(null);
@@ -391,6 +400,53 @@ function usePrimaryAction(): WorkspaceProps["primaryAction"] {
   );
 }
 
+function ToolSaveHeaderActions(): ReactElement | null {
+  const chrome = useToolChrome();
+  const runtime = useRuntime();
+  const [mySavesOpen, setMySavesOpen] = useState(false);
+  const toolSave = useToolSave({
+    spec: chrome.spec,
+    toolSlug: chrome.toolSlug,
+    isAuthenticated: chrome.isAuthenticated,
+    initialSave: chrome.initialSave,
+    input: runtime.input,
+    settings: chrome.settings,
+  });
+
+  if (!toolSave.eligible) return null;
+  const signInHref = `/auth?returnTo=${encodeURIComponent(chrome.returnTo)}`;
+
+  return (
+    <>
+      <SavePopover
+        activeSave={toolSave.activeSave}
+        isDirty={toolSave.isDirty}
+        onCreate={toolSave.createSave}
+        onOpenMySaves={() => {
+          void toolSave.refreshSaves();
+          setMySavesOpen(true);
+        }}
+        onReport={toolSave.reportSave}
+        onUpdate={toolSave.updateSave}
+        quota={toolSave.quota}
+        shareUrl={toolSave.shareUrl}
+        signInHref={signInHref}
+        submitting={toolSave.submitting}
+      />
+      <MySavesDrawer
+        buildShareUrl={toolSave.buildShareUrl}
+        loading={toolSave.loadingList}
+        onDelete={toolSave.deleteSave}
+        onOpenChange={setMySavesOpen}
+        open={mySavesOpen}
+        quota={toolSave.quota}
+        saves={toolSave.mySaves}
+        signInHref={signInHref}
+      />
+    </>
+  );
+}
+
 function ToolToolbar(): ReactElement {
   const t = useTranslations("Workbench");
   const chrome = useToolChrome();
@@ -407,15 +463,17 @@ function ToolToolbar(): ReactElement {
   } | null>(null);
   const initializeShare = useCallback(
     (state: ToolShareState | null) => {
+      if (chrome.hasSavedSnapshot && !state) return;
       if (state || chrome.shareInitialized)
         runtime.setInput({ ...state?.input, text: state?.input.text ?? "", files: [] });
       chrome.initializeSharing(state);
       setResetSnapshot(null);
     },
-    [chrome.initializeSharing, chrome.shareInitialized, runtime.setInput],
+    [chrome.hasSavedSnapshot, chrome.initializeSharing, chrome.shareInitialized, runtime.setInput],
   );
   const sharing = useToolShare({
     spec: chrome.spec,
+    disabled: chrome.hasSavedSnapshot,
     input: runtime.input,
     settings: chrome.settings,
     lifecycle: runtime.lifecycle,
@@ -573,7 +631,7 @@ function ToolWorkspaceSlot(): ReactElement {
   const handoffApplied = useRef(false);
 
   useEffect(() => {
-    if (handoffApplied.current || !chrome.shareInitialized) return;
+    if (handoffApplied.current || !chrome.shareInitialized || chrome.hasSavedSnapshot) return;
     if (typeof window !== "undefined" && window.location.hash.startsWith("#share=")) {
       handoffApplied.current = true;
       return;
@@ -710,6 +768,7 @@ function ToolWorkspaceSlot(): ReactElement {
         disabled={chrome.spec.trigger.mode !== "live" && running && runtime.result === null}
         error={runtime.error || undefined}
         errorLocation={runtime.error ? chrome.errorLocation : undefined}
+        hasSavedSnapshot={chrome.hasSavedSnapshot}
         input={runtime.input}
         lifecycle={runtime.lifecycle}
         onInputChange={runtime.setInput}
@@ -799,6 +858,10 @@ export interface ToolPageProps {
   relatedTools: readonly { href: string; label: string }[];
   /** Resolved system limits for this request; code defaults when omitted. */
   limits?: RuntimeLimits;
+  /** Hydrated server-saved snapshot when opened via `/devtools/[slug]/[saveSlug]`. */
+  initialSave?: ToolSaveRecord | null;
+  /** Public tool slug for building canonical save URLs. */
+  toolSlug?: string;
   spec: ToolSpec;
   title: string;
 }
@@ -806,7 +869,7 @@ export interface ToolPageProps {
 export default function ToolPage(props: ToolPageProps): ReactElement {
   return (
     <div data-tool-locales={JSON.stringify(props.availableLocales ?? ["en"])}>
-      <ToolPageState key={props.definitionKey} {...props} />
+      <ToolPageState key={`${props.definitionKey}:${props.initialSave?.slug ?? "fresh"}`} {...props} />
     </div>
   );
 }
@@ -818,21 +881,25 @@ function ToolPageState({
   definitionKey,
   description,
   icon,
+  initialSave = null,
   limits,
   relatedTools,
   spec,
   title,
+  toolSlug,
 }: ToolPageProps): ReactElement {
   // Idempotent, and must be in place before any child reads a limit.
   if (limits) setRuntimeLimits(limits);
   const t = useTranslations("Tool.runtime");
   const framework = useTranslations("Workbench");
   const [errorLocation, setErrorLocation] = useState<{ line: number; column: number }>();
-  const [settings, setSettings] = useState<RuntimeSettings>(() => defaultSettings(spec));
+  const [settings, setSettings] = useState<RuntimeSettings>(() =>
+    initialSave ? { ...defaultSettings(spec), ...initialSave.payload.settings } : defaultSettings(spec),
+  );
   const [validationReason, setValidationReason] = useState<string | null>(null);
   const [toolbarActions, setToolbarActions] = useState<WorkspaceToolbarActions | null>(null);
   const [workspaceKey, setWorkspaceKey] = useState(0);
-  const [shareInitialized, setShareInitialized] = useState(!spec.sharing);
+  const [shareInitialized, setShareInitialized] = useState(!spec.sharing || Boolean(initialSave));
   const completedShare = useRef<{ input: WorkspaceInputState; settings: RuntimeSettings } | null>(null);
   const {
     cleanupArtifacts: cleanupWorkerArtifacts,
@@ -939,13 +1006,27 @@ function ToolPageState({
     [conversions, definitionKey, runOnWorker, settings, spec, t, framework],
   );
 
+  const initialInput = useMemo<WorkspaceInputState>(
+    () =>
+      initialSave
+        ? {
+            files: [],
+            text: initialSave.payload.input.text,
+            ...(initialSave.payload.input.secondary !== undefined
+              ? { secondary: initialSave.payload.input.secondary }
+              : {}),
+          }
+        : EMPTY_INPUT,
+    [initialSave],
+  );
+
   // Memoised on purpose: `useToolRuntime` keys its effects on the whole spec, so
   // a new object every render would re-enter execution forever.
   const runtimeSpec = useMemo<ToolRuntimeSpec<WorkspaceInputState, ToolSettings, ToolResult>>(
     () => ({
       debounceMs: spec.trigger.mode === "live" ? spec.trigger.debounceMs : undefined,
       execute,
-      initialInput: EMPTY_INPUT,
+      initialInput,
       initialSettings: RUNTIME_SETTINGS,
       isEmpty: (input) => !shareInitialized || isEmptyInput(spec.input, input),
       refreshOnSettingsChange: settings,
@@ -956,7 +1037,7 @@ function ToolPageState({
       trigger: spec.trigger.mode,
       validate: () => NO_ISSUES,
     }),
-    [execute, settings, shareInitialized, spec],
+    [execute, initialInput, settings, shareInitialized, spec],
   );
 
   const Workspace = useMemo(() => resolveWorkspace(definitionKey), [definitionKey]);
@@ -983,6 +1064,11 @@ function ToolPageState({
       shareInitialized,
       initializeSharing,
       completedShare,
+      initialSave,
+      hasSavedSnapshot: Boolean(initialSave),
+      toolSlug,
+      isAuthenticated: Boolean(account.user),
+      returnTo: account.returnTo,
     }),
     [
       errorLocation,
@@ -1000,6 +1086,10 @@ function ToolPageState({
       workspaceKey,
       shareInitialized,
       initializeSharing,
+      initialSave,
+      toolSlug,
+      account.user,
+      account.returnTo,
     ],
   );
 
@@ -1019,6 +1109,7 @@ function ToolPageState({
         statusMeta={toolbarActions?.statusMeta}
         validationReason={validationReason}
         title={title}
+        BreadcrumbActions={ToolSaveHeaderActions}
         Toolbar={ToolToolbar}
         workbenchIcon={icon.kind === "url" ? <ToolIcon icon={icon} size={28} /> : undefined}
         workbenchMark={spec.workbenchMark}

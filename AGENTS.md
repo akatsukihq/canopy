@@ -66,6 +66,7 @@ Do not create a standalone file for a one-use wrapper, interface, constant, or t
 - Use the root application's existing `@/*` alias for application-owned modules.
 - Component and type names use PascalCase; functions and variables use camelCase; constants use `UPPER_SNAKE_CASE`; route directories use kebab-case.
 - Component files use `PascalCase.tsx`; non-component TypeScript files follow the nearby convention and use descriptive names.
+- Do not wrap functions or derived values in `useCallback` or `useMemo` by default. Only add them when genuinely necessary: a real `useEffect`/context dependency stability requirement, a `React.memo` child boundary that actually benefits, or a measurably expensive computation. Plain functions and inline expressions are the default.
 
 ## UI and Design-System Rules
 

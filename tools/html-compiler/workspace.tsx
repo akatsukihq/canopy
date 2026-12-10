@@ -1,17 +1,41 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import {
+  FolderArchive,
+  Maximize2,
+  Minimize2,
+  Monitor,
+  Moon,
+  Smartphone,
+  Sun,
+  Tablet,
+  Trash2,
+  WandSparkles,
+  Zap,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { CodeEditor } from "@/components/content/CodeEditor";
 import { downloadResultContent } from "@/components/ResultView";
 import { SplitStack } from "@/components/Stacks";
+import {
+  browserPrefsStorage,
+  DEFAULT_EDITOR_PREFS,
+  EDITOR_FONT_SIZES,
+  formatCodeSnippet,
+  loadEditorPrefs,
+  saveEditorPrefs,
+  type EditorPrefs,
+} from "@/lib/code-execution/editorPrefs";
+import { createProjectZip, toZipFileName } from "@/lib/code-execution/projectZip";
+import publicConfig from "@/lib/config/public";
 import { readTextFileForEditor } from "@/lib/tool-framework/textFileInput";
 import { WorkspaceSurface } from "@/components/Surfaces";
 import type { WorkspaceProps } from "@/components/ToolWorkspace";
 import {
   Button,
+  ButtonGroup,
   Muted,
   Tabs,
   TabsList,
@@ -24,14 +48,30 @@ import {
   toast,
 } from "@/components/ui/index.tsx";
 import { parseWebFiles, stringifyWebFiles, type WebFiles } from "./files";
+import { resolvePreviewOrigin } from "./previewOrigin";
 
 const MAX_FILE_BYTES = 256 * 1024;
+const PREVIEW_ACK_TIMEOUT_MS = 600;
+const AUTO_RUN_DEBOUNCE_MS = 400;
 
 const FILES = [
   { key: "html", name: "index.html", language: "html" },
   { key: "css", name: "style.css", language: "css" },
   { key: "js", name: "script.js", language: "javascript" },
 ] as const satisfies readonly { key: keyof WebFiles; name: string; language: string }[];
+
+type PreviewViewport = "full" | "tablet" | "mobile";
+
+const PREVIEW_VIEWPORTS = [
+  { key: "full", label: "Full width", width: null, icon: Monitor },
+  { key: "tablet", label: "Tablet (768px)", width: 768, icon: Tablet },
+  { key: "mobile", label: "Mobile (375px)", width: 375, icon: Smartphone },
+] as const satisfies readonly {
+  key: PreviewViewport;
+  label: string;
+  width: number | null;
+  icon: typeof Monitor;
+}[];
 
 type ConsoleLine = { readonly level: string; readonly text: string };
 
@@ -40,9 +80,19 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
   const { input, onInputChange, primaryAction, onToolbarActionsChange, result } = props;
   const [file, setFile] = useState<keyof WebFiles>("html");
   const [lines, setLines] = useState<readonly ConsoleLine[]>([]);
+  const [parentOrigin, setParentOrigin] = useState("");
+  const [frameNonce, setFrameNonce] = useState(0);
+  const [autoRun, setAutoRun] = useState(false);
+  const [viewport, setViewport] = useState<PreviewViewport>("full");
+  const [fullscreen, setFullscreen] = useState(false);
+  const [editorPrefs, setEditorPrefs] = useState<EditorPrefs>(DEFAULT_EDITOR_PREFS);
   const frame = useRef<HTMLIFrameElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const seeded = useRef(false);
+  const previewReady = useRef(false);
+  const runIdRef = useRef(0);
+  const ackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastRunTextRef = useRef<string | null>(null);
   const latest = useRef(input);
   latest.current = input;
   const actionRef = useRef(primaryAction);
@@ -50,7 +100,16 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
   const starter = props.spec.content.examples?.[0]?.text ?? "";
   const files = parseWebFiles(input.text);
   const page = result?.render === "html" ? result.html : null;
+  const latestPage = useRef<string | null>(page);
+  latestPage.current = page;
   const runnable = Boolean(primaryAction) && !primaryAction?.disabled;
+  const configuredPreviewOrigin = publicConfig.htmlPreviewOrigin.trim();
+  const previewOrigin = parentOrigin ? resolvePreviewOrigin(configuredPreviewOrigin, parentOrigin) : null;
+
+  useEffect(() => {
+    setParentOrigin(window.location.origin);
+    setEditorPrefs(loadEditorPrefs(browserPrefsStorage()));
+  }, []);
 
   useEffect(() => {
     if (seeded.current) return;
@@ -58,37 +117,209 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
     if (!latest.current.text) onInputChange({ ...latest.current, text: starter });
   }, [onInputChange, starter]);
 
-  // Each new page starts with an empty console.
-  useEffect(() => setLines([]), [page]);
+  const clearAckTimer = () => {
+    if (ackTimerRef.current) {
+      clearTimeout(ackTimerRef.current);
+      ackTimerRef.current = null;
+    }
+  };
 
-  // Only messages from our own preview frame count; the frame has an opaque origin.
+  const sendRender = (origin: string, html: string) => {
+    if (!previewReady.current || !frame.current?.contentWindow) return;
+    const runId = ++runIdRef.current;
+    frame.current.contentWindow.postMessage({ canopyPreview: "render", html, runId }, origin);
+    clearAckTimer();
+    ackTimerRef.current = setTimeout(() => {
+      ackTimerRef.current = null;
+      previewReady.current = false;
+      setFrameNonce((current) => current + 1);
+    }, PREVIEW_ACK_TIMEOUT_MS);
+  };
+
+  const lastFallbackPage = useRef<string | null>(null);
+
+  // Each run starts with an empty console and pushes the latest document to the isolated preview host.
+  useEffect(() => {
+    if (!page) {
+      setLines([]);
+      lastFallbackPage.current = null;
+      previewReady.current = false;
+      clearAckTimer();
+      return;
+    }
+    if (previewOrigin) {
+      setLines([]);
+      if (previewReady.current) sendRender(previewOrigin, page);
+      return;
+    }
+    if (lastFallbackPage.current !== page) {
+      lastFallbackPage.current = page;
+      setLines([]);
+    }
+  }, [page, previewOrigin, result]);
+
+  useEffect(() => {
+    previewReady.current = false;
+    return clearAckTimer;
+  }, [frameNonce, previewOrigin]);
+
+  // Only accept messages from our own preview frame (and verified preview origin when cross-origin).
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      const data = event.data as { canopyConsole?: boolean; level?: unknown; text?: unknown } | null;
-      if (event.source !== frame.current?.contentWindow || !data?.canopyConsole) return;
+      if (event.source !== frame.current?.contentWindow) return;
+      if (previewOrigin && event.origin !== previewOrigin) return;
+      const data = event.data as {
+        canopyConsole?: boolean;
+        canopyConsoleClear?: boolean;
+        canopyPreview?: unknown;
+        runId?: unknown;
+        level?: unknown;
+        text?: unknown;
+      } | null;
+      if (!data) return;
+
+      if (previewOrigin && data.canopyPreview === "ready") {
+        previewReady.current = true;
+        if (latestPage.current) sendRender(previewOrigin, latestPage.current);
+        return;
+      }
+
+      if (previewOrigin && data.canopyPreview === "rendered") {
+        if (data.runId === runIdRef.current) clearAckTimer();
+        return;
+      }
+
+      if (data.canopyConsoleClear === true) {
+        setLines([]);
+        return;
+      }
+
+      if (!data.canopyConsole) return;
       setLines((current) => [...current, { level: String(data.level), text: String(data.text) }].slice(-500));
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, []);
+  }, [previewOrigin]);
 
   const run = () => {
     const action = actionRef.current;
-    if (action && !action.disabled && !action.running) action.onRun();
+    if (action && !action.disabled && !action.running) {
+      lastRunTextRef.current = latest.current.text;
+      action.onRun();
+    }
   };
+
+  useEffect(() => {
+    if (!autoRun || !input.text) return;
+    if (lastRunTextRef.current === input.text && latestPage.current) return;
+    const timer = setTimeout(() => {
+      run();
+    }, AUTO_RUN_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [autoRun, input.text]);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") setFullscreen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [fullscreen]);
+
   useEffect(() => {
     onToolbarActionsChange?.({
       primaryActionInWorkspace: true,
       before: (
-        <Button disabled={!runnable} onClick={run} size="xs" type="button">
-          {props.spec.trigger.mode === "manual" ? props.spec.trigger.actionLabel : "Run"}
-        </Button>
+        <TooltipProvider>
+          <div className="flex items-center gap-1.5">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  aria-pressed={autoRun}
+                  className={autoRun ? "border-primary/40 bg-accent text-accent-foreground" : undefined}
+                  onClick={() => setAutoRun((current) => !current)}
+                  size="xs"
+                  type="button"
+                  variant="outline"
+                >
+                  <Zap aria-hidden="true" className={autoRun ? "text-primary" : "text-muted-foreground"} />
+                  Auto-run
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                {autoRun
+                  ? "Live preview is on (updates 400ms after edits)"
+                  : "Automatically update preview as you edit"}
+              </TooltipContent>
+            </Tooltip>
+            <Button disabled={!runnable} onClick={run} size="xs" type="button">
+              {props.spec.trigger.mode === "manual" ? props.spec.trigger.actionLabel : "Run"}
+            </Button>
+          </div>
+        </TooltipProvider>
       ),
     });
     return () => onToolbarActionsChange?.(null);
-  }, [onToolbarActionsChange, props.spec.trigger, runnable]);
+  }, [autoRun, onToolbarActionsChange, props.spec.trigger, runnable]);
 
   const current = FILES.find((entry) => entry.key === file) ?? FILES[0];
+  const activeViewport = PREVIEW_VIEWPORTS.find((entry) => entry.key === viewport) ?? PREVIEW_VIEWPORTS[0];
+  const canFormat = files[file].trim().length > 0;
+
+  const cycleFontSize = () => {
+    const index = EDITOR_FONT_SIZES.indexOf(editorPrefs.fontSize);
+    const nextFontSize = EDITOR_FONT_SIZES[(index + 1) % EDITOR_FONT_SIZES.length];
+    const next: EditorPrefs = { ...editorPrefs, fontSize: nextFontSize };
+    setEditorPrefs(next);
+    saveEditorPrefs(browserPrefsStorage(), next);
+  };
+
+  const toggleEditorTheme = () => {
+    const next: EditorPrefs = {
+      ...editorPrefs,
+      theme: editorPrefs.theme === "dark" ? "light" : "dark",
+    };
+    setEditorPrefs(next);
+    saveEditorPrefs(browserPrefsStorage(), next);
+  };
+
+  const formatCurrentFile = () => {
+    const source = files[file];
+    if (source.trim().length === 0) return;
+    const formatted = formatCodeSnippet(source, current.language);
+    if (formatted === null) {
+      toast.error("Could not format file — check for syntax errors.");
+      return;
+    }
+    if (formatted !== source) {
+      onInputChange({ ...latest.current, text: stringifyWebFiles({ ...files, [file]: formatted }) });
+      toast.success(`Formatted ${current.name}`);
+    }
+  };
+
+  const downloadProjectZip = () => {
+    try {
+      const archive = createProjectZip([
+        { name: "index.html", content: files.html },
+        { name: "style.css", content: files.css },
+        { name: "script.js", content: files.js },
+      ]);
+      const url = URL.createObjectURL(new Blob([new Uint8Array(archive)], { type: "application/zip" }));
+      try {
+        const link = document.createElement("a");
+        link.download = toZipFileName("html-compiler");
+        link.href = url;
+        document.body.append(link);
+        link.click();
+        link.remove();
+      } finally {
+        window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create project ZIP.");
+    }
+  };
 
   const upload = async (picked: File) => {
     if (picked.size > MAX_FILE_BYTES) {
@@ -157,6 +388,21 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
                 </TooltipTrigger>
                 <TooltipContent>{t("workspace.downloadFile", { file: current.name })}</TooltipContent>
               </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    aria-label="Download project (.zip)"
+                    className="text-muted-foreground"
+                    onClick={downloadProjectZip}
+                    size="icon-xs"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <FolderArchive aria-hidden="true" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Download project (.zip)</TooltipContent>
+              </Tooltip>
             </TooltipProvider>
           }
           className="h-full"
@@ -180,6 +426,8 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
           <CodeEditor
             aria-label={t("workspace.editor", { file: current.name })}
             className="h-full"
+            editorTheme={editorPrefs.theme}
+            fontSize={editorPrefs.fontSize}
             ide
             key={current.key}
             language={current.language}
@@ -187,6 +435,61 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
               onInputChange({ ...latest.current, text: stringifyWebFiles({ ...files, [file]: text }) })
             }
             showLineNumbers
+            toolbar={
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex" tabIndex={canFormat ? undefined : 0}>
+                      <Button
+                        aria-label={`Format ${current.name}`}
+                        disabled={!canFormat}
+                        onClick={formatCurrentFile}
+                        size="icon-xs"
+                        type="button"
+                        variant="input-icon"
+                      >
+                        <WandSparkles aria-hidden="true" />
+                      </Button>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>{`Format ${current.name}`}</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      aria-label={`Font size (${editorPrefs.fontSize}px)`}
+                      className="px-1.5 font-mono tabular-nums"
+                      onClick={cycleFontSize}
+                      size="xs"
+                      type="button"
+                      variant="input-icon"
+                    >
+                      {`${editorPrefs.fontSize}px`}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{`Font size (${editorPrefs.fontSize}px) · Click to cycle`}</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      aria-label={
+                        editorPrefs.theme === "dark" ? "Switch editor to light theme" : "Switch editor to dark theme"
+                      }
+                      aria-pressed={editorPrefs.theme === "dark"}
+                      onClick={toggleEditorTheme}
+                      size="icon-xs"
+                      type="button"
+                      variant="input-icon"
+                    >
+                      {editorPrefs.theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {editorPrefs.theme === "dark" ? "Switch editor to light theme" : "Switch editor to dark theme"}
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            }
             value={files[file]}
           />
         </WorkspaceSurface>
@@ -194,50 +497,131 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
           <WorkspaceSurface
             actions={
               <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <ToolActionButton
-                      action="download"
-                      disabled={!page}
-                      iconOnly
-                      onClick={() => page && downloadResultContent(page, "text/html", "index.html")}
-                      type="button"
-                    >
-                      {t("workspace.download")}
-                    </ToolActionButton>
-                  </TooltipTrigger>
-                  <TooltipContent>{t("workspace.download")}</TooltipContent>
-                </Tooltip>
+                <div className="flex items-center gap-1.5">
+                  <ButtonGroup aria-label="Preview viewport">
+                    {PREVIEW_VIEWPORTS.map((entry) => {
+                      const Icon = entry.icon;
+                      const active = viewport === entry.key;
+                      return (
+                        <Tooltip key={entry.key}>
+                          <TooltipTrigger asChild>
+                            <Button
+                              aria-label={entry.label}
+                              aria-pressed={active}
+                              className={active ? "bg-accent text-primary" : "text-muted-foreground"}
+                              onClick={() => setViewport(entry.key)}
+                              size="icon-xs"
+                              type="button"
+                              variant="outline"
+                            >
+                              <Icon aria-hidden="true" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>{entry.label}</TooltipContent>
+                        </Tooltip>
+                      );
+                    })}
+                  </ButtonGroup>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen preview"}
+                        aria-pressed={fullscreen}
+                        className="text-muted-foreground"
+                        onClick={() => setFullscreen((current) => !current)}
+                        size="icon-xs"
+                        type="button"
+                        variant="ghost"
+                      >
+                        {fullscreen ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{fullscreen ? "Exit fullscreen (Esc)" : "Fullscreen preview"}</TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <ToolActionButton
+                        action="download"
+                        disabled={!page}
+                        iconOnly
+                        onClick={() => page && downloadResultContent(page, "text/html", "index.html")}
+                        type="button"
+                      >
+                        {t("workspace.download")}
+                      </ToolActionButton>
+                    </TooltipTrigger>
+                    <TooltipContent>{t("workspace.download")}</TooltipContent>
+                  </Tooltip>
+                </div>
               </TooltipProvider>
             }
-            className="h-full"
+            className={fullscreen ? "fixed inset-0 z-50 flex flex-col bg-background" : "h-full"}
             purpose="result"
             title={t("workspace.preview")}
           >
             {page ? (
-              <iframe
-                className="h-full w-full flex-1 bg-white"
-                ref={frame}
-                sandbox="allow-scripts allow-modals allow-forms allow-popups"
-                srcDoc={page}
-                title={t("workspace.previewFrame")}
-              />
+              <div
+                className={
+                  activeViewport.width
+                    ? "flex min-h-0 flex-1 justify-center overflow-auto bg-muted/30 p-3"
+                    : "flex min-h-0 flex-1 flex-col"
+                }
+              >
+                <div
+                  className={
+                    activeViewport.width
+                      ? "flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-md border border-border bg-white shadow-xs"
+                      : "flex min-h-0 w-full flex-1 flex-col"
+                  }
+                  style={activeViewport.width ? { maxWidth: `${activeViewport.width}px` } : undefined}
+                >
+                  {previewOrigin ? (
+                    <iframe
+                      allow="fullscreen; clipboard-write"
+                      allowFullScreen
+                      className="h-full w-full flex-1 bg-white"
+                      key={`${previewOrigin}:${frameNonce}`}
+                      ref={frame}
+                      sandbox="allow-scripts allow-same-origin allow-modals allow-forms allow-popups allow-downloads allow-pointer-lock allow-presentation"
+                      src={`${previewOrigin}/?parentOrigin=${encodeURIComponent(parentOrigin)}`}
+                      title={t("workspace.previewFrame")}
+                    />
+                  ) : configuredPreviewOrigin && !parentOrigin ? null : (
+                    <iframe
+                      allow="fullscreen; clipboard-write"
+                      allowFullScreen
+                      className="h-full w-full flex-1 bg-white"
+                      ref={frame}
+                      sandbox="allow-scripts allow-modals allow-forms allow-popups allow-pointer-lock allow-presentation"
+                      srcDoc={page}
+                      title={t("workspace.previewFrame")}
+                    />
+                  )}
+                </div>
+              </div>
             ) : (
               <Muted className="px-4 py-3">{t("workspace.previewEmpty")}</Muted>
             )}
           </WorkspaceSurface>
           <WorkspaceSurface
             actions={
-              <Button
-                aria-label={t("workspace.consoleClear")}
-                disabled={lines.length === 0}
-                onClick={() => setLines([])}
-                size="icon-xs"
-                type="button"
-                variant="ghost"
-              >
-                <Trash2 aria-hidden="true" />
-              </Button>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      aria-label={t("workspace.consoleClear")}
+                      disabled={lines.length === 0}
+                      onClick={() => setLines([])}
+                      size="icon-xs"
+                      type="button"
+                      variant="ghost"
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{t("workspace.consoleClear")}</TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
             }
             className="h-full"
             meta={<Muted>{t("workspace.consoleCount", { count: lines.length })}</Muted>}
@@ -251,7 +635,13 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
                 lines.map((line, index) => (
                   <div
                     className={
-                      line.level === "error" ? "text-destructive" : line.level === "warn" ? "text-warning" : ""
+                      line.level === "error"
+                        ? "whitespace-pre-wrap break-words text-destructive"
+                        : line.level === "warn"
+                          ? "whitespace-pre-wrap break-words text-warning"
+                          : line.level === "debug"
+                            ? "whitespace-pre-wrap break-words text-muted-foreground"
+                            : "whitespace-pre-wrap break-words"
                     }
                     key={index}
                   >

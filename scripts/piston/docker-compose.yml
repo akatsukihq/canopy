@@ -19,7 +19,7 @@ services:
     pids_limit: 4096
     environment:
       PISTON_DISABLE_NETWORKING: "true"
-      PISTON_RUN_TIMEOUT: "5000"
+      PISTON_RUN_TIMEOUT: "60000"
       PISTON_RUN_CPU_TIME: "3000"
       PISTON_COMPILE_TIMEOUT: "15000"
       PISTON_COMPILE_CPU_TIME: "10000"
@@ -43,7 +43,7 @@ services:
     expose:
       - "8080"
     # Writes the Caddyfile at start so no file mount is needed. Same rules as provision.sh:
-    # bearer auth, only GET /api/v2/runtimes and POST /api/v2/execute, 256 KiB body cap.
+    # bearer auth, only GET /api/v2/runtimes, POST /api/v2/execute, and GET /api/v2/connect, 256 KiB body cap.
     entrypoint:
       - sh
       - -c
@@ -68,10 +68,15 @@ services:
         		method POST
         		path /api/v2/execute
         	}
+          @connect {
+            method GET
+            path /api/v2/connect
+          }
         	route {
         		respond @denied "unauthorized" 401
         		reverse_proxy @runtimes piston:2000
         		reverse_proxy @execute piston:2000
+            reverse_proxy @connect piston:2000
         		respond "not found" 404
         	}
         }

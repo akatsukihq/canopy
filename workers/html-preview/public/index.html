@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>SmartTools HTML Preview</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #ffffff;
+      }
+
+      iframe {
+        border: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        background: #ffffff;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      (function () {
+        var ALLOWED_PARENTS = new Set([
+          "https://smarttools.lol",
+          "https://www.smarttools.lol",
+          "http://localhost:5000",
+          "http://127.0.0.1:5000",
+        ]);
+
+        if (window.parent === window) return;
+
+        var params = new URLSearchParams(window.location.search);
+        var requestedParent = params.get("parentOrigin") || "";
+        if (!ALLOWED_PARENTS.has(requestedParent)) return;
+
+        var parentOrigin = requestedParent;
+        var activeFrame = null;
+
+        function mountDocument(html, runId) {
+          if (activeFrame) {
+            activeFrame.remove();
+            activeFrame = null;
+          }
+          var frame = document.createElement("iframe");
+          frame.title = "HTML preview document";
+          frame.allow = "fullscreen; clipboard-write";
+          frame.allowFullscreen = true;
+          frame.srcdoc = html;
+          document.body.appendChild(frame);
+          activeFrame = frame;
+          window.parent.postMessage({ canopyPreview: "rendered", runId: runId }, parentOrigin);
+        }
+
+        window.addEventListener("message", function (event) {
+          var data = event.data;
+          if (!data || typeof data !== "object") return;
+
+          if (event.source === window.parent && event.origin === parentOrigin) {
+            if (data.canopyPreview === "render" && typeof data.html === "string") {
+              mountDocument(data.html, data.runId);
+            }
+            return;
+          }
+
+          if (activeFrame && event.source === activeFrame.contentWindow) {
+            if (data.canopyConsoleClear === true) {
+              window.parent.postMessage({ canopyConsoleClear: true }, parentOrigin);
+              return;
+            }
+            if (data.canopyConsole === true) {
+              window.parent.postMessage(
+                {
+                  canopyConsole: true,
+                  level: String(data.level),
+                  text: String(data.text),
+                },
+                parentOrigin,
+              );
+            }
+          }
+        });
+
+        window.parent.postMessage({ canopyPreview: "ready" }, parentOrigin);
+      })();
+    </script>
+  </body>
+</html>

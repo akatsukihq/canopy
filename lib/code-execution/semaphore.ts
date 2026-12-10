@@ -3,6 +3,19 @@ export type Semaphore = {
   readonly acquire: (signal: AbortSignal, waitMs: number) => Promise<(() => void) | null>;
 };
 
+const SHARED_KEY = Symbol.for("canopy.codeExecution.semaphore");
+
+type SharedSemaphoreEntry = { readonly max: number; readonly gate: Semaphore };
+
+export function getSharedExecutionSemaphore(max: number): Semaphore {
+  const store = globalThis as Record<symbol, SharedSemaphoreEntry | undefined>;
+  const existing = store[SHARED_KEY];
+  if (existing && existing.max === max) return existing.gate;
+  const gate = createSemaphore(max);
+  store[SHARED_KEY] = { max, gate };
+  return gate;
+}
+
 export function createSemaphore(max: number): Semaphore {
   let active = 0;
   const waiters: Array<() => void> = [];

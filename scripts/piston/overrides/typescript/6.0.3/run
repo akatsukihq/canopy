@@ -3,4 +3,4 @@
 CODE=$1.js
 shift
 
-node $CODE "$@"
+node -r "$(cd "$(dirname "$0")" && pwd)/prompt-shim.cjs" "$CODE" "$@"

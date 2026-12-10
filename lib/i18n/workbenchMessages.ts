@@ -1,4 +1,5 @@
 import type { Locale } from "./config";
+import { toolSaveMessages } from "./toolSaveMessages";
 
 const messages = {
   en: {
@@ -2162,5 +2163,5 @@ const messages = {
 } satisfies Record<Locale, Record<string, string>>;
 
 export function getWorkbenchMessages(locale: Locale) {
-  return messages[locale];
+  return { ...messages[locale], ...toolSaveMessages[locale] };
 }

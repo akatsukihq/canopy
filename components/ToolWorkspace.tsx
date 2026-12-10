@@ -68,6 +68,8 @@ export interface WorkspaceProps {
   disabled?: boolean;
   error?: string;
   errorLocation?: { line: number; column: number };
+  /** True when the workspace is hydrated from a server-saved snapshot. */
+  hasSavedSnapshot?: boolean;
   input: WorkspaceInputState;
   lifecycle: ToolLifecycle;
   onInputChange: (input: WorkspaceInputState) => void;

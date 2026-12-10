@@ -27,7 +27,7 @@ import { getCodeLanguage, type CodeLanguage } from "./languages";
 import { emptyRun, normalizeExecution, type CodeRunResult } from "./normalize";
 import { assertRuntimeAvailable, executeOnPiston, PistonUnavailableError, type UnavailableReason } from "./piston";
 import { toToolResult } from "./result";
-import { createSemaphore, type Semaphore } from "./semaphore";
+import { getSharedExecutionSemaphore } from "./semaphore";
 import { validateCodeInput } from "./validate";
 
 /** The compiler pages' only setting; `parseSettings` has already limited it to the declared choices. */
@@ -35,13 +35,6 @@ export type CodeSettings = { readonly version?: string };
 
 const QUEUE_WAIT_MS = 5_000;
 const BUSY_RETRY_SECONDS = 5;
-
-let semaphore: { readonly max: number; readonly gate: Semaphore } | null = null;
-
-function gateFor(max: number): Semaphore {
-  if (!semaphore || semaphore.max !== max) semaphore = { max, gate: createSemaphore(max) };
-  return semaphore.gate;
-}
 
 const unavailable = (language: CodeLanguage, reason: UnavailableReason): CodeRunResult => ({
   ...emptyRun(language),
@@ -63,7 +56,7 @@ export async function executeCode(
   const config = readCodeExecutionConfig();
   if (!config) return unavailable(language, "not-configured");
 
-  const release = await gateFor(config.maxConcurrent).acquire(signal, QUEUE_WAIT_MS);
+  const release = await getSharedExecutionSemaphore(config.maxConcurrent).acquire(signal, QUEUE_WAIT_MS);
   if (!release) return { ...emptyRun(language), status: "busy", retryAfterSeconds: BUSY_RETRY_SECONDS };
   try {
     await assertRuntimeAvailable(config, language, signal);

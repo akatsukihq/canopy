@@ -63,7 +63,7 @@ docker pull "$IMAGE"
 docker rm -f "$NAME" >/dev/null 2>&1 || true
 env_args=(
   -e PISTON_DISABLE_NETWORKING=true
-  -e PISTON_RUN_TIMEOUT=5000 -e PISTON_RUN_CPU_TIME=3000
+  -e PISTON_RUN_TIMEOUT=60000 -e PISTON_RUN_CPU_TIME=3000
   -e PISTON_COMPILE_TIMEOUT=15000 -e PISTON_COMPILE_CPU_TIME=10000
   -e PISTON_RUN_MEMORY_LIMIT=268435456 -e PISTON_COMPILE_MEMORY_LIMIT=536870912
   -e PISTON_MAX_PROCESS_COUNT=64
@@ -107,10 +107,15 @@ http://$IP:$PORT {
 		method POST
 		path /api/v2/execute
 	}
+	@connect {
+		method GET
+		path /api/v2/connect
+	}
 	route {
 		respond @denied "unauthorized" 401
 		reverse_proxy @runtimes 127.0.0.1:2000
 		reverse_proxy @execute 127.0.0.1:2000
+		reverse_proxy @connect 127.0.0.1:2000
 		respond "not found" 404
 	}
 }
@@ -142,7 +147,7 @@ expect() { [[ $2 == "$3" ]] || die "$1: expected HTTP $3, got $2"; }
 expect "no token" "$(code "$BASE/api/v2/runtimes")" 401
 expect "wrong token" "$(code -H 'Authorization: Bearer wrong' "$BASE/api/v2/runtimes")" 401
 expect "packages blocked" "$(code -H "Authorization: Bearer $TOKEN" "$BASE/api/v2/packages")" 404
-expect "connect blocked" "$(code -H "Authorization: Bearer $TOKEN" "$BASE/api/v2/connect")" 404
+expect "connect unauth" "$(code "$BASE/api/v2/connect")" 401
 head -c 300000 /dev/zero | tr '\0' 'a' > /tmp/piston-big.$$
 expect "body cap" "$(code -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data-binary @/tmp/piston-big.$$ "$BASE/api/v2/execute")" 413
 rm -f /tmp/piston-big.$$

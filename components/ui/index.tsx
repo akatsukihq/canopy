@@ -343,6 +343,7 @@ export function ProductHeader({
 
 export type ToolPageShellProps = {
   badge?: ReactNode;
+  breadcrumbActions?: ReactNode;
   breadcrumbCurrent?: ReactNode;
   category: string;
   categoryHref: string;
@@ -366,6 +367,7 @@ export type ToolPageShellProps = {
 
 export function ToolPageShell({
   badge,
+  breadcrumbActions,
   breadcrumbCurrent,
   category,
   categoryHref,
@@ -453,7 +455,10 @@ export function ToolPageShell({
                   {breadcrumbCurrent ?? title}
                 </li>
               </ol>
-              <SaveToolButton href={account?.returnTo} />
+              <div className="flex shrink-0 items-center gap-2">
+                {breadcrumbActions}
+                <SaveToolButton href={account?.returnTo} />
+              </div>
             </nav>
           </AppContainer>
         </section>

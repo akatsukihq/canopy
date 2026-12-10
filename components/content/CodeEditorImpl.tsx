@@ -304,6 +304,10 @@ const editorTheme = EditorView.theme({
     outline: "1px solid var(--primary)",
   },
   ".cm-searchMatchLine": { backgroundColor: "var(--accent)" },
+  ".cm-errorLine": {
+    backgroundColor: "var(--destructive-soft)",
+    boxShadow: "inset 2px 0 0 var(--destructive)",
+  },
   ".cm-yaml-scalar, .cm-yaml-scalar span": { color: "var(--warning)" },
   ".cm-rainbow-0": { color: "var(--syntax-bracket-1)" },
   ".cm-rainbow-1": { color: "var(--syntax-bracket-2)" },
@@ -400,6 +404,33 @@ function createSearchHighlighting(queryText: string, activeMatch: CodeEditorProp
   );
 }
 
+function createErrorLineExtension(errorLine: number | null | undefined): Extension {
+  if (typeof errorLine !== "number" || !Number.isInteger(errorLine) || errorLine < 1) {
+    return EMPTY_EXTENSION;
+  }
+  const lineDecoration = Decoration.line({ class: "cm-errorLine" });
+  const targetLine = errorLine;
+
+  function decorate(view: EditorView) {
+    if (targetLine > view.state.doc.lines) return Decoration.none;
+    const line = view.state.doc.line(targetLine);
+    return Decoration.set([lineDecoration.range(line.from)]);
+  }
+
+  return ViewPlugin.fromClass(
+    class {
+      decorations;
+      constructor(view: EditorView) {
+        this.decorations = decorate(view);
+      }
+      update(update: ViewUpdate) {
+        if (update.docChanged) this.decorations = decorate(update.view);
+      }
+    },
+    { decorations: (plugin) => plugin.decorations },
+  );
+}
+
 export default function CodeEditorImpl({
   value,
   language,
@@ -422,6 +453,8 @@ export default function CodeEditorImpl({
   activeMatch,
   ide = false,
   runActions,
+  editorTheme: colorTheme,
+  errorLine,
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
@@ -429,6 +462,7 @@ export default function CodeEditorImpl({
 }: CodeEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const configuration = useMemo(() => new Compartment(), []);
+  const errorLineCompartment = useMemo(() => new Compartment(), []);
   const [view, setView] = useState<EditorView | null>(null);
   const [focused, setFocused] = useState(false);
   // IDE editors also load on pointer entry so hover docs work before the first click.
@@ -635,7 +669,7 @@ export default function CodeEditorImpl({
     },
     [reportCaret, syncGutterBackground],
   );
-  const initialEditor = useRef({ value, extensions });
+  const initialEditor = useRef({ value, extensions, errorLine });
   useLayoutEffect(() => {
     if (!containerRef.current) return;
     horizontalScrollRef.current = false;
@@ -647,6 +681,7 @@ export default function CodeEditorImpl({
         editorTheme,
         EditorView.updateListener.of(handleUpdate),
         configuration.of(initialEditor.current.extensions),
+        errorLineCompartment.of(createErrorLineExtension(initialEditor.current.errorLine)),
       ],
     });
     setView(currentView);
@@ -654,13 +689,23 @@ export default function CodeEditorImpl({
       horizontalScrollRef.current = false;
       currentView.destroy();
     };
-  }, [configuration, handleUpdate]);
+  }, [configuration, errorLineCompartment, handleUpdate]);
 
   useEffect(() => {
     if (!view) return;
     view.dispatch({ effects: configuration.reconfigure(extensions) });
     syncGutterBackground(view);
   }, [view, configuration, extensions, syncGutterBackground]);
+
+  useEffect(() => {
+    if (!view) return;
+    view.dispatch({ effects: errorLineCompartment.reconfigure(createErrorLineExtension(errorLine)) });
+  }, [view, errorLineCompartment, errorLine]);
+
+  useEffect(() => {
+    if (!view || !horizontalScrollRef.current) return;
+    syncGutterBackground(view, true);
+  }, [view, colorTheme, syncGutterBackground]);
 
   useEffect(() => {
     if (!view || value === view.state.doc.toString()) return;

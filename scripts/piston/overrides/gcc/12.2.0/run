@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 
 shift # Discard main filename
-./a.out "$@"
+exec stdbuf -o0 ./a.out "$@"

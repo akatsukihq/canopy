@@ -82,11 +82,16 @@ export async function assertRuntimeAvailable(
 /** The body is built only from the registry entry and validated input, never from client-supplied fields. */
 export function buildExecuteBody(language: CodeLanguage, input: CodeInput): Record<string, unknown> {
   const limits = language.limits;
+  const files =
+    input.files && input.files.length > 0
+      ? input.files.map((file) => ({ name: file.name, content: file.content }))
+      : [{ name: language.fileName, content: input.source }];
   return {
     language: language.language,
     version: language.version,
-    files: [{ name: language.fileName, content: input.source }],
+    files,
     stdin: input.stdin,
+    ...(input.args && input.args.length > 0 && { args: [...input.args] }),
     ...(limits?.runTimeoutMs && { run_timeout: limits.runTimeoutMs }),
     ...(limits?.runCpuTimeMs && { run_cpu_time: limits.runCpuTimeMs }),
     ...(limits?.compileTimeoutMs && { compile_timeout: limits.compileTimeoutMs }),

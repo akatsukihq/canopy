@@ -62,6 +62,7 @@ test("system roles match the protected user and admin contracts", () => {
   expect(ADMIN_ACCESS).toEqual({
     admin: { enter: true },
     tools: { view: true, edit: true, toggle: true, archive: true },
+    saves: { view: true, moderate: true },
     templates: {
       view: true,
       create: true,
@@ -100,6 +101,7 @@ test("every supported permission has resource and action help text", () => {
   expect(Object.keys(PERMISSION_CATALOG)).toEqual([
     "admin",
     "tools",
+    "saves",
     "templates",
     "blog",
     "agents",

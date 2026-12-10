@@ -46,6 +46,13 @@ export const PERMISSION_CATALOG = {
       archive: { description: "Archive tools so they are no longer available." },
     },
   },
+  saves: {
+    description: "User-saved tool snapshots and abuse moderation.",
+    actions: {
+      view: { description: "View saved tool snapshots and abuse reports." },
+      moderate: { description: "Restore flagged saves or remove abusive saved snapshots." },
+    },
+  },
   templates: {
     description: "Invoice template administration.",
     actions: {
@@ -116,6 +123,7 @@ export const PERMISSION_CATALOG = {
 export const ADMIN_ACCESS = freezeAccess({
   admin: { enter: true },
   tools: { view: true, edit: true, toggle: true, archive: true },
+  saves: { view: true, moderate: true },
   templates: {
     view: true,
     create: true,
