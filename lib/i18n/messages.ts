@@ -60,6 +60,7 @@ const messages = {
     Footer: {
       copyright: "© {year} SmartTools. All rights reserved.",
       description: "Practical browser tools for documents, developer workflows, media, and everyday tasks.",
+      legal: "Legal & Account",
     },
     Catalog: {
       mediaOverline: "Media",
@@ -241,6 +242,7 @@ const messages = {
     Footer: {
       copyright: "© {year} SmartTools. सर्वाधिकार सुरक्षित।",
       description: "दस्तावेज़ों, डेवलपर के काम, मीडिया और रोज़मर्रा के कार्यों के लिए उपयोगी ब्राउज़र टूल।",
+      legal: "कानूनी और खाता",
     },
     Catalog: {
       mediaOverline: "मीडिया",
@@ -423,6 +425,7 @@ const messages = {
       copyright: "© {year} SmartTools. Todos los derechos reservados.",
       description:
         "Herramientas prácticas en tu navegador para documentos, desarrollo, multimedia y tareas cotidianas.",
+      legal: "Legal y cuenta",
     },
     Catalog: {
       mediaOverline: "Multimedia",
@@ -607,6 +610,7 @@ const messages = {
       copyright: "© {year} SmartTools. Tous droits réservés.",
       description:
         "Des outils pratiques dans votre navigateur pour les documents, le développement, les médias et les tâches quotidiennes.",
+      legal: "Mentions légales et compte",
     },
     Catalog: {
       mediaOverline: "Médias",
@@ -790,6 +794,7 @@ const messages = {
     Footer: {
       copyright: "© {year} SmartTools. Alle Rechte vorbehalten.",
       description: "Praktische Browser-Werkzeuge für Dokumente, Entwicklung, Medien und alltägliche Aufgaben.",
+      legal: "Rechtliches & Konto",
     },
     Catalog: {
       mediaOverline: "Medien",
@@ -973,6 +978,7 @@ const messages = {
     Footer: {
       copyright: "© {year} SmartTools. Todos os direitos reservados.",
       description: "Ferramentas práticas no navegador para documentos, desenvolvimento, mídia e tarefas do dia a dia.",
+      legal: "Jurídico e conta",
     },
     Catalog: {
       mediaOverline: "Mídia",
@@ -1155,6 +1161,7 @@ const messages = {
     Footer: {
       copyright: "© {year} SmartTools. جميع الحقوق محفوظة.",
       description: "أدوات عملية في المتصفح للمستندات والتطوير والوسائط والمهام اليومية.",
+      legal: "القانونية والحساب",
     },
     Catalog: {
       mediaOverline: "الوسائط",
@@ -1338,6 +1345,7 @@ const messages = {
     Footer: {
       copyright: "© {year} SmartTools。保留所有权利。",
       description: "实用的浏览器工具，适用于文档、开发、媒体和日常任务。",
+      legal: "法律与账号",
     },
     Catalog: {
       mediaOverline: "媒体",
@@ -1517,6 +1525,7 @@ const messages = {
     Footer: {
       copyright: "© {year} SmartTools. 無断転載を禁じます。",
       description: "ドキュメント、開発、メディア、日々の作業に役立つブラウザツール。",
+      legal: "法的情報とアカウント",
     },
     Catalog: {
       mediaOverline: "メディア",
@@ -1698,6 +1707,7 @@ const messages = {
     Footer: {
       copyright: "© {year} SmartTools. Все права защищены.",
       description: "Практичные браузерные инструменты для документов, разработки, медиа и повседневных задач.",
+      legal: "Правовая информация и аккаунт",
     },
     Catalog: {
       mediaOverline: "Медиа",

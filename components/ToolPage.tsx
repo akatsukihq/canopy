@@ -76,7 +76,8 @@ import {
 import type { SettingsOf, SettingsSpec } from "@/lib/tool-framework/settings";
 import { setRuntimeLimits, type RuntimeLimits } from "@/lib/tool-framework/limits";
 import type { ToolInputSpec, ToolSpec } from "@/lib/tool-framework/spec";
-import { isLargeTextFile } from "@/lib/tool-framework/textFileInput";
+import { isLargeTextFile, readTextFileForEditor } from "@/lib/tool-framework/textFileInput";
+import { clearToolHandoffAsync, readToolHandoffAsync } from "@/lib/tool-framework/handoff";
 import { useToolRun } from "@/lib/tool-framework/useToolRun";
 import { useToolShare } from "@/lib/tool-framework/useToolShare";
 import type { ToolShareState } from "@/lib/tool-framework/toolShare";
@@ -569,6 +570,103 @@ function ToolWorkspaceSlot(): ReactElement {
   const running = runtime.lifecycle === "running";
   const previousResult = useRef(runtime.result);
   const notifiedResult = useRef<ToolResult | null>(null);
+  const handoffApplied = useRef(false);
+
+  useEffect(() => {
+    if (handoffApplied.current || !chrome.shareInitialized) return;
+    if (typeof window !== "undefined" && window.location.hash.startsWith("#share=")) {
+      handoffApplied.current = true;
+      return;
+    }
+
+    let cancelled = false;
+    const applyHandoff = async () => {
+      const handoff = await readToolHandoffAsync(chrome.spec.toolId);
+      if (cancelled || !handoff) return;
+
+      if (chrome.spec.input.kind === "files") {
+        const files = handoff.files ?? [];
+        if (files.length === 0) return;
+        const selected = chrome.spec.input.multiple ? [...files] : files.slice(0, 1);
+        if (!cancelled) {
+          handoffApplied.current = true;
+          runtime.setInput({ text: "", files: selected });
+          void clearToolHandoffAsync();
+          toast.success("Input loaded", {
+            description:
+              selected.length === 1
+                ? `${selected[0].name} is ready in ${chrome.spec.name}.`
+                : `${selected.length} files are ready in ${chrome.spec.name}.`,
+          });
+        }
+        return;
+      }
+
+      if (chrome.spec.input.kind === "text") {
+        const file = handoff.files?.[0];
+        if (file && chrome.spec.input.acceptFiles) {
+          try {
+            const read = await readTextFileForEditor(file, {
+              maxEditableBytes: chrome.spec.input.acceptFiles.maxEditableBytes,
+              maxLength: chrome.spec.input.maxLength,
+            });
+            if (!cancelled) {
+              handoffApplied.current = true;
+              runtime.setInput({ text: read.text, files: [file] });
+              void clearToolHandoffAsync();
+              toast.success("File loaded", {
+                description: `${file.name} is ready in ${chrome.spec.name}.`,
+              });
+            }
+            return;
+          } catch {
+            // Fall through to text payload if available.
+          }
+        }
+        if (handoff.text) {
+          const text =
+            chrome.spec.input.maxLength !== undefined
+              ? handoff.text.slice(0, chrome.spec.input.maxLength)
+              : handoff.text;
+          if (!cancelled) {
+            handoffApplied.current = true;
+            runtime.setInput({ text, files: [] });
+            void clearToolHandoffAsync();
+            toast.success("Input loaded", {
+              description: handoff.sourceLabel
+                ? `${handoff.sourceLabel} is ready in ${chrome.spec.name}.`
+                : `Your input is ready in ${chrome.spec.name}.`,
+            });
+          }
+        }
+        return;
+      }
+
+      if (chrome.spec.input.kind === "fields" && handoff.text) {
+        const primaryField =
+          chrome.spec.input.fields.find((field) => field.channel === "text") ?? chrome.spec.input.fields[0];
+        if (primaryField && primaryField.channel === "text") {
+          const text =
+            primaryField.maxLength !== undefined ? handoff.text.slice(0, primaryField.maxLength) : handoff.text;
+          if (!cancelled) {
+            handoffApplied.current = true;
+            runtime.setInput({ text, files: [] });
+            void clearToolHandoffAsync();
+            toast.success("Input loaded", {
+              description: handoff.sourceLabel
+                ? `${handoff.sourceLabel} is ready in ${chrome.spec.name}.`
+                : `Your input is ready in ${chrome.spec.name}.`,
+            });
+          }
+        }
+      }
+    };
+
+    void applyHandoff();
+    return () => {
+      cancelled = true;
+    };
+  }, [chrome.shareInitialized, chrome.spec, runtime.setInput]);
   const dirty =
     runtime.input.text !== "" ||
     Boolean(runtime.input.secondary) ||

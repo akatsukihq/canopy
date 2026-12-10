@@ -567,14 +567,17 @@ function InlineProductHeader({
 }
 
 function ProductFooter({
+  badge,
   brand,
   brandMark,
   className,
   columns,
   copyright,
   description,
+  meta,
   ...props
 }: HTMLAttributes<HTMLElement> & {
+  badge?: ReactNode;
   brand: ReactNode;
   brandMark?: ReactNode;
   columns: readonly {
@@ -583,46 +586,59 @@ function ProductFooter({
   }[];
   copyright: ReactNode;
   description: ReactNode;
+  meta?: ReactNode;
 }) {
   return (
     <footer
       data-slot="product-footer"
-      className={cn("@container/footer min-w-0 bg-surface-ink text-on-ink", className)}
+      className={cn("@container/footer min-w-0 border-t border-white/[0.08] bg-surface-ink text-on-ink", className)}
       {...props}
     >
-      <div className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-col gap-8 px-6 pt-14 pb-8 @min-[1024px]/footer:px-[150px]">
-        <div className="grid min-w-0 gap-10 @min-[768px]/footer:grid-cols-[300px_minmax(0,1fr)] @min-[768px]/footer:justify-between">
-          <div className="flex min-w-0 flex-col gap-3 break-words">
-            <div className="flex items-center gap-2">
+      <div className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-col gap-10 px-6 pt-14 pb-8 @min-[1024px]/footer:px-[150px]">
+        <div className="grid min-w-0 gap-10 @min-[768px]/footer:grid-cols-[minmax(240px,340px)_minmax(0,1fr)] @min-[768px]/footer:items-start @min-[1024px]/footer:gap-16">
+          <div className="flex min-w-0 flex-col items-start gap-3.5 break-words">
+            <div className="flex items-center gap-2.5">
               <span className="grid size-[30px] shrink-0 place-items-center text-on-ink [&_img]:size-[30px] [&_svg]:size-[30px]">
                 {brandMark}
               </span>
-              <Strong className="">{brand}</Strong>
+              <Strong className="text-[15px] tracking-tight">{brand}</Strong>
             </div>
-            <P className="text-on-ink-muted">{description}</P>
+            <P className="max-w-xs text-sm leading-relaxed text-on-ink-muted">{description}</P>
+            {badge ? <div className="mt-1">{badge}</div> : null}
           </div>
-          <nav aria-label="Footer" className="grid min-w-0 grid-cols-2 gap-8 @min-[640px]/footer:grid-cols-3">
+          <nav
+            aria-label="Footer"
+            className={cn(
+              "grid w-full min-w-0 grid-cols-2 gap-8 @min-[768px]/footer:ml-auto @min-[768px]/footer:max-w-[560px]",
+              columns.length >= 3 && "@min-[640px]/footer:grid-cols-3",
+            )}
+          >
             {columns.map((column, index) => (
               <div className="flex min-w-0 flex-col gap-3 break-words" key={index}>
                 <Caption className="text-on-ink">
-                  <Strong>{column.title}</Strong>
+                  <Strong className="text-xs tracking-wide uppercase">{column.title}</Strong>
                 </Caption>
-                {column.links.map((link) => (
-                  <a
-                    className="font-sans text-sm text-on-ink-muted outline-none hover:text-on-ink focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
-                    href={link.href}
-                    key={link.href}
-                    rel={link.rel}
-                  >
-                    {link.label}
-                  </a>
-                ))}
+                <div className="flex flex-col gap-2.5">
+                  {column.links.map((link) => (
+                    <a
+                      className="w-fit font-sans text-sm text-on-ink-muted transition-colors duration-150 outline-none hover:text-on-ink focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
+                      href={link.href}
+                      key={link.href}
+                      rel={link.rel}
+                    >
+                      {link.label}
+                    </a>
+                  ))}
+                </div>
               </div>
             ))}
           </nav>
         </div>
         <div className="h-px bg-white/10" />
-        <Caption className="text-on-ink-muted">{copyright}</Caption>
+        <div className="flex flex-col gap-2.5 @min-[640px]/footer:flex-row @min-[640px]/footer:items-center @min-[640px]/footer:justify-between">
+          <Caption className="text-on-ink-muted">{copyright}</Caption>
+          {meta ? <Caption className="text-on-ink-muted">{meta}</Caption> : null}
+        </div>
       </div>
     </footer>
   );

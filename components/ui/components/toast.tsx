@@ -162,7 +162,7 @@ const TONE: Record<string, string> = {
   success: "border-success/30 bg-success-soft text-foreground",
   error: "border-destructive/30 bg-destructive-soft text-foreground",
   warning: "border-warning/30 bg-warning-soft text-foreground",
-  info: "border-primary/30 bg-primary/10 text-foreground",
+  info: "border-primary/30 bg-accent text-foreground",
 };
 
 function ToastIcon({ type }: { type: string | undefined }) {

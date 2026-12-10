@@ -55,6 +55,7 @@ import type { CategoryKey, ToolApp } from "./categories";
 import { resolveContent } from "./content";
 import { resolveIcon, type ResolvedIcon } from "./icons";
 import type { ToolContent, ToolSpec } from "./spec";
+import type { MatchableTool, MatchableToolInput } from "./inputMatcher";
 import { parseToolSpec } from "./specSchema";
 import { clampSpecLimits, loadSystemLimits } from "./systemLimits.ts";
 
@@ -522,6 +523,69 @@ export const getPaperworkTools = cache(
 export const getPublicTools = cache(
   async (locale: Locale = defaultLocale): Promise<readonly PublicTool[]> => (await loadCatalog(locale)).publicTools,
 );
+
+function summarizeToolInput(spec: ToolSpec): MatchableToolInput {
+  switch (spec.input.kind) {
+    case "files":
+      return {
+        kind: "files",
+        accept: spec.input.accept,
+        engine: spec.input.engine,
+        multiple: spec.input.multiple,
+      };
+    case "text":
+      return {
+        kind: "text",
+        language: spec.input.language,
+        acceptFiles: spec.input.acceptFiles?.accept,
+      };
+    case "fields":
+      return {
+        kind: "fields",
+        language: spec.input.fields[0]?.language,
+      };
+    case "none":
+      return { kind: "none" };
+  }
+}
+
+/**
+ * Serializable DB-backed tool catalogue with input-capability metadata
+ * for client-side input detection & tool matching.
+ */
+export const getMatchableTools = cache(async (locale: Locale = defaultLocale): Promise<readonly MatchableTool[]> => {
+  const { tools, paperworkTools } = await loadCatalog(locale);
+  const common = getCommonMessages(locale);
+
+  return [
+    ...tools.map((tool) => ({
+      toolId: tool.toolId,
+      definitionKey: tool.definitionKey,
+      app: tool.app as MatchableTool["app"],
+      name: tool.name,
+      description: tool.description,
+      href: tool.href,
+      category: common.Categories[tool.category],
+      categoryKey: tool.category,
+      icon: tool.icon,
+      keywords: tool.keywords,
+      input: summarizeToolInput(tool.spec),
+    })),
+    ...paperworkTools.map((tool) => ({
+      toolId: tool.toolId,
+      definitionKey: definitionKeyOf(tool.toolId) ?? tool.toolId,
+      app: tool.app,
+      name: tool.name,
+      description: tool.description,
+      href: tool.href,
+      category: common.Common.documents,
+      categoryKey: null,
+      icon: resolveIcon(tool.toolId, tool.name, tool.icon),
+      keywords: tool.keywords ?? [],
+      input: { kind: "none" as const },
+    })),
+  ];
+});
 
 /**
  * Resolves a public URL to a tool.
