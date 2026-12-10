@@ -768,7 +768,7 @@ function CodeRunner({ language, ...props }: WorkspaceProps & { language: CodeLan
           purpose="editor"
           title={t("codeRunner.editor", { language: language.language })}
         >
-          <div className="shrink-0 border-b border-border bg-muted/30 px-2 py-1">
+          <div className="flex min-h-[41px] shrink-0 flex-col justify-center border-b border-border bg-muted/30 px-2 py-1">
             <div
               className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none]"
               role="tablist"
