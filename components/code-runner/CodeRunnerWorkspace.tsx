@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, FolderArchive, Info, Moon, Plus, Sun, WandSparkles, X } from "lucide-react";
+import { Check, ChevronDown, FolderArchive, Info, Moon, Plus, Sun, WandSparkles, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
@@ -13,6 +13,10 @@ import type { WorkspaceProps } from "@/components/ToolWorkspace";
 import { SourceTextarea } from "@/components/WorkspaceInput";
 import {
   Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   Input,
   Muted,
   Select,
@@ -373,12 +377,8 @@ function CodeRunner({ language, ...props }: WorkspaceProps & { language: CodeLan
     }));
   };
 
-  const cycleEditorFontSize = () => {
-    updateEditorPrefs((current) => {
-      const index = EDITOR_FONT_SIZES.indexOf(current.fontSize);
-      const nextSize = EDITOR_FONT_SIZES[(index + 1) % EDITOR_FONT_SIZES.length] ?? DEFAULT_EDITOR_PREFS.fontSize;
-      return { ...current, fontSize: nextSize };
-    });
+  const setEditorFontSize = (fontSize: EditorPrefs["fontSize"]) => {
+    updateEditorPrefs((current) => (current.fontSize === fontSize ? current : { ...current, fontSize }));
   };
 
   const formatActiveFile = () => {
@@ -556,9 +556,6 @@ function CodeRunner({ language, ...props }: WorkspaceProps & { language: CodeLan
   const hasActiveContent = activeFileContent !== "";
   const totalFiles = 1 + extraFiles.length;
   const canAddFile = !running && totalFiles < MAX_PROJECT_FILES;
-  const nextFontSize =
-    EDITOR_FONT_SIZES[(EDITOR_FONT_SIZES.indexOf(editorPrefs.fontSize) + 1) % EDITOR_FONT_SIZES.length] ??
-    DEFAULT_EDITOR_PREFS.fontSize;
   const editorToolbar = (
     <TooltipProvider>
       {canFormat ? (
@@ -580,21 +577,40 @@ function CodeRunner({ language, ...props }: WorkspaceProps & { language: CodeLan
           <TooltipContent>Format code</TooltipContent>
         </Tooltip>
       ) : null}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            aria-label={`Editor font size ${editorPrefs.fontSize}px. Click to switch to ${nextFontSize}px`}
-            className="px-1.5 font-mono text-[11px] font-medium tabular-nums"
-            onClick={cycleEditorFontSize}
-            size="xs"
-            type="button"
-            variant="input-icon"
-          >
-            {`${editorPrefs.fontSize}px`}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{`Font size: ${editorPrefs.fontSize}px · Click for ${nextFontSize}px`}</TooltipContent>
-      </Tooltip>
+      <DropdownMenu>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              <Button
+                aria-label={`Editor font size ${editorPrefs.fontSize}px`}
+                className="gap-0.5 px-1.5 font-mono text-[11px] font-medium tabular-nums"
+                size="xs"
+                type="button"
+                variant="input-icon"
+              >
+                <span>{`${editorPrefs.fontSize}px`}</span>
+                <ChevronDown aria-hidden="true" className="size-3 opacity-70" />
+              </Button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>{`Font size: ${editorPrefs.fontSize}px`}</TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent align="end" className="min-w-24" size="sm">
+          {EDITOR_FONT_SIZES.map((size) => {
+            const active = size === editorPrefs.fontSize;
+            return (
+              <DropdownMenuItem
+                className="justify-between font-mono text-xs tabular-nums"
+                key={size}
+                onSelect={() => setEditorFontSize(size)}
+              >
+                <span>{`${size}px`}</span>
+                {active ? <Check aria-hidden="true" className="size-3.5 text-primary" /> : null}
+              </DropdownMenuItem>
+            );
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button

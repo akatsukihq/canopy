@@ -158,16 +158,31 @@ describe("tool-saves eligibility and validation", () => {
     expect(cleared).toContain("Max-Age=0");
   });
 
-  test("enforces same-origin writes", () => {
+  test("enforces same-origin writes including behind a reverse proxy", () => {
     const sameOriginReq = new Request("https://smarttools.example/api/saves", {
       method: "POST",
       headers: { origin: "https://smarttools.example", "sec-fetch-site": "same-origin" },
     });
     expect(() => assertSameOriginWrite(sameOriginReq)).not.toThrow();
 
-    const crossOriginReq = new Request("https://smarttools.example/api/saves", {
+    // Reverse-proxied standalone Next.js container: internal request.url differs from public Host/Origin.
+    const proxiedReq = new Request("http://0.0.0.0:3000/api/saves", {
       method: "POST",
-      headers: { origin: "https://evil.example", "sec-fetch-site": "cross-site" },
+      headers: {
+        host: "smarttools.lol",
+        origin: "https://smarttools.lol",
+        "sec-fetch-site": "same-origin",
+      },
+    });
+    expect(() => assertSameOriginWrite(proxiedReq)).not.toThrow();
+
+    const crossOriginReq = new Request("http://0.0.0.0:3000/api/saves", {
+      method: "POST",
+      headers: {
+        host: "smarttools.lol",
+        origin: "https://evil.example",
+        "sec-fetch-site": "cross-site",
+      },
     });
     expect(() => assertSameOriginWrite(crossOriginReq)).toThrow(ToolSaveSessionError);
   });

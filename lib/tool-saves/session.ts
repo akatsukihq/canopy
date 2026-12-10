@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import config from "../config/config.ts";
 import { getSession } from "../auth/session.ts";
+import { getSubdomainOrigins } from "../routing/subdomains.ts";
 import { ANON_HASH_PREFIX, ANON_TOKEN_PATTERN, ANON_TTL_SECONDS, SAVE_COOKIE_NAME } from "./constants.ts";
 
 export class ToolSaveSessionError extends Error {
@@ -74,11 +75,36 @@ export async function resolveSaveActor(requestHeaders: Headers): Promise<SaveAct
 
 export function assertSameOriginWrite(request: Request): void {
   const origin = request.headers.get("origin");
-  const expectedOrigin = new URL(request.url).origin;
   const secFetchSite = request.headers.get("sec-fetch-site");
-  if (!origin || origin !== expectedOrigin || secFetchSite === "cross-site") {
+  if (!origin || secFetchSite === "cross-site") {
     throw new ToolSaveSessionError("cross-origin", "A same-origin request is required.", 403);
   }
+
+  let originUrl: URL;
+  try {
+    originUrl = new URL(origin);
+  } catch {
+    throw new ToolSaveSessionError("cross-origin", "A same-origin request is required.", 403);
+  }
+
+  const requestOrigin = new URL(request.url).origin;
+  if (originUrl.origin === requestOrigin) return;
+
+  // Behind a reverse proxy, Next.js sets request.url to its internal bind address (e.g. http://0.0.0.0:3000),
+  // while the browser sends Origin matching the public Host / configured app origins.
+  const host = request.headers.get("host")?.trim().toLowerCase();
+  if (
+    host &&
+    originUrl.host.toLowerCase() === host &&
+    (originUrl.protocol === "https:" || originUrl.protocol === "http:")
+  ) {
+    return;
+  }
+
+  const trustedOrigins = new Set<string>([new URL(config.appUrl).origin, ...getSubdomainOrigins()]);
+  if (trustedOrigins.has(originUrl.origin)) return;
+
+  throw new ToolSaveSessionError("cross-origin", "A same-origin request is required.", 403);
 }
 
 function isSecureCookie(requestUrl: string): boolean {

@@ -135,7 +135,12 @@ export function CodeEditor({
             className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_left,var(--card)_0%,var(--card)_calc(100%-3rem),transparent_100%)] [mask-image:linear-gradient(to_bottom,black_0%,black_calc(100%-0.75rem),transparent_100%)]"
           />
         ) : null}
-        <div className={cn("relative flex items-center gap-1", fadeToolbar && "pointer-events-auto")}>
+        <div
+          className={cn(
+            "relative flex items-center gap-1 [&_button[data-size=icon-xs]]:!size-7 [&_button[data-size=icon-xs]]:!min-h-7 [&_button[data-size=icon-xs]]:!px-0 [&_button[data-size=xs]]:!h-7 [&_button[data-size=xs]]:!min-h-7 [&_button_svg:not([class*=size-])]:!size-3",
+            fadeToolbar && "pointer-events-auto",
+          )}
+        >
           {toolbar}
           <TooltipProvider>
             <Tooltip>

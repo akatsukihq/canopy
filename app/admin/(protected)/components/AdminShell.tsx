@@ -68,9 +68,6 @@ export function AdminShell({
               Assistant
             </Button>
           )}
-          <Caption className="hidden rounded-full bg-white/10 px-3 py-1.5 text-on-ink-muted compact:inline-flex">
-            CONTROL PLANE
-          </Caption>
           <AccountNavigation
             isAdminPage
             className="max-compact:[&_button>.truncate]:hidden [&_a]:border-white/15 [&_a]:bg-white/10 [&_a]:text-on-ink [&_a:hover]:bg-white/15"

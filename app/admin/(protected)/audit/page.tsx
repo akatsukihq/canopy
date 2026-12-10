@@ -120,11 +120,10 @@ export default async function AuditPage({ searchParams }: { searchParams: AuditS
             <TableHeader>
               <TableRow className="bg-muted/60">
                 {[
-                  ["Actor", "w-[16%]"],
-                  ["Event", "w-[16%]"],
-                  ["Target", "w-[24%]"],
-                  ["Metadata", "w-[30%]"],
-                  ["Time", "w-[14%]"],
+                  ["Actor", "w-[22%]"],
+                  ["Event", "w-[20%]"],
+                  ["Target", "w-[26%]"],
+                  ["Metadata", "w-[32%]"],
                 ].map(([heading, width]) => (
                   <TableHead className={`${width} py-3 `} key={heading} scope="col">
                     {heading}
@@ -143,11 +142,22 @@ export default async function AuditPage({ searchParams }: { searchParams: AuditS
                         {event.actorEmail ?? event.actorUserId}
                       </Caption>
                     </TableCell>
-                    <TableCell className="whitespace-normal py-3.5 align-middle">
-                      <Text className="inline-flex items-center gap-2.5 text-foreground">
-                        <EventIcon aria-hidden="true" className="size-[18px] shrink-0 text-primary" strokeWidth={1.8} />
-                        {label}
-                      </Text>
+                    <TableCell className="whitespace-normal py-3.5">
+                      <div className="flex items-start gap-2.5">
+                        <EventIcon
+                          aria-hidden="true"
+                          className="mt-0.5 size-[18px] shrink-0 text-primary"
+                          strokeWidth={1.8}
+                        />
+                        <div className="min-w-0">
+                          <Text className="block font-medium text-foreground">{label}</Text>
+                          <Caption className="mt-0.5 block text-muted-foreground">
+                            <time dateTime={event.createdAt.toISOString()}>
+                              {dateTimeFormatter.format(event.createdAt)}
+                            </time>
+                          </Caption>
+                        </div>
+                      </div>
                     </TableCell>
                     <TableCell className="whitespace-normal py-3.5">
                       {event.targetType === "user" ? (
@@ -200,9 +210,6 @@ export default async function AuditPage({ searchParams }: { searchParams: AuditS
                       <InlineCode className="block break-all text-muted-foreground">
                         {JSON.stringify(event.metadata)}
                       </InlineCode>
-                    </TableCell>
-                    <TableCell className="whitespace-normal py-3.5 text-muted-foreground">
-                      <time dateTime={event.createdAt.toISOString()}>{dateTimeFormatter.format(event.createdAt)}</time>
                     </TableCell>
                   </TableRow>
                 );
