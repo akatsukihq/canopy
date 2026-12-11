@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { requirePagePermission } from "../../../lib/admin/access";
 import { listAuditEvents, listRoles, listUsers } from "../../../lib/admin/data";
-import { auditEventPresentation } from "./audit/eventPresentation";
+import { auditEventPresentation, isDeletedAuditAction } from "./audit/eventPresentation";
 
 function relativeTime(date: Date) {
   const elapsedMinutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60_000));
@@ -129,19 +129,23 @@ export default async function HomePage() {
             <div className="divide-y divide-border">
               {recentEvents.map((event) => {
                 const { icon: Icon, label } = auditEventPresentation(event.action);
+                const isDeletedAction = isDeletedAuditAction(event.action);
+                const targetHref = isDeletedAction || event.target.deleted ? undefined : event.target.href;
                 return (
                   <div className="flex items-center gap-3 px-5 py-[15px]" key={event.id}>
-                    <span className="grid size-[38px] shrink-0 place-items-center rounded-lg bg-accent text-primary">
+                    <span
+                      className={`grid size-[38px] shrink-0 place-items-center rounded-lg ${isDeletedAction ? "bg-destructive-soft text-destructive" : "bg-accent text-primary"}`}
+                    >
                       <Icon aria-hidden="true" className="size-[18px]" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <Strong className="block truncate">{label}</Strong>
+                      <Strong className={`block truncate ${isDeletedAction ? "text-destructive" : ""}`}>{label}</Strong>
                       <Caption className="mt-0.5 block truncate text-muted-foreground">
                         {eventActor(event)} changed{" "}
-                        {event.target.href ? (
+                        {targetHref ? (
                           <Link
                             className={`${typographyStyles.textLink} text-foreground underline-offset-4 hover:text-primary hover:underline`}
-                            href={event.target.href}
+                            href={targetHref}
                           >
                             {event.target.name}
                           </Link>

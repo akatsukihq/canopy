@@ -3,7 +3,14 @@ import { ensureSyntaxTree } from "@codemirror/language";
 import type { EditorState, Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 
-import { renderInfo, type HoverInfo, type IntelligenceProvider, type SignatureInfo } from "./codeIntelligence";
+import { createCallableApply, signatureHasZeroParams } from "./callableCompletion";
+import {
+  formatSnippetPreview,
+  renderInfo,
+  type HoverInfo,
+  type IntelligenceProvider,
+  type SignatureInfo,
+} from "./codeIntelligence";
 import type { LanguageData, SymbolKind } from "./codeLanguageData";
 
 export interface CodeSymbol {
@@ -20,6 +27,17 @@ export interface CodeSymbol {
 const MAX_INDEXED_LENGTH = 200_000;
 const MAX_SYMBOLS = 5_000;
 const NON_CODE = /comment|string|regexp/i;
+
+function isInsideNonCode(state: EditorState, pos: number): boolean {
+  const node = ensureSyntaxTree(state, pos, 20)?.resolveInner(pos, -1);
+  if (!node || !NON_CODE.test(node.name)) return false;
+  if (pos < node.to) return true;
+  if (/comment/i.test(node.name)) {
+    return !(node.to - node.from >= 2 && state.doc.sliceString(node.to - 2, node.to) === "*/");
+  }
+  const lastChar = node.to > node.from ? state.doc.sliceString(node.to - 1, node.to) : "";
+  return lastChar !== '"' && lastChar !== "'" && lastChar !== "`" && lastChar !== "/";
+}
 /** Members reached through the current object still resolve to declarations in this file. */
 const SELF = /^(?:(?:self|this|\$this|@)\.)?$/;
 const KIND_LABEL: Record<SymbolKind, string> = {
@@ -242,24 +260,44 @@ const KIND_TYPES: Record<SymbolKind, string> = {
 /** Completion: in-file symbols, the language's keywords, documented built-ins and snippets. */
 export function symbolCompletionSource(data: LanguageData): CompletionSource {
   const keywordOptions: Completion[] = data.keywords.split(" ").map((label) => ({ label, type: "keyword" }));
-  const snippetOptions = data.snippets.map(([label, template, detail]) =>
-    snippetCompletion(template, { label, detail, type: "snippet", boost: -10 }),
-  );
-  const builtinOption = (view: EditorView | undefined, label: string, signature: string, docs: string): Completion => ({
+  const snippetSpecs = data.snippets.map(([label, template, detail]) => ({
     label,
-    type: /^(?:class|struct|enum|final class|static class|template)/.test(signature)
+    template,
+    detail,
+    preview: formatSnippetPreview(template),
+  }));
+  const snippetOptions = (view: EditorView | undefined): Completion[] =>
+    snippetSpecs.map(({ label, template, detail, preview }) =>
+      snippetCompletion(template, {
+        label,
+        detail,
+        type: "snippet",
+        boost: -10,
+        info: view ? () => renderInfo(view.state, preview, undefined, `${detail} · snippet`) : preview,
+      }),
+    );
+  const builtinOption = (view: EditorView | undefined, label: string, signature: string, docs: string): Completion => {
+    const type = /^(?:class|struct|enum|final class|static class|template)/.test(signature)
       ? "class"
       : /^(?:package|module|mod|namespace)\b/.test(signature)
         ? "namespace"
         : /\(/.test(signature)
           ? "function"
-          : "variable",
-    detail: "built-in",
-    info: view ? () => renderInfo(view.state, signature, docs) : docs,
-  });
+          : "variable";
+    return {
+      label,
+      type,
+      ...(type === "function"
+        ? { apply: createCallableApply(label, { hasParams: !signatureHasZeroParams(signature) }) }
+        : {}),
+      detail: "built-in",
+      info: view ? () => renderInfo(view.state, signature, docs) : docs,
+    };
+  };
   const word = new RegExp(`(?:(?:[A-Za-z_$][\\w$]*)(?:\\.|::|->))*(?:${data.identifier.source})?$`);
 
   return (context) => {
+    if (isInsideNonCode(context.state, context.pos)) return null;
     const match = context.matchBefore(word);
     if (!match || (match.from === match.to && !context.explicit)) return null;
     const separator = /(?:\.|::|->)(?=[^.:>]*$)/.exec(match.text);
@@ -287,6 +325,9 @@ export function symbolCompletionSource(data: LanguageData): CompletionSource {
       local.set(symbol.name, {
         label: symbol.name,
         type: KIND_TYPES[symbol.kind],
+        ...(symbol.kind === "function"
+          ? { apply: createCallableApply(symbol.name, { hasParams: symbol.params.length > 0 }) }
+          : {}),
         detail: `line ${symbol.line}`,
         boost: 5,
         info: context.view
@@ -305,7 +346,7 @@ export function symbolCompletionSource(data: LanguageData): CompletionSource {
       .map(([key, [signature, docs]]) => builtinOption(context.view, key, signature, docs));
     return {
       from: match.from,
-      options: [...local.values(), ...builtins, ...keywordOptions, ...snippetOptions],
+      options: [...local.values(), ...builtins, ...keywordOptions, ...snippetOptions(context.view)],
       validFor: /^[\w$]*$/,
     };
   };
@@ -318,6 +359,7 @@ export function documentWordSource(data: LanguageData): CompletionSource {
     ...Object.keys(data.builtins).map((key) => key.split(/\.|::/).at(-1) ?? key),
   ]);
   return async (context) => {
+    if (isInsideNonCode(context.state, context.pos)) return null;
     const result = await completeAnyWord(context);
     if (!result) return null;
     const symbols = new Set(indexSymbols(context.state, data).map((symbol) => symbol.name));

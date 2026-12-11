@@ -28,6 +28,7 @@ import {
 import { Cache, CACHE_NAMESPACES } from "../cache/index.ts";
 import { appHref } from "../routing/subdomains.ts";
 import { limitLabel, SETTINGS_SECTIONS } from "./settingsSections.ts";
+import { isDeletedAuditAction } from "./auditActions.ts";
 
 const rolesCache = new Cache(CACHE_NAMESPACES.ROLES);
 const auditActor = alias(authUser, "audit_actor");
@@ -175,7 +176,7 @@ export type AuditTargetLookups = {
   templates: Map<string, { name: string; slug: string }>;
   roles: Map<string, { name: string }>;
   features: Map<string, { name: string }>;
-  blogPosts: Map<string, { title: string; slug: string }>;
+  blogPosts: Map<string, { title: string; slug: string; trashedAt?: Date | null }>;
   blogCategories: Map<string, { name: string; slug: string }>;
   blogTags: Map<string, { name: string; slug: string }>;
   agents: Map<string, { name: string; key: string }>;
@@ -218,6 +219,25 @@ function findSettingSectionForKey(
 }
 
 export function resolveAuditTarget(
+  event: {
+    action?: string;
+    targetType: string;
+    targetId: string;
+    targetUserName?: string | null;
+    targetUserEmail?: string | null;
+    metadata?: Record<string, unknown> | null;
+  },
+  lookups: Partial<AuditTargetLookups> = {},
+): ResolvedAuditTarget {
+  const target = resolveRawAuditTarget(event, lookups);
+  if (event.action && isDeletedAuditAction(event.action)) {
+    const { href: _omitted, ...withoutHref } = target;
+    return { ...withoutHref, deleted: true };
+  }
+  return target;
+}
+
+function resolveRawAuditTarget(
   event: {
     targetType: string;
     targetId: string;
@@ -315,6 +335,14 @@ export function resolveAuditTarget(
     case "blog_post": {
       const post = lookups.blogPosts?.get(targetId);
       if (post) {
+        if (post.trashedAt) {
+          return {
+            typeLabel: "Blog post",
+            name: post.title || post.slug,
+            secondary: `/${post.slug}`,
+            deleted: true,
+          };
+        }
         return {
           typeLabel: "Blog post",
           name: post.title || post.slug,
@@ -480,6 +508,15 @@ export function resolveAuditTarget(
         href: appHref("/admin/settings/limits"),
       };
     }
+    case "tool_save": {
+      const title = metadataString(metadata, "title");
+      const slug = metadataString(metadata, "slug");
+      return {
+        typeLabel: "Tool save",
+        name: title ?? slug ?? targetId,
+        secondary: slug && slug !== title ? slug : targetId,
+      };
+    }
     default:
       return {
         typeLabel: humanizeTargetType(targetType),
@@ -490,6 +527,7 @@ export function resolveAuditTarget(
 
 async function enrichAuditEvents<
   T extends {
+    action: string;
     targetType: string;
     targetId: string;
     targetUserName: string | null;
@@ -556,6 +594,7 @@ async function enrichAuditEvents<
             id: blogPostsTable.id,
             slug: blogPostsTable.slug,
             title: sql<string>`coalesce(${blogPostsTable.draftDocument}->>'title', '')`,
+            trashedAt: blogPostsTable.trashedAt,
           })
           .from(blogPostsTable)
           .where(inArray(blogPostsTable.id, blogPostIds))
@@ -609,7 +648,9 @@ async function enrichAuditEvents<
     templates: new Map(templateRows.map((row) => [row.id, { name: row.name, slug: row.slug }])),
     roles: new Map(roleRows.map((row) => [row.id, { name: row.name }])),
     features: new Map(featureRows.map((row) => [`${row.app}:${row.key}`, { name: row.name }])),
-    blogPosts: new Map(blogPostRows.map((row) => [row.id, { title: row.title.trim(), slug: row.slug }])),
+    blogPosts: new Map(
+      blogPostRows.map((row) => [row.id, { title: row.title.trim(), slug: row.slug, trashedAt: row.trashedAt }]),
+    ),
     blogCategories: new Map(blogCategoryRows.map((row) => [row.id, { name: row.name, slug: row.slug }])),
     blogTags: new Map(blogTagRows.map((row) => [row.id, { name: row.name, slug: row.slug }])),
     agents: new Map(agentRows.map((row) => [row.id, { name: row.name, key: row.key }])),

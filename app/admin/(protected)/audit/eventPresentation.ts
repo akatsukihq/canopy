@@ -1,3 +1,4 @@
+import { isDeletedAuditAction } from "@/lib/admin/auditActions";
 import {
   Activity,
   Archive,
@@ -95,6 +96,7 @@ const AUDIT_EVENT_PRESENTATIONS: Record<string, AuditEventPresentation> = {
   "tool.spec-publish": { icon: Send, label: "Published tool spec" },
   "tool.toggle": { icon: ToggleRight, label: "Toggled tool" },
   "tool.translation-edit": { icon: FilePenLine, label: "Updated tool translation" },
+  "tool_save.delete": { icon: Trash2, label: "Deleted tool save" },
   "user.assign-roles": { icon: UserRoundCog, label: "Assigned roles" },
   "user.promote_admin": { icon: ShieldCheck, label: "Promoted user to admin" },
   "user.reactivate": { icon: UserCheck, label: "Reactivated user" },
@@ -114,3 +116,5 @@ export function auditEventPresentation(action: string): AuditEventPresentation {
     label: readable ? readable[0].toUpperCase() + readable.slice(1) : "Unknown event",
   };
 }
+
+export { isDeletedAuditAction };

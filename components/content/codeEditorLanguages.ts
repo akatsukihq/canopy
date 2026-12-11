@@ -356,10 +356,20 @@ async function importLanguage(language: string): Promise<Extension> {
         typescript: ["ts", "typescript", "tsx"].includes(language),
         jsx: ["jsx", "tsx"].includes(language),
       });
-    case "html":
-      return (await import("@codemirror/lang-html")).html({ autoCloseTags: false });
-    case "xml":
-      return (await import("@codemirror/lang-xml")).xml({ autoCloseTags: false });
+    case "html": {
+      const [{ html }, { htmlTagEditing }] = await Promise.all([
+        import("@codemirror/lang-html"),
+        import("./htmlTagEditing"),
+      ]);
+      return [html({ autoCloseTags: false }), htmlTagEditing("html")];
+    }
+    case "xml": {
+      const [{ xml }, { htmlTagEditing }] = await Promise.all([
+        import("@codemirror/lang-xml"),
+        import("./htmlTagEditing"),
+      ]);
+      return [xml({ autoCloseTags: false }), htmlTagEditing("xml")];
+    }
     case "css":
       return (await import("@codemirror/lang-css")).css();
     case "yaml":

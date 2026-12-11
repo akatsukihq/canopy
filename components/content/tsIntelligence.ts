@@ -3,6 +3,7 @@ import { linter, type Diagnostic } from "@codemirror/lint";
 import type { Extension } from "@codemirror/state";
 import { ViewPlugin, type EditorView } from "@codemirror/view";
 
+import { createCallableApply } from "./callableCompletion";
 import {
   ideExtensions,
   renderInfo,
@@ -96,24 +97,30 @@ export function tsIntelligence(javascript: boolean): { extension: Extension; com
     if (word.from === word.to && !member && !context.explicit) return null;
     const entries = await quiet(client.request<TsCompletion[] | undefined>({ type: "complete", pos: context.pos }));
     if (!entries || context.aborted) return null;
-    const options: Completion[] = entries.map((entry) => ({
-      label: entry.label,
-      type: entry.type,
-      apply: entry.insertText,
-      // TypeScript ranks locals ("11") above globals ("15") and auto-imports; keep that order.
-      boost: -Math.min(99, Number.parseInt(entry.sortText, 10) || 0),
-      info: async () => {
-        const details = await quiet(
-          client.request<{ signature: string; docs: string } | null>({
-            type: "completionDetails",
-            pos: context.pos,
-            name: entry.label,
-            source: entry.source,
-          }),
-        );
-        return details && context.view ? renderInfo(context.view.state, details.signature, details.docs) : null;
-      },
-    }));
+    const options: Completion[] = entries.map((entry) => {
+      const callable =
+        (entry.type === "function" || entry.type === "method") &&
+        !entry.insertText?.includes("(") &&
+        !entry.insertText?.includes("$");
+      return {
+        label: entry.label,
+        type: entry.type,
+        apply: callable ? createCallableApply(entry.label, { insertText: entry.insertText }) : entry.insertText,
+        // TypeScript ranks locals ("11") above globals ("15") and auto-imports; keep that order.
+        boost: -Math.min(99, Number.parseInt(entry.sortText, 10) || 0),
+        info: async () => {
+          const details = await quiet(
+            client.request<{ signature: string; docs: string } | null>({
+              type: "completionDetails",
+              pos: context.pos,
+              name: entry.label,
+              source: entry.source,
+            }),
+          );
+          return details && context.view ? renderInfo(context.view.state, details.signature, details.docs) : null;
+        },
+      };
+    });
     return { from: word.from, options, validFor: /^[\w$]*$/ };
   };
 

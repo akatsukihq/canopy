@@ -85,6 +85,14 @@ function renderDocs(docs: string | undefined) {
   return element;
 }
 
+/** Strips CodeMirror `${n:placeholder}` markers so snippets render as readable expanded code in info panels. */
+export function formatSnippetPreview(template: string): string {
+  return template
+    .replace(/\$\{(?:\d+:)?([^}]*)\}/g, "$1")
+    .replace(/#\{(?:\d+:)?([^}]*)\}/g, "$1")
+    .replace(/\t/g, "  ");
+}
+
 /** Hover card and completion-info panel share one layout. */
 export function renderInfo(state: EditorState, signature: string, docs?: string, note?: string) {
   const element = document.createElement("div");

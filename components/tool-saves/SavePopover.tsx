@@ -10,6 +10,11 @@ import {
   ButtonGroup,
   Input,
   Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Textarea,
   Tooltip,
   TooltipContent,
@@ -853,17 +858,18 @@ export function SavePopover({
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">{t("saveReportReasonLabel")}</Label>
-                <select
-                  className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
-                  onChange={(event) => setReportReason(event.target.value as ToolSaveReportReason)}
-                  value={reportReason}
-                >
-                  {TOOL_SAVE_REPORT_REASONS.map((reason) => (
-                    <option key={reason} value={reason}>
-                      {t(`saveReportReason_${reason}`)}
-                    </option>
-                  ))}
-                </select>
+                <Select onValueChange={(value) => setReportReason(value as ToolSaveReportReason)} value={reportReason}>
+                  <SelectTrigger className="text-xs" size="sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="z-[60]">
+                    {TOOL_SAVE_REPORT_REASONS.map((reason) => (
+                      <SelectItem key={reason} value={reason}>
+                        {t(`saveReportReason_${reason}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <Textarea
                 className="min-h-[60px] text-xs"

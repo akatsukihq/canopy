@@ -1,6 +1,6 @@
 "use client";
 
-import { CornerDownLeft, LoaderCircle, SquareSlash, Trash2 } from "lucide-react";
+import { CircleCheck, CircleX, CornerDownLeft, LoaderCircle, SquareSlash, Trash2, TriangleAlert } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { downloadResultContent } from "@/components/ResultView";
@@ -620,6 +620,15 @@ export function InteractiveConsole({
             }`}
             role="status"
           >
+            {state.running ? (
+              <LoaderCircle aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+            ) : state.stage === "error" || verdict?.level === "error" ? (
+              <CircleX aria-hidden="true" className="size-3.5 shrink-0 text-destructive" />
+            ) : verdict?.level === "warn" ? (
+              <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0 text-warning" />
+            ) : verdict?.level === "ok" ? (
+              <CircleCheck aria-hidden="true" className="size-3.5 shrink-0 text-success" />
+            ) : null}
             <span className="font-medium">{statusText}</span>
             {verdict?.detail ? <span className="text-muted-foreground">{verdict.detail}</span> : null}
           </div>

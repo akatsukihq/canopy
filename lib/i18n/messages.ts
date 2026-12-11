@@ -150,7 +150,7 @@ const messages = {
       removed: "{name} removed from saved tools.",
       open: "Open {name}",
       emptyTitle: "Your tools, one click away.",
-      emptyDescription: "Choose Save on a tool to keep a shortcut here.",
+      emptyDescription: "Click Bookmark on any tool to keep a quick shortcut here.",
       browse: "Browse tools",
       restored: "{name} restored.",
       undo: "Undo",

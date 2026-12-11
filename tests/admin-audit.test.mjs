@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { readFile } from "node:fs/promises";
 import { Activity, Import, KeyRound, UserRoundCog, UserX } from "lucide-react";
-import { auditEventPresentation } from "../app/admin/(protected)/audit/eventPresentation.ts";
+import { auditEventPresentation, isDeletedAuditAction } from "../app/admin/(protected)/audit/eventPresentation.ts";
 import { resolveAuditTarget } from "../lib/admin/data.ts";
 import { appHref } from "../lib/routing/subdomains.ts";
 
@@ -190,4 +190,37 @@ test("resolveAuditTarget falls back gracefully without dead links for deleted ta
     secondary: "post_gone",
     deleted: true,
   });
+
+  expect(
+    resolveAuditTarget(
+      { action: "blog.trash", targetType: "blog_post", targetId: "post_trashed" },
+      { blogPosts: new Map([["post_trashed", { title: "Old Post", slug: "old-post", trashedAt: new Date() }]]) },
+    ),
+  ).toEqual({
+    typeLabel: "Blog post",
+    name: "Old Post",
+    secondary: "/old-post",
+    deleted: true,
+  });
+
+  expect(
+    resolveAuditTarget(
+      { action: "agent.delete", targetType: "ai_agent", targetId: "ag_1" },
+      { agents: new Map([["ag_1", { name: "Editorial Writer", key: "editorial_writer" }]]) },
+    ),
+  ).toEqual({
+    typeLabel: "AI agent",
+    name: "Editorial Writer",
+    secondary: "editorial_writer",
+    deleted: true,
+  });
+});
+
+test("deleted audit actions are flagged for destructive presentation and omit target routing", () => {
+  expect(isDeletedAuditAction("agent.delete")).toBe(true);
+  expect(isDeletedAuditAction("role.delete")).toBe(true);
+  expect(isDeletedAuditAction("blog.trash")).toBe(true);
+  expect(isDeletedAuditAction("tool_save.delete")).toBe(true);
+  expect(isDeletedAuditAction("tool.edit")).toBe(false);
+  expect(isDeletedAuditAction("tool.icon-remove")).toBe(false);
 });

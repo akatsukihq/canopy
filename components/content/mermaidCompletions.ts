@@ -1,6 +1,10 @@
 import { snippetCompletion, type Completion, type CompletionSource } from "@codemirror/autocomplete";
 import { syntaxTree } from "@codemirror/language";
 
+import { formatSnippetPreview, renderInfo } from "./codeIntelligence";
+
+const SNIPPET_PREVIEWS = new WeakMap<Completion, { preview: string; detail: string }>();
+
 const MAX_HEADER_LENGTH = 8_192;
 const MAX_LINE_PREFIX = 512;
 const MAX_CONTEXT_LENGTH = 16_384;
@@ -8,7 +12,9 @@ const DIAGRAM_NAMES =
   /^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram-v2|stateDiagram|erDiagram|gantt|pie|journey|mindmap|timeline|gitGraph|requirementDiagram)(?:\s|;|$)/;
 
 function example(label: string, detail: string, template: string): Completion {
-  return snippetCompletion(template, { label, detail, type: "keyword" });
+  const completion = snippetCompletion(template, { label, detail, type: "snippet" });
+  SNIPPET_PREVIEWS.set(completion, { preview: formatSnippetPreview(template), detail });
+  return completion;
 }
 
 const DECLARATIONS = [
@@ -205,5 +211,10 @@ export const mermaidCompletionSource: CompletionSource = (context) => {
       ? DECLARATIONS
       : STATEMENTS[diagram ?? ""];
   if (!options?.length) return null;
-  return { from: pos - word.length, options, validFor: /^[\w-]*$/ };
+  const withInfo = options.map((option) => {
+    const meta = SNIPPET_PREVIEWS.get(option);
+    if (!meta) return option;
+    return { ...option, info: () => renderInfo(state, meta.preview, undefined, meta.detail) };
+  });
+  return { from: pos - word.length, options: withInfo, validFor: /^[\w-]*$/ };
 };

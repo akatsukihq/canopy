@@ -123,7 +123,9 @@ export function SavedToolsProvider({ children, publicSiteUrl }: { children: Reac
       }
       trigger.current = element;
       anchorRect.current = element.getBoundingClientRect();
-      setCurrentHref(unlocalizedPathname(window.location.pathname));
+      setCurrentHref(
+        unlocalizedPathname(window.location.pathname).replace(/^(\/(?:devtools|media|paperwork)\/[^/]+)\/[^/]+$/, "$1"),
+      );
       setRemoved(null);
       setNotice("");
       setOpen(true);
@@ -149,17 +151,25 @@ export function SavedToolsProvider({ children, publicSiteUrl }: { children: Reac
       return tool ? [tool] : [];
     });
     const currentTool = state.tools.find((tool) => unlocalizedPathname(tool.href) === currentHref);
+    const CurrentToolIcon = currentTool?.href.startsWith("/devtools/") ? Braces : Files;
+    const activeRemoved = removed && !state.ids.includes(removed.toolId) ? removed : null;
     body = (
       <TooltipProvider>
-        <div className="flex h-11 items-center gap-2 px-2">
-          <span className="text-base font-semibold">{t("title")}</span>
-          {state.status === "ready" ? <span className="text-sm text-muted-foreground">{saved.length}</span> : null}
+        <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-foreground">{t("title")}</span>
+            {state.status === "ready" ? (
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+                {saved.length}
+              </span>
+            ) : null}
+          </div>
           <Button
             ref={closeButton}
             aria-label={t("close")}
-            className="ms-auto text-muted-foreground"
+            className="text-muted-foreground"
             onClick={() => setOpen(false)}
-            size="icon"
+            size="icon-xs"
             variant="ghost"
           >
             <X aria-hidden="true" className="size-4" />
@@ -168,7 +178,8 @@ export function SavedToolsProvider({ children, publicSiteUrl }: { children: Reac
         {state.error ? (
           state.status === "error" ? (
             <ContentState
-              density="compact"
+              className="py-6"
+              density="panel"
               state="error"
               headingLevel="h3"
               title={t("loadFailed")}
@@ -181,16 +192,19 @@ export function SavedToolsProvider({ children, publicSiteUrl }: { children: Reac
               }
             />
           ) : (
-            <div role="alert" className="mx-2 my-2 rounded-lg bg-destructive/10 p-3 text-sm">
-              <p>{t("changeError")}</p>
-              <Button onClick={() => void store.refresh()} size="sm" variant="outline" className="mt-2">
+            <div
+              role="alert"
+              className="border-b border-destructive/20 bg-destructive-soft/50 px-4 py-3 text-xs text-destructive"
+            >
+              <p className="font-medium">{t("changeError")}</p>
+              <Button onClick={() => void store.refresh()} size="xs" variant="outline" className="mt-2">
                 {t("retry")}
               </Button>
             </div>
           )
         ) : null}
         {state.status === "loading" ? (
-          <p role="status" className="flex items-center gap-2 px-2 py-6 text-sm text-muted-foreground">
+          <p role="status" className="flex items-center justify-center gap-2 px-4 py-8 text-xs text-muted-foreground">
             <LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />
             {t("loading")}
           </p>
@@ -198,33 +212,53 @@ export function SavedToolsProvider({ children, publicSiteUrl }: { children: Reac
         {state.status === "ready" ? (
           <>
             {currentTool && !state.ids.includes(currentTool.toolId) ? (
-              <div className="mx-2 my-2 border-b border-border pb-3">
-                <SaveToolButton href={currentTool.href} />
+              <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/40 px-4 py-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="grid size-7 shrink-0 place-items-center rounded-md bg-accent text-primary"
+                  >
+                    <CurrentToolIcon className="size-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <span className="block truncate text-xs font-semibold text-foreground">{currentTool.name}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground">{currentTool.category}</span>
+                  </div>
+                </div>
+                <SaveToolButton className="h-7 shrink-0 px-2.5 text-xs" href={currentTool.href} />
               </div>
             ) : null}
             {saved.length ? (
-              <div className="max-h-[min(384px,45dvh)] overflow-y-auto overscroll-contain" aria-label={t("listLabel")}>
+              <div
+                className="max-h-[min(360px,45dvh)] space-y-0.5 overflow-y-auto overscroll-contain p-1.5"
+                aria-label={t("listLabel")}
+              >
                 {saved.map((tool) => {
                   const Icon = tool.href.startsWith("/devtools/") ? Braces : Files;
                   return (
-                    <div key={tool.toolId} className="flex min-h-16 items-center gap-1 rounded-lg px-1">
+                    <div
+                      key={tool.toolId}
+                      className="group/saved-row flex items-center gap-1 rounded-lg pr-1 transition-colors hover:bg-muted/60"
+                    >
                       <a
                         href={siteHref(tool.href, tool.locale)}
                         onClick={() => setOpen(false)}
-                        className="group/saved-tool flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-3 no-underline outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-2 no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <span
                           aria-hidden="true"
                           className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-primary"
                         >
-                          <Icon className="size-[18px]" />
+                          <Icon className="size-4" />
                         </span>
-                        <span className="min-w-0">
-                          <span className="block break-words text-sm font-semibold">{tool.name}</span>
-                          <span className="block text-xs text-muted-foreground group-hover/saved-tool:text-accent-foreground">
-                            {tool.category}
-                          </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-foreground">{tool.name}</span>
+                          <span className="block truncate text-xs text-muted-foreground">{tool.category}</span>
                         </span>
+                        <ArrowRight
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/saved-row:opacity-100"
+                        />
                       </a>
                       <Tooltip>
                         <TooltipTrigger asChild>
@@ -232,9 +266,9 @@ export function SavedToolsProvider({ children, publicSiteUrl }: { children: Reac
                             aria-label={t("removeLabel", { name: tool.name })}
                             aria-pressed
                             disabled={state.pending}
-                            size="icon"
+                            size="icon-xs"
                             variant="ghost"
-                            className={ACTIVE_SAVE_BUTTON_CLASS_NAME}
+                            className="shrink-0 text-primary hover:bg-destructive-soft hover:text-destructive"
                             onClick={async () => {
                               if (await store.change(tool.toolId, false)) {
                                 setRemoved(tool);
@@ -243,24 +277,10 @@ export function SavedToolsProvider({ children, publicSiteUrl }: { children: Reac
                               }
                             }}
                           >
-                            <Bookmark aria-hidden="true" className="size-[18px] fill-current" />
+                            <Bookmark aria-hidden="true" className="size-3.5 fill-current" />
                           </Button>
                         </TooltipTrigger>
                         <TooltipContent>{t("remove")}</TooltipContent>
-                      </Tooltip>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button asChild size="icon" variant="ghost" className="text-primary">
-                            <a
-                              aria-label={t("open", { name: tool.name })}
-                              href={siteHref(tool.href, tool.locale)}
-                              onClick={() => setOpen(false)}
-                            >
-                              <ArrowRight aria-hidden="true" className="size-[18px]" />
-                            </a>
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>{t("open", { name: tool.name })}</TooltipContent>
                       </Tooltip>
                     </div>
                   );
@@ -268,29 +288,33 @@ export function SavedToolsProvider({ children, publicSiteUrl }: { children: Reac
               </div>
             ) : (
               <ContentState
-                density="compact"
+                className="px-5 py-7"
+                density="panel"
                 headingLevel="h3"
+                icon={<Bookmark />}
                 title={t("emptyTitle")}
                 description={t("emptyDescription")}
                 action={
                   <Button asChild variant="outline" size="sm">
                     <a href={siteHref("/")} onClick={() => setOpen(false)}>
                       {t("browse")}
+                      <ArrowRight aria-hidden="true" className="size-3.5" />
                     </a>
                   </Button>
                 }
               />
             )}
-            {removed ? (
-              <div className="mx-2 my-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-accent px-3 py-2 text-sm">
-                <span>{t("removed", { name: removed.name })}</span>
+            {activeRemoved ? (
+              <div className="flex items-center justify-between gap-2 border-t border-border bg-muted/50 px-4 py-2 text-xs text-muted-foreground">
+                <span className="min-w-0 truncate">{t("removed", { name: activeRemoved.name })}</span>
                 <Button
+                  className="shrink-0 font-semibold text-primary hover:bg-accent hover:text-primary"
                   variant="ghost"
-                  size="sm"
+                  size="xs"
                   disabled={state.pending}
                   onClick={async () => {
-                    if (await store.change(removed.toolId, true)) {
-                      setNotice(t("restored", { name: removed.name }));
+                    if (await store.change(activeRemoved.toolId, true)) {
+                      setNotice(t("restored", { name: activeRemoved.name }));
                       setRemoved(null);
                     }
                   }}
@@ -320,7 +344,7 @@ export function SavedToolsProvider({ children, publicSiteUrl }: { children: Reac
             sideOffset={8}
             collisionPadding={16}
             onCloseAutoFocus={restoreFocus}
-            className="z-[80] w-[400px] max-w-[calc(100vw-32px)] rounded-xl border border-border bg-card p-3 text-foreground shadow-lg outline-none"
+            className="z-[80] w-[360px] max-w-[calc(100vw-32px)] origin-[var(--radix-popover-content-transform-origin)] overflow-hidden rounded-xl border border-border bg-card p-0 text-foreground shadow-xl outline-none data-[state=open]:animate-[canopy-pop-in_var(--duration-ui)_var(--ease-out)] data-[state=closed]:animate-[canopy-pop-out_var(--duration-ui-exit)_var(--ease-out)] motion-reduce:animate-none"
           >
             {!mobile ? body : null}
           </Popover.Content>
@@ -328,10 +352,10 @@ export function SavedToolsProvider({ children, publicSiteUrl }: { children: Reac
       </Popover.Root>
       <Dialog.Root open={open && mobile} onOpenChange={setOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/30" />
+          <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/30 data-[state=open]:animate-[canopy-fade-in_var(--duration-ui)_var(--ease-out)] data-[state=closed]:animate-[canopy-fade-out_var(--duration-ui-exit)_var(--ease-out)] motion-reduce:animate-none" />
           <Dialog.Content
             onCloseAutoFocus={restoreFocus}
-            className="fixed inset-x-0 bottom-0 z-[80] max-h-[85dvh] overflow-y-auto rounded-t-2xl border border-border bg-card p-3 pb-[max(16px,env(safe-area-inset-bottom))] text-foreground shadow-lg outline-none"
+            className="fixed inset-x-0 bottom-0 z-[80] max-h-[85dvh] overflow-y-auto rounded-t-2xl border border-border bg-card p-0 pb-[max(12px,env(safe-area-inset-bottom))] text-foreground shadow-lg outline-none"
           >
             <Dialog.Title className="sr-only">{t("title")}</Dialog.Title>
             <Dialog.Description className="sr-only">{t("description")}</Dialog.Description>

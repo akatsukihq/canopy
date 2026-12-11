@@ -20,7 +20,7 @@ import { requirePagePermission } from "../../../../lib/admin/access";
 import { listAuditEventsPage } from "../../../../lib/admin/data";
 import { AdminListing } from "../components/AdminListing";
 import { AdminFilters } from "../components/AdminFilters";
-import { auditEventPresentation } from "./eventPresentation";
+import { auditEventPresentation, isDeletedAuditAction } from "./eventPresentation";
 
 const dateTimeFormatter = new Intl.DateTimeFormat("en", {
   dateStyle: "medium",
@@ -134,6 +134,8 @@ export default async function AuditPage({ searchParams }: { searchParams: AuditS
             <TableBody>
               {events.map((event) => {
                 const { icon: EventIcon, label } = auditEventPresentation(event.action);
+                const isDeletedAction = isDeletedAuditAction(event.action);
+                const targetHref = isDeletedAction || event.target.deleted ? undefined : event.target.href;
                 return (
                   <TableRow className="align-top hover:bg-muted/30" key={event.id}>
                     <TableCell className="whitespace-normal py-3.5">
@@ -146,11 +148,15 @@ export default async function AuditPage({ searchParams }: { searchParams: AuditS
                       <div className="flex items-start gap-2.5">
                         <EventIcon
                           aria-hidden="true"
-                          className="mt-0.5 size-[18px] shrink-0 text-primary"
+                          className={`mt-0.5 size-[18px] shrink-0 ${isDeletedAction ? "text-destructive" : "text-primary"}`}
                           strokeWidth={1.8}
                         />
                         <div className="min-w-0">
-                          <Text className="block font-medium text-foreground">{label}</Text>
+                          <Text
+                            className={`block font-medium ${isDeletedAction ? "text-destructive" : "text-foreground"}`}
+                          >
+                            {label}
+                          </Text>
                           <Caption className="mt-0.5 block text-muted-foreground">
                             <time dateTime={event.createdAt.toISOString()}>
                               {dateTimeFormatter.format(event.createdAt)}
@@ -163,9 +169,9 @@ export default async function AuditPage({ searchParams }: { searchParams: AuditS
                       {event.targetType === "user" ? (
                         <>
                           <Overline className="block text-muted-foreground">{event.target.typeLabel}</Overline>
-                          {event.target.href ? (
+                          {targetHref ? (
                             <Link
-                              href={event.target.href}
+                              href={targetHref}
                               className="mt-0.5 inline-flex max-w-full items-center gap-1 font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline"
                             >
                               <span className="truncate">{event.targetUserName ?? "Deleted user"}</span>
@@ -183,9 +189,9 @@ export default async function AuditPage({ searchParams }: { searchParams: AuditS
                       ) : (
                         <>
                           <Overline className="block text-muted-foreground">{event.target.typeLabel}</Overline>
-                          {event.target.href ? (
+                          {targetHref ? (
                             <Link
-                              href={event.target.href}
+                              href={targetHref}
                               className="mt-0.5 inline-flex max-w-full items-center gap-1 font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline"
                             >
                               <span className="break-words">{event.target.name}</span>
@@ -193,7 +199,7 @@ export default async function AuditPage({ searchParams }: { searchParams: AuditS
                             </Link>
                           ) : (
                             <Strong
-                              className={`mt-0.5 block break-words ${event.target.deleted ? "text-muted-foreground" : "text-foreground"}`}
+                              className={`mt-0.5 block break-words ${event.target.deleted || isDeletedAction ? "text-muted-foreground" : "text-foreground"}`}
                             >
                               {event.target.name}
                             </Strong>

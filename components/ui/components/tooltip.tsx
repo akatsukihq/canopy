@@ -29,7 +29,7 @@ function TooltipContent({
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          "z-50 origin-[var(--radix-tooltip-content-transform-origin)] rounded-sm bg-surface-ink px-2.5 py-1.5 font-sans text-xs font-semibold text-on-ink shadow-[0_4px_12px_#0000000f] data-[state=delayed-open]:animate-[canopy-pop-in_var(--duration-micro)_var(--ease-out)] data-[state=instant-open]:animate-none data-[state=closed]:animate-[canopy-pop-out_100ms_var(--ease-out)]",
+          "z-[110] origin-[var(--radix-tooltip-content-transform-origin)] rounded-sm bg-surface-ink px-2.5 py-1.5 font-sans text-xs font-semibold text-on-ink shadow-[0_4px_12px_#0000000f] data-[state=delayed-open]:animate-[canopy-pop-in_var(--duration-micro)_var(--ease-out)] data-[state=instant-open]:animate-none data-[state=closed]:animate-[canopy-pop-out_100ms_var(--ease-out)]",
           className,
         )}
         {...props}

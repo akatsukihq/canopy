@@ -1,7 +1,13 @@
 "use client";
 
 import {
+  Bug,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  CircleX,
   FolderArchive,
+  Info,
   Maximize2,
   Minimize2,
   Monitor,
@@ -9,8 +15,11 @@ import {
   Smartphone,
   Sun,
   Tablet,
+  Terminal,
   Trash2,
+  TriangleAlert,
   WandSparkles,
+  X,
   Zap,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -26,6 +35,7 @@ import {
   formatCodeSnippet,
   loadEditorPrefs,
   saveEditorPrefs,
+  type EditorFontSize,
   type EditorPrefs,
 } from "@/lib/code-execution/editorPrefs";
 import { createProjectZip, toZipFileName } from "@/lib/code-execution/projectZip";
@@ -36,6 +46,10 @@ import type { WorkspaceProps } from "@/components/ToolWorkspace";
 import {
   Button,
   ButtonGroup,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   Muted,
   Tabs,
   TabsList,
@@ -52,7 +66,7 @@ import { resolvePreviewOrigin } from "./previewOrigin";
 
 const MAX_FILE_BYTES = 256 * 1024;
 const PREVIEW_ACK_TIMEOUT_MS = 600;
-const AUTO_RUN_DEBOUNCE_MS = 400;
+const AUTO_RUN_DEBOUNCE_MS = 150;
 
 const FILES = [
   { key: "html", name: "index.html", language: "html" },
@@ -75,6 +89,46 @@ const PREVIEW_VIEWPORTS = [
 
 type ConsoleLine = { readonly level: string; readonly text: string };
 
+const CONSOLE_LEVEL_STYLES = {
+  error: {
+    icon: CircleX,
+    iconClass: "text-destructive",
+    rowClass: "bg-destructive-soft/50 text-destructive",
+    label: "Error",
+  },
+  warn: {
+    icon: TriangleAlert,
+    iconClass: "text-warning",
+    rowClass: "bg-warning-soft/50 text-warning",
+    label: "Warning",
+  },
+  info: {
+    icon: Info,
+    iconClass: "text-primary",
+    rowClass: "bg-accent/35 text-foreground",
+    label: "Info",
+  },
+  debug: {
+    icon: Bug,
+    iconClass: "text-muted-foreground",
+    rowClass: "text-muted-foreground",
+    label: "Debug",
+  },
+  log: {
+    icon: ChevronRight,
+    iconClass: "text-muted-foreground/75",
+    rowClass: "text-foreground",
+    label: "Log",
+  },
+} as const;
+
+function consoleLevelStyle(level: string) {
+  if (level === "error" || level === "warn" || level === "info" || level === "debug") {
+    return CONSOLE_LEVEL_STYLES[level];
+  }
+  return CONSOLE_LEVEL_STYLES.log;
+}
+
 export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
   const t = useTranslations("Tool.runtime");
   const { input, onInputChange, primaryAction, onToolbarActionsChange, result } = props;
@@ -85,7 +139,9 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
   const [autoRun, setAutoRun] = useState(false);
   const [viewport, setViewport] = useState<PreviewViewport>("full");
   const [fullscreen, setFullscreen] = useState(false);
+  const [consoleOpen, setConsoleOpen] = useState(true);
   const [editorPrefs, setEditorPrefs] = useState<EditorPrefs>(DEFAULT_EDITOR_PREFS);
+  const [renderedPage, setRenderedPage] = useState<string | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const seeded = useRef(false);
@@ -100,8 +156,9 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
   const starter = props.spec.content.examples?.[0]?.text ?? "";
   const files = parseWebFiles(input.text);
   const page = result?.render === "html" ? result.html : null;
-  const latestPage = useRef<string | null>(page);
-  latestPage.current = page;
+  const activePage = page ?? renderedPage;
+  const latestPage = useRef<string | null>(activePage);
+  latestPage.current = activePage;
   const runnable = Boolean(primaryAction) && !primaryAction?.disabled;
   const configuredPreviewOrigin = publicConfig.htmlPreviewOrigin.trim();
   const previewOrigin = parentOrigin ? resolvePreviewOrigin(configuredPreviewOrigin, parentOrigin) : null;
@@ -138,15 +195,23 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
 
   const lastFallbackPage = useRef<string | null>(null);
 
-  // Each run starts with an empty console and pushes the latest document to the isolated preview host.
+  // Clear the mounted preview only when the editor itself is emptied; keep the
+  // preview iframe mounted while editing so `useToolRuntime` clearing `result`
+  // on keystrokes never forces a full cross-origin reload.
   useEffect(() => {
-    if (!page) {
+    if (!input.text.trim()) {
+      setRenderedPage(null);
       setLines([]);
       lastFallbackPage.current = null;
       previewReady.current = false;
       clearAckTimer();
-      return;
     }
+  }, [input.text]);
+
+  // Each completed run resets the console and pushes the latest document to the already-mounted preview host.
+  useEffect(() => {
+    if (!page) return;
+    setRenderedPage(page);
     if (previewOrigin) {
       setLines([]);
       if (previewReady.current) sendRender(previewOrigin, page);
@@ -212,9 +277,10 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
   useEffect(() => {
     if (!autoRun || !input.text) return;
     if (lastRunTextRef.current === input.text && latestPage.current) return;
+    const delay = latestPage.current ? AUTO_RUN_DEBOUNCE_MS : 0;
     const timer = setTimeout(() => {
       run();
-    }, AUTO_RUN_DEBOUNCE_MS);
+    }, delay);
     return () => clearTimeout(timer);
   }, [autoRun, input.text]);
 
@@ -235,21 +301,23 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
           <div className="flex items-center gap-1.5">
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button
-                  aria-pressed={autoRun}
-                  className={autoRun ? "border-primary/40 bg-accent text-accent-foreground" : undefined}
-                  onClick={() => setAutoRun((current) => !current)}
-                  size="xs"
-                  type="button"
-                  variant="outline"
-                >
-                  <Zap aria-hidden="true" className={autoRun ? "text-primary" : "text-muted-foreground"} />
-                  Auto-run
-                </Button>
+                <span className="inline-flex">
+                  <Button
+                    aria-pressed={autoRun}
+                    className={autoRun ? "border-primary/40 bg-accent text-accent-foreground" : undefined}
+                    onClick={() => setAutoRun((current) => !current)}
+                    size="xs"
+                    type="button"
+                    variant="outline"
+                  >
+                    <Zap aria-hidden="true" className={autoRun ? "text-primary" : "text-muted-foreground"} />
+                    Auto-run
+                  </Button>
+                </span>
               </TooltipTrigger>
               <TooltipContent>
                 {autoRun
-                  ? "Live preview is on (updates 400ms after edits)"
+                  ? "Live preview is on (updates 150ms after edits)"
                   : "Automatically update preview as you edit"}
               </TooltipContent>
             </Tooltip>
@@ -267,10 +335,8 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
   const activeViewport = PREVIEW_VIEWPORTS.find((entry) => entry.key === viewport) ?? PREVIEW_VIEWPORTS[0];
   const canFormat = files[file].trim().length > 0;
 
-  const cycleFontSize = () => {
-    const index = EDITOR_FONT_SIZES.indexOf(editorPrefs.fontSize);
-    const nextFontSize = EDITOR_FONT_SIZES[(index + 1) % EDITOR_FONT_SIZES.length];
-    const next: EditorPrefs = { ...editorPrefs, fontSize: nextFontSize };
+  const setEditorFontSize = (fontSize: EditorFontSize) => {
+    const next: EditorPrefs = { ...editorPrefs, fontSize };
     setEditorPrefs(next);
     saveEditorPrefs(browserPrefsStorage(), next);
   };
@@ -454,21 +520,40 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
                   </TooltipTrigger>
                   <TooltipContent>{`Format ${current.name}`}</TooltipContent>
                 </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      aria-label={`Font size (${editorPrefs.fontSize}px)`}
-                      className="px-1.5 font-mono tabular-nums"
-                      onClick={cycleFontSize}
-                      size="xs"
-                      type="button"
-                      variant="input-icon"
-                    >
-                      {`${editorPrefs.fontSize}px`}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{`Font size (${editorPrefs.fontSize}px) · Click to cycle`}</TooltipContent>
-                </Tooltip>
+                <DropdownMenu>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          aria-label={`Editor font size ${editorPrefs.fontSize}px`}
+                          className="gap-0.5 px-1.5 font-mono text-[11px] font-medium tabular-nums"
+                          size="xs"
+                          type="button"
+                          variant="input-icon"
+                        >
+                          <span>{`${editorPrefs.fontSize}px`}</span>
+                          <ChevronDown aria-hidden="true" className="size-3 opacity-70" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                    </TooltipTrigger>
+                    <TooltipContent>{`Font size: ${editorPrefs.fontSize}px`}</TooltipContent>
+                  </Tooltip>
+                  <DropdownMenuContent align="end" className="min-w-24" size="sm">
+                    {EDITOR_FONT_SIZES.map((size) => {
+                      const active = size === editorPrefs.fontSize;
+                      return (
+                        <DropdownMenuItem
+                          className="justify-between font-mono text-xs tabular-nums"
+                          key={size}
+                          onSelect={() => setEditorFontSize(size)}
+                        >
+                          <span>{`${size}px`}</span>
+                          {active ? <Check aria-hidden="true" className="size-3.5 text-primary" /> : null}
+                        </DropdownMenuItem>
+                      );
+                    })}
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
@@ -493,7 +578,13 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
             value={files[file]}
           />
         </WorkspaceSurface>
-        <SplitStack className="min-h-0 flex-1" defaultSize={65} minSize={25} orientation="vertical">
+        <SplitStack
+          className="min-h-0 flex-1"
+          defaultSize={65}
+          minSize={25}
+          orientation="vertical"
+          secondaryHidden={!consoleOpen}
+        >
           <WorkspaceSurface
             actions={
               <TooltipProvider>
@@ -525,6 +616,38 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
+                        aria-label={consoleOpen ? "Hide console" : "Show console"}
+                        aria-pressed={consoleOpen}
+                        className={consoleOpen ? "relative bg-accent text-primary" : "relative text-muted-foreground"}
+                        onClick={() => setConsoleOpen((open) => !open)}
+                        size="icon-xs"
+                        type="button"
+                        variant="ghost"
+                      >
+                        <Terminal aria-hidden="true" />
+                        {!consoleOpen && lines.length > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            className={
+                              lines.some((line) => line.level === "error")
+                                ? "absolute top-1 right-1 size-1.5 rounded-full bg-destructive"
+                                : "absolute top-1 right-1 size-1.5 rounded-full bg-primary"
+                            }
+                          />
+                        ) : null}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {consoleOpen
+                        ? "Hide console"
+                        : lines.length > 0
+                          ? `Show console (${lines.length})`
+                          : "Show console"}
+                    </TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
                         aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen preview"}
                         aria-pressed={fullscreen}
                         className="text-muted-foreground"
@@ -542,9 +665,9 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
                     <TooltipTrigger asChild>
                       <ToolActionButton
                         action="download"
-                        disabled={!page}
+                        disabled={!activePage}
                         iconOnly
-                        onClick={() => page && downloadResultContent(page, "text/html", "index.html")}
+                        onClick={() => activePage && downloadResultContent(activePage, "text/html", "index.html")}
                         type="button"
                       >
                         {t("workspace.download")}
@@ -559,7 +682,7 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
             purpose="result"
             title={t("workspace.preview")}
           >
-            {page ? (
+            {activePage ? (
               <div
                 className={
                   activeViewport.width
@@ -593,7 +716,7 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
                       className="h-full w-full flex-1 bg-white"
                       ref={frame}
                       sandbox="allow-scripts allow-modals allow-forms allow-popups allow-pointer-lock allow-presentation"
-                      srcDoc={page}
+                      srcDoc={activePage}
                       title={t("workspace.previewFrame")}
                     />
                   )}
@@ -606,21 +729,39 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
           <WorkspaceSurface
             actions={
               <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      aria-label={t("workspace.consoleClear")}
-                      disabled={lines.length === 0}
-                      onClick={() => setLines([])}
-                      size="icon-xs"
-                      type="button"
-                      variant="ghost"
-                    >
-                      <Trash2 aria-hidden="true" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{t("workspace.consoleClear")}</TooltipContent>
-                </Tooltip>
+                <div className="flex items-center gap-1">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        aria-label={t("workspace.consoleClear")}
+                        className="text-muted-foreground"
+                        disabled={lines.length === 0}
+                        onClick={() => setLines([])}
+                        size="icon-xs"
+                        type="button"
+                        variant="ghost"
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t("workspace.consoleClear")}</TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        aria-label="Hide console"
+                        className="text-muted-foreground"
+                        onClick={() => setConsoleOpen(false)}
+                        size="icon-xs"
+                        type="button"
+                        variant="ghost"
+                      >
+                        <X aria-hidden="true" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Hide console</TooltipContent>
+                  </Tooltip>
+                </div>
               </TooltipProvider>
             }
             className="h-full"
@@ -628,26 +769,27 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
             purpose="source"
             title={t("workspace.console")}
           >
-            <div aria-live="polite" className="min-h-0 flex-1 overflow-auto px-4 py-2 font-mono text-sm" role="log">
+            <div aria-live="polite" className="min-h-0 flex-1 overflow-auto font-mono text-sm" role="log">
               {lines.length === 0 ? (
-                <Muted>{t("workspace.consoleEmpty")}</Muted>
+                <Muted className="block px-4 py-2">{t("workspace.consoleEmpty")}</Muted>
               ) : (
-                lines.map((line, index) => (
-                  <div
-                    className={
-                      line.level === "error"
-                        ? "whitespace-pre-wrap break-words text-destructive"
-                        : line.level === "warn"
-                          ? "whitespace-pre-wrap break-words text-warning"
-                          : line.level === "debug"
-                            ? "whitespace-pre-wrap break-words text-muted-foreground"
-                            : "whitespace-pre-wrap break-words"
-                    }
-                    key={index}
-                  >
-                    {line.text}
-                  </div>
-                ))
+                <div className="divide-y divide-border/60">
+                  {lines.map((line, index) => {
+                    const style = consoleLevelStyle(line.level);
+                    const LevelIcon = style.icon;
+                    return (
+                      <div className={`flex items-start gap-2 px-4 py-1.5 ${style.rowClass}`} key={index}>
+                        <LevelIcon
+                          aria-hidden="true"
+                          className={`mt-[3px] size-3.5 shrink-0 ${style.iconClass}`}
+                          strokeWidth={2}
+                        />
+                        <span className="sr-only">{`${style.label}: `}</span>
+                        <span className="min-w-0 flex-1 whitespace-pre-wrap break-words leading-5">{line.text}</span>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
           </WorkspaceSurface>

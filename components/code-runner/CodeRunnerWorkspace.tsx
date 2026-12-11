@@ -658,9 +658,11 @@ function CodeRunner({ language, ...props }: WorkspaceProps & { language: CodeLan
           {running ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button aria-busy="true" onClick={cancel} size="xs" type="button" variant="outline">
-                  {t("codeRunner.cancel")}
-                </Button>
+                <span className="inline-flex">
+                  <Button aria-busy="true" onClick={cancel} size="xs" type="button" variant="outline">
+                    {t("codeRunner.cancel")}
+                  </Button>
+                </span>
               </TooltipTrigger>
               <TooltipContent>{t("codeRunner.cancelTooltip")}</TooltipContent>
             </Tooltip>

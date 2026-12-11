@@ -79,7 +79,7 @@ export function AdminShell({
       </header>
       <div className="flex min-h-0 w-full flex-1 flex-col lg:flex-row">
         {!isBlogDocument && (
-          <aside className="shrink-0 overflow-hidden border-b border-border bg-card px-4 py-3 lg:h-full lg:w-60 lg:border-r lg:border-b-0 lg:px-4 lg:py-6">
+          <aside className="shrink-0 overflow-hidden border-b border-border bg-card px-4 py-3 lg:h-full lg:w-60 lg:overflow-y-auto lg:overscroll-contain lg:border-r lg:border-b-0 lg:px-4 lg:py-6">
             <Caption className="block mb-3 hidden px-3 text-muted-foreground lg:block">WORKSPACE</Caption>
             <AdminNavigation />
           </aside>

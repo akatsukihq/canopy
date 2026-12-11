@@ -1,7 +1,15 @@
 import { autocompletion, closeBrackets, closeBracketsKeymap, type CompletionSource } from "@codemirror/autocomplete";
-import { EditorState, type Extension } from "@codemirror/state";
-import { keymap } from "@codemirror/view";
+import { indentWithTab } from "@codemirror/commands";
 import { lintKeymap } from "@codemirror/lint";
+import {
+  highlightSelectionMatches,
+  search,
+  searchKeymap,
+  selectNextOccurrence,
+  selectSelectionMatches,
+} from "@codemirror/search";
+import { EditorState, type Extension } from "@codemirror/state";
+import { EditorView, keymap } from "@codemirror/view";
 
 const COMPLETION_OPTIONS = { activateOnTypingDelay: 100, maxRenderedOptions: 50, icons: true };
 const TS_LANGUAGES: Partial<Record<string, boolean>> = {
@@ -43,15 +51,34 @@ const COMPLETION_LANGUAGES = new Set([
 type CompletionExtensions = { automatic: Extension; manual: Extension };
 const loadedCompletions = new Map<string, Promise<CompletionExtensions>>();
 
+const IDE_FALLBACK_EXTENSIONS: Extension = [
+  highlightSelectionMatches({ highlightWordAroundCursor: true, minSelectionLength: 2, wholeWords: true }),
+  EditorView.clickAddsSelectionRange.of((event) => event.altKey),
+  keymap.of([
+    { key: "Mod-d", run: selectNextOccurrence, preventDefault: true },
+    { key: "Mod-Shift-l", run: selectSelectionMatches, preventDefault: true },
+    indentWithTab,
+  ]),
+];
+
 async function build(language: string, ide: boolean): Promise<CompletionExtensions> {
   const support: Extension[] = [closeBrackets(), keymap.of([...closeBracketsKeymap, ...lintKeymap])];
-  // Other languages (JSON, YAML, Markdown...) only get quote/bracket auto-closing.
-  if (!COMPLETION_LANGUAGES.has(language)) return { automatic: support, manual: support };
+  if (ide) support.push(search(), keymap.of(searchKeymap));
+  // Other languages (JSON, YAML, Markdown...) only get quote/bracket auto-closing (plus IDE search/multi-cursor when `ide` is enabled).
+  if (!COMPLETION_LANGUAGES.has(language)) {
+    if (ide) support.push(IDE_FALLBACK_EXTENSIONS);
+    return { automatic: support, manual: support };
+  }
   // `override` replaces the grammar's own suggestions when a richer source exists.
   let override: CompletionSource[] | undefined;
+  let hasIdeExtensions = false;
   if (language === "mermaid") {
     const { mermaidCompletionSource } = await import("./mermaidCompletions");
     support.push(EditorState.languageData.of(() => [{ autocomplete: mermaidCompletionSource }]));
+  }
+  if (language === "html" || language === "css") {
+    const { cssSmartCompletionSource, htmlSmartCompletionSource } = await import("./webCompletions");
+    override = [language === "html" ? htmlSmartCompletionSource : cssSmartCompletionSource];
   }
   const javascript = TS_LANGUAGES[language];
   if (ide && javascript !== undefined) {
@@ -59,6 +86,7 @@ async function build(language: string, ide: boolean): Promise<CompletionExtensio
     const service = tsIntelligence(javascript);
     support.push(service.extension);
     override = [service.completion];
+    hasIdeExtensions = true;
   }
   if (ide && (language === "css" || language === "html")) {
     const { cssLint, htmlLint } = await import("./webLint");
@@ -76,8 +104,12 @@ async function build(language: string, ide: boolean): Promise<CompletionExtensio
       [import("./codeSymbols"), import("./codeIntelligence")],
     );
     override = [symbolCompletionSource(data), documentWordSource(data)];
-    if (ide) support.push(ideExtensions(() => createSymbolProvider(data)));
+    if (ide) {
+      support.push(ideExtensions(() => createSymbolProvider(data)));
+      hasIdeExtensions = true;
+    }
   }
+  if (ide && !hasIdeExtensions) support.push(IDE_FALLBACK_EXTENSIONS);
   return {
     automatic: [...support, autocompletion({ ...COMPLETION_OPTIONS, override })],
     manual: [...support, autocompletion({ ...COMPLETION_OPTIONS, override, activateOnTyping: false })],
