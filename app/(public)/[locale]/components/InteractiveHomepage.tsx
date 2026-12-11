@@ -14,6 +14,7 @@ import {
 import {
   AnimatePresence,
   MotionConfig,
+  animate,
   motion,
   useMotionValue,
   useReducedMotion,
@@ -253,13 +254,91 @@ export function InteractiveHomepage({
 
   const portalAnchorRef = useRef<HTMLDivElement | null>(null);
   const wasFocusedRef = useRef(false);
+  const scrollAnimationRef = useRef<{ stop: () => void } | null>(null);
 
   useEffect(() => {
-    if (hasInput && !wasFocusedRef.current && window.scrollY > 12) {
-      window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
-    }
+    const enteringFocus = hasInput && !wasFocusedRef.current;
     wasFocusedRef.current = hasInput;
+    if (!enteringFocus) return;
+
+    const anchor = portalAnchorRef.current;
+    if (!anchor) return;
+
+    scrollAnimationRef.current?.stop();
+
+    // Wait one frame so the unlocked workbench shell is mounted and the page
+    // has enough scrollable height for the searchbar to reach the top cleanly.
+    let frameId = 0;
+    const cancelOnUserScroll = () => {
+      scrollAnimationRef.current?.stop();
+      scrollAnimationRef.current = null;
+    };
+    const cancelOnScrollKey = (event: KeyboardEvent) => {
+      if (isEditableElement(event.target)) return;
+      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) {
+        cancelOnUserScroll();
+      }
+    };
+    const cancelOnScrollbarDrag = (event: globalThis.PointerEvent) => {
+      if (event.clientX >= document.documentElement.clientWidth) {
+        cancelOnUserScroll();
+      }
+    };
+
+    const detachListeners = () => {
+      window.removeEventListener("wheel", cancelOnUserScroll);
+      window.removeEventListener("touchstart", cancelOnUserScroll);
+      window.removeEventListener("pointerdown", cancelOnScrollbarDrag);
+      window.removeEventListener("keydown", cancelOnScrollKey);
+    };
+
+    frameId = window.requestAnimationFrame(() => {
+      const topGap = 24;
+      const rawTargetY = anchor.getBoundingClientRect().top + window.scrollY - topGap;
+      const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const targetY = Math.max(0, Math.min(rawTargetY, maxScrollY));
+      const startY = window.scrollY;
+
+      if (Math.abs(targetY - startY) < 6) return;
+
+      if (reducedMotion) {
+        window.scrollTo({ top: targetY, behavior: "auto" });
+        return;
+      }
+
+      window.addEventListener("wheel", cancelOnUserScroll, { passive: true });
+      window.addEventListener("touchstart", cancelOnUserScroll, { passive: true });
+      window.addEventListener("pointerdown", cancelOnScrollbarDrag, { passive: true });
+      window.addEventListener("keydown", cancelOnScrollKey, { passive: true });
+
+      const controls = animate(startY, targetY, {
+        duration: 0.56,
+        ease: EASE_OUT,
+        onUpdate: (latest) => {
+          window.scrollTo(0, latest);
+        },
+        onComplete: () => {
+          detachListeners();
+          if (scrollAnimationRef.current === controls) scrollAnimationRef.current = null;
+        },
+        onStop: () => {
+          detachListeners();
+        },
+      });
+      scrollAnimationRef.current = controls;
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
   }, [hasInput, reducedMotion]);
+
+  useEffect(() => {
+    return () => {
+      scrollAnimationRef.current?.stop();
+      scrollAnimationRef.current = null;
+    };
+  }, []);
 
   const ingestFiles = useCallback(async (incoming: readonly File[], append = false) => {
     if (incoming.length === 0) return;
@@ -638,175 +717,143 @@ export function InteractiveHomepage({
         </svg>
 
         <div className="relative mx-auto max-w-7xl px-4 pt-5 pb-12 sm:px-6 sm:pt-6 lg:px-8 lg:pt-7 lg:pb-16">
-          {/* Orbiting Floating Interactive Artifacts (Smooth fade/scale enter & exit) */}
-          <AnimatePresence>
-            {!hasInput ? (
-              <motion.div
-                key="orbiting-artifacts"
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.94, y: -10 }}
-                initial={reducedMotion ? false : { opacity: 0 }}
-                transition={{ duration: reducedMotion ? 0 : 0.24, ease: EASE_OUT }}
-              >
-                {/* Top-Left: Tactile JSON Micro-Preview Artifact */}
-                <motion.button
-                  className={`${styles.floatingArtifact} group absolute top-7 left-2 z-10 hidden w-[184px] cursor-pointer flex-col gap-1.5 rounded-2xl p-2.5 text-left lg:flex xl:top-9 xl:left-6 xl:w-[212px] xl:gap-2 xl:p-3`}
-                  onClick={() => handleSampleById("json")}
-                  onMouseEnter={() => setHoveredArtifactHint("Click to drop payload.json → 18 JSON tools unlock")}
-                  onMouseLeave={() => setHoveredArtifactHint(null)}
-                  style={reducedMotion ? undefined : { x: floatLeftX, y: floatLeftY, rotate: -3.5 }}
-                  transition={{ type: "spring", stiffness: 320, damping: 22 }}
-                  type="button"
-                  whileHover={reducedMotion ? undefined : { scale: 1.04, rotate: -0.5 }}
-                  whileTap={reducedMotion ? undefined : { scale: 0.98 }}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
-                      <Braces aria-hidden="true" className="size-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <span className="block truncate font-mono text-xs font-bold text-foreground">payload.json</span>
-                      <span className="flex items-center gap-1 text-[10px] font-semibold text-success">
-                        <span className="size-1.5 rounded-full bg-success" />
-                        18 tools unlock
-                      </span>
-                    </div>
-                  </div>
-                  <div className="rounded-xl bg-background/90 px-2.5 py-1.5 font-mono text-[10px] leading-relaxed text-muted-foreground ring-1 ring-black/[0.04]">
-                    <span className="text-foreground">{"{"}</span>{" "}
-                    <span className="text-primary">&quot;mode&quot;</span>:{" "}
-                    <span className="text-success">&quot;local&quot;</span>,{" "}
-                    <span className="text-primary">&quot;ms&quot;</span>: <span className="text-foreground">4</span>{" "}
-                    <span className="text-foreground">{"}"}</span>
-                  </div>
-                </motion.button>
-
-                {/* Bottom-Left: Tactile PNG Compression Artboard Card */}
-                <motion.button
-                  className={`${styles.floatingArtifact} group absolute bottom-8 left-2 z-10 hidden w-[188px] cursor-pointer items-center gap-2.5 rounded-2xl p-2 pr-3 text-left lg:flex xl:bottom-10 xl:left-8 xl:w-[214px] xl:gap-3 xl:p-2.5 xl:pr-3.5`}
-                  onClick={() => handleSampleById("image")}
-                  onMouseEnter={() => setHoveredArtifactHint("Click to drop banner.png → resize, crop & WebP")}
-                  onMouseLeave={() => setHoveredArtifactHint(null)}
-                  style={reducedMotion ? undefined : { x: floatRightX, y: floatLeftY, rotate: 2.8 }}
-                  transition={{ type: "spring", stiffness: 320, damping: 22 }}
-                  type="button"
-                  whileHover={reducedMotion ? undefined : { scale: 1.04, rotate: 0 }}
-                  whileTap={reducedMotion ? undefined : { scale: 0.98 }}
-                >
-                  <span
-                    className={`${styles.checkerboardTint} relative flex size-13 shrink-0 items-center justify-center overflow-hidden rounded-xl ring-1 ring-primary/15`}
-                  >
-                    <img
-                      alt=""
-                      aria-hidden="true"
-                      className="size-full object-cover"
-                      decoding="async"
-                      loading="eager"
-                      src="https://images.unsplash.com/photo-1552845108-5f775a2ccb9b?auto=format&fit=crop&w=240&q=80"
-                    />
-                  </span>
-                  <div className="min-w-0">
-                    <span className="block truncate font-mono text-xs font-bold text-foreground">banner.png</span>
-                    <span className="block text-[10px] font-medium text-muted-foreground">1200×720 · PNG</span>
-                    <span className="mt-1 inline-flex items-center rounded-full bg-success-soft px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-success">
-                      -84% WebP
-                    </span>
-                  </div>
-                </motion.button>
-
-                {/* Top-Right: Tactile 3-Segment JWT Capsule */}
-                <motion.button
-                  className={`${styles.floatingArtifactTint} group absolute top-8 right-2 z-10 hidden w-[184px] cursor-pointer flex-col gap-1.5 rounded-2xl p-2.5 text-left lg:flex xl:top-10 xl:right-6 xl:w-[212px] xl:gap-2 xl:p-3`}
-                  onClick={() => handleSampleById("jwt")}
-                  onMouseEnter={() => setHoveredArtifactHint("Click to decode JWT locally → inspect header & claims")}
-                  onMouseLeave={() => setHoveredArtifactHint(null)}
-                  style={reducedMotion ? undefined : { x: floatRightX, y: floatRightY, rotate: 3.5 }}
-                  transition={{ type: "spring", stiffness: 320, damping: 22 }}
-                  type="button"
-                  whileHover={reducedMotion ? undefined : { scale: 1.04, rotate: 0.5 }}
-                  whileTap={reducedMotion ? undefined : { scale: 0.98 }}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[linear-gradient(135deg,#0052cc,#2b85ff)] text-white">
-                      <KeyRound aria-hidden="true" className="size-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <span className="block truncate font-mono text-xs font-bold text-foreground">eyJhbGciOi…</span>
-                      <span className="flex items-center gap-1 text-[10px] font-semibold text-success">
-                        <span className="size-1.5 rounded-full bg-success" />
-                        JWT · Decode live
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 font-mono text-[9.5px] font-semibold">
-                    <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-primary">HS256</span>
-                    <span className="text-muted-foreground/50">.</span>
-                    <span className="rounded-md bg-success-soft px-1.5 py-0.5 text-success">claims</span>
-                    <span className="text-muted-foreground/50">.</span>
-                    <span className="rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground">sig</span>
-                  </div>
-                </motion.button>
-
-                {/* Bottom-Right: Tactile Stacked 2-Page PDF Slip */}
-                <motion.button
-                  className={`${styles.floatingArtifact} group absolute right-2 bottom-8 z-10 hidden w-[186px] cursor-pointer items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left lg:flex xl:right-8 xl:bottom-10 xl:w-[212px] xl:gap-3 xl:px-3.5 xl:py-3`}
-                  onClick={() => handleSampleById("pdf")}
-                  onMouseEnter={() => setHoveredArtifactHint("Click to drop contract.pdf → split, merge & compress")}
-                  onMouseLeave={() => setHoveredArtifactHint(null)}
-                  style={reducedMotion ? undefined : { x: floatLeftX, y: floatRightY, rotate: -2.8 }}
-                  transition={{ type: "spring", stiffness: 320, damping: 22 }}
-                  type="button"
-                  whileHover={reducedMotion ? undefined : { scale: 1.04, rotate: 0 }}
-                  whileTap={reducedMotion ? undefined : { scale: 0.98 }}
-                >
-                  <span className="relative flex size-10 shrink-0 items-center justify-center">
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-0 translate-x-1 -translate-y-0.5 rotate-6 rounded-lg bg-primary/12 ring-1 ring-primary/15"
-                    />
-                    <span className="relative flex size-9 items-center justify-center rounded-lg bg-white text-destructive shadow-xs ring-1 ring-black/[0.06]">
-                      <FileText aria-hidden="true" className="size-4" />
-                    </span>
-                  </span>
-                  <div className="min-w-0">
-                    <span className="block truncate font-mono text-xs font-bold text-foreground">contract.pdf</span>
-                    <span className="block text-[10px] font-medium text-muted-foreground">2 pages · Split · Merge</span>
-                  </div>
-                </motion.button>
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-
-          {/* Centered Editorial Focal Column */}
-          <div className="relative z-20 mx-auto max-w-2xl text-center xl:max-w-3xl">
-            {/* Hero header glides smoothly out of view when focused on search/results */}
+          {/* Hero + orbiting artifacts stay intact in place; search focus smoothly scrolls the viewport here */}
+          <div className="relative">
+            {/* Orbiting Floating Interactive Artifacts */}
             <motion.div
-              animate={{
-                height: hasInput ? 0 : "auto",
-                opacity: hasInput ? 0 : 1,
-              }}
-              aria-hidden={hasInput || undefined}
-              className="overflow-hidden"
-              initial={false}
-              style={{ pointerEvents: hasInput ? "none" : "auto" }}
-              transition={{
-                height: { duration: reducedMotion ? 0 : 0.48, ease: EASE_OUT },
-                opacity: {
-                  duration: reducedMotion ? 0 : hasInput ? 0.2 : 0.34,
-                  delay: !hasInput && !reducedMotion ? 0.1 : 0,
-                  ease: EASE_OUT,
-                },
-              }}
+              animate={{ opacity: 1 }}
+              initial={reducedMotion ? false : { opacity: 0 }}
+              transition={{ duration: reducedMotion ? 0 : 0.24, ease: EASE_OUT }}
             >
-              <motion.div
-                animate={{
-                  y: hasInput ? -20 : 0,
-                  scale: hasInput ? 0.975 : 1,
-                }}
-                className="pt-7 pb-8 lg:pt-9"
-                initial={false}
-                transition={{ duration: reducedMotion ? 0 : 0.44, ease: EASE_OUT }}
+              {/* Top-Left: Tactile JSON Micro-Preview Artifact */}
+              <motion.button
+                className={`${styles.floatingArtifact} group absolute top-7 left-2 z-10 hidden w-[184px] cursor-pointer flex-col gap-1.5 rounded-2xl p-2.5 text-left lg:flex xl:top-9 xl:left-6 xl:w-[212px] xl:gap-2 xl:p-3`}
+                onClick={() => handleSampleById("json")}
+                onMouseEnter={() => setHoveredArtifactHint("Click to drop payload.json → 18 JSON tools unlock")}
+                onMouseLeave={() => setHoveredArtifactHint(null)}
+                style={reducedMotion ? undefined : { x: floatLeftX, y: floatLeftY, rotate: -3.5 }}
+                transition={{ type: "spring", stiffness: 320, damping: 22 }}
+                type="button"
+                whileHover={reducedMotion ? undefined : { scale: 1.04, rotate: -0.5 }}
+                whileTap={reducedMotion ? undefined : { scale: 0.98 }}
               >
+                <div className="flex items-center gap-2.5">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
+                    <Braces aria-hidden="true" className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <span className="block truncate font-mono text-xs font-bold text-foreground">payload.json</span>
+                    <span className="flex items-center gap-1 text-[10px] font-semibold text-success">
+                      <span className="size-1.5 rounded-full bg-success" />
+                      18 tools unlock
+                    </span>
+                  </div>
+                </div>
+                <div className="rounded-xl bg-background/90 px-2.5 py-1.5 font-mono text-[10px] leading-relaxed text-muted-foreground ring-1 ring-black/[0.04]">
+                  <span className="text-foreground">{"{"}</span> <span className="text-primary">&quot;mode&quot;</span>:{" "}
+                  <span className="text-success">&quot;local&quot;</span>,{" "}
+                  <span className="text-primary">&quot;ms&quot;</span>: <span className="text-foreground">4</span>{" "}
+                  <span className="text-foreground">{"}"}</span>
+                </div>
+              </motion.button>
+
+              {/* Bottom-Left: Tactile PNG Compression Artboard Card */}
+              <motion.button
+                className={`${styles.floatingArtifact} group absolute bottom-8 left-2 z-10 hidden w-[188px] cursor-pointer items-center gap-2.5 rounded-2xl p-2 pr-3 text-left lg:flex xl:bottom-10 xl:left-8 xl:w-[214px] xl:gap-3 xl:p-2.5 xl:pr-3.5`}
+                onClick={() => handleSampleById("image")}
+                onMouseEnter={() => setHoveredArtifactHint("Click to drop banner.png → resize, crop & WebP")}
+                onMouseLeave={() => setHoveredArtifactHint(null)}
+                style={reducedMotion ? undefined : { x: floatRightX, y: floatLeftY, rotate: 2.8 }}
+                transition={{ type: "spring", stiffness: 320, damping: 22 }}
+                type="button"
+                whileHover={reducedMotion ? undefined : { scale: 1.04, rotate: 0 }}
+                whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+              >
+                <span
+                  className={`${styles.checkerboardTint} relative flex size-13 shrink-0 items-center justify-center overflow-hidden rounded-xl ring-1 ring-primary/15`}
+                >
+                  <img
+                    alt=""
+                    aria-hidden="true"
+                    className="size-full object-cover"
+                    decoding="async"
+                    loading="eager"
+                    src="https://images.unsplash.com/photo-1552845108-5f775a2ccb9b?auto=format&fit=crop&w=240&q=80"
+                  />
+                </span>
+                <div className="min-w-0">
+                  <span className="block truncate font-mono text-xs font-bold text-foreground">banner.png</span>
+                  <span className="block text-[10px] font-medium text-muted-foreground">1200×720 · PNG</span>
+                  <span className="mt-1 inline-flex items-center rounded-full bg-success-soft px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-success">
+                    -84% WebP
+                  </span>
+                </div>
+              </motion.button>
+
+              {/* Top-Right: Tactile 3-Segment JWT Capsule */}
+              <motion.button
+                className={`${styles.floatingArtifactTint} group absolute top-8 right-2 z-10 hidden w-[184px] cursor-pointer flex-col gap-1.5 rounded-2xl p-2.5 text-left lg:flex xl:top-10 xl:right-6 xl:w-[212px] xl:gap-2 xl:p-3`}
+                onClick={() => handleSampleById("jwt")}
+                onMouseEnter={() => setHoveredArtifactHint("Click to decode JWT locally → inspect header & claims")}
+                onMouseLeave={() => setHoveredArtifactHint(null)}
+                style={reducedMotion ? undefined : { x: floatRightX, y: floatRightY, rotate: 3.5 }}
+                transition={{ type: "spring", stiffness: 320, damping: 22 }}
+                type="button"
+                whileHover={reducedMotion ? undefined : { scale: 1.04, rotate: 0.5 }}
+                whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[linear-gradient(135deg,#0052cc,#2b85ff)] text-white">
+                    <KeyRound aria-hidden="true" className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <span className="block truncate font-mono text-xs font-bold text-foreground">eyJhbGciOi…</span>
+                    <span className="flex items-center gap-1 text-[10px] font-semibold text-success">
+                      <span className="size-1.5 rounded-full bg-success" />
+                      JWT · Decode live
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 font-mono text-[9.5px] font-semibold">
+                  <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-primary">HS256</span>
+                  <span className="text-muted-foreground/50">.</span>
+                  <span className="rounded-md bg-success-soft px-1.5 py-0.5 text-success">claims</span>
+                  <span className="text-muted-foreground/50">.</span>
+                  <span className="rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground">sig</span>
+                </div>
+              </motion.button>
+
+              {/* Bottom-Right: Tactile Stacked 2-Page PDF Slip */}
+              <motion.button
+                className={`${styles.floatingArtifact} group absolute right-2 bottom-8 z-10 hidden w-[186px] cursor-pointer items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left lg:flex xl:right-8 xl:bottom-10 xl:w-[212px] xl:gap-3 xl:px-3.5 xl:py-3`}
+                onClick={() => handleSampleById("pdf")}
+                onMouseEnter={() => setHoveredArtifactHint("Click to drop contract.pdf → split, merge & compress")}
+                onMouseLeave={() => setHoveredArtifactHint(null)}
+                style={reducedMotion ? undefined : { x: floatLeftX, y: floatRightY, rotate: -2.8 }}
+                transition={{ type: "spring", stiffness: 320, damping: 22 }}
+                type="button"
+                whileHover={reducedMotion ? undefined : { scale: 1.04, rotate: 0 }}
+                whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+              >
+                <span className="relative flex size-10 shrink-0 items-center justify-center">
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-0 translate-x-1 -translate-y-0.5 rotate-6 rounded-lg bg-primary/12 ring-1 ring-primary/15"
+                  />
+                  <span className="relative flex size-9 items-center justify-center rounded-lg bg-white text-destructive shadow-xs ring-1 ring-black/[0.06]">
+                    <FileText aria-hidden="true" className="size-4" />
+                  </span>
+                </span>
+                <div className="min-w-0">
+                  <span className="block truncate font-mono text-xs font-bold text-foreground">contract.pdf</span>
+                  <span className="block text-[10px] font-medium text-muted-foreground">2 pages · Split · Merge</span>
+                </div>
+              </motion.button>
+            </motion.div>
+
+            {/* Centered Editorial Focal Column */}
+            <div className="relative z-20 mx-auto max-w-2xl text-center xl:max-w-3xl">
+              <div className="pt-7 pb-10 lg:pt-9">
                 {/* Expressive handwritten script flourish (already loaded Caveat font!) */}
                 <motion.p
                   animate={{ opacity: 1, y: 0 }}
@@ -834,205 +881,193 @@ export function InteractiveHomepage({
                     paperwork. Paste a snippet or drop a file right here — zero uploads, zero signup.
                   </Muted>
                 </motion.div>
-              </motion.div>
-            </motion.div>
+              </div>
 
-            {/* CENTERPIECE: Luminous Floating Glass Pill Drop Portal */}
-            <motion.div
-              ref={portalAnchorRef}
-              animate={{ opacity: 1, y: 0 }}
-              className="mx-auto max-w-2xl scroll-mt-24"
-              initial={reducedMotion ? false : { opacity: 0, y: 16 }}
-              transition={{ duration: 0.44, delay: 0.1, ease: EASE_OUT }}
-            >
-              <div
-                className={`${styles.portalGlow} ${hoveredArtifactHint && !hasInput ? styles.portalHintActive : ""} flex flex-wrap items-center gap-2 rounded-3xl p-2.5 pl-3.5 transition-all duration-200 sm:flex-nowrap sm:rounded-full sm:p-2 sm:pl-4`}
+              {/* CENTERPIECE: Luminous Floating Glass Pill Drop Portal */}
+              <motion.div
+                ref={portalAnchorRef}
+                animate={{ opacity: 1, y: 0 }}
+                className="mx-auto max-w-2xl scroll-mt-24"
+                initial={reducedMotion ? false : { opacity: 0, y: 16 }}
+                transition={{ duration: 0.44, delay: 0.1, ease: EASE_OUT }}
               >
-                <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1">
-                  <label className="sr-only" htmlFor="universal-home-input">
-                    Drop a file or paste JSON, JWT, CSV, URL, color, or code to unlock matching tools
-                  </label>
-                  <AnimatePresence initial={false} mode="popLayout">
-                    {isBinaryActive ? (
-                      <motion.div
-                        key="portal-file-chips"
-                        animate={{ opacity: 1, scale: 1, x: 0 }}
-                        className="flex min-w-0 items-center gap-1.5 overflow-hidden"
-                        exit={{ opacity: 0, scale: reducedMotion ? 1 : 0.96, x: reducedMotion ? 0 : -6 }}
-                        initial={reducedMotion ? false : { opacity: 0, scale: 0.96, x: -6 }}
-                        transition={{ duration: reducedMotion ? 0 : 0.18, ease: EASE_OUT }}
-                      >
-                        {files.slice(0, 2).map((file, idx) => {
-                          const isImg =
-                            file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|heic|heif)$/i.test(file.name);
-                          return (
-                            <Button
-                              key={`${file.name}-${file.size}-${idx}`}
-                              aria-label={`Remove ${file.name}`}
-                              className="h-8 max-w-[320px] origin-left gap-1.5 rounded-full bg-accent px-2.5 text-sm font-medium text-accent-foreground hover:bg-primary/15 hover:text-accent-foreground focus-visible:ring-inset focus-visible:ring-offset-0"
-                              onClick={() => removeFileAt(idx)}
-                              size="sm"
-                              type="button"
-                              variant="ghost"
-                            >
-                              {isImg ? (
-                                imagePreview && idx === 0 ? (
-                                  <img
-                                    alt=""
-                                    className="size-4 shrink-0 rounded-xs object-cover ring-1 ring-primary/15"
-                                    src={imagePreview.url}
-                                  />
+                <div
+                  className={`${styles.portalGlow} ${hoveredArtifactHint && !hasInput ? styles.portalHintActive : ""} flex flex-wrap items-center gap-2 rounded-3xl p-2.5 pl-3.5 transition-all duration-200 sm:flex-nowrap sm:rounded-full sm:p-2 sm:pl-4`}
+                >
+                  <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1">
+                    <label className="sr-only" htmlFor="universal-home-input">
+                      Drop a file or paste JSON, JWT, CSV, URL, color, or code to unlock matching tools
+                    </label>
+                    <AnimatePresence initial={false} mode="popLayout">
+                      {isBinaryActive ? (
+                        <motion.div
+                          key="portal-file-chips"
+                          animate={{ opacity: 1, scale: 1, x: 0 }}
+                          className="flex min-w-0 items-center gap-1.5 overflow-hidden"
+                          exit={{ opacity: 0, scale: reducedMotion ? 1 : 0.96, x: reducedMotion ? 0 : -6 }}
+                          initial={reducedMotion ? false : { opacity: 0, scale: 0.96, x: -6 }}
+                          transition={{ duration: reducedMotion ? 0 : 0.18, ease: EASE_OUT }}
+                        >
+                          {files.slice(0, 2).map((file, idx) => {
+                            const isImg =
+                              file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|heic|heif)$/i.test(file.name);
+                            return (
+                              <Button
+                                key={`${file.name}-${file.size}-${idx}`}
+                                aria-label={`Remove ${file.name}`}
+                                className="h-8 max-w-[320px] origin-left gap-1.5 rounded-full bg-accent px-2.5 text-sm font-medium text-accent-foreground hover:bg-primary/15 hover:text-accent-foreground focus-visible:ring-inset focus-visible:ring-offset-0"
+                                onClick={() => removeFileAt(idx)}
+                                size="sm"
+                                type="button"
+                                variant="ghost"
+                              >
+                                {isImg ? (
+                                  imagePreview && idx === 0 ? (
+                                    <img
+                                      alt=""
+                                      className="size-4 shrink-0 rounded-xs object-cover ring-1 ring-primary/15"
+                                      src={imagePreview.url}
+                                    />
+                                  ) : (
+                                    <FileImage aria-hidden="true" className="size-4 shrink-0" />
+                                  )
                                 ) : (
-                                  <FileImage aria-hidden="true" className="size-4 shrink-0" />
-                                )
-                              ) : (
-                                <FileText aria-hidden="true" className="size-4 shrink-0" />
-                              )}
-                              <span className="truncate">{file.name}</span>
-                              <X aria-hidden="true" className="size-3.5 shrink-0" />
-                            </Button>
-                          );
-                        })}
-                        {files.length > 2 ? (
-                          <span className="shrink-0 rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground">
-                            +{files.length - 2}
-                          </span>
-                        ) : null}
-                      </motion.div>
-                    ) : (
-                      <motion.span
-                        key="portal-wand-icon"
-                        animate={{ opacity: 1, scale: 1 }}
-                        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-primary"
-                        exit={{ opacity: 0, scale: reducedMotion ? 1 : 0.92 }}
-                        initial={reducedMotion ? false : { opacity: 0, scale: 0.92 }}
-                        transition={{ duration: reducedMotion ? 0 : 0.16, ease: EASE_OUT }}
-                      >
-                        <Wand2 aria-hidden="true" className="size-4" />
-                      </motion.span>
-                    )}
-                  </AnimatePresence>
+                                  <FileText aria-hidden="true" className="size-4 shrink-0" />
+                                )}
+                                <span className="truncate">{file.name}</span>
+                                <X aria-hidden="true" className="size-3.5 shrink-0" />
+                              </Button>
+                            );
+                          })}
+                          {files.length > 2 ? (
+                            <span className="shrink-0 rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground">
+                              +{files.length - 2}
+                            </span>
+                          ) : null}
+                        </motion.div>
+                      ) : (
+                        <motion.span
+                          key="portal-wand-icon"
+                          animate={{ opacity: 1, scale: 1 }}
+                          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-primary"
+                          exit={{ opacity: 0, scale: reducedMotion ? 1 : 0.92 }}
+                          initial={reducedMotion ? false : { opacity: 0, scale: 0.92 }}
+                          transition={{ duration: reducedMotion ? 0 : 0.16, ease: EASE_OUT }}
+                        >
+                          <Wand2 aria-hidden="true" className="size-4" />
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
 
-                  <input
-                    ref={commandInputRef}
-                    autoComplete="off"
-                    className="h-10 min-w-[2rem] flex-1 bg-transparent text-left text-sm text-foreground outline-none placeholder:text-muted-foreground"
-                    id="universal-home-input"
-                    onChange={(event) => {
-                      if (isBinaryActive && !event.target.value) return;
-                      setFiles([]);
-                      setFileTextSample(undefined);
-                      setOverrideKind(null);
-                      setActiveGroup("all");
-                      setTextInput(event.target.value);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape" && hasInput) {
-                        event.preventDefault();
-                        clearInput();
-                        return;
-                      }
-                      if (event.key === "Backspace" && !textInput && isBinaryActive && files.length > 0) {
-                        event.preventDefault();
-                        removeFileAt(files.length - 1);
-                      }
-                    }}
-                    onPaste={(event) => {
-                      const pastedFiles = Array.from(event.clipboardData?.files ?? []);
-                      if (pastedFiles.length > 0) {
-                        event.preventDefault();
-                        void ingestFiles(pastedFiles, isBinaryActive);
-                        return;
-                      }
-                      const pastedText = event.clipboardData?.getData("text/plain") ?? "";
-                      if (pastedText.includes("\n") || (isBinaryActive && pastedText.trim().length > 0)) {
-                        event.preventDefault();
+                    <input
+                      ref={commandInputRef}
+                      autoComplete="off"
+                      className="h-10 min-w-[2rem] flex-1 bg-transparent text-left text-sm text-foreground outline-none placeholder:text-muted-foreground"
+                      id="universal-home-input"
+                      onChange={(event) => {
+                        if (isBinaryActive && !event.target.value) return;
                         setFiles([]);
                         setFileTextSample(undefined);
                         setOverrideKind(null);
                         setActiveGroup("all");
-                        setTextInput(pastedText);
+                        setTextInput(event.target.value);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape" && hasInput) {
+                          event.preventDefault();
+                          clearInput();
+                          return;
+                        }
+                        if (event.key === "Backspace" && !textInput && isBinaryActive && files.length > 0) {
+                          event.preventDefault();
+                          removeFileAt(files.length - 1);
+                        }
+                      }}
+                      onPaste={(event) => {
+                        const pastedFiles = Array.from(event.clipboardData?.files ?? []);
+                        if (pastedFiles.length > 0) {
+                          event.preventDefault();
+                          void ingestFiles(pastedFiles, isBinaryActive);
+                          return;
+                        }
+                        const pastedText = event.clipboardData?.getData("text/plain") ?? "";
+                        if (pastedText.includes("\n") || (isBinaryActive && pastedText.trim().length > 0)) {
+                          event.preventDefault();
+                          setFiles([]);
+                          setFileTextSample(undefined);
+                          setOverrideKind(null);
+                          setActiveGroup("all");
+                          setTextInput(pastedText);
+                        }
+                      }}
+                      placeholder={
+                        isBinaryActive ? "" : (hoveredArtifactHint ?? PLACEHOLDER_EXAMPLES[placeholderIndex])
                       }
-                    }}
-                    placeholder={isBinaryActive ? "" : (hoveredArtifactHint ?? PLACEHOLDER_EXAMPLES[placeholderIndex])}
-                    spellCheck={false}
-                    type="text"
-                    value={isBinaryActive ? "" : textInput.replace(/\r?\n/g, " ").slice(0, 240)}
-                  />
+                      spellCheck={false}
+                      type="text"
+                      value={isBinaryActive ? "" : textInput.replace(/\r?\n/g, " ").slice(0, 240)}
+                    />
+                  </div>
+
+                  <div className="flex w-full shrink-0 items-center justify-end gap-1.5 sm:w-auto">
+                    {hasInput ? (
+                      <Button
+                        className="rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                        onClick={clearInput}
+                        size="default"
+                        type="button"
+                        variant="ghost"
+                      >
+                        <X aria-hidden="true" />
+                        Clear
+                      </Button>
+                    ) : (
+                      <Button
+                        className="rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                        onClick={() => void handlePasteButton()}
+                        size="default"
+                        type="button"
+                        variant="ghost"
+                      >
+                        <ClipboardPaste aria-hidden="true" />
+                        Paste
+                      </Button>
+                    )}
+                    <Button
+                      className={`${styles.gradientButton} rounded-full border-0 px-5`}
+                      onClick={() => fileInputRef.current?.click()}
+                      size="default"
+                      type="button"
+                      variant="default"
+                    >
+                      <Upload aria-hidden="true" />
+                      Drop file
+                    </Button>
+                  </div>
                 </div>
 
-                <div className="flex w-full shrink-0 items-center justify-end gap-1.5 sm:w-auto">
-                  {hasInput ? (
+                {/* Whisper-light borderless sample triggers */}
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-x-1 gap-y-1 text-xs">
+                  <span className="mr-1 inline-flex items-center gap-1 font-medium text-muted-foreground">
+                    <Sparkles aria-hidden="true" className="size-3 text-primary" />
+                    Try live:
+                  </span>
+                  {SAMPLE_INPUTS.map((preset) => (
                     <Button
-                      className="rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-                      onClick={clearInput}
-                      size="default"
+                      key={preset.id}
+                      className="h-7 rounded-full px-2.5 text-xs font-medium text-foreground/80 hover:bg-white/90 hover:text-primary hover:shadow-2xs"
+                      onClick={() => void handleSampleClick(preset)}
+                      size="xs"
                       type="button"
                       variant="ghost"
                     >
-                      <X aria-hidden="true" />
-                      Clear
+                      {preset.label}
                     </Button>
-                  ) : (
-                    <Button
-                      className="rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-                      onClick={() => void handlePasteButton()}
-                      size="default"
-                      type="button"
-                      variant="ghost"
-                    >
-                      <ClipboardPaste aria-hidden="true" />
-                      Paste
-                    </Button>
-                  )}
-                  <Button
-                    className={`${styles.gradientButton} rounded-full border-0 px-5`}
-                    onClick={() => fileInputRef.current?.click()}
-                    size="default"
-                    type="button"
-                    variant="default"
-                  >
-                    <Upload aria-hidden="true" />
-                    Drop file
-                  </Button>
+                  ))}
                 </div>
-              </div>
 
-              {/* Whisper-light borderless sample triggers */}
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-x-1 gap-y-1 text-xs">
-                <span className="mr-1 inline-flex items-center gap-1 font-medium text-muted-foreground">
-                  <Sparkles aria-hidden="true" className="size-3 text-primary" />
-                  Try live:
-                </span>
-                {SAMPLE_INPUTS.map((preset) => (
-                  <Button
-                    key={preset.id}
-                    className="h-7 rounded-full px-2.5 text-xs font-medium text-foreground/80 hover:bg-white/90 hover:text-primary hover:shadow-2xs"
-                    onClick={() => void handleSampleClick(preset)}
-                    size="xs"
-                    type="button"
-                    variant="ghost"
-                  >
-                    {preset.label}
-                  </Button>
-                ))}
-              </div>
-
-              {/* Quiet trust micro-line — smoothly folds away while focused on results */}
-              <motion.div
-                animate={{
-                  height: hasInput ? 0 : "auto",
-                  opacity: hasInput ? 0 : 1,
-                }}
-                aria-hidden={hasInput || undefined}
-                className="overflow-hidden"
-                initial={false}
-                transition={{
-                  height: { duration: reducedMotion ? 0 : 0.36, ease: EASE_OUT },
-                  opacity: { duration: reducedMotion ? 0 : hasInput ? 0.16 : 0.28, ease: EASE_OUT },
-                }}
-              >
-                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 pt-5 text-[11px] font-medium text-muted-foreground">
+                {/* Quiet trust micro-line */}
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] font-medium text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5 text-foreground/85">
                     <span className="size-1.5 rounded-full bg-success" />
                     Runs locally in your browser
@@ -1043,7 +1078,7 @@ export function InteractiveHomepage({
                   <span>0 KB uploaded</span>
                 </div>
               </motion.div>
-            </motion.div>
+            </div>
           </div>
 
           {/* ================================================================= */}

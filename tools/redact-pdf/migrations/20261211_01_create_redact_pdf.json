@@ -1,0 +1,281 @@
+{
+  "version": 1,
+  "tool_id": "media.redact-pdf",
+  "summary": "Create Redact PDF tool with visual redaction, text search, PII detection, and permanent burn-in",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "media",
+        "slug": "redact-pdf",
+        "name": "Redact PDF",
+        "description": "Permanently black out or pixelate sensitive text and regions in a PDF directly in your browser.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "media.redact-pdf",
+          "app": "media",
+          "category": "pdf-optimization",
+          "keywords": [
+            "pdf",
+            "redact",
+            "redaction",
+            "black out",
+            "censor",
+            "hide text",
+            "pii",
+            "privacy",
+            "remove sensitive data",
+            "sanitize pdf"
+          ],
+          "name": "Redact PDF",
+          "description": "Permanently black out or pixelate sensitive text and regions in a PDF directly in your browser.",
+          "layout": "stacked",
+          "input": {
+            "kind": "files",
+            "label": "PDF document",
+            "accept": "application/pdf",
+            "multiple": false,
+            "engine": "pdf",
+            "maxBytes": 52428800,
+            "maxTotalBytes": 52428800,
+            "inspect": true
+          },
+          "settings": {
+            "fields": {
+              "redactions": {
+                "kind": "text",
+                "label": "Redactions",
+                "default": "[]"
+              },
+              "style": {
+                "kind": "select",
+                "label": "Style",
+                "default": "solid",
+                "choices": [
+                  {
+                    "label": "Solid fill",
+                    "value": "solid"
+                  },
+                  {
+                    "label": "Pixelate",
+                    "value": "pixelate"
+                  }
+                ]
+              },
+              "fillColor": {
+                "kind": "color",
+                "label": "Fill color",
+                "default": "#000000"
+              },
+              "overlayLabel": {
+                "kind": "text",
+                "label": "Overlay label",
+                "default": "",
+                "placeholder": "e.g. REDACTED",
+                "maxLength": 48
+              },
+              "dpi": {
+                "kind": "select",
+                "label": "Render quality",
+                "default": "200",
+                "choices": [
+                  {
+                    "label": "150 DPI",
+                    "value": "150"
+                  },
+                  {
+                    "label": "200 DPI",
+                    "value": "200"
+                  },
+                  {
+                    "label": "300 DPI",
+                    "value": "300"
+                  }
+                ]
+              },
+              "flattenScope": {
+                "kind": "select",
+                "label": "Flatten scope",
+                "default": "redacted",
+                "choices": [
+                  {
+                    "label": "Redacted pages only",
+                    "value": "redacted"
+                  },
+                  {
+                    "label": "Flatten entire PDF",
+                    "value": "all"
+                  }
+                ]
+              },
+              "stripMetadata": {
+                "kind": "toggle",
+                "label": "Strip PDF metadata",
+                "default": true
+              }
+            }
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Redact PDF"
+          },
+          "capabilities": {
+            "cancel": true,
+            "download": true,
+            "progress": true
+          },
+          "workbenchMark": {
+            "text": "PRDC"
+          },
+          "labels": {
+            "empty": "Add a PDF to mark and permanently redact sensitive areas.",
+            "ready": "Redaction areas are ready to burn in permanently.",
+            "running": "Redacting PDF…"
+          },
+          "content": {
+            "howToUse": [
+              "Add a single PDF. Pages render and text is scanned locally in your browser — your file is never uploaded to a server.",
+              "Drag on any page to draw redaction boxes, or use Find & redact text and Auto-detect sensitive data to mark emails, phone numbers, cards, SSNs, IPs, and IBANs automatically.",
+              "Choose Solid fill or Pixelate, optional overlay text, render DPI, flatten scope, and whether to strip document metadata.",
+              "Run Redact PDF, inspect the permanently flattened pages, and download your sanitized document."
+            ],
+            "limitations": [
+              "Redacted pages are flattened to raster images so underlying text, links, and annotations on those pages are permanently destroyed and can no longer be selected or searched.",
+              "Scanned image PDFs have no embedded text layer, so text search and PII auto-detection cannot match them — draw redaction boxes manually over sensitive areas instead.",
+              "Encrypted or password-protected PDFs are rejected, and redacting invalidates any existing digital signatures.",
+              "Input PDFs must be 50 MiB or smaller, and rasterized page ceilings apply based on render quality and browser canvas memory."
+            ],
+            "faq": [
+              {
+                "q": "Is the redacted text truly removed or just hidden under a box?",
+                "a": "It is permanently removed. Every redacted page is re-rendered to a flat raster image with your solid fill or pixelation burned directly into the pixels, so the original text stream, links, and hidden objects on that page no longer exist in the output file."
+              },
+              {
+                "q": "Why can't I select text on redacted pages anymore?",
+                "a": "Flattening redacted pages into images is what guarantees the underlying characters cannot be copied, searched, or extracted with PDF inspection tools. When you choose Redacted pages only, untouched pages keep their original selectable text."
+              },
+              {
+                "q": "Does auto-detect PII send my document to a server?",
+                "a": "No. PDF parsing, text extraction, pattern matching, and redaction burn-in all run locally inside your browser. Your document never leaves your device."
+              },
+              {
+                "q": "Should I choose Redacted pages only or Flatten entire PDF?",
+                "a": "Choose Redacted pages only to keep unredacted pages searchable and file sizes smaller. Choose Flatten entire PDF when you want maximum sanitization so no hidden text layers, annotations, or vector objects survive anywhere in the document."
+              }
+            ]
+          },
+          "messages": {
+            "media.image.canvasUnavailable": "This browser cannot create an image canvas.",
+            "media.validateMediaSignature.invalidSignature": "The file does not have a supported signature.",
+            "media.validateMediaSignature.unsupportedType": "This file type is not supported by this tool.",
+            "media.validateMediaSignature.mimeMismatch": "The file contents do not match its reported type.",
+            "media.validateMediaSignature.animatedImage": "Animated WebP files are not supported. Choose a static image.",
+            "media.validateMediaSignature.imageSequence": "Multi-image HEIC sequences are not supported. Choose a single image.",
+            "media.progress.renderingPdfPage": "Rendering PDF page",
+            "media.progress.pageComplete": "Page complete",
+            "media.validatePdfSelection.noFiles": "Choose at least one PDF.",
+            "media.validatePdfSelection.invalidSize": "A selected file has an invalid size.",
+            "media.validatePdfSelection.fileTooLarge": "Each PDF must be 100 MiB or smaller.",
+            "media.validatePdfSelection.tooManyFiles": "Merge no more than {limit, number} PDFs at once.",
+            "media.validatePdfSelection.totalTooLarge": "PDFs selected for merging must total 50 MiB or less.",
+            "media.validatePdfSelection.invalidPageCount": "The PDF page count is invalid.",
+            "media.validatePdfSelection.tooManyPages": "This operation supports at most {limit, number} pages.",
+            "media.parsePageRange.emptyRange": "Enter one or more page numbers.",
+            "media.parsePageRange.invalidRange": "Use page numbers such as 1-3,5,8.",
+            "media.parsePageRange.reversedRange": "Page ranges must run from lower to higher pages.",
+            "media.parsePageRange.pageOutOfRange": "Choose pages between 1 and {count, number}.",
+            "media.parsePageRange.duplicatePage": "Page {page, number} is selected more than once.",
+            "media.pdf.encryptedPdf": "Encrypted or password-protected PDFs are not supported.",
+            "media.pdf.malformedPdf": "The PDF is malformed or unsupported.",
+            "media.pdf.emptyRange": "Choose at least one page.",
+            "media.pdf.pageOutOfRange": "Choose pages between 1 and {count, number}.",
+            "media.pdf.duplicatePage": "Each selected page may appear only once.",
+            "media.pdf.invalidPageSize": "Choose valid custom PDF page dimensions.",
+            "media.pdf.fileReadFailed": "The PDF could not be read from this device.",
+            "media.recovery.pdf.fileReadFailed": "Choose the file again and keep it available until processing finishes.",
+            "media.pdf.tooManyPixels": "A rendered PDF page exceeds 100 megapixels.",
+            "media.pdf.invalidPreviewSize": "The requested PDF preview size is invalid.",
+            "media.pdf.invalidPageSelection": "A requested PDF preview page does not exist.",
+            "media.pdf.tooManyPages": "Structural PDF jobs support at most {limit, number} pages.",
+            "media.pdf.qpdfFailed": "The qpdf job identifier is invalid.",
+            "media.pdf.qpdfFailed2": "qpdf could not rewrite this document. The original file was not changed.",
+            "media.pdf.qpdfUnavailable": "Preserve Document compression requires a cross-origin-isolated browser. No fallback was applied.",
+            "media.pdf.qpdfUnavailable2": "Preserve Document compression is unavailable in this browser. No fallback was applied.",
+            "progress.redactingPdfPage": "Redacting PDF page",
+            "progress.buildingRedactedPdf": "Building redacted PDF",
+            "errors.noFiles": "Choose a PDF to redact.",
+            "errors.noRedactions": "Add at least one redaction area before running.",
+            "errors.invalidPage": "A redaction area refers to a page that does not exist in this PDF.",
+            "readiness.noRedactions": "Draw at least one redaction box or run Find & Redact.",
+            "workspace.redactionSettings": "Redaction studio",
+            "workspace.redactPdf": "Redact PDF",
+            "workspace.editRedactions": "Edit redactions",
+            "workspace.redactAnotherPdf": "Redact another PDF",
+            "workspace.findAndRedact": "Find & redact text",
+            "workspace.searchPlaceholder": "Search text or pattern...",
+            "workspace.findButton": "Find",
+            "workspace.caseSensitive": "Case sensitive",
+            "workspace.regexMode": "Regular expression",
+            "workspace.wholeWord": "Whole word",
+            "workspace.redactMatches": "Redact matches",
+            "workspace.scanningText": "Scanning PDF text…",
+            "workspace.noTextLayer": "No selectable text found in this PDF. Draw redaction boxes manually on the pages.",
+            "workspace.matchesFound": "{count, plural, one {# match} other {# matches}} across {pages, plural, one {# page} other {# pages}}",
+            "workspace.noMatchesFound": "No matching text found.",
+            "workspace.autoDetectPii": "Auto-detect sensitive data",
+            "workspace.scanAllPii": "Scan all",
+            "workspace.pii.email": "Email",
+            "workspace.pii.phone": "Phone",
+            "workspace.pii.card": "Credit card",
+            "workspace.pii.ssn": "SSN",
+            "workspace.pii.ip": "IP",
+            "workspace.pii.iban": "IBAN",
+            "workspace.piiAdded": "Added {count, plural, one {# redaction} other {# redactions}}.",
+            "workspace.piiNoneFound": "No matching sensitive data found.",
+            "workspace.markedRedactions": "Marked redactions",
+            "workspace.markedSummary": "{boxes, plural, one {# area} other {# areas}} · {pages, plural, one {# page} other {# pages}}",
+            "workspace.clearAll": "Clear all",
+            "workspace.emptyMarkedHint": "Drag on any page to mark an area, or use Find and PII detection above.",
+            "workspace.source.manual": "Manual",
+            "workspace.source.search": "Search",
+            "workspace.source.email": "Email",
+            "workspace.source.phone": "Phone",
+            "workspace.source.card": "Card",
+            "workspace.source.ssn": "SSN",
+            "workspace.source.ip": "IP",
+            "workspace.source.iban": "IBAN",
+            "workspace.repeatAllPages": "Repeat on all pages",
+            "workspace.removeRedaction": "Remove redaction",
+            "workspace.outputOptions": "Output options",
+            "workspace.style": "Style",
+            "workspace.styleSolid": "Solid fill",
+            "workspace.stylePixelate": "Pixelate",
+            "workspace.pixelateNote": "Solid fill is strongest for text. Pixelate is best for faces or photos.",
+            "workspace.fillColor": "Fill color",
+            "workspace.overlayLabel": "Overlay label (optional)",
+            "workspace.overlayLabelPlaceholder": "e.g. REDACTED",
+            "workspace.quality": "Render quality",
+            "workspace.dpi150": "150 DPI (Smaller)",
+            "workspace.dpi200": "200 DPI (Recommended)",
+            "workspace.dpi300": "300 DPI (Crisp)",
+            "workspace.flattenScope": "Flatten scope",
+            "workspace.scopeRedacted": "Redacted pages only",
+            "workspace.scopeAll": "Flatten entire PDF",
+            "workspace.stripMetadata": "Strip PDF metadata",
+            "workspace.stripMetadataHelp": "Removes Title, Author, Subject, Creator, and XMP metadata.",
+            "workspace.noAreasMarked": "No redaction areas marked yet",
+            "workspace.drawOrSearchHint": "Draw a box on any page or run Find & PII auto-detect.",
+            "workspace.planTitle": "{boxes, plural, one {# area} other {# areas}} marked across {pages} of {count, plural, one {# page} other {# pages}}",
+            "workspace.planDetailRedacted": "Redacted pages are permanently flattened at {dpi} DPI so underlying text cannot be recovered. Untouched pages stay searchable.",
+            "workspace.planDetailAll": "Every page is permanently flattened at {dpi} DPI so no hidden text or layers remain anywhere in the PDF.",
+            "workspace.dragHint": "Drag on any page to draw a redaction box. Click a box to move, resize, repeat across pages, or press Delete.",
+            "workspace.pageBadge": "P{page}"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,5 +1,8 @@
 /*
-  Content-Security-Policy: frame-ancestors https://smarttools.lol https://www.smarttools.lol http://localhost:5000 http://127.0.0.1:5000
+  Content-Security-Policy: frame-ancestors 'self' https://smarttools.lol https://www.smarttools.lol http://localhost:5000 http://127.0.0.1:5000
   X-Robots-Tag: noindex, nofollow
   X-Content-Type-Options: nosniff
-  Referrer-Policy: no-referrer
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/frame.html
+  Cache-Control: public, max-age=3600

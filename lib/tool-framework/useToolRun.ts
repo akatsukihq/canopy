@@ -20,12 +20,14 @@ import {
   createToolInspectionCloseRequest,
   createToolInspectRequest,
   createToolJobState,
+  createToolTextRequest,
   createToolWorkerRequest,
   createToolThumbnailRequest,
   isToolWorkerResponse,
   reduceWorkerJobState,
   type ToolInspectRequestInput,
   type ToolJobState,
+  type ToolPageText,
   type ToolRunRequestInput,
   type ToolWorkerMessage,
 } from "./workerProtocol";
@@ -40,6 +42,8 @@ export type ToolRunHandle = {
   readonly inspect: (request: ToolInspectRequestInput) => string;
   /** Requests raster bytes for pages in or near the page-picker viewport. */
   readonly requestThumbnails: (pageNumbers: readonly number[], renderWidth?: number) => void;
+  /** Extracts viewport-normalised text bounding boxes from the open inspection session. */
+  readonly requestText: (pageNumbers?: readonly number[]) => Promise<readonly ToolPageText[]>;
   /** Closes the open inspection document while retaining its page geometry. */
   readonly closeInspection: () => void;
   readonly cancel: () => void;
@@ -61,6 +65,19 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
     readonly jobId: string;
     readonly inFlight: Set<number>;
   } | null>(null);
+  const pendingTextRef = useRef<
+    Array<{
+      readonly resolve: (pages: readonly ToolPageText[]) => void;
+      readonly reject: (reason: Error) => void;
+    }>
+  >([]);
+
+  const rejectPendingText = useCallback(() => {
+    const pending = pendingTextRef.current.splice(0);
+    if (pending.length === 0) return;
+    const error = new Error("PDF inspection ended before text extraction completed.");
+    for (const entry of pending) entry.reject(error);
+  }, []);
 
   const apply = useCallback((next: ToolJobState) => {
     stateRef.current = next;
@@ -68,6 +85,7 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
   }, []);
 
   const terminate = useCallback(() => {
+    rejectPendingText();
     if (watchdogRef.current !== null) {
       clearTimeout(watchdogRef.current);
       watchdogRef.current = null;
@@ -75,7 +93,7 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
     workerRef.current?.terminate();
     workerRef.current = null;
     inspectionRef.current = null;
-  }, []);
+  }, [rejectPendingText]);
 
   const cleanupJob = useCallback((jobId: string | null) => {
     if (!jobId) return;
@@ -104,6 +122,7 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
 
   useEffect(
     () => () => {
+      rejectPendingText();
       const jobId = stateRef.current.jobId;
       const currentWorker = workerRef.current;
       if (jobId && currentWorker && inspectionRef.current?.jobId === jobId) {
@@ -118,7 +137,7 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
       cleanupJob(jobId);
       for (const completedJobId of completedArtifactJobs.current) cleanupJob(completedJobId);
     },
-    [abortWorker, cleanupJob, terminate],
+    [abortWorker, cleanupJob, rejectPendingText, terminate],
   );
 
   /** One job at a time: every dispatch replaces the worker and the job state. */
@@ -128,6 +147,7 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
       const previousInspection = inspectionRef.current;
       const inspectionWorker = workerRef.current;
       if (message.type === "inspect" && previousInspection && inspectionWorker) {
+        rejectPendingText();
         cleanupJob(previousJobId);
         apply(beginWorkerJob(stateRef.current, message.jobId));
         inspectionRef.current = { jobId: message.jobId, inFlight: new Set() };
@@ -163,11 +183,19 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
           apply(reduceWorkerJobState(stateRef.current, event.data));
           return;
         }
+        if (event.data.type === "inspect-text-result") {
+          const session = inspectionRef.current;
+          if (!session || session.jobId !== event.data.jobId) return;
+          const pending = pendingTextRef.current.splice(0);
+          for (const entry of pending) entry.resolve(event.data.pages);
+          return;
+        }
         const next = reduceWorkerJobState(stateRef.current, event.data);
         if (event.data.type === "success") {
           if (next.status === "completed") completedArtifactJobs.current.add(event.data.jobId);
           else cleanupJob(event.data.jobId);
         } else if (event.data.type === "failure" || event.data.type === "canceled") {
+          rejectPendingText();
           cleanupJob(event.data.jobId);
         }
         if (event.data.type === "inspected" && next.status === "completed") {
@@ -187,7 +215,7 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
       worker.postMessage(message);
       return message.jobId;
     },
-    [abortWorker, apply, cleanupJob, terminate],
+    [abortWorker, apply, cleanupJob, rejectPendingText, terminate],
   );
 
   const start = useCallback(
@@ -205,12 +233,14 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
 
   const inspect = useCallback(
     (request: ToolInspectRequestInput): string =>
-      dispatch(createToolInspectRequest({
+      dispatch(
+        createToolInspectRequest({
           ...request,
           spec: request.spec ?? spec,
           limits: getRuntimeLimits(),
           jobId: crypto.randomUUID(),
-        })),
+        }),
+      ),
     [dispatch, spec],
   );
 
@@ -244,7 +274,27 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
     worker.postMessage(createToolThumbnailRequest({ jobId: session.jobId, pageNumbers: requested, renderWidth }));
   }, []);
 
+  const requestText = useCallback((pageNumbers?: readonly number[]): Promise<readonly ToolPageText[]> => {
+    const session = inspectionRef.current;
+    const worker = workerRef.current;
+    const current = stateRef.current;
+    if (!session || !worker || current.jobId !== session.jobId || current.status !== "completed") {
+      return Promise.reject(new Error("PDF inspection ended before text extraction completed."));
+    }
+    let message: ToolWorkerMessage;
+    try {
+      message = createToolTextRequest({ jobId: session.jobId, pageNumbers });
+    } catch (error) {
+      return Promise.reject(error instanceof Error ? error : new Error("Invalid PDF text request."));
+    }
+    return new Promise<readonly ToolPageText[]>((resolve, reject) => {
+      pendingTextRef.current.push({ resolve, reject });
+      worker.postMessage(message);
+    });
+  }, []);
+
   const closeInspection = useCallback(() => {
+    rejectPendingText();
     const session = inspectionRef.current;
     const worker = workerRef.current;
     if (!session || !worker) return;
@@ -253,7 +303,7 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
     watchdogRef.current = setTimeout(() => {
       if (workerRef.current === worker) terminate();
     }, CANCEL_WATCHDOG_MS);
-  }, [terminate]);
+  }, [rejectPendingText, terminate]);
 
   const cancel = useCallback(() => {
     const canceled = cancelWorkerJob(stateRef.current);
@@ -286,6 +336,7 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
     start,
     inspect,
     requestThumbnails,
+    requestText,
     closeInspection,
     cancel,
     cleanupArtifacts: cleanupCurrentArtifacts,

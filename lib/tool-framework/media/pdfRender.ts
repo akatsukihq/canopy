@@ -6,6 +6,7 @@
  */
 
 import { ToolError, type ToolRunFile, type ToolRunProgress } from "../run.ts";
+import type { ToolPageText, ToolPageTextItem } from "../workerProtocol.ts";
 import { getRuntimeLimits } from "../limits.ts";
 import { clamp, context2d } from "./imageCodec.ts";
 import {
@@ -67,6 +68,7 @@ export type PdfInspectionSession = PdfInspection & {
     pageNumbers: readonly number[],
     renderWidth?: number,
   ) => Promise<readonly PdfPageThumbnail[]>;
+  readonly extractText: (pageNumbers?: readonly number[]) => Promise<readonly ToolPageText[]>;
   readonly close: () => Promise<void>;
 };
 
@@ -173,6 +175,7 @@ async function openPdfDocument(file: ToolRunFile, signal: AbortSignal) {
   try {
     return {
       document: await Promise.race([loadingTask.promise, rangeReadFailure]),
+      Util: pdfjs.Util,
       read<T>(operation: Promise<T>) {
         return Promise.race([operation, rangeReadFailure]);
       },
@@ -389,6 +392,86 @@ export async function openPdfInspectionSession(
     return thumbnails;
   };
 
+  const extractRequestedText = async (pageNumbers?: readonly number[]): Promise<readonly ToolPageText[]> => {
+    if (closed) throw new DOMException("The inspection is closed.", "AbortError");
+    signal.throwIfAborted();
+    const targetPages =
+      pageNumbers === undefined
+        ? Array.from({ length: opened.document.numPages }, (_, index) => index + 1)
+        : [...new Set(pageNumbers)];
+    if (
+      targetPages.some(
+        (pageNumber) => !Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > opened.document.numPages,
+      )
+    ) {
+      throw new ToolError("invalid-page-selection", "A requested PDF preview page does not exist.", undefined, {
+        messageRef: { key: "media.pdf.invalidPageSelection" },
+      });
+    }
+    const extracted: ToolPageText[] = [];
+    for (const pageNumber of targetPages) {
+      signal.throwIfAborted();
+      if (closed) throw new DOMException("The inspection is closed.", "AbortError");
+      const page = await opened.read(opened.document.getPage(pageNumber));
+      try {
+        const viewport = page.getViewport({ scale: 1 });
+        const textContent = await opened.read(page.getTextContent());
+        const items: ToolPageTextItem[] = [];
+        if (viewport.width > 0 && viewport.height > 0) {
+          for (const rawItem of textContent.items) {
+            if (!("str" in rawItem) || typeof rawItem.str !== "string" || rawItem.str.length === 0) continue;
+            const tx = opened.Util.transform(viewport.transform, rawItem.transform) as readonly number[];
+            const fontHeight = Math.hypot(tx[2], tx[3]) || Math.hypot(tx[0], tx[1]) || 10;
+            const itemWidth =
+              typeof rawItem.width === "number" && Number.isFinite(rawItem.width) ? Math.max(0, rawItem.width) : 0;
+            const w = itemWidth > 0 ? itemWidth : fontHeight * 0.5 * rawItem.str.length;
+            const angle = Math.atan2(tx[1], tx[0]);
+            const cos = Math.cos(angle);
+            const sin = Math.sin(angle);
+            const ox = tx[4];
+            const oy = tx[5];
+            const top = -fontHeight * 0.85;
+            const bottom = fontHeight * 0.2;
+            const corners: readonly (readonly [number, number])[] = [
+              [0, top],
+              [w, top],
+              [w, bottom],
+              [0, bottom],
+            ];
+            let minX = Number.POSITIVE_INFINITY;
+            let minY = Number.POSITIVE_INFINITY;
+            let maxX = Number.NEGATIVE_INFINITY;
+            let maxY = Number.NEGATIVE_INFINITY;
+            for (const [lx, ly] of corners) {
+              const rx = ox + lx * cos - ly * sin;
+              const ry = oy + lx * sin + ly * cos;
+              if (rx < minX) minX = rx;
+              if (ry < minY) minY = ry;
+              if (rx > maxX) maxX = rx;
+              if (ry > maxY) maxY = ry;
+            }
+            const x1 = clamp(minX / viewport.width, 0, 1);
+            const y1 = clamp(minY / viewport.height, 0, 1);
+            const x2 = clamp(maxX / viewport.width, 0, 1);
+            const y2 = clamp(maxY / viewport.height, 0, 1);
+            items.push({
+              str: rawItem.str,
+              x: x1,
+              y: y1,
+              width: Math.max(0, x2 - x1),
+              height: Math.max(0, y2 - y1),
+              hasEOL: Boolean(rawItem.hasEOL),
+            });
+          }
+        }
+        extracted.push({ pageNumber, items });
+      } finally {
+        page.cleanup();
+      }
+    }
+    return extracted;
+  };
+
   try {
     enforcePageLimit(file, opened.document.numPages, false);
     for (let pageNumber = 1; pageNumber <= opened.document.numPages; pageNumber += 1) {
@@ -410,6 +493,14 @@ export async function openPdfInspectionSession(
       pages,
       renderThumbnails(pageNumbers, renderWidth) {
         const result = queue.then(() => renderRequested(pageNumbers, renderWidth));
+        queue = result.then(
+          () => undefined,
+          () => undefined,
+        );
+        return result;
+      },
+      extractText(pageNumbers) {
+        const result = queue.then(() => extractRequestedText(pageNumbers));
         queue = result.then(
           () => undefined,
           () => undefined,

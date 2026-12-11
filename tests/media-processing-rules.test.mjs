@@ -96,7 +96,7 @@ const EXPECTED_TOOLS_BY_CATEGORY = {
     "crop-pdf",
     "resize-pdf-pages",
   ],
-  "PDF Optimization": ["compress-pdf", "watermark-pdf", "add-page-numbers"],
+  "PDF Optimization": ["compress-pdf", "watermark-pdf", "add-page-numbers", "redact-pdf", "protect-pdf", "unlock-pdf"],
   "Image Conversion": [
     "jpg-to-png",
     "png-to-jpg",

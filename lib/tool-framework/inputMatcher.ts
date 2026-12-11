@@ -94,6 +94,9 @@ const ACTION_HINTS: Readonly<Record<string, { hint: string; group: MatchedTool["
   "resize-pdf-pages": { hint: "Resize to A4, Letter, or custom", group: "edit" },
   "watermark-pdf": { hint: "Stamp text or logo watermark", group: "edit" },
   "add-page-numbers": { hint: "Number every page cleanly", group: "edit" },
+  "redact-pdf": { hint: "Permanently black out sensitive info", group: "edit" },
+  "protect-pdf": { hint: "Encrypt with password & permissions", group: "edit" },
+  "unlock-pdf": { hint: "Remove password or restrictions", group: "edit" },
 
   // Image
   "png-to-webp": { hint: "Convert PNG → lightweight WebP", group: "convert" },
@@ -262,6 +265,9 @@ const KIND_PRIORITY_KEYS: Readonly<Record<DetectedInputKind, readonly string[]>>
     "crop-pdf",
     "resize-pdf-pages",
     "add-page-numbers",
+    "redact-pdf",
+    "protect-pdf",
+    "unlock-pdf",
   ],
   image: [
     "compress-image",

@@ -42,21 +42,23 @@
         if (!ALLOWED_PARENTS.has(requestedParent)) return;
 
         var parentOrigin = requestedParent;
+        var selfOrigin = window.location.origin;
         var activeFrame = null;
+        var pendingRender = null;
 
         function mountDocument(html, runId) {
           if (activeFrame) {
             activeFrame.remove();
             activeFrame = null;
           }
+          pendingRender = { html: html, runId: runId };
           var frame = document.createElement("iframe");
           frame.title = "HTML preview document";
           frame.allow = "fullscreen; clipboard-write";
           frame.allowFullscreen = true;
-          frame.srcdoc = html;
+          frame.src = "/frame.html";
           document.body.appendChild(frame);
           activeFrame = frame;
-          window.parent.postMessage({ canopyPreview: "rendered", runId: runId }, parentOrigin);
         }
 
         window.addEventListener("message", function (event) {
@@ -71,6 +73,13 @@
           }
 
           if (activeFrame && event.source === activeFrame.contentWindow) {
+            if (event.origin === selfOrigin && data.canopyFrameReady === true && pendingRender) {
+              var render = pendingRender;
+              pendingRender = null;
+              activeFrame.contentWindow.postMessage({ canopyFrameHtml: render.html }, selfOrigin);
+              window.parent.postMessage({ canopyPreview: "rendered", runId: render.runId }, parentOrigin);
+              return;
+            }
             if (data.canopyConsoleClear === true) {
               window.parent.postMessage({ canopyConsoleClear: true }, parentOrigin);
               return;

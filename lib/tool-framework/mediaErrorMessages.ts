@@ -51,4 +51,15 @@ export const MEDIA_PDF_ERROR_MESSAGES = {
     "Preserve Document compression requires a cross-origin-isolated browser. No fallback was applied.",
   "media.pdf.qpdfUnavailable2":
     "Preserve Document compression is unavailable in this browser. No fallback was applied.",
+  "media.pdf.qpdfSecurityUnavailable":
+    "This browser blocked local PDF protection. Reload the page or try a standard browser window.",
+  "media.pdf.qpdfSecurityUnavailable2": "PDF encryption and unlocking are unavailable in this browser.",
+  "media.pdf.qpdfEncryptFailed": "Could not encrypt this PDF. The original file was not changed.",
+  "media.pdf.qpdfDecryptFailed": "Could not unlock this PDF. The original file was not changed.",
+  "media.pdf.passwordRequired": "Enter an open password or an owner password to protect this PDF.",
+  "media.pdf.alreadyEncrypted":
+    "This PDF is already password-protected or encrypted. Unlock it first before setting a new password.",
+  "media.pdf.notEncrypted": "This PDF is not password-protected or encrypted. No changes are needed.",
+  "media.pdf.unlockPasswordRequired": "This PDF requires a password to open. Enter the password and try again.",
+  "media.pdf.wrongPassword": "The password is incorrect.",
 } as const;

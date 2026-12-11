@@ -23,6 +23,7 @@ import {
   type ToolWorkerInspect,
   type ToolWorkerRequest,
   type ToolWorkerResponse,
+  type ToolWorkerTextRequest,
   type ToolWorkerThumbnailRequest,
 } from "./workerProtocol";
 import type { PdfInspectionSession } from "./media/pdfRender";
@@ -61,6 +62,10 @@ scope.addEventListener("message", (event) => {
   }
   if (message.type === "inspect-thumbnails") {
     void thumbnailJob(message);
+    return;
+  }
+  if (message.type === "inspect-text") {
+    void textJob(message);
     return;
   }
   if (message.type === "inspect") {
@@ -205,6 +210,19 @@ async function thumbnailJob(message: ToolWorkerThumbnailRequest): Promise<void> 
       { type: "thumbnails", jobId: message.jobId, previews },
       previews.map((preview) => preview.buffer),
     );
+  } catch (error) {
+    if (inspection !== current) return;
+    scope.postMessage(toFailureMessage(error, message.jobId));
+  }
+}
+
+async function textJob(message: ToolWorkerTextRequest): Promise<void> {
+  const current = inspection;
+  if (!current || current.jobId !== message.jobId) return;
+  try {
+    const pages = await current.session.extractText(message.pageNumbers);
+    if (inspection !== current || current.controller.signal.aborted) return;
+    scope.postMessage({ type: "inspect-text-result", jobId: message.jobId, pages });
   } catch (error) {
     if (inspection !== current) return;
     scope.postMessage(toFailureMessage(error, message.jobId));

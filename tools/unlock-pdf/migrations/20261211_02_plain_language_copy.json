@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "tool_id": "media.unlock-pdf",
+  "summary": "Use plain user-facing language without internal library names in Unlock PDF copy",
+  "operations": [
+    {
+      "op": "update",
+      "on": "spec",
+      "set": {
+        "keywords": [
+          "pdf",
+          "unlock",
+          "remove password",
+          "decrypt",
+          "unprotect",
+          "remove restrictions",
+          "pdf password remover",
+          "open protected pdf"
+        ],
+        "messages": {
+          "workspace.options": "Unlock settings",
+          "workspace.action": "Unlock PDF",
+          "workspace.enterPasswordHint": "Enter the PDF password to unlock this file.",
+          "workspace.statusLocked": "Password required",
+          "workspace.statusRestricted": "Restrictions detected",
+          "workspace.unlockedPreview": "Unlocked PDF preview",
+          "workspace.unlockedBadge": "Unlocked",
+          "workspace.lockedBadge": "Password protected",
+          "workspace.lockedDescription": "Enter the PDF password on the right to remove protection and preview the unlocked pages.",
+          "workspace.permissionsOnlyBanner": "Permission restrictions detected — no open password needed. Click Unlock PDF to remove restrictions.",
+          "workspace.unencryptedBanner": "This PDF does not appear to be encrypted. You can still run Unlock PDF to verify.",
+          "workspace.localPrivacyNote": "Processed locally in your browser. Neither your PDF nor your password is ever uploaded.",
+          "workspace.passwordLabel": "PDF password",
+          "workspace.passwordOptionalLabel": "PDF password (optional)",
+          "workspace.passwordPlaceholder": "Enter the password for this PDF",
+          "workspace.passwordOptionalPlaceholder": "Leave blank to remove restrictions",
+          "workspace.passwordHelp": "Enter the open password (or owner password) to permanently remove encryption.",
+          "workspace.passwordOptionalHelp": "This PDF opens without a password. Leave blank to strip printing, editing, and copying restrictions.",
+          "workspace.showPassword": "Show password",
+          "workspace.hidePassword": "Hide password",
+          "workspace.unlockedOutcome": "Password protection and restrictions were removed. Your original file was not changed.",
+          "workspace.planPermissionsTitle": "Ready to remove permission restrictions",
+          "workspace.planPasswordTitle": "Ready to unlock and decrypt this PDF",
+          "progress.readingPdf": "Reading PDF",
+          "progress.decryptingPdf": "Unlocking PDF",
+          "progress.unlockComplete": "Unlock complete",
+          "readiness.controlChars": "Passwords cannot contain line breaks or control characters.",
+          "errors.noFiles": "Choose a PDF to unlock.",
+          "recovery.wrongPassword": "Check spelling and Caps Lock, or try the owner password if this PDF uses two passwords.",
+          "recovery.notEncrypted": "This PDF already opens without restrictions, so no unlocked copy is needed.",
+          "recovery.passwordRequired": "Enter the PDF open password and run Unlock PDF again.",
+          "media.validateMediaSignature.invalidSignature": "The file does not have a supported signature.",
+          "media.validateMediaSignature.unsupportedType": "This file type is not supported by this tool.",
+          "media.validateMediaSignature.mimeMismatch": "The file contents do not match its reported type.",
+          "media.validatePdfSelection.noFiles": "Choose at least one PDF.",
+          "media.validatePdfSelection.invalidSize": "A selected file has an invalid size.",
+          "media.validatePdfSelection.fileTooLarge": "Each PDF must be 100 MiB or smaller.",
+          "media.pdf.encryptedPdf": "This PDF requires a password to open.",
+          "media.pdf.malformedPdf": "The PDF is malformed or unsupported.",
+          "media.pdf.fileReadFailed": "The PDF could not be read from this device.",
+          "media.recovery.pdf.fileReadFailed": "Choose the file again and keep it available until processing finishes.",
+          "media.pdf.qpdfFailed": "Could not start PDF processing. Please try again.",
+          "media.pdf.qpdfSecurityUnavailable": "This browser blocked local PDF protection. Reload the page or try a standard browser window.",
+          "media.pdf.qpdfSecurityUnavailable2": "Local PDF protection is unavailable in this browser.",
+          "media.pdf.qpdfDecryptFailed": "Could not unlock this PDF. The original file was not changed.",
+          "media.pdf.notEncrypted": "This PDF is not password-protected or encrypted. No changes are needed.",
+          "media.pdf.unlockPasswordRequired": "This PDF requires a password to open. Enter the password and try again.",
+          "media.pdf.wrongPassword": "The password is incorrect."
+        },
+        "content.howToUse": [
+          "Drop or select a password-protected or restricted PDF up to 100 MiB. Everything stays on your device — nothing is uploaded.",
+          "If the PDF requires a password to open, enter the known password in the field on the right. If the PDF only restricts printing, editing, or copying, leave the password blank.",
+          "Click Unlock PDF to permanently remove password protection and restrictions.",
+          "Preview the unlocked pages right in the workspace and download your decrypted PDF copy."
+        ],
+        "content.limitations": [
+          "Unlocking a PDF with an open password requires knowing the valid password. This tool does not crack or brute-force forgotten passwords.",
+          "Requires a modern browser with local security isolation enabled. If an extension or privacy setting blocks it, reload the page or try a standard browser window.",
+          "Decrypting a digitally signed PDF invalidates any existing cryptographic signature because the file structure is rewritten.",
+          "Only unlock documents you own or are authorized to modify."
+        ],
+        "content.faq": [
+          {
+            "q": "Can this tool unlock a PDF if I forgot the open password?",
+            "a": "No. Modern AES-128 and AES-256 PDF encryption cannot be bypassed without the valid password, and this tool does not perform password cracking."
+          },
+          {
+            "q": "Why did my PDF unlock without entering a password?",
+            "a": "Some PDFs use an owner password only to restrict printing, copying, or editing while leaving the open password blank. Unlock PDF can strip those owner restrictions directly."
+          },
+          {
+            "q": "Is my protected PDF or password sent to any server?",
+            "a": "Never. Unlocking runs 100% inside your browser on your device. Your PDF and password never leave your machine."
+          },
+          {
+            "q": "Will unlocking reduce quality or break text and links?",
+            "a": "No. Pages are never converted to images — selectable text, links, bookmarks, and forms all stay intact."
+          }
+        ]
+      }
+    }
+  ]
+}

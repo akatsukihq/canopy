@@ -98,6 +98,32 @@ export type ToolWorkerThumbnailRequest = {
   readonly renderWidth?: number;
 };
 
+export type ToolPageTextItem = {
+  readonly str: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly hasEOL: boolean;
+};
+
+export type ToolPageText = {
+  readonly pageNumber: number;
+  readonly items: readonly ToolPageTextItem[];
+};
+
+export type ToolWorkerTextRequest = {
+  readonly type: "inspect-text";
+  readonly jobId: string;
+  readonly pageNumbers?: readonly number[];
+};
+
+export type ToolWorkerTextResult = {
+  readonly type: "inspect-text-result";
+  readonly jobId: string;
+  readonly pages: readonly ToolPageText[];
+};
+
 export type ToolWorkerInspectionClose = {
   readonly type: "inspect-close";
   readonly jobId: string;
@@ -109,7 +135,12 @@ export type ToolWorkerCancel = {
 };
 
 export type ToolWorkerMessage =
-  ToolWorkerRequest | ToolWorkerInspect | ToolWorkerThumbnailRequest | ToolWorkerInspectionClose | ToolWorkerCancel;
+  | ToolWorkerRequest
+  | ToolWorkerInspect
+  | ToolWorkerThumbnailRequest
+  | ToolWorkerTextRequest
+  | ToolWorkerInspectionClose
+  | ToolWorkerCancel;
 
 export type ToolWorkerProgress = ToolRunProgress & {
   readonly type: "progress";
@@ -172,6 +203,7 @@ export type ToolWorkerResponse =
   | ToolWorkerSuccess
   | ToolWorkerInspected
   | ToolWorkerThumbnails
+  | ToolWorkerTextResult
   | ToolWorkerInspectionClosed
   | ToolWorkerFailure
   | ToolWorkerCanceled;
@@ -289,13 +321,34 @@ export function createToolThumbnailRequest(input: ToolThumbnailRequestInput): To
     throw new RangeError("Choose at least one thumbnail page.");
   }
   if (pageNumbers.length > getRuntimeLimits().pdfThumbnailCacheSize) {
-    throw new RangeError(`At most ${getRuntimeLimits().pdfThumbnailCacheSize} thumbnail pages may be requested at once.`);
+    throw new RangeError(
+      `At most ${getRuntimeLimits().pdfThumbnailCacheSize} thumbnail pages may be requested at once.`,
+    );
   }
   return {
     type: "inspect-thumbnails",
     jobId,
     pageNumbers,
     ...(input.renderWidth === undefined ? {} : { renderWidth: input.renderWidth }),
+  };
+}
+
+export function createToolTextRequest(input: {
+  readonly jobId: string;
+  readonly pageNumbers?: readonly number[];
+}): ToolWorkerTextRequest {
+  const jobId = input.jobId.trim();
+  if (!jobId) throw new TypeError("Worker job ID is required.");
+  if (input.pageNumbers === undefined) {
+    return { type: "inspect-text", jobId };
+  }
+  if (input.pageNumbers.some((pageNumber) => !Number.isInteger(pageNumber) || pageNumber < 1)) {
+    throw new RangeError("Text page numbers must be positive integers.");
+  }
+  return {
+    type: "inspect-text",
+    jobId,
+    pageNumbers: [...new Set(input.pageNumbers)],
   };
 }
 
@@ -321,6 +374,14 @@ export function isToolWorkerMessage(value: unknown): value is ToolWorkerMessage 
       value.pageNumbers.length <= getRuntimeLimits().pdfThumbnailCacheSize &&
       value.pageNumbers.every((pageNumber) => Number.isInteger(pageNumber) && pageNumber > 0) &&
       new Set(value.pageNumbers).size === value.pageNumbers.length
+    );
+  }
+  if (value.type === "inspect-text") {
+    return (
+      value.pageNumbers === undefined ||
+      (Array.isArray(value.pageNumbers) &&
+        value.pageNumbers.every((pageNumber) => Number.isInteger(pageNumber) && pageNumber > 0) &&
+        new Set(value.pageNumbers).size === value.pageNumbers.length)
     );
   }
   if (value.type === "inspect") {
@@ -378,6 +439,9 @@ export function isToolWorkerResponse(value: unknown): value is ToolWorkerRespons
       value.previews.every(isPageThumbnail)
     );
   }
+  if (value.type === "inspect-text-result") {
+    return Array.isArray(value.pages) && value.pages.every(isPageText);
+  }
   // The result is produced by this repo's own worker, so only the envelope is
   // checked here; the render union is the renderer's own exhaustive switch.
   return value.type === "success" && isRecord(value.result) && typeof value.result.render === "string";
@@ -403,7 +467,7 @@ export function reduceWorkerJobState(state: ToolJobState, message: ToolWorkerRes
     if (state.status !== "completed" || state.pageCount < 1) return state;
     return { ...state, previews: mergePageThumbnails(state.previews, message.previews) };
   }
-  if (message.type === "inspection-closed") return state;
+  if (message.type === "inspection-closed" || message.type === "inspect-text-result") return state;
   // Inspection completes geometry first; its live session can still fail
   // while rendering requested pages. Conversion results remain terminal.
   const inspectionFailure =
@@ -541,11 +605,40 @@ function isPageThumbnail(value: unknown): value is ToolPageThumbnail {
 }
 
 function isPreviewWidth(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value > 0 && value <= getRuntimeLimits().pdfPreviewMaxWidth;
+  return (
+    typeof value === "number" && Number.isInteger(value) && value > 0 && value <= getRuntimeLimits().pdfPreviewMaxWidth
+  );
 }
 
 function readOwn(value: unknown, key: string): unknown {
   return isRecord(value) && Object.hasOwn(value, key) ? value[key] : undefined;
+}
+
+function isPageTextItem(value: unknown): value is ToolPageTextItem {
+  return (
+    isRecord(value) &&
+    typeof value.str === "string" &&
+    typeof value.x === "number" &&
+    Number.isFinite(value.x) &&
+    typeof value.y === "number" &&
+    Number.isFinite(value.y) &&
+    typeof value.width === "number" &&
+    Number.isFinite(value.width) &&
+    typeof value.height === "number" &&
+    Number.isFinite(value.height) &&
+    typeof value.hasEOL === "boolean"
+  );
+}
+
+function isPageText(value: unknown): value is ToolPageText {
+  return (
+    isRecord(value) &&
+    typeof value.pageNumber === "number" &&
+    Number.isInteger(value.pageNumber) &&
+    value.pageNumber > 0 &&
+    Array.isArray(value.items) &&
+    value.items.every(isPageTextItem)
+  );
 }
 
 function isRunItem(value: unknown): value is ToolRunItem {

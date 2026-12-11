@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "tool_id": "media.protect-pdf",
+  "summary": "Use plain user-facing language without internal library names in Protect PDF copy",
+  "operations": [
+    {
+      "op": "update",
+      "on": "spec",
+      "set": {
+        "messages": {
+          "workspace.options": "Protection settings",
+          "workspace.pagesProtected": "{count, plural, one {# page will be encrypted with {encryption}} other {# pages will be encrypted with {encryption}}}",
+          "workspace.summaryOpenPassword": "Password required to open",
+          "workspace.summaryRestrictionsOnly": "Opens without password (permissions restricted)",
+          "workspace.summaryNoPrint": "Printing disabled",
+          "workspace.summaryLowPrint": "Low-resolution printing only",
+          "workspace.summaryNoModify": "Editing disabled",
+          "workspace.summaryNoCopy": "Copying disabled",
+          "workspace.userPasswordLabel": "Open password",
+          "workspace.userPasswordOptionalLabel": "Open password (optional)",
+          "workspace.userPasswordHelp": "Required every time someone opens this PDF.",
+          "workspace.userPasswordOptionalHelp": "Leave blank to restrict permissions without requiring a password to open.",
+          "workspace.userPasswordPlaceholder": "Enter a password to lock this PDF",
+          "workspace.confirmPasswordLabel": "Confirm open password",
+          "workspace.confirmPasswordPlaceholder": "Re-enter the open password",
+          "workspace.passwordsMatch": "Passwords match",
+          "workspace.showPassword": "Show password",
+          "workspace.hidePassword": "Hide password",
+          "workspace.strength.weak": "Weak password — use 8+ characters with mixed types",
+          "workspace.strength.fair": "Fair password — add numbers or symbols to strengthen",
+          "workspace.strength.good": "Good password strength",
+          "workspace.strength.strong": "Strong password",
+          "workspace.encryptionLabel": "Encryption standard",
+          "workspace.encryption256": "AES-256 (Recommended)",
+          "workspace.encryption128": "AES-128 (Legacy compatibility)",
+          "workspace.encryptionHelp": "AES-256 is the modern ISO 32000-2 standard and supports Unicode passwords.",
+          "workspace.restrictPermissionsLabel": "Restrict document permissions",
+          "workspace.restrictPermissionsHelp": "Control printing, editing, and text copying, or set a separate owner password.",
+          "workspace.ownerPasswordLabel": "Owner password",
+          "workspace.ownerPasswordPlaceholder": "Optional separate permissions password",
+          "workspace.ownerPasswordOptionalHelp": "Leave blank to reuse your open password as the owner password.",
+          "workspace.ownerPasswordRequiredHelp": "Required when no open password is set so restrictions stay locked.",
+          "workspace.printPermissionLabel": "Printing",
+          "workspace.printFull": "Allow full quality",
+          "workspace.printLow": "Low resolution only",
+          "workspace.printNone": "Disallow printing",
+          "workspace.modifyPermissionLabel": "Editing & changes",
+          "workspace.modifyAll": "Allow all changes",
+          "workspace.modifyAnnotate": "Comments & form filling",
+          "workspace.modifyForm": "Form filling only",
+          "workspace.modifyAssembly": "Page assembly only",
+          "workspace.modifyNone": "Disallow editing",
+          "workspace.allowExtractLabel": "Allow copying text & images",
+          "workspace.allowExtractHelp": "Prevent viewers from copying text or graphics.",
+          "workspace.allowAccessibilityLabel": "Allow screen readers",
+          "workspace.allowAccessibilityHelp": "Allow assistive tools to read text for accessibility.",
+          "workspace.localPrivacyNote": "Processed locally in your browser. Neither your PDF nor your password is ever uploaded.",
+          "progress.readingPdf": "Reading PDF",
+          "progress.encryptingPdf": "Encrypting PDF",
+          "progress.protectionComplete": "Protection complete",
+          "readiness.passwordRequired": "Enter a password to protect this PDF.",
+          "readiness.passwordOrOwnerRequired": "Enter an open password or an owner password.",
+          "readiness.controlChars": "Passwords cannot contain line breaks or control characters.",
+          "readiness.passwordTooLong": "Passwords must be 127 bytes or shorter.",
+          "readiness.passwordMismatch": "Open password and confirmation do not match.",
+          "readiness.asciiOnlyFor128": "AES-128 supports standard ASCII characters only. Switch to AES-256 for Unicode passwords.",
+          "errors.noFiles": "Choose a PDF to protect.",
+          "recovery.alreadyEncrypted": "Use Unlock PDF to remove the existing password first, then protect the unlocked copy.",
+          "media.validateMediaSignature.invalidSignature": "The file does not have a supported signature.",
+          "media.validateMediaSignature.unsupportedType": "This file type is not supported by this tool.",
+          "media.validateMediaSignature.mimeMismatch": "The file contents do not match its reported type.",
+          "media.validatePdfSelection.noFiles": "Choose at least one PDF.",
+          "media.validatePdfSelection.invalidSize": "A selected file has an invalid size.",
+          "media.validatePdfSelection.fileTooLarge": "Each PDF must be 100 MiB or smaller.",
+          "media.pdf.encryptedPdf": "This PDF is already encrypted. Use Unlock PDF first if you want to set a new password.",
+          "media.pdf.malformedPdf": "The PDF is malformed or unsupported.",
+          "media.pdf.fileReadFailed": "The PDF could not be read from this device.",
+          "media.recovery.pdf.fileReadFailed": "Choose the file again and keep it available until processing finishes.",
+          "media.pdf.qpdfFailed": "Could not start PDF processing. Please try again.",
+          "media.pdf.qpdfSecurityUnavailable": "This browser blocked local PDF protection. Reload the page or try a standard browser window.",
+          "media.pdf.qpdfSecurityUnavailable2": "Local PDF protection is unavailable in this browser.",
+          "media.pdf.qpdfEncryptFailed": "Could not encrypt this PDF. The original file was not changed.",
+          "media.pdf.passwordRequired": "Enter an open password or an owner password to protect this PDF.",
+          "media.pdf.alreadyEncrypted": "This PDF is already password-protected or encrypted. Unlock it first before setting a new password."
+        },
+        "content.howToUse": [
+          "Drop or select a PDF up to 100 MiB. Everything runs locally in your browser — neither your file nor your password ever leaves your device.",
+          "Enter an Open password and confirm it so you do not accidentally lock yourself out. Keep Encryption standard on AES-256 for maximum security and Unicode password support.",
+          "Optionally enable Restrict document permissions to disallow printing, editing, or text copying, or to set a separate owner password without requiring a password to open.",
+          "Click Protect PDF and download your encrypted copy. Your original file remains untouched."
+        ],
+        "content.limitations": [
+          "Requires a modern browser with local security isolation enabled. If an extension or privacy setting blocks it, reload the page or try a standard browser window.",
+          "Already-encrypted PDFs cannot be re-encrypted directly here — unlock the PDF first with Unlock PDF, then apply a new password.",
+          "Keep a safe copy of your password. Because encryption happens strictly on your device with AES-256, forgotten passwords cannot be recovered.",
+          "Encrypting a digitally signed PDF invalidates its existing signature. Apply password protection before signing or check signature requirements first."
+        ],
+        "content.faq": [
+          {
+            "q": "Is my PDF or password uploaded to a server?",
+            "a": "No. Encryption runs completely inside your browser on your device. Neither your PDF nor your password is ever sent to a server."
+          },
+          {
+            "q": "What is the difference between an Open password and an Owner password?",
+            "a": "An Open (user) password encrypts the document so nobody can open or view it without the password. An Owner (permissions) password locks actions like printing, editing, or copying text while optionally allowing the PDF to open without a prompt."
+          },
+          {
+            "q": "Should I choose AES-256 or AES-128?",
+            "a": "Choose AES-256 for almost every file. It is the modern PDF 2.0 encryption standard, resists brute-force attacks far better, and supports full Unicode passwords. Use AES-128 only if a recipient uses a very old PDF reader that cannot open AES-256 files."
+          },
+          {
+            "q": "Does protecting a PDF affect text, links, or visual quality?",
+            "a": "No. The document is encrypted losslessly — selectable text, vector graphics, links, bookmarks, and form fields all stay intact."
+          }
+        ]
+      }
+    }
+  ]
+}

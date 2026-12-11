@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>SmartTools HTML Preview Document</title>
+  </head>
+  <body>
+    <script>
+      (function () {
+        if (window.parent === window) return;
+        var expectedOrigin = window.location.origin;
+
+        function onMessage(event) {
+          if (event.source !== window.parent || event.origin !== expectedOrigin) return;
+          var data = event.data;
+          if (!data || typeof data !== "object" || typeof data.canopyFrameHtml !== "string") return;
+          window.removeEventListener("message", onMessage);
+          document.open();
+          document.write(data.canopyFrameHtml);
+          document.close();
+        }
+
+        window.addEventListener("message", onMessage);
+        window.parent.postMessage({ canopyFrameReady: true }, expectedOrigin);
+      })();
+    </script>
+  </body>
+</html>

@@ -33,7 +33,13 @@ import { SettingsPanel } from "@/components/SettingsPanel";
 import { FileIntakeSurface, WorkspaceSurface } from "@/components/Surfaces";
 import type { WorkspaceProps } from "@/components/ToolWorkspace";
 import { useToolRun } from "@/lib/tool-framework/useToolRun";
-import { createToolRunFile } from "@/lib/tool-framework/workerProtocol";
+import { createToolRunFile, type ToolPageText } from "@/lib/tool-framework/workerProtocol";
+
+export type PdfWorkspaceHelpers = {
+  readonly currentPage: number;
+  readonly goToPage: (page: number) => void;
+  readonly requestText: (pageNumbers?: readonly number[]) => Promise<readonly ToolPageText[]>;
+};
 
 export function PdfPageSelectionOverlay({
   pageNumber,
@@ -91,8 +97,8 @@ export function PdfFileWorkspace({
     pages: readonly PdfPageImage[],
   ) => { title: string; detail: ReactNode };
   getPageRotation?: (page: PdfPageImage, pages: readonly PdfPageImage[]) => 0 | 90 | 180 | 270;
-  renderPageOverlay?: (page: PdfPageImage, pages: readonly PdfPageImage[]) => ReactNode;
-  renderOptions?: (pages: readonly PdfPageImage[]) => ReactNode;
+  renderPageOverlay?: (page: PdfPageImage, pages: readonly PdfPageImage[], helpers: PdfWorkspaceHelpers) => ReactNode;
+  renderOptions?: (pages: readonly PdfPageImage[], helpers: PdfWorkspaceHelpers) => ReactNode;
   resultVariant?: "card" | "action";
   completedPreview?: ReactNode;
   completionActions?: ReactNode;
@@ -103,7 +109,7 @@ export function PdfFileWorkspace({
   const actionLabel = props.primaryAction?.label ?? t("run");
   const file = props.input.files[0];
   const inputSpec = props.spec.input;
-  const { inspect, previews, requestThumbnails, reset, state } = useToolRun(props.spec);
+  const { inspect, previews, requestText, requestThumbnails, reset, state } = useToolRun(props.spec);
   const inspectedPages = usePdfPageImages(previews);
   const [inspectedFile, setInspectedFile] = useState<File>();
   const pages = inspectedFile === file ? inspectedPages : [];
@@ -255,6 +261,7 @@ export function PdfFileWorkspace({
       </Tooltip>
     </TooltipProvider>
   );
+  const helpers: PdfWorkspaceHelpers = { currentPage, goToPage: setCurrentPage, requestText };
   const viewer = (fullScreen: boolean) => (
     <PdfViewer
       className="h-full min-h-0 w-full"
@@ -294,7 +301,7 @@ export function PdfFileWorkspace({
               >
                 <PdfPreviewPage page={page} requestThumbnails={requestThumbnails} active={fullScreen || !expanded} />
               </div>
-              {renderPageOverlay?.(page, pages)}
+              {renderPageOverlay?.(page, pages, helpers)}
             </div>
           ),
         };
@@ -430,7 +437,7 @@ export function PdfFileWorkspace({
         variant="plain"
       >
         {renderOptions ? (
-          renderOptions(pages)
+          renderOptions(pages, helpers)
         ) : (
           <SettingsPanel
             disabled={props.disabled}
@@ -455,110 +462,112 @@ export function PdfFileWorkspace({
             {actionLabel}
           </Button>
         )}
-        <WorkspaceSurface
-          title={t("mediaProcessedOutput")}
-          purpose="result"
-          variant="card"
-          className="shrink-0"
-          contentClassName="gap-3 px-4 pb-4 pt-2"
-          aria-busy={props.running}
-          actions={
-            primaryOutput ? (
-              <ArtifactDownloadButton
-                file={primaryOutput}
-                disabled={!canDownload}
-                variant="toolbar"
-                label={
-                  primaryOutput.mime === "application/zip"
-                    ? t("mediaDownloadZip")
-                    : resultVariant === "action" && primaryOutput.mime === "application/pdf"
-                      ? t("mediaDownloadPdf")
-                      : undefined
-                }
-              />
-            ) : outputs.length === 0 ? (
-              <ToolActionButton action="download" disabled />
-            ) : undefined
-          }
-        >
-          <div className="flex min-h-24 flex-col justify-center gap-2" role={props.error ? "alert" : "status"}>
-            {props.running ? (
-              <>
-                <P>{props.spec.labels.running}</P>
-                <Muted>{props.progress?.stage ?? t("mediaPreparingDocument")}</Muted>
-                {props.primaryAction?.onCancel && (
-                  <Button
-                    className="self-start"
-                    onClick={() => {
-                      setCancelled(true);
-                      props.primaryAction?.onCancel?.();
-                    }}
-                    variant="secondary"
-                  >
-                    {t("cancel")}
-                  </Button>
-                )}
-              </>
-            ) : props.error ? (
-              <>
-                <P className="text-destructive">{t("mediaActionFailed", { action: actionLabel })}</P>
-                <Muted>{t("mediaPdfActionRetry", { error: props.error })}</Muted>
-              </>
-            ) : cancelled ? (
-              <>
-                <P>{t("mediaProcessingCancelled")}</P>
-                <Muted>{t("mediaPdfKeptRetry", { action: actionLabel })}</Muted>
-              </>
-            ) : outputReady ? (
-              <>
-                <P>{pdfCount > 1 ? t("mediaPdfsReady", { count: pdfCount }) : t("mediaDownloadReady")}</P>
-                {primaryOutput && (
-                  <Muted className="break-words">
-                    {primaryOutput.name} · {(primaryOutput.size / 1024).toFixed(1)} KiB
-                  </Muted>
-                )}
-                <Muted>{t("mediaYourOriginalPdfIsUnchanged")}</Muted>
-              </>
-            ) : !reason && plan.summary ? (
-              <>
-                <P>{plan.summary.title}</P>
-                <div className="text-sm text-muted-foreground">{plan.summary.detail}</div>
-                <Muted>{t("mediaCreateProcessed", { action: actionLabel })}</Muted>
-              </>
-            ) : (
-              <Muted>{t("mediaProcessedHint", { reason: plan.error ? t("mediaCheckAbove") : (reason ?? "") })}</Muted>
+        {(props.running || Boolean(props.error) || cancelled || canDownload) && (
+          <WorkspaceSurface
+            title={t("mediaProcessedOutput")}
+            purpose="result"
+            variant="card"
+            className="shrink-0"
+            contentClassName="gap-3 px-4 pb-4 pt-2"
+            aria-busy={props.running}
+            actions={
+              primaryOutput ? (
+                <ArtifactDownloadButton
+                  file={primaryOutput}
+                  disabled={!canDownload}
+                  variant="toolbar"
+                  label={
+                    primaryOutput.mime === "application/zip"
+                      ? t("mediaDownloadZip")
+                      : resultVariant === "action" && primaryOutput.mime === "application/pdf"
+                        ? t("mediaDownloadPdf")
+                        : undefined
+                  }
+                />
+              ) : outputs.length === 0 ? (
+                <ToolActionButton action="download" disabled />
+              ) : undefined
+            }
+          >
+            <div className="flex min-h-24 flex-col justify-center gap-2" role={props.error ? "alert" : "status"}>
+              {props.running ? (
+                <>
+                  <P>{props.spec.labels.running}</P>
+                  <Muted>{props.progress?.stage ?? t("mediaPreparingDocument")}</Muted>
+                  {props.primaryAction?.onCancel && (
+                    <Button
+                      className="self-start"
+                      onClick={() => {
+                        setCancelled(true);
+                        props.primaryAction?.onCancel?.();
+                      }}
+                      variant="secondary"
+                    >
+                      {t("cancel")}
+                    </Button>
+                  )}
+                </>
+              ) : props.error ? (
+                <>
+                  <P className="text-destructive">{t("mediaActionFailed", { action: actionLabel })}</P>
+                  <Muted>{t("mediaPdfActionRetry", { error: props.error })}</Muted>
+                </>
+              ) : cancelled ? (
+                <>
+                  <P>{t("mediaProcessingCancelled")}</P>
+                  <Muted>{t("mediaPdfKeptRetry", { action: actionLabel })}</Muted>
+                </>
+              ) : outputReady ? (
+                <>
+                  <P>{pdfCount > 1 ? t("mediaPdfsReady", { count: pdfCount }) : t("mediaDownloadReady")}</P>
+                  {primaryOutput && (
+                    <Muted className="break-words">
+                      {primaryOutput.name} · {(primaryOutput.size / 1024).toFixed(1)} KiB
+                    </Muted>
+                  )}
+                  <Muted>{t("mediaYourOriginalPdfIsUnchanged")}</Muted>
+                </>
+              ) : !reason && plan.summary ? (
+                <>
+                  <P>{plan.summary.title}</P>
+                  <div className="text-sm text-muted-foreground">{plan.summary.detail}</div>
+                  <Muted>{t("mediaCreateProcessed", { action: actionLabel })}</Muted>
+                </>
+              ) : (
+                <Muted>{t("mediaProcessedHint", { reason: plan.error ? t("mediaCheckAbove") : (reason ?? "") })}</Muted>
+              )}
+              {canDownload && (props.error || cancelled) && (
+                <>
+                  <Muted>{t("mediaYourPreviousOutputIsStillAvailableTo")}</Muted>
+                  {primaryOutput && (
+                    <Muted className="break-words">
+                      {primaryOutput.name} · {(primaryOutput.size / 1024).toFixed(1)} KiB
+                    </Muted>
+                  )}
+                </>
+              )}
+            </div>
+            {canDownload && outputs.some((output) => output !== primaryOutput) && (
+              <section
+                aria-label={t("mediaNamedResults", { name: props.spec.name })}
+                className="grid min-w-0 border-t border-border"
+              >
+                {outputs
+                  .filter((output) => output !== primaryOutput)
+                  .map((output) => (
+                    <FileQueueItem
+                      className="flex-wrap bg-transparent"
+                      key={output.id}
+                      icon={<FileText aria-hidden="true" />}
+                      name={output.name}
+                      metadata={`${output.mime === "application/zip" ? t("mediaZipArchive") : "PDF"} · ${(output.size / 1024).toFixed(1)} KiB`}
+                      action={<ArtifactDownloadButton file={output} variant="toolbar" />}
+                    />
+                  ))}
+              </section>
             )}
-            {canDownload && (props.error || cancelled) && (
-              <>
-                <Muted>{t("mediaYourPreviousOutputIsStillAvailableTo")}</Muted>
-                {primaryOutput && (
-                  <Muted className="break-words">
-                    {primaryOutput.name} · {(primaryOutput.size / 1024).toFixed(1)} KiB
-                  </Muted>
-                )}
-              </>
-            )}
-          </div>
-          {canDownload && outputs.some((output) => output !== primaryOutput) && (
-            <section
-              aria-label={t("mediaNamedResults", { name: props.spec.name })}
-              className="grid min-w-0 border-t border-border"
-            >
-              {outputs
-                .filter((output) => output !== primaryOutput)
-                .map((output) => (
-                  <FileQueueItem
-                    className="flex-wrap bg-transparent"
-                    key={output.id}
-                    icon={<FileText aria-hidden="true" />}
-                    name={output.name}
-                    metadata={`${output.mime === "application/zip" ? t("mediaZipArchive") : "PDF"} · ${(output.size / 1024).toFixed(1)} KiB`}
-                    action={<ArtifactDownloadButton file={output} variant="toolbar" />}
-                  />
-                ))}
-            </section>
-          )}
-        </WorkspaceSurface>
+          </WorkspaceSurface>
+        )}
         {canDownload && primaryOutput ? completionActions : secondaryActions}
       </ToolOptionsPanel>
       <MediaPreview
