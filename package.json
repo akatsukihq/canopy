@@ -33,9 +33,10 @@
     "*": "prettier --write --ignore-unknown"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.56",
-    "@ai-sdk/mcp": "^2.0.90",
-    "@ai-sdk/openai": "^4.0.69",
+    "@ai-sdk/anthropic": "^4.0.119",
+    "@ai-sdk/google": "^4.0.137",
+    "@ai-sdk/mcp": "^2.0.113",
+    "@ai-sdk/openai": "^4.0.133",
     "@base-ui/react": "^1.8.0",
     "@codemirror/autocomplete": "6.20.3",
     "@codemirror/commands": "6.10.4",
@@ -95,7 +96,7 @@
     "@tiptap/starter-kit": "^3.31.3",
     "@uiw/react-codemirror": "^4.25.11",
     "@vercel/speed-insights": "^2.0.0",
-    "ai": "^7.0.105",
+    "ai": "^7.1.4",
     "axios": "^1.20.0",
     "bcryptjs": "^3.0.3",
     "better-auth": "1.6.23",

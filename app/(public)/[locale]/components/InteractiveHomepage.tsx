@@ -252,47 +252,44 @@ export function InteractiveHomepage({
   }, [files]);
 
   const portalAnchorRef = useRef<HTMLDivElement | null>(null);
+  const wasFocusedRef = useRef(false);
 
-  const scrollWorkbenchIntoView = useCallback(() => {
-    window.requestAnimationFrame(() => {
-      portalAnchorRef.current?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
-    });
-  }, [reducedMotion]);
+  useEffect(() => {
+    if (hasInput && !wasFocusedRef.current && window.scrollY > 12) {
+      window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+    }
+    wasFocusedRef.current = hasInput;
+  }, [hasInput, reducedMotion]);
 
-  const ingestFiles = useCallback(
-    async (incoming: readonly File[], append = false) => {
-      if (incoming.length === 0) return;
-      setOverrideKind(null);
-      setActiveGroup("all");
+  const ingestFiles = useCallback(async (incoming: readonly File[], append = false) => {
+    if (incoming.length === 0) return;
+    setOverrideKind(null);
+    setActiveGroup("all");
 
-      const first = incoming[0];
-      if (isBinaryFile(first)) {
-        setTextInput("");
-        setFileTextSample(undefined);
-        setFiles((current) =>
-          append && current.length > 0 && isBinaryFile(current[0]) ? [...current, ...incoming] : [...incoming],
-        );
-        scrollWorkbenchIntoView();
-        return;
-      }
+    const first = incoming[0];
+    if (isBinaryFile(first)) {
+      setTextInput("");
+      setFileTextSample(undefined);
+      setFiles((current) =>
+        append && current.length > 0 && isBinaryFile(current[0]) ? [...current, ...incoming] : [...incoming],
+      );
+      return;
+    }
 
-      try {
-        const read = await readTextFileForEditor(first, { maxEditableBytes: 256_000, previewBytes: 64_000 });
-        setFiles([first]);
-        setFileTextSample(read.text);
-        setTextInput(read.text);
-        scrollWorkbenchIntoView();
-      } catch {
-        setFiles([first]);
-        setFileTextSample(undefined);
-        setTextInput("");
-        toast.error("Could not read file contents", {
-          description: "Try another UTF-8 text, JSON, CSV, PDF, or image file.",
-        });
-      }
-    },
-    [scrollWorkbenchIntoView],
-  );
+    try {
+      const read = await readTextFileForEditor(first, { maxEditableBytes: 256_000, previewBytes: 64_000 });
+      setFiles([first]);
+      setFileTextSample(read.text);
+      setTextInput(read.text);
+    } catch {
+      setFiles([first]);
+      setFileTextSample(undefined);
+      setTextInput("");
+      toast.error("Could not read file contents", {
+        description: "Try another UTF-8 text, JSON, CSV, PDF, or image file.",
+      });
+    }
+  }, []);
 
   const clearInput = useCallback(() => {
     setTextInput("");
@@ -366,12 +363,11 @@ export function InteractiveHomepage({
         setOverrideKind(null);
         setActiveGroup("all");
         setTextInput(pastedText);
-        scrollWorkbenchIntoView();
       }
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, [ingestFiles, scrollWorkbenchIntoView]);
+  }, [ingestFiles]);
 
   const detected = useMemo<DetectedInput | null>(() => {
     if (files.length > 0) {
@@ -433,14 +429,13 @@ export function InteractiveHomepage({
       setOverrideKind(null);
       setActiveGroup("all");
       setTextInput(clipboardText);
-      scrollWorkbenchIntoView();
     } catch {
       commandInputRef.current?.focus();
       toast.info("Press ⌘V or Ctrl+V to paste", {
         description: "Your browser requires a keyboard paste shortcut here.",
       });
     }
-  }, [scrollWorkbenchIntoView]);
+  }, []);
 
   const handleSampleClick = useCallback(
     async (preset: SampleInputPreset) => {
@@ -450,7 +445,6 @@ export function InteractiveHomepage({
         setFiles([]);
         setFileTextSample(undefined);
         setTextInput(preset.text);
-        scrollWorkbenchIntoView();
         return;
       }
       if (preset.kind === "generated-image") {
@@ -467,7 +461,7 @@ export function InteractiveHomepage({
         void ingestFiles([samplePdf]);
       }
     },
-    [ingestFiles, scrollWorkbenchIntoView],
+    [ingestFiles],
   );
 
   const handleSampleById = useCallback(
@@ -643,16 +637,16 @@ export function InteractiveHomepage({
           ))}
         </svg>
 
-        <div className="relative mx-auto max-w-7xl px-4 pt-12 pb-14 sm:px-6 lg:px-8 lg:pt-16 lg:pb-20">
+        <div className="relative mx-auto max-w-7xl px-4 pt-5 pb-12 sm:px-6 sm:pt-6 lg:px-8 lg:pt-7 lg:pb-16">
           {/* Orbiting Floating Interactive Artifacts (Smooth fade/scale enter & exit) */}
           <AnimatePresence>
             {!hasInput ? (
               <motion.div
                 key="orbiting-artifacts"
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.94, y: -10 }}
                 initial={reducedMotion ? false : { opacity: 0 }}
-                transition={{ duration: 0.24, ease: EASE_OUT }}
+                transition={{ duration: reducedMotion ? 0 : 0.24, ease: EASE_OUT }}
               >
                 {/* Top-Left: Tactile JSON Micro-Preview Artifact */}
                 <motion.button
@@ -785,39 +779,69 @@ export function InteractiveHomepage({
 
           {/* Centered Editorial Focal Column */}
           <div className="relative z-20 mx-auto max-w-2xl text-center xl:max-w-3xl">
-            {/* Expressive handwritten script flourish (already loaded Caveat font!) */}
-            <motion.p
-              animate={{ opacity: 1, y: 0 }}
-              className="font-script text-xl font-medium text-primary sm:text-2xl"
-              initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-              transition={{ duration: 0.3, ease: EASE_OUT }}
-            >
-              drop anything — watch the right tools appear
-            </motion.p>
-
-            {/* Massive Sculpted Centered Headline */}
+            {/* Hero header glides smoothly out of view when focused on search/results */}
             <motion.div
-              animate={{ opacity: 1, y: 0 }}
-              initial={reducedMotion ? false : { opacity: 0, y: 14 }}
-              transition={{ duration: 0.38, delay: 0.05, ease: EASE_OUT }}
+              animate={{
+                height: hasInput ? 0 : "auto",
+                opacity: hasInput ? 0 : 1,
+              }}
+              aria-hidden={hasInput || undefined}
+              className="overflow-hidden"
+              initial={false}
+              style={{ pointerEvents: hasInput ? "none" : "auto" }}
+              transition={{
+                height: { duration: reducedMotion ? 0 : 0.48, ease: EASE_OUT },
+                opacity: {
+                  duration: reducedMotion ? 0 : hasInput ? 0.2 : 0.34,
+                  delay: !hasInput && !reducedMotion ? 0.1 : 0,
+                  ease: EASE_OUT,
+                },
+              }}
             >
-              <Display
-                className="mt-2 text-[clamp(2.65rem,5.4vw,4.55rem)] leading-[0.98] font-extrabold tracking-[-0.045em] text-foreground"
-                id="interactive-home-heading"
+              <motion.div
+                animate={{
+                  y: hasInput ? -20 : 0,
+                  scale: hasInput ? 0.975 : 1,
+                }}
+                className="pt-7 pb-8 lg:pt-9"
+                initial={false}
+                transition={{ duration: reducedMotion ? 0 : 0.44, ease: EASE_OUT }}
               >
-                Everything your files need, <span className={styles.cobaltTextGradient}>unlocked</span> instantly.
-              </Display>
-              <Muted className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-muted-foreground">
-                {tools.length > 0 ? `${tools.length}` : "160+"} browser-native tools for code, PDFs, images, and
-                paperwork. Paste a snippet or drop a file right here — zero uploads, zero signup.
-              </Muted>
+                {/* Expressive handwritten script flourish (already loaded Caveat font!) */}
+                <motion.p
+                  animate={{ opacity: 1, y: 0 }}
+                  className="font-script text-xl font-medium text-primary sm:text-2xl"
+                  initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+                  transition={{ duration: 0.3, ease: EASE_OUT }}
+                >
+                  drop anything — watch the right tools appear
+                </motion.p>
+
+                {/* Massive Sculpted Centered Headline */}
+                <motion.div
+                  animate={{ opacity: 1, y: 0 }}
+                  initial={reducedMotion ? false : { opacity: 0, y: 14 }}
+                  transition={{ duration: 0.38, delay: 0.05, ease: EASE_OUT }}
+                >
+                  <Display
+                    className="mt-2 text-[clamp(2.65rem,5.4vw,4.55rem)] leading-[0.98] font-extrabold tracking-[-0.045em] text-foreground"
+                    id="interactive-home-heading"
+                  >
+                    Everything your files need, <span className={styles.cobaltTextGradient}>unlocked</span> instantly.
+                  </Display>
+                  <Muted className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-muted-foreground">
+                    {tools.length > 0 ? `${tools.length}` : "160+"} browser-native tools for code, PDFs, images, and
+                    paperwork. Paste a snippet or drop a file right here — zero uploads, zero signup.
+                  </Muted>
+                </motion.div>
+              </motion.div>
             </motion.div>
 
             {/* CENTERPIECE: Luminous Floating Glass Pill Drop Portal */}
             <motion.div
               ref={portalAnchorRef}
               animate={{ opacity: 1, y: 0 }}
-              className="mx-auto mt-8 max-w-2xl scroll-mt-24"
+              className="mx-auto max-w-2xl scroll-mt-24"
               initial={reducedMotion ? false : { opacity: 0, y: 16 }}
               transition={{ duration: 0.44, delay: 0.1, ease: EASE_OUT }}
             >
@@ -903,6 +927,11 @@ export function InteractiveHomepage({
                       setTextInput(event.target.value);
                     }}
                     onKeyDown={(event) => {
+                      if (event.key === "Escape" && hasInput) {
+                        event.preventDefault();
+                        clearInput();
+                        return;
+                      }
                       if (event.key === "Backspace" && !textInput && isBinaryActive && files.length > 0) {
                         event.preventDefault();
                         removeFileAt(files.length - 1);
@@ -923,7 +952,6 @@ export function InteractiveHomepage({
                         setOverrideKind(null);
                         setActiveGroup("all");
                         setTextInput(pastedText);
-                        scrollWorkbenchIntoView();
                       }
                     }}
                     placeholder={isBinaryActive ? "" : (hoveredArtifactHint ?? PLACEHOLDER_EXAMPLES[placeholderIndex])}
@@ -990,17 +1018,31 @@ export function InteractiveHomepage({
                 ))}
               </div>
 
-              {/* Quiet trust micro-line */}
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] font-medium text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5 text-foreground/85">
-                  <span className="size-1.5 rounded-full bg-success" />
-                  Runs locally in your browser
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>No account needed</span>
-                <span aria-hidden="true">·</span>
-                <span>0 KB uploaded</span>
-              </div>
+              {/* Quiet trust micro-line — smoothly folds away while focused on results */}
+              <motion.div
+                animate={{
+                  height: hasInput ? 0 : "auto",
+                  opacity: hasInput ? 0 : 1,
+                }}
+                aria-hidden={hasInput || undefined}
+                className="overflow-hidden"
+                initial={false}
+                transition={{
+                  height: { duration: reducedMotion ? 0 : 0.36, ease: EASE_OUT },
+                  opacity: { duration: reducedMotion ? 0 : hasInput ? 0.16 : 0.28, ease: EASE_OUT },
+                }}
+              >
+                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 pt-5 text-[11px] font-medium text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5 text-foreground/85">
+                    <span className="size-1.5 rounded-full bg-success" />
+                    Runs locally in your browser
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>No account needed</span>
+                  <span aria-hidden="true">·</span>
+                  <span>0 KB uploaded</span>
+                </div>
+              </motion.div>
             </motion.div>
           </div>
 
@@ -1013,17 +1055,20 @@ export function InteractiveHomepage({
                 <motion.div
                   key="unlocked-workbench-shell"
                   animate={{ height: "auto", opacity: 1 }}
-                  className="overflow-hidden"
+                  className="-mx-4 overflow-hidden px-4 pb-6"
                   exit={{ height: 0, opacity: 0 }}
                   initial={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.34, ease: EASE_OUT }}
+                  transition={{
+                    height: { duration: reducedMotion ? 0 : 0.46, ease: EASE_OUT },
+                    opacity: { duration: reducedMotion ? 0 : 0.28, ease: EASE_OUT },
+                  }}
                 >
                   <motion.div
                     animate={{ y: 0, scale: 1 }}
-                    className="relative z-30 mx-auto mt-10 mb-2 max-w-6xl overflow-hidden rounded-[2rem] bg-card/96 shadow-[0_24px_64px_-28px_rgba(0,82,204,0.18),0_8px_24px_-12px_rgba(17,18,20,0.08)] ring-1 ring-black/[0.06] backdrop-blur-md"
-                    exit={{ y: -10, scale: 0.99 }}
-                    initial={{ y: 14, scale: 0.99 }}
-                    transition={{ duration: 0.3, ease: EASE_OUT }}
+                    className="relative z-30 mx-auto mt-6 max-w-6xl overflow-hidden rounded-[2rem] bg-card/96 shadow-[0_24px_64px_-28px_rgba(0,82,204,0.18),0_8px_24px_-12px_rgba(17,18,20,0.08)] ring-1 ring-black/[0.06] backdrop-blur-md"
+                    exit={{ y: -8, scale: 0.99 }}
+                    initial={{ y: 18, scale: 0.992 }}
+                    transition={{ duration: reducedMotion ? 0 : 0.42, ease: EASE_OUT }}
                   >
                     {/* Soft Luminous Top Status Ribbon */}
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-background/70 px-6 py-4">

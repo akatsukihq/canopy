@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { db } from "../db/index.ts";
 import { RuntimeSettingValueError, saveSettings, updateRuntimeSetting } from "../lib/admin/runtimeSettings.ts";
-import { resolveRuntimeSettings } from "../lib/config/runtimeSettings.ts";
+import { missingProviderSettings, resolveRuntimeSettings } from "../lib/config/runtimeSettings.ts";
 
 const saved = { ...process.env };
 afterEach(() => {
@@ -176,4 +176,25 @@ test("saving a page applies every change and names the field a bad value came fr
     },
     { edit: false },
   );
+});
+
+test("gemini provider settings resolve from env and overrides and require apiKey, chat, and title models", () => {
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_MODEL;
+  delete process.env.GEMINI_TITLE_MODEL;
+  const defaults = resolveRuntimeSettings(new Map());
+  expect(defaults["ai.geminiModel"]).toMatchObject({ value: "gemini-4-neon", source: "env" });
+  expect(defaults["ai.geminiTitleModel"]).toMatchObject({ value: "gemini-4-hydrogen", source: "env" });
+  expect(missingProviderSettings(defaults, "ai.provider", "gemini")).toEqual(["ai.gemini.apiKey"]);
+
+  process.env.GEMINI_API_KEY = "AIza-fixture";
+  const ready = resolveRuntimeSettings(
+    new Map([
+      ["ai.provider", "gemini"],
+      ["ai.geminiModel", "gemini-3.8-flash"],
+    ]),
+  );
+  expect(ready["ai.provider"]).toMatchObject({ value: "gemini", source: "admin" });
+  expect(ready["ai.geminiModel"]).toMatchObject({ value: "gemini-3.8-flash", source: "admin" });
+  expect(missingProviderSettings(ready, "ai.provider", "gemini")).toEqual([]);
 });

@@ -70,6 +70,11 @@ const config = {
         apiKey: process.env.ANTHROPIC_API_KEY,
         model: process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5-5",
       },
+      gemini: {
+        apiKey: process.env.GEMINI_API_KEY,
+        model: process.env.GEMINI_MODEL ?? "gemini-4-neon",
+        imageModel: process.env.GEMINI_IMAGE_MODEL ?? "gemini-nano-banana-3",
+      },
     };
   },
   get analytics() {

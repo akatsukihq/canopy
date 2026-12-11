@@ -7,11 +7,19 @@ vi.mock("server-only", () => ({}));
 
 import { AIClient } from "@/lib/ai/client.ts";
 import { AIError } from "@/lib/ai/errors.ts";
-import { AI_PROVIDERS, effortLevels, listModels, pickerModels } from "@/lib/ai/models.ts";
+import { AI_PROVIDERS, effortLevels, listModelEntries, listModels, pickerModels } from "@/lib/ai/models.ts";
+import { sizeToAspectRatio } from "@/lib/ai/providers/gemini.ts";
 import { resultFromSteps, sdkOptions, streamEvents } from "@/lib/ai/providers/sdk.ts";
 
 const KEY = "sk-secret-fixture-key";
-const ENV = ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_MODEL"];
+const ENV = [
+  "OPENAI_API_KEY",
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_MODEL",
+  "GEMINI_API_KEY",
+  "GEMINI_MODEL",
+  "GEMINI_IMAGE_MODEL",
+];
 const saved = Object.fromEntries(ENV.map((name) => [name, process.env[name]]));
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -36,7 +44,7 @@ afterEach(() => {
 });
 
 test("exports the supported providers", () => {
-  expect(AI_PROVIDERS).toEqual(["openai", "anthropic", "compatible"]);
+  expect(AI_PROVIDERS).toEqual(["openai", "anthropic", "gemini", "compatible"]);
 });
 
 test("OpenAI model list keeps chat models only, sorted and deduplicated", async () => {
@@ -98,17 +106,29 @@ test("other upstream failures never expose the key or body", async () => {
 });
 
 test("an explicit API key configures each keyed provider without env", () => {
-  for (const provider of ["openai", "anthropic"]) {
+  for (const provider of ["openai", "anthropic", "gemini"]) {
     expect(new AIClient(provider).getCapabilities().configured).toBe(false);
     expect(new AIClient(provider, { apiKey: KEY }).getCapabilities()).toMatchObject({ provider, configured: true });
   }
   expect(new AIClient("anthropic").model).toBe("claude-sonnet-5-5");
+  expect(new AIClient("gemini").model).toBe("gemini-4-neon");
+  expect(new AIClient("gemini", { apiKey: KEY }).getCapabilities()).toMatchObject({
+    provider: "gemini",
+    configured: true,
+    images: true,
+    structuredOutput: true,
+    webSearch: true,
+    tools: true,
+    imageGeneration: true,
+  });
   process.env.ANTHROPIC_API_KEY = "env-key";
+  process.env.GEMINI_API_KEY = "env-gemini-key";
   expect(new AIClient("anthropic").getCapabilities().configured).toBe(true);
+  expect(new AIClient("gemini").getCapabilities().configured).toBe(true);
 });
 
 test("unknown providers are rejected", () => {
-  expect(() => new AIClient("gemini")).toThrow(AIError);
+  expect(() => new AIClient("cohere")).toThrow(AIError);
   expect(() => new AIClient("__proto__")).toThrow("This AI provider is not supported.");
 });
 
@@ -186,6 +206,13 @@ test("each model offers only the efforts it accepts", () => {
   expect(effortLevels("openai", "gpt-4.1")).toEqual([]);
   expect(effortLevels("openai", "gpt-6.1-sol")).toEqual(["low", "medium", "high"]);
   expect(effortLevels("openai", "gpt-5-chat-latest")).toEqual([]);
+  expect(effortLevels("gemini", "gemini-4-neon")).toEqual(["low", "medium", "high", "xhigh"]);
+  expect(effortLevels("gemini", "gemini-4-hydrogen")).toEqual(["low", "medium", "high", "xhigh"]);
+  expect(effortLevels("gemini", "gemini-4-carbon")).toEqual(["low", "medium", "high"]);
+  expect(effortLevels("gemini", "gemini-3.8-flash")).toEqual(["low", "medium", "high"]);
+  expect(effortLevels("gemini", "gemini-2.5-pro")).toEqual(["low", "medium", "high"]);
+  expect(effortLevels("gemini", "gemini-2.5-flash-lite")).toEqual([]);
+  expect(effortLevels("gemini", "gemini-2.0-flash")).toEqual([]);
   expect(effortLevels("compatible", "o4-mini")).toEqual([]);
 });
 
@@ -213,6 +240,31 @@ test("the assistant picker offers a short, readable model list", () => {
   expect(openai).toEqual([{ id: "gpt-5.6-terra", name: "GPT-5.6 Terra", efforts: ["low", "medium", "high"] }]);
   expect(pickerModels("compatible", [{ id: "llama-3" }], "llama-3")).toEqual([
     { id: "llama-3", name: "llama-3", efforts: [] },
+  ]);
+  const gemini = pickerModels(
+    "gemini",
+    [
+      { id: "gemini-2.0-flash", name: "Gemini 2.0 Flash" },
+      { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash" },
+      { id: "gemini-3.5-flash", name: "Gemini 3.5 Flash" },
+      { id: "gemini-3.6-flash", name: "Gemini 3.6 Flash" },
+      { id: "gemini-3.7-flash", name: "Gemini 3.7 Flash" },
+      { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash" },
+      { id: "gemini-3.1-pro-preview", name: "Gemini 3.1 Pro Preview" },
+      { id: "gemini-4-carbon" },
+      { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen" },
+      { id: "gemini-4-neon", name: "Gemini 4 Neon" },
+    ],
+    "gemini-4-neon",
+  );
+  // Keeps newest 3 flash models and Gemini 4 lineup; drops previews and Gemini 2.0.
+  expect(gemini.map((model) => ({ id: model.id, name: model.name, efforts: model.efforts }))).toEqual([
+    { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", efforts: ["low", "medium", "high"] },
+    { id: "gemini-3.7-flash", name: "Gemini 3.7 Flash", efforts: ["low", "medium", "high"] },
+    { id: "gemini-3.6-flash", name: "Gemini 3.6 Flash", efforts: ["low", "medium", "high"] },
+    { id: "gemini-4-carbon", name: "Gemini 4 Carbon", efforts: ["low", "medium", "high"] },
+    { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen", efforts: ["low", "medium", "high", "xhigh"] },
+    { id: "gemini-4-neon", name: "Gemini 4 Neon", efforts: ["low", "medium", "high", "xhigh"] },
   ]);
 });
 
@@ -419,5 +471,256 @@ test("streamEvents converts tool-error parts into tool-result events carrying th
   expect(events.at(-1)).toMatchObject({
     type: "completed",
     result: { status: "completed", text: "Fallback answer without search." },
+  });
+});
+
+test("Gemini model list follows pagination, sends x-goog-api-key header, and keeps chat models only", async () => {
+  mockFetch((url) =>
+    new URL(url).searchParams.get("pageToken") === "page-2"
+      ? json({
+          models: [
+            {
+              name: "models/gemini-4-neon",
+              displayName: "Gemini 4 Neon",
+              supportedGenerationMethods: ["generateContent"],
+            },
+            {
+              name: "models/gemini-nano-banana-3",
+              displayName: "Nano Banana 3",
+              supportedGenerationMethods: ["generateContent"],
+            },
+            {
+              name: "models/gemini-embedding-2",
+              displayName: "Gemini Embedding 2",
+              supportedGenerationMethods: ["embedContent"],
+            },
+            { name: "models/gemma-3-27b-it", displayName: "Gemma 3", supportedGenerationMethods: ["generateContent"] },
+          ],
+        })
+      : json({
+          models: [
+            {
+              name: "models/gemini-3.8-flash",
+              displayName: "Gemini 3.8 Flash",
+              supportedGenerationMethods: ["generateContent"],
+            },
+            { name: "models/gemini-3.8-flash-tts", supportedGenerationMethods: ["generateContent"] },
+            { name: "models/gemini-2.5-flash-image", supportedGenerationMethods: ["generateContent"] },
+            {
+              name: "models/gemini-4-neon",
+              displayName: "Gemini 4 Neon",
+              supportedGenerationMethods: ["generateContent"],
+            },
+          ],
+          nextPageToken: "page-2",
+        }),
+  );
+  const entries = await listModelEntries("gemini", KEY);
+  expect(entries).toEqual([
+    { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash" },
+    { id: "gemini-4-neon", name: "Gemini 4 Neon" },
+  ]);
+  expect(calls).toHaveLength(2);
+  expect(calls[0].url).toContain("https://generativelanguage.googleapis.com/v1beta/models?");
+  expect(calls[0].url).not.toContain(KEY);
+  expect(calls[0].options.headers).toMatchObject({ "x-goog-api-key": KEY });
+});
+
+test("Gemini generate uses the supplied key, model, and system instructions", async () => {
+  mockFetch(() =>
+    json({
+      responseId: "resp_gemini_1",
+      modelVersion: "gemini-4-neon",
+      candidates: [
+        {
+          content: { role: "model", parts: [{ text: "Hello from Gemini" }] },
+          finishReason: "STOP",
+        },
+      ],
+      usageMetadata: { promptTokenCount: 4, candidatesTokenCount: 5, totalTokenCount: 9 },
+    }),
+  );
+  const result = await new AIClient("gemini", { apiKey: KEY, model: "gemini-4-neon" }).generate({
+    messages: [
+      { role: "system", content: "Be concise." },
+      { role: "user", content: "Hi" },
+    ],
+  });
+  expect(result).toMatchObject({
+    id: "resp_gemini_1",
+    provider: "gemini",
+    status: "completed",
+    text: "Hello from Gemini",
+    usage: { inputTokens: 4, outputTokens: 5, totalTokens: 9 },
+  });
+  expect(calls[0].url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-4-neon:generateContent");
+  expect(new Headers(calls[0].options.headers).get("x-goog-api-key")).toBe(KEY);
+  expect(JSON.parse(calls[0].options.body).systemInstruction).toEqual({ parts: [{ text: "Be concise." }] });
+});
+
+test("Gemini webSearch enables Google Search grounding and reports searchStatus and citations", async () => {
+  mockFetch(() =>
+    json({
+      responseId: "resp_gemini_search",
+      candidates: [
+        {
+          content: { role: "model", parts: [{ text: "Grounded answer." }] },
+          finishReason: "STOP",
+          groundingMetadata: {
+            webSearchQueries: ["canopy smarttools"],
+            groundingChunks: [{ web: { uri: "https://example.com/article", title: "Example Article" } }],
+          },
+        },
+      ],
+      usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 4, totalTokenCount: 7 },
+    }),
+  );
+  const result = await new AIClient("gemini", { apiKey: KEY, model: "gemini-4-neon" }).generate({
+    messages: [{ role: "user", content: "Search for canopy" }],
+    webSearch: true,
+  });
+  expect(JSON.parse(calls[0].options.body).tools).toEqual([{ googleSearch: {} }]);
+  expect(result.searchStatus).toBe("completed");
+  expect(result.citations).toEqual([{ url: "https://example.com/article", title: "Example Article" }]);
+});
+
+test("Gemini effort enables thinking summaries and streams reasoning-delta events", async () => {
+  const chunks = [
+    {
+      responseId: "resp_gemini_stream",
+      modelVersion: "gemini-4-neon",
+      candidates: [{ content: { role: "model", parts: [{ text: "Weighing options.", thought: true }] } }],
+    },
+    {
+      responseId: "resp_gemini_stream",
+      modelVersion: "gemini-4-neon",
+      candidates: [
+        {
+          content: { role: "model", parts: [{ text: "Done." }] },
+          finishReason: "STOP",
+        },
+      ],
+      usageMetadata: { promptTokenCount: 2, candidatesTokenCount: 6, totalTokenCount: 8 },
+    },
+  ];
+  const sse = chunks.map((entry) => `data: ${JSON.stringify(entry)}\n\n`).join("");
+  mockFetch(() => new Response(sse, { headers: { "content-type": "text/event-stream" } }));
+  const events = [];
+  for await (const event of new AIClient("gemini", { apiKey: KEY, model: "gemini-4-neon" }).stream({
+    messages: [{ role: "user", content: "Think briefly" }],
+    effort: "high",
+  }))
+    events.push(event);
+  const body = JSON.parse(calls[0].options.body);
+  expect(body.generationConfig.thinkingConfig).toEqual({ thinkingLevel: "high", includeThoughts: true });
+  expect(events[0]).toEqual({
+    type: "response",
+    response: { id: "resp_gemini_stream", provider: "gemini", model: "gemini-4-neon", status: "running" },
+  });
+  expect(events.filter((event) => event.type === "reasoning-delta").map((event) => event.text)).toEqual([
+    "Weighing options.",
+  ]);
+  expect(events.at(-1)).toMatchObject({ type: "completed", result: { text: "Done.", provider: "gemini" } });
+});
+
+test("Gemini file upload, image attachment references, and idempotent delete work end to end", async () => {
+  mockFetch((url, options) => {
+    if (url.endsWith("/upload/v1beta/files")) {
+      return new Response(null, {
+        status: 200,
+        headers: { "x-goog-upload-url": "https://generativelanguage.googleapis.com/upload/session/1" },
+      });
+    }
+    if (url === "https://generativelanguage.googleapis.com/upload/session/1") {
+      return json({
+        file: {
+          name: "files/abc123",
+          displayName: "diagram.png",
+          mimeType: "image/png",
+          sizeBytes: "3",
+          state: "ACTIVE",
+          uri: "https://generativelanguage.googleapis.com/v1beta/files/abc123",
+        },
+      });
+    }
+    if (url.includes(":generateContent")) {
+      return json({
+        responseId: "resp_img_read",
+        candidates: [{ content: { role: "model", parts: [{ text: "It is a diagram." }] }, finishReason: "STOP" }],
+        usageMetadata: { promptTokenCount: 2, candidatesTokenCount: 3, totalTokenCount: 5 },
+      });
+    }
+    if (options.method === "DELETE") return new Response(null, { status: 404 });
+    throw new Error(`Unexpected URL: ${url}`);
+  });
+
+  const client = new AIClient("gemini", { apiKey: KEY, model: "gemini-4-neon" });
+  const uploaded = await client.uploadFile({
+    filename: "diagram.png",
+    mimeType: "image/png",
+    data: new Uint8Array([1, 2, 3]),
+  });
+  expect(uploaded).toEqual({ id: "files/abc123", provider: "gemini", filename: "diagram.png", sizeBytes: 3 });
+
+  const result = await client.generate({
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Describe this" },
+          { type: "image", fileId: uploaded.id, mimeType: "image/png" },
+        ],
+      },
+    ],
+  });
+  expect(result.text).toBe("It is a diagram.");
+  const generateCall = calls.find((entry) => entry.url.includes(":generateContent"));
+  expect(JSON.parse(generateCall.options.body).contents[0].parts[1]).toEqual({
+    fileData: {
+      mimeType: "image/png",
+      fileUri: "https://generativelanguage.googleapis.com/v1beta/files/abc123",
+    },
+  });
+
+  await client.deleteFile(uploaded.id);
+  const deleteCall = calls.find((entry) => entry.options.method === "DELETE");
+  expect(deleteCall.url).toBe("https://generativelanguage.googleapis.com/v1beta/files/abc123");
+  expect(deleteCall.options.headers).toEqual({ "x-goog-api-key": KEY });
+  await expect(client.deleteFile("../escape")).rejects.toMatchObject({ code: "VALIDATION" });
+});
+
+test("Gemini generateImage maps size to aspectRatio and returns image bytes", async () => {
+  expect(sizeToAspectRatio("1536x1024")).toBe("3:2");
+  expect(sizeToAspectRatio("1024x1024")).toBe("1:1");
+  expect(sizeToAspectRatio("1024x1536")).toBe("2:3");
+  expect(sizeToAspectRatio("1920x1080")).toBe("16:9");
+
+  const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  mockFetch(() =>
+    json({
+      responseId: "resp_img_gen",
+      candidates: [
+        {
+          content: {
+            role: "model",
+            parts: [{ inlineData: { mimeType: "image/png", data: Buffer.from(pngBytes).toString("base64") } }],
+          },
+          finishReason: "STOP",
+        },
+      ],
+      usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 10, totalTokenCount: 15 },
+    }),
+  );
+
+  const client = new AIClient("gemini", { apiKey: KEY, model: "gemini-4-neon" });
+  const image = await client.generateImage({ prompt: "Clean editorial illustration", size: "1536x1024" });
+  expect(image.mimeType).toBe("image/png");
+  expect(Array.from(image.data)).toEqual(Array.from(pngBytes));
+  expect(calls[0].url).toBe(
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent",
+  );
+  expect(JSON.parse(calls[0].options.body).generationConfig).toMatchObject({
+    responseModalities: ["IMAGE"],
+    imageConfig: { aspectRatio: "3:2", imageSize: "1K" },
   });
 });

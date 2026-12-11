@@ -28,7 +28,7 @@ type Definition = {
   kind: "boolean" | "choice" | "number" | "text" | "secret" | "model";
   schema: z.ZodType<RuntimeSettingValue>;
   options?: readonly string[];
-  provider?: "openai" | "anthropic" | "compatible";
+  provider?: "openai" | "anthropic" | "gemini" | "compatible";
   /** Shown beside a number input. */
   unit?: string;
   /** Text inputs: browser keyboard and validation hint. */
@@ -63,8 +63,8 @@ export const RUNTIME_SETTINGS = {
     kind: "choice",
     label: "Active provider",
     description: "Provider used for new assistant runs. Existing conversations keep the provider they started with.",
-    schema: z.enum(["openai", "anthropic", "compatible"]),
-    options: ["openai", "anthropic", "compatible"],
+    schema: z.enum(["openai", "anthropic", "gemini", "compatible"]),
+    options: ["openai", "anthropic", "gemini", "compatible"],
     env: () => config.ai.provider,
   },
   "ai.openai.apiKey": {
@@ -118,6 +118,32 @@ export const RUNTIME_SETTINGS = {
     description: "Model that writes short titles for blog briefs. A small, fast model is enough.",
     schema: modelSchema,
     env: () => env("ANTHROPIC_TITLE_MODEL") || env("ANTHROPIC_MODEL") || "claude-haiku-5-5",
+  },
+  "ai.gemini.apiKey": {
+    group: "ai",
+    kind: "secret",
+    label: "API key",
+    description: "Google Gemini API key. Stored encrypted; never shown again after saving.",
+    schema: secretSchema,
+    env: () => env("GEMINI_API_KEY"),
+  },
+  "ai.geminiModel": {
+    group: "ai",
+    kind: "model",
+    provider: "gemini",
+    label: "Chat model",
+    description: "Model for assistant runs.",
+    schema: modelSchema,
+    env: () => env("GEMINI_MODEL") || "gemini-4-neon",
+  },
+  "ai.geminiTitleModel": {
+    group: "ai",
+    kind: "model",
+    provider: "gemini",
+    label: "Title model",
+    description: "Model that writes short titles for blog briefs. A small, fast model is enough.",
+    schema: modelSchema,
+    env: () => env("GEMINI_TITLE_MODEL") || env("GEMINI_MODEL") || "gemini-4-hydrogen",
   },
   "ai.compatible.baseUrl": {
     group: "ai",
@@ -357,6 +383,7 @@ export const PROVIDER_CHOICES = {
   "ai.provider": {
     openai: { label: "OpenAI", required: ["ai.openai.apiKey", "ai.openaiModel", "ai.titleModel"] },
     anthropic: { label: "Anthropic", required: ["ai.anthropic.apiKey", "ai.anthropicModel", "ai.anthropicTitleModel"] },
+    gemini: { label: "Gemini", required: ["ai.gemini.apiKey", "ai.geminiModel", "ai.geminiTitleModel"] },
     compatible: {
       label: "OpenAI-compatible",
       required: ["ai.compatible.baseUrl", "ai.compatibleModel", "ai.compatibleTitleModel"],

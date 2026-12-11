@@ -4,12 +4,14 @@ import { AIError, normalizeAIError } from "./errors.ts";
 import type { AIProviderName } from "./models.ts";
 import { AnthropicProvider } from "./providers/anthropic.ts";
 import { CompatibleProvider } from "./providers/compatible.ts";
+import { GeminiProvider } from "./providers/gemini.ts";
 import { OpenAIProvider } from "./providers/openai.ts";
 import type { AIFileInput, AIImageInput, AIProvider, AIRequest, AIStreamEvent } from "./types.ts";
 
 const providers: Record<AIProviderName, (options: AIClientOptions) => AIProvider> = {
   openai: (options) => new OpenAIProvider(options.model, options.apiKey),
   anthropic: (options) => new AnthropicProvider(options.model, options.apiKey),
+  gemini: (options) => new GeminiProvider(options.model, options.apiKey),
   compatible: (options) => new CompatibleProvider(options.model, options.apiKey, options.baseUrl),
 };
 /** Omitted values fall back to the provider's environment configuration. */

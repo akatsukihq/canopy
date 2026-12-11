@@ -3,20 +3,35 @@ import { z } from "zod";
 import { AIError } from "./errors.ts";
 import { AI_EFFORTS, type AIEffort } from "./types.ts";
 
-export const AI_PROVIDERS = ["openai", "anthropic", "compatible"] as const;
+export const AI_PROVIDERS = ["openai", "anthropic", "gemini", "compatible"] as const;
 export type AIProviderName = (typeof AI_PROVIDERS)[number];
 
 const TIMEOUT_MS = 10_000;
 const MAX_PAGES = 20;
 const OPENAI_CHAT = /^(gpt-|o1|o3|o4|chatgpt-)/;
 const OPENAI_EXCLUDED = /audio|realtime|transcribe|tts|image|embedding|moderation|search/;
+const GEMINI_CHAT = /^gemini-/;
+const GEMINI_EXCLUDED =
+  /(?:^|-)(?:image|tts|audio|live|transcribe|translate|embedding|robotics|computer-use|nano-banana|decision)(?:-|$)/;
 const page = z.object({
   data: z.array(z.object({ id: z.string(), display_name: z.string().optional() })),
   has_more: z.boolean().optional(),
   last_id: z.string().nullish(),
 });
+const geminiPage = z.object({
+  models: z
+    .array(
+      z.object({
+        name: z.string(),
+        displayName: z.string().optional(),
+        supportedGenerationMethods: z.array(z.string()).optional(),
+      }),
+    )
+    .optional(),
+  nextPageToken: z.string().nullish(),
+});
 
-async function fetchPage(url: string, headers: Record<string, string>, signal: AbortSignal) {
+async function fetchJson<T>(url: string, headers: Record<string, string>, signal: AbortSignal, schema: z.ZodType<T>) {
   let response: Response;
   try {
     response = await fetch(url, { headers, signal });
@@ -27,11 +42,16 @@ async function fetchPage(url: string, headers: Record<string, string>, signal: A
   }
   if (response.status === 401 || response.status === 403)
     throw new AIError("CONFIGURATION", "The API key was rejected.", 400);
-  if (response.status === 429) throw new AIError("RATE_LIMIT", "The AI provider is busy. Try again shortly.", 429, true);
+  if (response.status === 429)
+    throw new AIError("RATE_LIMIT", "The AI provider is busy. Try again shortly.", 429, true);
   if (!response.ok) throw new AIError("PROVIDER", "The AI provider could not list models. Try again.", 502, true);
-  const parsed = page.safeParse(await response.json().catch(() => null));
+  const parsed = schema.safeParse(await response.json().catch(() => null));
   if (!parsed.success) throw new AIError("INVALID_OUTPUT", "The AI provider returned an invalid model list.");
   return parsed.data;
+}
+
+function fetchPage(url: string, headers: Record<string, string>, signal: AbortSignal) {
+  return fetchJson(url, headers, signal, page);
 }
 
 export type ListedModel = { id: string; name?: string };
@@ -73,12 +93,27 @@ export async function listModelEntries(
     );
     ids.push(...body.data.map(entry));
   } else if (provider === "openai") {
-    const body = await fetchPage(
-      "https://api.openai.com/v1/models",
-      { authorization: `Bearer ${apiKey}` },
-      combined,
-    );
+    const body = await fetchPage("https://api.openai.com/v1/models", { authorization: `Bearer ${apiKey}` }, combined);
     ids.push(...body.data.filter(({ id }) => OPENAI_CHAT.test(id) && !OPENAI_EXCLUDED.test(id)).map(entry));
+  } else if (provider === "gemini") {
+    let pageToken: string | null | undefined;
+    for (let count = 0; count < MAX_PAGES; count += 1) {
+      const query = new URLSearchParams({ pageSize: "1000", ...(pageToken ? { pageToken } : {}) });
+      const body = await fetchJson(
+        `https://generativelanguage.googleapis.com/v1beta/models?${query}`,
+        { "x-goog-api-key": apiKey },
+        combined,
+        geminiPage,
+      );
+      for (const model of body.models ?? []) {
+        if (model.supportedGenerationMethods && !model.supportedGenerationMethods.includes("generateContent")) continue;
+        const id = model.name.replace(/^models\//, "");
+        if (!GEMINI_CHAT.test(id) || GEMINI_EXCLUDED.test(id)) continue;
+        ids.push(model.displayName ? { id, name: model.displayName } : { id });
+      }
+      pageToken = body.nextPageToken;
+      if (!pageToken) break;
+    }
   } else {
     let after: string | null | undefined;
     for (let count = 0; count < MAX_PAGES; count += 1) {
@@ -109,6 +144,11 @@ export function effortLevels(provider: string, model: string): AIEffort[] {
   }
   if (provider === "openai" && /^(?:o\d|gpt-(?:[5-9]|\d{2}))/.test(model) && !/chat-latest/.test(model))
     return ["low", "medium", "high"];
+  if (provider === "gemini" && GEMINI_CHAT.test(model) && !GEMINI_EXCLUDED.test(model)) {
+    if (/^gemini-2\.5-flash-lite(?:$|-)/.test(model)) return [];
+    if (/^gemini-4-(?:hydrogen|neon)(?:$|-)/.test(model)) return ["low", "medium", "high", "xhigh"];
+    if (/^gemini-(?:2\.5|[3-9]|\d{2})(?:[.-]|$)/.test(model)) return ["low", "medium", "high"];
+  }
   return [];
 }
 
@@ -124,15 +164,36 @@ function family(provider: string, id: string): { name: string; version: number }
     const match = /^gpt-(\d+(?:\.\d+)?)/.exec(id);
     return match && Number(match[1]) >= 5 ? { name: "gpt", version: Number(match[1]) } : null;
   }
+  if (provider === "gemini") {
+    const match = /^gemini-(\d+(?:\.\d+)?)-([a-z]+(?:-[a-z]+)?)$/.exec(id);
+    if (!match || GEMINI_EXCLUDED.test(id)) return null;
+    const version = Number(match[1]);
+    if (version < 2.5) return null;
+    const tier = match[2];
+    return { name: version >= 4 ? "gemini" : tier, version };
+  }
   return null;
 }
 
-/** `gpt-5.6-terra` → `GPT-5.6 Terra`; Anthropic ids are named by the API. */
+/** `gpt-5.6-terra` → `GPT-5.6 Terra`, `gemini-4-neon` → `Gemini 4 Neon`. */
 function readableName(id: string) {
   const gpt = /^gpt-([\d.]+)(?:-(.+))?$/.exec(id);
-  if (!gpt) return id;
-  const variant = gpt[2]?.split("-").map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
-  return `GPT-${gpt[1]}${variant ? ` ${variant}` : ""}`;
+  if (gpt) {
+    const variant = gpt[2]
+      ?.split("-")
+      .map((word) => word[0].toUpperCase() + word.slice(1))
+      .join(" ");
+    return `GPT-${gpt[1]}${variant ? ` ${variant}` : ""}`;
+  }
+  const gemini = /^gemini-([\d.]+)(?:-(.+))?$/.exec(id);
+  if (gemini) {
+    const variant = gemini[2]
+      ?.split("-")
+      .map((word) => word[0].toUpperCase() + word.slice(1))
+      .join(" ");
+    return `Gemini ${gemini[1]}${variant ? ` ${variant}` : ""}`;
+  }
+  return id;
 }
 
 /**
@@ -162,5 +223,9 @@ export function pickerModels(provider: string, listed: ListedModel[], defaultMod
       if (!x || !y) return a.id.localeCompare(b.id);
       return x.name === y.name ? y.version - x.version || a.id.localeCompare(b.id) : x.name.localeCompare(y.name);
     })
-    .map((model) => ({ id: model.id, name: model.name ?? readableName(model.id), efforts: effortLevels(provider, model.id) }));
+    .map((model) => ({
+      id: model.id,
+      name: model.name ?? readableName(model.id),
+      efforts: effortLevels(provider, model.id),
+    }));
 }

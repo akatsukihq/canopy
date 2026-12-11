@@ -53,6 +53,13 @@ export const SETTINGS_SECTIONS = [
         test: "ai",
       },
       {
+        title: "Gemini",
+        description: "Load models lists what the key can use; Test checks the key.",
+        keys: ["ai.gemini.apiKey", "ai.geminiModel", "ai.geminiTitleModel"],
+        provider: { setting: "ai.provider", value: "gemini" },
+        test: "ai",
+      },
+      {
         title: "OpenAI-compatible",
         description:
           "Any endpoint with the OpenAI Chat Completions API: OpenRouter, Groq, vLLM, Ollama. Text and tools only.",

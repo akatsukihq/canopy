@@ -6,7 +6,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { AIClient } from "../ai/client.ts";
-import { listModelEntries, pickerModels, type ListedModel } from "../ai/models.ts";
+import { AI_PROVIDERS, listModelEntries, pickerModels, type AIProviderName, type ListedModel } from "../ai/models.ts";
 import type { AIEffort } from "../ai/types.ts";
 import type { EmailConfig, EmailProvider } from "../email/sender.ts";
 import config from "./config.ts";
@@ -14,7 +14,7 @@ import { loadRuntimeSettings, type RuntimeSettings } from "./runtimeSettings.ts"
 
 const text = (settings: RuntimeSettings, key: keyof RuntimeSettings) => String(settings[key].value ?? "").trim();
 
-export type AIProviderName = "openai" | "anthropic" | "compatible";
+export type { AIProviderName };
 
 export function aiCredentials(settings: RuntimeSettings, provider: AIProviderName) {
   if (provider === "compatible")
@@ -23,6 +23,12 @@ export function aiCredentials(settings: RuntimeSettings, provider: AIProviderNam
       chatModel: text(settings, "ai.compatibleModel"),
       titleModel: text(settings, "ai.compatibleTitleModel"),
       baseUrl: text(settings, "ai.compatible.baseUrl"),
+    };
+  if (provider === "gemini")
+    return {
+      apiKey: text(settings, "ai.gemini.apiKey"),
+      chatModel: text(settings, "ai.geminiModel"),
+      titleModel: text(settings, "ai.geminiTitleModel"),
     };
   return provider === "anthropic"
     ? {
@@ -39,7 +45,9 @@ export function aiCredentials(settings: RuntimeSettings, provider: AIProviderNam
 
 export function activeAIProvider(settings: RuntimeSettings): AIProviderName {
   const value = settings["ai.provider"].value;
-  return value === "anthropic" || value === "compatible" ? value : "openai";
+  return typeof value === "string" && (AI_PROVIDERS as readonly string[]).includes(value)
+    ? (value as AIProviderName)
+    : "openai";
 }
 
 /**
@@ -50,8 +58,8 @@ export async function createAIClient(provider?: string, purpose: "chat" | "title
   const settings = await loadRuntimeSettings();
   const name = provider ?? activeAIProvider(settings);
   // Unknown names reach AIClient, which rejects them with a CAPABILITY error.
-  if (name !== "openai" && name !== "anthropic" && name !== "compatible") return new AIClient(name);
-  const credentials = aiCredentials(settings, name);
+  if (!(AI_PROVIDERS as readonly string[]).includes(name)) return new AIClient(name);
+  const credentials = aiCredentials(settings, name as AIProviderName);
   return new AIClient(name, {
     apiKey: credentials.apiKey,
     model: purpose === "title" ? credentials.titleModel : credentials.chatModel,
@@ -117,7 +125,9 @@ export async function assistantModels(): Promise<{
   const credentials = aiCredentials(settings, provider);
   const baseUrl = "baseUrl" in credentials ? credentials.baseUrl : undefined;
   const defaultModel = (await createAIClient(provider)).getCapabilities().model;
-  const key = createHash("sha256").update(JSON.stringify([provider, credentials.apiKey, baseUrl])).digest("hex");
+  const key = createHash("sha256")
+    .update(JSON.stringify([provider, credentials.apiKey, baseUrl]))
+    .digest("hex");
   let listed = modelCache.get(key);
   if (!listed || Date.now() - listed.at > MODEL_CACHE_MS) {
     try {

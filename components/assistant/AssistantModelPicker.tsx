@@ -31,7 +31,12 @@ const ROW =
 const CURRENT =
   "bg-accent font-medium text-accent-foreground data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground";
 const LABEL = "px-2 pt-1.5 pb-1 text-[10px] font-medium tracking-wide text-muted-foreground uppercase";
-const PROVIDER_LABEL: Record<string, string> = { anthropic: "Anthropic", openai: "OpenAI", compatible: "Models" };
+const PROVIDER_LABEL: Record<string, string> = {
+  anthropic: "Anthropic",
+  gemini: "Gemini",
+  openai: "OpenAI",
+  compatible: "Models",
+};
 
 /** The effort a run gets: the pick or agent default, or the model's highest when it lacks that level. */
 function effectiveEffort(levels: readonly AIEffort[], wanted: AIEffort) {
@@ -52,7 +57,11 @@ export function AssistantModelPicker({ models, choice, defaultEffort, disabled, 
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const current = models.models.find((entry) => entry.id === choice.model) ??
-    models.models.find((entry) => entry.id === models.defaultModel) ?? { id: models.defaultModel, name: models.defaultModel, efforts: [] };
+    models.models.find((entry) => entry.id === models.defaultModel) ?? {
+      id: models.defaultModel,
+      name: models.defaultModel,
+      efforts: [],
+    };
   const wanted = choice.effort ?? defaultEffort;
   const effort = effectiveEffort(current.efforts, wanted);
   const label = `${current.name}${effort ? ` · ${EFFORT_LABEL[effort]}` : ""}`;
@@ -86,7 +95,12 @@ export function AssistantModelPicker({ models, choice, defaultEffort, disabled, 
           <ChevronDown className="size-3 shrink-0" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="end" size="sm" className="flex w-max max-w-[calc(100vw-2rem)] flex-col overflow-hidden p-0">
+      <DropdownMenuContent
+        side="top"
+        align="end"
+        size="sm"
+        className="flex w-max max-w-[calc(100vw-2rem)] flex-col overflow-hidden p-0"
+      >
         <div className="p-1.5">
           <Input
             ref={search}
@@ -103,9 +117,7 @@ export function AssistantModelPicker({ models, choice, defaultEffort, disabled, 
           />
         </div>
         <div className="max-h-72 overflow-y-auto px-1 pb-1">
-          <p className={LABEL}>
-            {PROVIDER_LABEL[models.provider] ?? models.provider}
-          </p>
+          <p className={LABEL}>{PROVIDER_LABEL[models.provider] ?? models.provider}</p>
           {shown.length === 0 && <p className="px-2 py-2 text-xs text-muted-foreground">No models match.</p>}
           {shown.map((entry) => {
             const selected = entry.id === current.id;
@@ -144,9 +156,7 @@ export function AssistantModelPicker({ models, choice, defaultEffort, disabled, 
                   {name}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent sideOffset={6} className="w-max">
-                  <p className={LABEL}>
-                    Effort
-                  </p>
+                  <p className={LABEL}>Effort</p>
                   {entry.efforts.map((level) => (
                     <DropdownMenuItem
                       key={level}

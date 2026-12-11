@@ -174,8 +174,8 @@ export function resultFromSteps(
   return result;
 }
 
-/** `fileProvider` names the provider whose uploaded file ids image parts reference. */
-function sdkMessages(messages: AIMessage[], fileProvider: string): ModelMessage[] {
+/** `fileReference` maps an uploaded file id to the SDK provider reference object. */
+function sdkMessages(messages: AIMessage[], fileReference: (id: string) => Record<string, string>): ModelMessage[] {
   return messages.map((message): ModelMessage => {
     if (typeof message.content === "string") {
       if (message.role === "tool")
@@ -197,7 +197,7 @@ function sdkMessages(messages: AIMessage[], fileProvider: string): ModelMessage[
             return {
               type: "file" as const,
               mediaType: part.mimeType,
-              data: { type: "reference" as const, reference: { [fileProvider]: fileId(part.fileId) } },
+              data: { type: "reference" as const, reference: fileReference(part.fileId) },
             };
           throw new AIError("VALIDATION", "User messages cannot contain tool commands.", 400);
         }),
@@ -517,6 +517,7 @@ export function sdkOptions(
     model: LanguageModel;
     webSearch: () => ToolSet[string];
     providerOptions: ProviderOptions;
+    fileReference?: (id: string) => Record<string, string>;
   },
 ) {
   const tools: ToolSet = {};
@@ -540,7 +541,7 @@ export function sdkOptions(
         });
   }
   if (request.webSearch) tools.web_search = provider.webSearch();
-  const messages = sdkMessages(request.messages, provider.name);
+  const messages = sdkMessages(request.messages, provider.fileReference ?? ((id) => ({ [provider.name]: fileId(id) })));
   const aiTelemetry = createLangfuseAITelemetry({
     provider: provider.name,
     stageLabel: request.trace?.label,
