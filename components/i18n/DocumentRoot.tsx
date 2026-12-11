@@ -8,9 +8,12 @@ import { measurementId } from "@/lib/analytics/ga4";
 import { Caveat, Funnel_Sans, Geist, Geist_Mono, Inter } from "next/font/google";
 import "@/app/globals.css";
 import { NextIntlClientProvider } from "next-intl";
+import { SerwistProvider } from "@serwist/next/react";
 import { defaultLocale, direction, type Locale } from "@/lib/i18n/config";
 import { getCommonMessages } from "@/lib/i18n/messages";
 import { DirectionProvider } from "./DirectionProvider";
+
+const SW_REGISTRATION_OPTIONS: RegistrationOptions = { type: "classic" };
 
 const inter = Inter({
   display: "swap",
@@ -101,6 +104,23 @@ export function DocumentRoot({
   locale = defaultLocale,
   publicTracking = true,
 }: Readonly<{ children: React.ReactNode; locale?: Locale; publicTracking?: boolean }>) {
+  const serviceWorkerEnabled = config.environment === "production";
+  const content = (
+    <NextIntlClientProvider locale={locale} messages={getCommonMessages(locale)} timeZone="UTC">
+      <DirectionProvider dir={direction(locale)}>
+        <SavedToolsProvider publicSiteUrl={config.appUrl}>
+          <GlobalToolSearchProvider publicSiteUrl={config.appUrl}>
+            {publicTracking ? (
+              <Analytics measurementId={measurementId(config.analytics)}>{children}</Analytics>
+            ) : (
+              children
+            )}
+          </GlobalToolSearchProvider>
+        </SavedToolsProvider>
+      </DirectionProvider>
+    </NextIntlClientProvider>
+  );
+
   return (
     <html
       className={`${inter.variable} ${geist.variable} ${geistMono.variable} ${funnelSans.variable} ${caveat.variable} print:bg-white`}
@@ -121,19 +141,13 @@ export function DocumentRoot({
         ) : null}
       </head>
       <body className="min-h-screen bg-background font-sans text-foreground antialiased print:bg-white print:text-black">
-        <NextIntlClientProvider locale={locale} messages={getCommonMessages(locale)} timeZone="UTC">
-          <DirectionProvider dir={direction(locale)}>
-            <SavedToolsProvider publicSiteUrl={config.appUrl}>
-              <GlobalToolSearchProvider publicSiteUrl={config.appUrl}>
-                {publicTracking ? (
-                  <Analytics measurementId={measurementId(config.analytics)}>{children}</Analytics>
-                ) : (
-                  children
-                )}
-              </GlobalToolSearchProvider>
-            </SavedToolsProvider>
-          </DirectionProvider>
-        </NextIntlClientProvider>
+        {serviceWorkerEnabled ? (
+          <SerwistProvider swUrl="/sw.js" cacheOnNavigation reloadOnOnline options={SW_REGISTRATION_OPTIONS}>
+            {content}
+          </SerwistProvider>
+        ) : (
+          content
+        )}
         {publicTracking ? <SpeedInsights /> : null}
       </body>
     </html>

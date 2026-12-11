@@ -6,9 +6,9 @@ import { defaultLocale, isLocale, locales, localizeHref } from "@/lib/i18n/confi
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
-    // Injected at build time (`--webpack`) with the precache manifest: every
-    // `_next/static` chunk (JS, web-worker bundles, jsquash/pdfjs/bcrypt wasm)
-    // plus globbed `public/` assets including `/media/vendor/qpdf/*`.
+    // Injected at build time by `scripts/build-sw.mjs` with the precache manifest:
+    // every `_next/static` chunk (JS, web-worker bundles, wasm), root `logo*.svg`
+    // assets, and each localized `/offline` fallback document.
     __SW_MANIFEST: (PrecacheEntry | string)[] | undefined;
   }
 }

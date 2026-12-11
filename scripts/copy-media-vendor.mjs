@@ -1,6 +1,21 @@
-import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+async function copyIfChanged(src, dest) {
+  const [srcStat, destStat] = await Promise.all([stat(src), stat(dest).catch(() => null)]);
+  if (destStat && destStat.size === srcStat.size) {
+    const [srcBuf, destBuf] = await Promise.all([readFile(src), readFile(dest)]);
+    if (srcBuf.equals(destBuf)) return;
+  }
+  await copyFile(src, dest);
+}
+
+async function writeIfChanged(dest, content) {
+  const existing = await readFile(dest, "utf8").catch(() => null);
+  if (existing === content) return;
+  await writeFile(dest, content);
+}
 
 const appRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const qpdfRoot = dirname(fileURLToPath(import.meta.resolve("qpdf-wasm")));
@@ -10,9 +25,9 @@ const licenseTarget = join(appRoot, "public/media/vendor/licenses");
 
 await Promise.all([mkdir(qpdfTarget, { recursive: true }), mkdir(licenseTarget, { recursive: true })]);
 await Promise.all([
-  copyFile(join(qpdfRoot, "qpdf.js"), join(qpdfTarget, "qpdf.js")),
-  copyFile(join(qpdfRoot, "qpdf.wasm"), join(qpdfTarget, "qpdf.wasm")),
-  copyFile(join(heicRoot, "../LICENSE"), join(licenseTarget, "heic-to-LGPL-3.0.txt")),
+  copyIfChanged(join(qpdfRoot, "qpdf.js"), join(qpdfTarget, "qpdf.js")),
+  copyIfChanged(join(qpdfRoot, "qpdf.wasm"), join(qpdfTarget, "qpdf.wasm")),
+  copyIfChanged(join(heicRoot, "../LICENSE"), join(licenseTarget, "heic-to-LGPL-3.0.txt")),
 ]);
 
 // SQLite WASM for the SQL compiler page. The versioned folder busts the
@@ -23,10 +38,10 @@ const sqliteTarget = join(appRoot, "public/code/vendor/sqlite", sqliteVersion);
 
 await mkdir(sqliteTarget, { recursive: true });
 await Promise.all([
-  copyFile(join(sqliteRoot, "dist/index.mjs"), join(sqliteTarget, "index.mjs")),
-  copyFile(join(sqliteRoot, "dist/sqlite3.wasm"), join(sqliteTarget, "sqlite3.wasm")),
+  copyIfChanged(join(sqliteRoot, "dist/index.mjs"), join(sqliteTarget, "index.mjs")),
+  copyIfChanged(join(sqliteRoot, "dist/sqlite3.wasm"), join(sqliteTarget, "sqlite3.wasm")),
   // The package ships no LICENSE file; record its declared terms beside the binary.
-  writeFile(
+  writeIfChanged(
     join(sqliteTarget, "LICENSE.txt"),
     "@sqlite.org/sqlite-wasm " +
       sqliteVersion +
@@ -43,8 +58,8 @@ const pgliteTarget = join(appRoot, "public/code/vendor/pglite", pgliteVersion);
 const pgliteFiles = (await readdir(join(pgliteRoot, "dist"))).filter((name) => /\.(?:js|wasm|data)$/.test(name));
 await mkdir(pgliteTarget, { recursive: true });
 await Promise.all([
-  ...pgliteFiles.map((name) => copyFile(join(pgliteRoot, "dist", name), join(pgliteTarget, name))),
-  copyFile(join(pgliteRoot, "LICENSE"), join(pgliteTarget, "LICENSE.txt")),
+  ...pgliteFiles.map((name) => copyIfChanged(join(pgliteRoot, "dist", name), join(pgliteTarget, name))),
+  copyIfChanged(join(pgliteRoot, "LICENSE"), join(pgliteTarget, "LICENSE.txt")),
 ]);
 
 // TypeScript standard-library declarations for the JS/TS editor's language-service worker,
@@ -59,4 +74,4 @@ const tsLibs = Object.fromEntries(
   await Promise.all(tsLibNames.map(async (name) => [name, await readFile(join(tsRoot, "lib", name), "utf8")])),
 );
 await mkdir(tsTarget, { recursive: true });
-await writeFile(join(tsTarget, "lib.json"), JSON.stringify(tsLibs));
+await writeIfChanged(join(tsTarget, "lib.json"), JSON.stringify(tsLibs));

@@ -16,7 +16,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
 
 FROM dependencies AS builder
 COPY . .
-# Next webpack needs more heap during compilation than the default ~2 GiB.
+# Next build needs more heap during compilation than the default ~2 GiB.
 # This setting stays in the builder and does not increase the runtime heap.
 ENV NODE_OPTIONS="--max-old-space-size=4096"
 # `pnpm build` re-checks node_modules and, on a cached dependencies layer, decides to reinstall; that
@@ -28,8 +28,11 @@ ARG APP_URL
 # by the deployment platform when the container starts.
 ARG CANOPY_PUBLIC_BUILD_ENV={}
 RUN test -n "$APP_URL" && mkdir -p public
-# Keeps Next's compile cache between builds so a small change does not recompile everything.
-RUN --mount=type=cache,id=next-cache,target=/app/.next/cache node --input-type=module <<'NODE'
+# Keeps Next's Turbopack compile cache and TypeScript's incremental buildinfo between builds
+# so a small change does not recompile or re-typecheck everything.
+RUN --mount=type=cache,id=next-cache,target=/app/.next/cache \
+    --mount=type=cache,id=tsc-cache,target=/app/.tsc-cache \
+    node --input-type=module <<'NODE'
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 const publicValues = JSON.parse(process.env.CANOPY_PUBLIC_BUILD_ENV);

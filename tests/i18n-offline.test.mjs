@@ -1,10 +1,11 @@
 import { afterAll, expect, test, vi } from "vitest";
 import { locales, localizeHref } from "@/lib/i18n/config.ts";
+import { appendOfflineFallbacks } from "@/scripts/build-sw.mjs";
 
 const state = vi.hoisted(() => {
   const previousSelf = globalThis.self;
   globalThis.self = { __SW_MANIFEST: [{ url: "/asset.js", revision: "asset-revision" }] };
-  return { previousSelf, workerOptions: null, buildOptions: null };
+  return { previousSelf, workerOptions: null };
 });
 vi.mock("@serwist/next/worker", () => ({ defaultCache: [] }));
 vi.mock("serwist", () => ({
@@ -16,16 +17,7 @@ vi.mock("serwist", () => ({
     addEventListeners() {}
   },
 }));
-vi.mock("@serwist/next", () => ({
-  default: (options) => {
-    state.buildOptions = options;
-    return (config) => config;
-  },
-}));
-vi.mock("@sentry/nextjs/config", () => ({ withSentryConfig: (config) => config }));
-vi.mock("next-intl/plugin", () => ({ default: () => (config) => config }));
 await import("@/app/sw.ts");
-await import("@/next.config.ts");
 afterAll(() => {
   globalThis.self = state.previousSelf;
 });
@@ -47,17 +39,14 @@ test("offline navigation selects exactly its URL locale and never handles data r
   expect(state.workerOptions.precacheOptions.fetchOptions.credentials).toBe("omit");
 });
 
-test("build precaches all locale fallbacks, retains assets and refreshes HTML with bundle revisions", async () => {
-  const transform = state.buildOptions.manifestTransforms[0];
+test("build precaches all locale fallbacks, retains assets and refreshes HTML with bundle revisions", () => {
   const assets = [{ url: "/_next/static/app.js", revision: "one" }];
-  const first = await transform(assets);
-  expect(first.manifest[0]).toEqual(assets[0]);
-  expect(first.manifest.slice(1).map(({ url }) => url)).toEqual(
-    locales.map((locale) => localizeHref("/offline", locale)),
-  );
-  expect(new Set(first.manifest.slice(1).map(({ revision }) => revision)).size).toBe(1);
-  const unchanged = await transform(assets);
+  const first = appendOfflineFallbacks(assets);
+  expect(first[0]).toEqual(assets[0]);
+  expect(first.slice(1).map(({ url }) => url)).toEqual(locales.map((locale) => localizeHref("/offline", locale)));
+  expect(new Set(first.slice(1).map(({ revision }) => revision)).size).toBe(1);
+  const unchanged = appendOfflineFallbacks(assets);
   expect(unchanged).toEqual(first);
-  const changed = await transform([{ ...assets[0], revision: "two" }]);
-  expect(changed.manifest[1].revision).not.toBe(first.manifest[1].revision);
+  const changed = appendOfflineFallbacks([{ ...assets[0], revision: "two" }]);
+  expect(changed[1].revision).not.toBe(first[1].revision);
 });

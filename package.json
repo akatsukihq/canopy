@@ -17,7 +17,7 @@
     "db:copy": "node db/scripts/copy-database.mjs",
     "tool:new": "canopy tool new",
     "admin:promote": "node db/scripts/promote-admin.mjs",
-    "build": "pnpm run prepare:vendor && tsc --noEmit && next build --webpack",
+    "build": "pnpm run prepare:vendor && tsc --noEmit && next build && node scripts/build-sw.mjs",
     "start": "next start -p 5000",
     "lint": "tsc --noEmit",
     "format": "prettier --write .",

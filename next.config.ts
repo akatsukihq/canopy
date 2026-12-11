@@ -2,11 +2,9 @@ import config from "./lib/config/config.ts";
 import publicConfig from "./lib/config/public.ts";
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
-import withSerwistInit from "@serwist/next";
 import { fileURLToPath } from "node:url";
-import { createHash } from "node:crypto";
 import createNextIntlPlugin from "next-intl/plugin";
-import { locales, localizeHref } from "./lib/i18n/config";
+import { locales } from "./lib/i18n/config";
 
 const withNextIntl = createNextIntlPlugin("./lib/i18n/request.ts");
 
@@ -47,9 +45,7 @@ const workerIsolationHeaders = [{ key: "Cross-Origin-Embedder-Policy", value: "r
 // Baseline for every route. No Content-Security-Policy here: the strict one above blocks AdSense, which public pages load.
 // `/media` rules come later in headers(), so their stricter Referrer-Policy and frame rules win for the same key.
 const siteSecurityHeaders = [
-  ...(development
-    ? []
-    : [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains; preload" }]),
+  ...(development ? [] : [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains; preload" }]),
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -164,35 +160,10 @@ const nextConfig: NextConfig = {
   },
 };
 
-// Serwist compiles `app/sw.ts` into `public/sw.js` during `next build --webpack`.
-// Turbopack `next dev` cannot run the webpack-based plugin, so the service
-// worker is disabled in development — test offline via `pnpm build && pnpm start`.
-const withSerwist = withSerwistInit({
-  swSrc: "app/sw.ts",
-  swDest: "public/sw.js",
-  // Dynamic locale routes are not part of the static asset manifest. Cache
-  // each public fallback with this build's asset revision so updates replace
-  // HTML that references an older set of chunks.
-  manifestTransforms: [
-    async (entries) => {
-      const revision = createHash("sha256").update(JSON.stringify(entries)).digest("hex");
-      return {
-        manifest: [
-          ...entries,
-          ...locales.map((locale) => ({ url: localizeHref("/offline", locale), revision, size: 0 })),
-        ],
-        warnings: [],
-      };
-    },
-  ],
-  // Precache only lightweight root logos; navigation caching and offline fallbacks handle the rest at runtime.
-  globPublicPatterns: ["logo*.svg"],
-  cacheOnNavigation: true,
-  reloadOnOnline: true,
-  disable: development,
-});
-
-export default withSentryConfig(withSerwist(withNextIntl(nextConfig)), {
+// The service worker (`app/sw.ts` -> `public/sw.js`) is bundled after `next build`
+// by `scripts/build-sw.mjs` so Next.js can build with Turbopack and its persistent
+// build cache. Registration is handled by `<SerwistProvider>` in DocumentRoot.
+export default withSentryConfig(withNextIntl(nextConfig), {
   org: config.sentry.org,
   project: config.sentry.project,
   authToken: config.sentry.authToken,

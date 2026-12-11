@@ -95,9 +95,9 @@ function editorLanguageForFile(fileName: string, fallback: string): string {
   return (ext && EXTENSION_LANGUAGES[ext]) || fallback;
 }
 
-function defaultNewFilePlaceholder(entryFileName: string): string {
-  const ext = entryFileName.includes(".") ? entryFileName.split(".").pop() : undefined;
-  return ext ? `helper.${ext}` : "helper.txt";
+function entryFileExtension(entryFileName: string): string {
+  const dot = entryFileName.lastIndexOf(".");
+  return dot > 0 ? entryFileName.slice(dot) : ".txt";
 }
 
 function resolveProjectFile(file: string, entryFileName: string, extraFiles: readonly CodeProjectFile[]): string {
@@ -426,27 +426,37 @@ function CodeRunner({ language, ...props }: WorkspaceProps & { language: CodeLan
     setFileError(null);
   };
 
+  const fileExtension = entryFileExtension(language.fileName);
+
   const commitNewFile = () => {
-    const trimmed = newFileName.trim();
+    let stem = newFileName.trim();
+    if (stem.toLowerCase().endsWith(fileExtension.toLowerCase())) {
+      stem = stem.slice(0, -fileExtension.length).trim();
+    }
     if (1 + extraFilesRef.current.length >= MAX_PROJECT_FILES) {
       setFileError(`You can have at most ${MAX_PROJECT_FILES} files.`);
       return;
     }
-    if (!isValidProjectFileName(trimmed)) {
-      setFileError("Use 1–64 safe characters (letters, numbers, ., _, -, /) without leading '/' or '..'.");
+    if (!stem) {
+      setFileError("Enter a file name.");
       return;
     }
-    const lower = trimmed.toLowerCase();
+    const fullName = `${stem}${fileExtension}`;
+    if (stem.includes(".") || !isValidProjectFileName(fullName)) {
+      setFileError("Use letters, numbers, _, -, or / (no dots or leading '/').");
+      return;
+    }
+    const lower = fullName.toLowerCase();
     const exists =
       language.fileName.toLowerCase() === lower ||
       extraFilesRef.current.some((file) => file.name.toLowerCase() === lower);
     if (exists) {
-      setFileError(`"${trimmed}" already exists.`);
+      setFileError(`"${fullName}" already exists.`);
       return;
     }
     userEditedSinceSnapshot.current = true;
-    setExtraFiles((current) => [...current, { name: trimmed, content: "" }]);
-    setActiveFile(trimmed);
+    setExtraFiles((current) => [...current, { name: fullName, content: "" }]);
+    setActiveFile(fullName);
     closeAddFile();
   };
 
@@ -829,34 +839,43 @@ function CodeRunner({ language, ...props }: WorkspaceProps & { language: CodeLan
                 })}
                 {addingFile ? (
                   <div className="inline-flex shrink-0 items-center gap-1 pl-1">
-                    <Input
-                      aria-describedby={fileError ? `${key}-new-file-error` : undefined}
-                      aria-invalid={fileError ? true : undefined}
-                      aria-label="New file name"
-                      className="w-36"
-                      code
-                      onChange={(event) => {
-                        setNewFileName(event.currentTarget.value);
-                        if (fileError) setFileError(null);
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") {
-                          event.preventDefault();
-                          event.stopPropagation();
-                          commitNewFile();
-                        } else if (event.key === "Escape") {
-                          event.preventDefault();
-                          event.stopPropagation();
-                          closeAddFile();
-                        }
-                      }}
-                      placeholder={defaultNewFilePlaceholder(language.fileName)}
-                      ref={newFileInputRef}
-                      size="xs"
-                      spellCheck={false}
-                      type="text"
-                      value={newFileName}
-                    />
+                    <div className="relative inline-flex items-center">
+                      <Input
+                        aria-describedby={fileError ? `${key}-new-file-error` : undefined}
+                        aria-invalid={fileError ? true : undefined}
+                        aria-label={`New file name (${fileExtension})`}
+                        className="w-40 pr-12"
+                        code
+                        data-suffix="true"
+                        onChange={(event) => {
+                          setNewFileName(event.currentTarget.value);
+                          if (fileError) setFileError(null);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            commitNewFile();
+                          } else if (event.key === "Escape") {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            closeAddFile();
+                          }
+                        }}
+                        placeholder="helper"
+                        ref={newFileInputRef}
+                        size="xs"
+                        spellCheck={false}
+                        type="text"
+                        value={newFileName}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-2.5 select-none font-mono text-xs text-muted-foreground"
+                      >
+                        {fileExtension}
+                      </span>
+                    </div>
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <Button

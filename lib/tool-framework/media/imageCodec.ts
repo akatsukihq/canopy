@@ -112,12 +112,14 @@ export async function encodeImage(
   const encoded = await encode(image);
   // Conversion is already lossless; only explicit compression needs another pass.
   if (pngEffort <= 0) return encoded;
-  const { optimise } = await import("@jsquash/oxipng");
-  return optimise(encoded, {
-    level: Math.min(6, Math.max(1, Math.round((pngEffort * 2) / 3))),
-    interlace: false,
-    optimiseAlpha: true,
-  });
+  // Import the single-threaded oxipng codec directly: `@jsquash/oxipng`'s barrel
+  // dynamically imports `codec/pkg-parallel/squoosh_oxipng.js`, whose
+  // `wasm-bindgen-rayon` helper self-spawns a recursive Worker that stalls
+  // Turbopack's static worker bundler. Encoding already runs inside our tool worker.
+  const { default: initOxipng, optimise } = await import("@jsquash/oxipng/codec/pkg/squoosh_oxipng.js");
+  await initOxipng();
+  const level = Math.min(6, Math.max(1, Math.round((pngEffort * 2) / 3)));
+  return optimise(new Uint8Array(encoded), level, false, true).slice().buffer;
 }
 
 export async function resizeForOptions(

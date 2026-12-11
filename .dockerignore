@@ -36,4 +36,5 @@ playwright-report
 test-results
 *.log
 *.tsbuildinfo
+.tsc-cache
 tmp
