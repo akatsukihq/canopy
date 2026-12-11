@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "tool_id": "devtools.react-compiler",
+  "summary": "Create React Compiler tool with live JSX/TSX preview, multi-file tabs, Tailwind CSS toggle, and browser package imports",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "react-compiler",
+        "name": "React Compiler",
+        "description": "Write React JSX or TypeScript components with Tailwind CSS and see your app run live in your browser.",
+        "enabled": true,
+        "archived": false,
+        "sort_order": 133,
+        "spec": {
+          "toolId": "devtools.react-compiler",
+          "app": "devtools",
+          "category": "compilers",
+          "keywords": [
+            "react",
+            "react compiler",
+            "online react editor",
+            "react playground",
+            "jsx compiler",
+            "tsx playground",
+            "react sandbox",
+            "run react online",
+            "react tailwind playground"
+          ],
+          "name": "React Compiler",
+          "description": "Write React JSX or TypeScript components with Tailwind CSS and see your app run live in your browser.",
+          "input": {
+            "kind": "text",
+            "language": "typescript",
+            "label": "Project files",
+            "maxLength": 262144,
+            "placeholder": ""
+          },
+          "settings": {
+            "fields": {}
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Run"
+          },
+          "capabilities": {},
+          "workbenchMark": {
+            "text": "JSX",
+            "tone": "contrast"
+          },
+          "labels": {
+            "result": "Preview",
+            "empty": "Press Run to show your React app here.",
+            "ready": "Your React app is running in the preview.",
+            "running": "Building your React app…"
+          },
+          "messages": {
+            "workspace.editor": "{file} source code",
+            "workspace.preview": "Preview",
+            "workspace.previewEmpty": "Press Run to show your React app here.",
+            "workspace.previewFrame": "Preview of your React app",
+            "workspace.console": "Console",
+            "workspace.consoleEmpty": "Nothing logged yet. Use console.log in your components and it appears here.",
+            "workspace.consoleClear": "Clear console",
+            "workspace.consoleCount": "{count, plural, one {# message} other {# messages}}",
+            "workspace.download": "Download HTML",
+            "workspace.upload": "Upload {file}",
+            "workspace.downloadFile": "Download {file}",
+            "workspace.uploadFailed": "{name} could not be read as text.",
+            "workspace.uploadTooLarge": "{name} is larger than {max} KiB. Choose a smaller file."
+          },
+          "content": {
+            "seoTitle": "Online React Compiler — Run JSX, TSX & Tailwind Live",
+            "relatedToolIds": [
+              "devtools.html-compiler",
+              "devtools.typescript-compiler",
+              "devtools.javascript-compiler"
+            ],
+            "howToUse": [
+              "Start with the sample React component in App.tsx — Auto-run renders your app live as soon as the page opens.",
+              "Edit App.tsx, customize styles.css, or click + to add extra component, helper, CSS, or JSON files and import them with relative paths like ./Counter.",
+              "Use Tailwind CSS classes immediately (or toggle Tailwind off in the toolbar) and open Packages to copy ready-made imports for icons, animations, charts, and state.",
+              "Inspect console.log output and runtime errors in the console panel below the preview, switch between desktop, tablet, and mobile viewports, or save a shareable link."
+            ],
+            "limitations": [
+              "Your code is compiled and rendered in your browser inside an isolated preview frame with no access to your account or site cookies.",
+              "React and third-party packages are loaded over the network when imported; browser-compatible packages work directly, while server-only Node packages are not supported.",
+              "Each run refreshes the preview cleanly, which resets component state. Up to 10 project files and 256 KiB total are supported."
+            ],
+            "faq": [
+              {
+                "q": "Does it support both JSX and TypeScript (TSX)?",
+                "a": "Yes. App.tsx compiles both plain JavaScript JSX and TypeScript TSX automatically, and you can add .tsx, .jsx, .ts, .js, .css, or .json files."
+              },
+              {
+                "q": "Can I import npm packages like lucide-react or zustand?",
+                "a": "Yes. Popular libraries such as lucide-react, motion/react, recharts, zustand, clsx, zod, axios, and date-fns are pre-configured, and other browser-compatible npm packages can be imported by name."
+              },
+              {
+                "q": "Does Tailwind CSS work out of the box?",
+                "a": "Yes. Tailwind CSS is enabled by default so utility classes render immediately, and you can toggle it off anytime from the toolbar."
+              },
+              {
+                "q": "Is my code sent to a server to compile?",
+                "a": "No. Your React code is compiled and executed inside your browser tab. Only the libraries you import are fetched by the preview frame."
+              }
+            ],
+            "examples": [
+              {
+                "label": "Starter",
+                "text": "{\"tailwind\":true,\"files\":[{\"name\":\"App.tsx\",\"content\":\"import { useState } from \\\"react\\\";\\nimport { Plus, RotateCcw, Sparkles } from \\\"lucide-react\\\";\\n\\nexport default function App() {\\n  const [count, setCount] = useState(0);\\n\\n  const increment = () => {\\n    const next = count + 1;\\n    setCount(next);\\n    console.log(\\\"Count updated:\\\", next);\\n  };\\n\\n  return (\\n    <main className=\\\"min-h-screen bg-slate-50 flex items-center justify-center p-6\\\">\\n      <div className=\\\"w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm text-center space-y-5\\\">\\n        <div className=\\\"inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700\\\">\\n          <Sparkles className=\\\"size-3.5\\\" />\\n          React 19 + Tailwind\\n        </div>\\n\\n        <div className=\\\"space-y-1\\\">\\n          <h1 className=\\\"text-xl font-semibold text-slate-900\\\">Hello, React!</h1>\\n          <p className=\\\"text-sm text-slate-500\\\">Edit App.tsx and see changes live.</p>\\n        </div>\\n\\n        <div className=\\\"text-4xl font-bold tabular-nums text-slate-900\\\">{count}</div>\\n\\n        <div className=\\\"flex items-center justify-center gap-2\\\">\\n          <button\\n            onClick={increment}\\n            className=\\\"inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 active:scale-[0.98] transition\\\"\\n          >\\n            <Plus className=\\\"size-4\\\" />\\n            Increment\\n          </button>\\n          <button\\n            onClick={() => setCount(0)}\\n            className=\\\"inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition\\\"\\n          >\\n            <RotateCcw className=\\\"size-3.5\\\" />\\n            Reset\\n          </button>\\n        </div>\\n      </div>\\n    </main>\\n  );\\n}\\n\"},{\"name\":\"styles.css\",\"content\":\"/* Custom styles (works alongside Tailwind CSS) */\\nbody {\\n  margin: 0;\\n  font-family: system-ui, -apple-system, sans-serif;\\n}\\n\"}]}"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

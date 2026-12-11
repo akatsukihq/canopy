@@ -12,13 +12,13 @@ import { EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 
 const COMPLETION_OPTIONS = { activateOnTypingDelay: 100, maxRenderedOptions: 50, icons: true };
-const TS_LANGUAGES: Partial<Record<string, boolean>> = {
-  js: true,
-  javascript: true,
-  jsx: true,
-  ts: false,
-  typescript: false,
-  tsx: false,
+const TS_LANGUAGES: Partial<Record<string, { readonly javascript: boolean; readonly jsx: boolean }>> = {
+  js: { javascript: true, jsx: false },
+  javascript: { javascript: true, jsx: false },
+  jsx: { javascript: true, jsx: true },
+  ts: { javascript: false, jsx: false },
+  typescript: { javascript: false, jsx: false },
+  tsx: { javascript: false, jsx: true },
 };
 
 const COMPLETION_LANGUAGES = new Set([
@@ -80,10 +80,10 @@ async function build(language: string, ide: boolean): Promise<CompletionExtensio
     const { cssSmartCompletionSource, htmlSmartCompletionSource } = await import("./webCompletions");
     override = [language === "html" ? htmlSmartCompletionSource : cssSmartCompletionSource];
   }
-  const javascript = TS_LANGUAGES[language];
-  if (ide && javascript !== undefined) {
+  const tsConfig = TS_LANGUAGES[language];
+  if (ide && tsConfig !== undefined) {
     const { tsIntelligence } = await import("./tsIntelligence");
-    const service = tsIntelligence(javascript);
+    const service = tsIntelligence(tsConfig.javascript, tsConfig.jsx);
     support.push(service.extension);
     override = [service.completion];
     hasIdeExtensions = true;

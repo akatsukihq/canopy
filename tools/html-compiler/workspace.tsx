@@ -136,7 +136,7 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
   const [lines, setLines] = useState<readonly ConsoleLine[]>([]);
   const [parentOrigin, setParentOrigin] = useState("");
   const [frameNonce, setFrameNonce] = useState(0);
-  const [autoRun, setAutoRun] = useState(false);
+  const [autoRun, setAutoRun] = useState(true);
   const [viewport, setViewport] = useState<PreviewViewport>("full");
   const [fullscreen, setFullscreen] = useState(false);
   const [consoleOpen, setConsoleOpen] = useState(true);
@@ -260,7 +260,7 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
       }
 
       if (!data.canopyConsole) return;
-      setLines((current) => [...current, { level: String(data.level), text: String(data.text) }].slice(-500));
+      setLines((current) => [...current, { level: String(data.level), text: String(data.text) }]);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
@@ -275,14 +275,14 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
   };
 
   useEffect(() => {
-    if (!autoRun || !input.text) return;
+    if (!autoRun || !runnable || !input.text) return;
     if (lastRunTextRef.current === input.text && latestPage.current) return;
     const delay = latestPage.current ? AUTO_RUN_DEBOUNCE_MS : 0;
     const timer = setTimeout(() => {
       run();
     }, delay);
     return () => clearTimeout(timer);
-  }, [autoRun, input.text]);
+  }, [autoRun, input.text, runnable]);
 
   useEffect(() => {
     if (!fullscreen) return;
@@ -769,23 +769,25 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
             purpose="source"
             title={t("workspace.console")}
           >
-            <div aria-live="polite" className="min-h-0 flex-1 overflow-auto font-mono text-sm" role="log">
+            <div aria-live="polite" className="min-h-0 flex-1 overflow-auto font-mono text-xs" role="log">
               {lines.length === 0 ? (
-                <Muted className="block px-4 py-2">{t("workspace.consoleEmpty")}</Muted>
+                <Muted className="block px-4 py-2 text-xs">{t("workspace.consoleEmpty")}</Muted>
               ) : (
                 <div className="divide-y divide-border/60">
                   {lines.map((line, index) => {
                     const style = consoleLevelStyle(line.level);
                     const LevelIcon = style.icon;
                     return (
-                      <div className={`flex items-start gap-2 px-4 py-1.5 ${style.rowClass}`} key={index}>
+                      <div className={`flex items-start gap-2 px-4 py-1 ${style.rowClass}`} key={index}>
                         <LevelIcon
                           aria-hidden="true"
-                          className={`mt-[3px] size-3.5 shrink-0 ${style.iconClass}`}
+                          className={`mt-[3px] size-3 shrink-0 ${style.iconClass}`}
                           strokeWidth={2}
                         />
                         <span className="sr-only">{`${style.label}: `}</span>
-                        <span className="min-w-0 flex-1 whitespace-pre-wrap break-words leading-5">{line.text}</span>
+                        <span className="min-w-0 flex-1 whitespace-pre-wrap break-words leading-[18px]">
+                          {line.text}
+                        </span>
                       </div>
                     );
                   })}

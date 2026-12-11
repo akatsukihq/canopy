@@ -99,25 +99,48 @@ function showMenu(x: number, y: number, groups: readonly (readonly MenuItem[])[]
   buttons.find((button) => !button.disabled)?.focus({ preventScroll: true });
 }
 
+type IndexedRanges = {
+  readonly list: readonly Range[];
+  readonly byLineFrom: ReadonlyMap<number, Range>;
+};
+
+function indexRanges(doc: { lineAt(pos: number): { from: number } }, list: readonly Range[]): IndexedRanges {
+  const byLineFrom = new Map<number, Range>();
+  for (const range of list) {
+    const lineFrom = doc.lineAt(range.from).from;
+    if (!byLineFrom.has(lineFrom)) byLineFrom.set(lineFrom, range);
+  }
+  return { list, byLineFrom };
+}
+
 /** `get` returns the latest actions, so the extension is built once and never rebuilt on re-render. */
 export function createRunActions(get: () => CodeEditorRunActions): Extension {
-  const ranges = StateField.define<readonly Range[]>({
-    create: (state) => get().find(state.doc.toString()),
-    update: (value, transaction) => (transaction.docChanged ? get().find(transaction.state.doc.toString()) : value),
+  const ranges = StateField.define<IndexedRanges>({
+    create: (state) => indexRanges(state.doc, get().find(state.doc.toString())),
+    update: (value, transaction) =>
+      transaction.docChanged ? indexRanges(transaction.state.doc, get().find(transaction.state.doc.toString())) : value,
   });
-  const rangeAt = (view: EditorView, lineFrom: number, lineTo: number) =>
-    view.state.field(ranges).find((range) => range.from >= lineFrom && range.from <= lineTo);
+  let cachedMarkerLabel = "";
+  let cachedMarker: RunMarker | null = null;
+  const runMarker = (label: string) => {
+    if (!cachedMarker || cachedMarkerLabel !== label) {
+      cachedMarkerLabel = label;
+      cachedMarker = new RunMarker(label);
+    }
+    return cachedMarker;
+  };
+  const rangeAt = (view: EditorView, lineFrom: number) => view.state.field(ranges).byLineFrom.get(lineFrom);
 
   return [
     ranges,
     gutter({
       class: "cm-run-gutter",
-      initialSpacer: () => new RunMarker(""),
-      lineMarker: (view, line) => (rangeAt(view, line.from, line.to) ? new RunMarker(get().labels.run) : null),
+      initialSpacer: () => runMarker(""),
+      lineMarker: (view, line) => (rangeAt(view, line.from) ? runMarker(get().labels.run) : null),
       lineMarkerChange: (update) => update.docChanged,
       domEventHandlers: {
         mousedown(view, line, event) {
-          const range = rangeAt(view, line.from, line.to);
+          const range = rangeAt(view, line.from);
           if (!range) return false;
           event.preventDefault();
           get().onRun(range);
@@ -138,7 +161,7 @@ export function createRunActions(get: () => CodeEditorRunActions): Extension {
         const hasSelection = !selection.empty;
         const editable = view.state.facet(EditorView.editable) && !view.state.readOnly;
         const head = selection.head;
-        const statements = view.state.field(ranges);
+        const statements = view.state.field(ranges).list;
         // The statement under the cursor, or the last one that started before it.
         const current =
           statements.find((range) => head >= range.from && head <= range.to) ??

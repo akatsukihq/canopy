@@ -20,6 +20,48 @@ import { validatePdfSelection } from "./validation.ts";
 
 /** 100 megapixels — the same ceiling `validation.ts` applies to raster images. */
 const MAX_RENDERED_PIXELS = 100_000_000;
+/** Larger range chunks reduce PDF.js slice IPC round-trips without buffering whole files. */
+const PDF_RANGE_CHUNK_SIZE = 256 * 1024;
+/** Bounded concurrency when reading page geometry during PDF inspection. */
+const GEOMETRY_BATCH_SIZE = 24;
+const PREVIEW_JPEG_QUALITY = 0.86;
+const THUMBNAIL_JPEG_QUALITY = 0.72;
+
+function createWorkerAnimationScheduler() {
+  if (typeof MessageChannel === "undefined") {
+    return {
+      requestAnimationFrame: (callback: FrameRequestCallback) => setTimeout(() => callback(performance.now()), 0),
+      cancelAnimationFrame: (handle: number) => clearTimeout(handle),
+      dispose() {},
+    };
+  }
+  const channel = new MessageChannel();
+  let nextHandle = 1;
+  const pending = new Map<number, FrameRequestCallback>();
+  channel.port1.onmessage = (event: MessageEvent<number>) => {
+    const callback = pending.get(event.data);
+    if (!callback) return;
+    pending.delete(event.data);
+    callback(performance.now());
+  };
+  return {
+    requestAnimationFrame(callback: FrameRequestCallback) {
+      const handle = nextHandle++;
+      pending.set(handle, callback);
+      channel.port2.postMessage(handle);
+      return handle;
+    },
+    cancelAnimationFrame(handle: number) {
+      pending.delete(handle);
+    },
+    dispose() {
+      pending.clear();
+      channel.port1.onmessage = null;
+      channel.port1.close();
+      channel.port2.close();
+    },
+  };
+}
 
 export type PdfColorMode = "original" | "grayscale" | "black-and-white";
 
@@ -67,6 +109,7 @@ export type PdfInspectionSession = PdfInspection & {
   readonly renderThumbnails: (
     pageNumbers: readonly number[],
     renderWidth?: number,
+    onThumbnail?: (thumbnail: PdfPageThumbnail) => void,
   ) => Promise<readonly PdfPageThumbnail[]>;
   readonly extractText: (pageNumbers?: readonly number[]) => Promise<readonly ToolPageText[]>;
   readonly close: () => Promise<void>;
@@ -162,6 +205,7 @@ async function openPdfDocument(file: ToolRunFile, signal: AbortSignal) {
     // OffscreenCanvas uses the worker's font set, not document.fonts.
     ownerDocument: workerFonts ? { fonts: workerFonts } : undefined,
     range,
+    rangeChunkSize: PDF_RANGE_CHUNK_SIZE,
     stopAtErrors: true,
     useWorkerFetch: false,
   } as unknown as Parameters<typeof pdfjs.getDocument>[0];
@@ -200,10 +244,7 @@ export async function forEachRenderedPdfPage(
   onPage: (page: RenderedPdfPage, index: number, total: number) => Promise<void>,
 ): Promise<{ pageCount: number }> {
   const { file, selection, dpi, background, signal, color = "original", progress, rasterLimit = true } = request;
-  const renderScheduler = {
-    requestAnimationFrame: (callback: FrameRequestCallback) => setTimeout(() => callback(performance.now()), 0),
-    cancelAnimationFrame: (handle: number) => clearTimeout(handle),
-  };
+  const renderScheduler = createWorkerAnimationScheduler();
   let opened: Awaited<ReturnType<typeof openPdfDocument>> | null = null;
   try {
     opened = await openPdfDocument(file, signal);
@@ -276,6 +317,7 @@ export async function forEachRenderedPdfPage(
     }
     throw error;
   } finally {
+    renderScheduler.dispose();
     if (opened) {
       try {
         await opened.close();
@@ -311,16 +353,14 @@ export async function openPdfInspectionSession(
     throw error;
   }
   const pages: PdfInspection["pages"][number][] = [];
-  const scheduler = {
-    requestAnimationFrame: (callback: FrameRequestCallback) => setTimeout(() => callback(performance.now()), 0),
-    cancelAnimationFrame: (handle: number) => clearTimeout(handle),
-  };
+  const scheduler = createWorkerAnimationScheduler();
   let closed = false;
   let queue: Promise<void> = Promise.resolve();
 
   const renderRequested = async (
     pageNumbers: readonly number[],
     renderWidth?: number,
+    onThumbnail?: (thumbnail: PdfPageThumbnail) => void,
   ): Promise<readonly PdfPageThumbnail[]> => {
     if (closed) throw new DOMException("The inspection is closed.", "AbortError");
     signal.throwIfAborted();
@@ -343,50 +383,67 @@ export async function openPdfInspectionSession(
       });
     }
     const thumbnails: PdfPageThumbnail[] = [];
-    for (const pageNumber of unique) {
-      signal.throwIfAborted();
-      if (closed) throw new DOMException("The inspection is closed.", "AbortError");
-      const page = await opened.read(opened.document.getPage(pageNumber));
-      const point = page.getViewport({ scale: 1 });
-      const scale = Math.min(
-        renderWidth === undefined ? Math.min(1, thumbnailWidth / point.width) : renderWidth / point.width,
-        Math.sqrt(getRuntimeLimits().pdfPreviewMaxPixels / (point.width * point.height)),
-      );
-      const viewport = page.getViewport({ scale });
-      const width = Math.max(1, Math.floor(viewport.width));
-      const height = Math.max(1, Math.floor(viewport.height));
-      const canvas = new OffscreenCanvas(width, height);
-      try {
-        const context = context2d(canvas);
-        context.fillStyle = "#ffffff";
-        context.fillRect(0, 0, width, height);
-        Object.assign(globalThis, { window: scheduler });
+    const quality = renderWidth === undefined ? THUMBNAIL_JPEG_QUALITY : PREVIEW_JPEG_QUALITY;
+    let scratchCanvas: OffscreenCanvas | null = null;
+    try {
+      for (const pageNumber of unique) {
+        signal.throwIfAborted();
+        if (closed) throw new DOMException("The inspection is closed.", "AbortError");
+        const page = await opened.read(opened.document.getPage(pageNumber));
         try {
-          await opened.read(
-            page.render({
-              background: "#ffffff",
-              canvas: null,
-              canvasContext: context as unknown as CanvasRenderingContext2D,
-              viewport,
-            }).promise,
+          const point = page.getViewport({ scale: 1 });
+          const scale = Math.min(
+            renderWidth === undefined ? Math.min(1, thumbnailWidth / point.width) : renderWidth / point.width,
+            Math.sqrt(getRuntimeLimits().pdfPreviewMaxPixels / (point.width * point.height)),
           );
+          const viewport = page.getViewport({ scale });
+          const width = Math.max(1, Math.floor(viewport.width));
+          const height = Math.max(1, Math.floor(viewport.height));
+          if (!scratchCanvas) {
+            scratchCanvas = new OffscreenCanvas(width, height);
+          } else {
+            scratchCanvas.width = width;
+            scratchCanvas.height = height;
+          }
+          const context = context2d(scratchCanvas);
+          context.fillStyle = "#ffffff";
+          context.fillRect(0, 0, width, height);
+          Object.assign(globalThis, { window: scheduler });
+          try {
+            await opened.read(
+              page.render({
+                background: "#ffffff",
+                canvas: null,
+                canvasContext: context as unknown as CanvasRenderingContext2D,
+                viewport,
+              }).promise,
+            );
+          } finally {
+            Reflect.deleteProperty(globalThis, "window");
+          }
+          const thumbnail: PdfPageThumbnail = {
+            pageNumber,
+            pageWidth: point.width,
+            pageHeight: point.height,
+            width,
+            height,
+            buffer: await encodeCanvas(scratchCanvas, "jpg", quality),
+            mime: "image/jpeg",
+            ...(renderWidth === undefined ? {} : { renderWidth }),
+          };
+          if (onThumbnail) {
+            onThumbnail(thumbnail);
+          } else {
+            thumbnails.push(thumbnail);
+          }
         } finally {
-          Reflect.deleteProperty(globalThis, "window");
+          page.cleanup();
         }
-        thumbnails.push({
-          pageNumber,
-          pageWidth: point.width,
-          pageHeight: point.height,
-          width,
-          height,
-          buffer: await encodeCanvas(canvas, renderWidth === undefined ? "jpg" : "png", 0.72),
-          mime: renderWidth === undefined ? "image/jpeg" : "image/png",
-          ...(renderWidth === undefined ? {} : { renderWidth }),
-        });
-      } finally {
-        canvas.width = 1;
-        canvas.height = 1;
-        page.cleanup();
+      }
+    } finally {
+      if (scratchCanvas) {
+        scratchCanvas.width = 1;
+        scratchCanvas.height = 1;
       }
     }
     return thumbnails;
@@ -474,25 +531,32 @@ export async function openPdfInspectionSession(
 
   try {
     enforcePageLimit(file, opened.document.numPages, false);
-    for (let pageNumber = 1; pageNumber <= opened.document.numPages; pageNumber += 1) {
+    for (let start = 1; start <= opened.document.numPages; start += GEOMETRY_BATCH_SIZE) {
       signal.throwIfAborted();
-      const page = await opened.read(opened.document.getPage(pageNumber));
-      try {
-        const point = page.getViewport({ scale: 1 });
-        pages.push({
-          pageNumber,
-          pageWidth: point.width,
-          pageHeight: point.height,
-        });
-      } finally {
-        page.cleanup();
-      }
+      const end = Math.min(opened.document.numPages, start + GEOMETRY_BATCH_SIZE - 1);
+      const batchNumbers = Array.from({ length: end - start + 1 }, (_, index) => start + index);
+      const batch = await Promise.all(
+        batchNumbers.map(async (pageNumber) => {
+          const page = await opened.read(opened.document.getPage(pageNumber));
+          try {
+            const point = page.getViewport({ scale: 1 });
+            return {
+              pageNumber,
+              pageWidth: point.width,
+              pageHeight: point.height,
+            };
+          } finally {
+            page.cleanup();
+          }
+        }),
+      );
+      pages.push(...batch);
     }
     return {
       pageCount: opened.document.numPages,
       pages,
-      renderThumbnails(pageNumbers, renderWidth) {
-        const result = queue.then(() => renderRequested(pageNumbers, renderWidth));
+      renderThumbnails(pageNumbers, renderWidth, onThumbnail) {
+        const result = queue.then(() => renderRequested(pageNumbers, renderWidth, onThumbnail));
         queue = result.then(
           () => undefined,
           () => undefined,
@@ -511,10 +575,12 @@ export async function openPdfInspectionSession(
         if (closed) return;
         closed = true;
         await queue.catch(() => undefined);
+        scheduler.dispose();
         await opened.close();
       },
     };
   } catch (error) {
+    scheduler.dispose();
     await opened.close().catch(() => undefined);
     if (isPasswordError(error)) {
       throw new ToolError("encrypted-pdf", "Encrypted or password-protected PDFs are not supported.", undefined, {
@@ -530,10 +596,22 @@ export async function encodeCanvas(
   extension: "jpg" | "png",
   quality: number,
 ): Promise<ArrayBuffer> {
+  const clampedQuality = clamp(quality, 0.01, 1);
+  if (typeof canvas.convertToBlob === "function") {
+    try {
+      const blob = await canvas.convertToBlob({
+        type: extension === "jpg" ? "image/jpeg" : "image/png",
+        ...(extension === "jpg" ? { quality: clampedQuality } : {}),
+      });
+      if (blob.size > 0) return await blob.arrayBuffer();
+    } catch {
+      // Fall back to WASM codecs if native OffscreenCanvas encoding is unavailable.
+    }
+  }
   const image = context2d(canvas).getImageData(0, 0, canvas.width, canvas.height);
   if (extension === "jpg") {
     const { encode } = await import("@jsquash/jpeg");
-    return encode(image, { quality: Math.round(clamp(quality, 0.01, 1) * 100) });
+    return encode(image, { quality: Math.round(clampedQuality * 100) });
   }
   const { encode } = await import("@jsquash/png");
   return encode(image);

@@ -9,6 +9,8 @@ const BALANCED = new Set(["csharp", "kotlin"]);
 
 const OPENERS: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
 const CLOSERS = new Set([")", "]", "}"]);
+const MAX_SYNTAX_LINT_LENGTH = 200_000;
+const SYNTAX_LINT_PARSE_TIMEOUT_MS = 100;
 
 function point(state: EditorState, from: number, to = from + 1) {
   const length = state.doc.length;
@@ -18,9 +20,10 @@ function point(state: EditorState, from: number, to = from + 1) {
 
 /** Only the first error is reported: later ones are usually fallout from it, like in a compiler. */
 function parsedDiagnostics(state: EditorState, language: string): Diagnostic[] {
+  if (state.doc.length > MAX_SYNTAX_LINT_LENGTH) return [];
   // Java switch expressions (`case 1 -> ...`) are newer than the grammar and would be flagged though valid.
   if (language === "java" && /\bcase\b[^\n:]*->|\byield\b/.test(state.doc.toString())) return [];
-  const tree = ensureSyntaxTree(state, state.doc.length, 300);
+  const tree = ensureSyntaxTree(state, state.doc.length, SYNTAX_LINT_PARSE_TIMEOUT_MS);
   if (!tree) return [];
   let found: Diagnostic | null = null;
   tree.iterate({
@@ -45,6 +48,7 @@ function parsedDiagnostics(state: EditorState, language: string): Diagnostic[] {
 
 /** Brackets and quotes for C-style languages (C#, Kotlin). Skips comments, strings and characters. */
 function balancedDiagnostics(state: EditorState, language: string): Diagnostic[] {
+  if (state.doc.length > MAX_SYNTAX_LINT_LENGTH) return [];
   const text = state.doc.toString();
   const kotlin = language === "kotlin";
   const stack: { char: string; at: number }[] = [];
@@ -101,6 +105,7 @@ function balancedDiagnostics(state: EditorState, language: string): Diagnostic[]
 
 /** Parentheses and quotes in SQL. Exact syntax errors come from the database when the query runs. */
 function sqlDiagnostics(state: EditorState): Diagnostic[] {
+  if (state.doc.length > MAX_SYNTAX_LINT_LENGTH) return [];
   const text = state.doc.toString();
   const opens: number[] = [];
   const problem = (at: number, message: string, to = at + 1): Diagnostic[] => [

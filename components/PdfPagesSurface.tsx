@@ -217,7 +217,7 @@ export function PageThumbnail({ page }: { page: PdfPageImage }): ReactElement {
     const demand = () => {
       if (!nearViewport) return;
       requestThumbnails([page.pageNumber]);
-      retry = setTimeout(demand, 250);
+      retry = setTimeout(demand, 600);
     };
     const observer = new IntersectionObserver(
       (entries) => {
@@ -244,6 +244,7 @@ export function PageThumbnail({ page }: { page: PdfPageImage }): ReactElement {
       {page.url ? (
         <img
           alt=""
+          decoding="async"
           draggable={false}
           className={THUMBNAIL_CLASSES}
           src={page.url}
@@ -432,43 +433,87 @@ export function PdfPreviewPage({
 }) {
   const t = useTranslations("Workbench");
   const element = useRef<HTMLDivElement>(null);
+  const pageStateRef = useRef({ url: page.url, renderWidth: page.renderWidth });
+  pageStateRef.current = { url: page.url, renderWidth: page.renderWidth };
+  const visibleRef = useRef(false);
+  const requestIfNeededRef = useRef<() => void>(() => undefined);
+
   useEffect(() => {
     const node = element.current;
     if (!node || !active) return;
-    let visible = false;
     const render = () => {
-      if (!visible) return;
+      if (!visibleRef.current) return;
+      const rectWidth = node.getBoundingClientRect().width;
+      if (rectWidth <= 0) return;
       const width = Math.min(
         getRuntimeLimits().pdfPreviewMaxWidth,
-        Math.ceil((node.getBoundingClientRect().width * window.devicePixelRatio) / 64) * 64,
+        Math.ceil((rectWidth * Math.min(window.devicePixelRatio || 1, 2)) / 128) * 128,
       );
-      if (width > 0 && (!page.url || width > (page.renderWidth ?? 0))) {
+      const { url, renderWidth } = pageStateRef.current;
+      // Avoid redundant re-renders from small layout shifts (e.g. sidebar or scroll-expand).
+      if (width > 0 && (!url || width > (renderWidth ?? 0) * 1.1)) {
         requestThumbnails([page.pageNumber], width);
+      }
+    };
+    requestIfNeededRef.current = render;
+    const scrollRoot = node.closest<HTMLElement>('[data-slot="pdf-viewer-viewport"]');
+    let prefetchTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearPrefetch = () => {
+      if (prefetchTimer !== null) {
+        clearTimeout(prefetchTimer);
+        prefetchTimer = null;
       }
     };
     const observer = new IntersectionObserver(
       ([entry]) => {
-        visible = entry.isIntersecting;
-        render();
+        clearPrefetch();
+        visibleRef.current = entry.isIntersecting;
+        if (!entry.isIntersecting) return;
+        const viewportRect = scrollRoot ? scrollRoot.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+        const onScreen =
+          entry.boundingClientRect.bottom > viewportRect.top && entry.boundingClientRect.top < viewportRect.bottom;
+        if (onScreen) {
+          render();
+        } else {
+          prefetchTimer = setTimeout(() => {
+            prefetchTimer = null;
+            render();
+          }, 40);
+        }
       },
-      { rootMargin: "200px" },
+      {
+        root: scrollRoot,
+        rootMargin: "600px 0px",
+      },
     );
     const resize = new ResizeObserver(render);
     observer.observe(node);
     resize.observe(node);
-    window.addEventListener("resize", render);
+    window.addEventListener("resize", render, { passive: true });
     return () => {
+      clearPrefetch();
+      visibleRef.current = false;
+      requestIfNeededRef.current = () => undefined;
       observer.disconnect();
       resize.disconnect();
       window.removeEventListener("resize", render);
     };
-  }, [active, page.pageNumber, page.url, page.renderWidth, requestThumbnails]);
+  }, [active, page.pageNumber, requestThumbnails]);
+
+  // If a visible page's blob URL is evicted by the LRU cache, re-request it right away.
+  useEffect(() => {
+    if (active && !page.url && visibleRef.current) {
+      requestIfNeededRef.current();
+    }
+  }, [active, page.url]);
+
   return (
     <div className="absolute inset-0" ref={element}>
       {page.url ? (
         <img
           alt={alt ?? t("mediaPdfPage", { page: page.pageNumber })}
           className="h-full w-full object-contain"
+          decoding="async"
           src={page.url}
         />
       ) : (

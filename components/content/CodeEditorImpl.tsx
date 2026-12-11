@@ -582,7 +582,11 @@ export default function CodeEditorImpl({
   "aria-invalid": ariaInvalid,
 }: CodeEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const configuration = useMemo(() => new Compartment(), []);
+  const coreCompartment = useMemo(() => new Compartment(), []);
+  const languageCompartment = useMemo(() => new Compartment(), []);
+  const completionCompartment = useMemo(() => new Compartment(), []);
+  const searchCompartment = useMemo(() => new Compartment(), []);
+  const wrapCompartment = useMemo(() => new Compartment(), []);
   const errorLineCompartment = useMemo(() => new Compartment(), []);
   const [view, setView] = useState<EditorView | null>(null);
   const [focused, setFocused] = useState(false);
@@ -708,7 +712,20 @@ export default function CodeEditorImpl({
     [syncGutterBackground],
   );
 
-  const extensions = useMemo(() => {
+  const wrapExtension = wrap === "off" ? EMPTY_EXTENSION : EditorView.lineWrapping;
+  const languageBundle = useMemo(
+    () => [
+      languageName === "json"
+        ? jsonHighlighting
+        : languageName === "yaml" || languageName === "yml"
+          ? yamlHighlighting
+          : codeHighlighting,
+      languageExtension,
+      ...(languageName === "csv" || languageName === "tsv" ? [] : [indentGuides]),
+    ],
+    [languageName, languageExtension],
+  );
+  const coreExtensions = useMemo(() => {
     const contentAttributes: Record<string, string> = {
       role: "textbox",
       "aria-multiline": "true",
@@ -726,19 +743,10 @@ export default function CodeEditorImpl({
     if (ariaDescribedBy) contentAttributes["aria-describedby"] = ariaDescribedBy;
     if (ariaInvalid !== undefined) contentAttributes["aria-invalid"] = String(ariaInvalid);
     return [
-      languageName === "json"
-        ? jsonHighlighting
-        : languageName === "yaml" || languageName === "yml"
-          ? yamlHighlighting
-          : codeHighlighting,
-      searchHighlighting,
       ...(colorPreviews ? [colorPreviewExtension] : []),
       ...(placeholderChips ? [placeholderChipsExtension] : []),
       rainbowBrackets,
-      ...(languageName === "csv" || languageName === "tsv" ? [] : [indentGuides]),
       interactionExtensions,
-      languageExtension,
-      completionExtension,
       EditorView.contentAttributes.of(contentAttributes),
       EditorState.readOnly.of(isReadOnly),
       EditorView.editable.of(!disabled),
@@ -746,7 +754,6 @@ export default function CodeEditorImpl({
       ...(showLineNumbers ? [lineNumbers()] : []),
       runActionsExtension,
       ...(hasRunActions ? [] : [foldingExtensions]),
-      ...(wrap === "off" ? [] : [EditorView.lineWrapping]),
     ];
   }, [
     id,
@@ -759,14 +766,9 @@ export default function CodeEditorImpl({
     ariaDescribedBy,
     ariaInvalid,
     interactionExtensions,
-    languageExtension,
-    completionExtension,
-    languageName,
-    searchHighlighting,
     showLineNumbers,
     colorPreviews,
     placeholderChips,
-    wrap,
     runActionsExtension,
     hasRunActions,
   ]);
@@ -777,6 +779,7 @@ export default function CodeEditorImpl({
     callbacks.current.onCaretChange?.({ line: line.number, column: head - line.from + 1 });
   }, []);
 
+  const lastDocValueRef = useRef(value);
   const handleUpdate = useCallback(
     (update: ViewUpdate) => {
       if (update.selectionSet || update.docChanged || update.focusChanged) reportCaret(update.view);
@@ -785,43 +788,133 @@ export default function CodeEditorImpl({
         if (horizontalScrollRef.current) syncGutterBackground(update.view, true);
       }
       if (update.docChanged && !update.transactions.some((transaction) => transaction.annotation(EXTERNAL_CHANGE))) {
-        callbacks.current.onChange?.(update.state.doc.toString());
+        const nextValue = update.state.doc.toString();
+        lastDocValueRef.current = nextValue;
+        callbacks.current.onChange?.(nextValue);
       }
     },
     [reportCaret, syncGutterBackground],
   );
-  const initialEditor = useRef({ value, extensions, errorLine });
+  const initialEditor = useRef({
+    value,
+    coreExtensions,
+    languageBundle,
+    completionExtension,
+    searchHighlighting,
+    wrapExtension,
+    errorLine,
+  });
+  const appliedRef = useRef<{
+    view: EditorView | null;
+    core: Extension;
+    language: Extension;
+    completion: Extension;
+    search: Extension;
+    wrap: Extension;
+    errorLine: number | null | undefined;
+  }>({
+    view: null,
+    core: coreExtensions,
+    language: languageBundle,
+    completion: completionExtension,
+    search: searchHighlighting,
+    wrap: wrapExtension,
+    errorLine,
+  });
   useLayoutEffect(() => {
     if (!containerRef.current) return;
     horizontalScrollRef.current = false;
+    const init = initialEditor.current;
+    lastDocValueRef.current = init.value;
     const currentView = new EditorView({
       parent: containerRef.current,
-      doc: initialEditor.current.value,
+      doc: init.value,
       extensions: [
         BASIC_EXTENSIONS,
         editorTheme,
         EditorView.updateListener.of(handleUpdate),
-        configuration.of(initialEditor.current.extensions),
-        errorLineCompartment.of(createErrorLineExtension(initialEditor.current.errorLine)),
+        coreCompartment.of(init.coreExtensions),
+        languageCompartment.of(init.languageBundle),
+        completionCompartment.of(init.completionExtension),
+        searchCompartment.of(init.searchHighlighting),
+        wrapCompartment.of(init.wrapExtension),
+        errorLineCompartment.of(createErrorLineExtension(init.errorLine)),
       ],
     });
+    appliedRef.current = {
+      view: currentView,
+      core: init.coreExtensions,
+      language: init.languageBundle,
+      completion: init.completionExtension,
+      search: init.searchHighlighting,
+      wrap: init.wrapExtension,
+      errorLine: init.errorLine,
+    };
     setView(currentView);
     return () => {
       horizontalScrollRef.current = false;
+      appliedRef.current.view = null;
       currentView.destroy();
     };
-  }, [configuration, errorLineCompartment, handleUpdate]);
+  }, [
+    coreCompartment,
+    languageCompartment,
+    completionCompartment,
+    searchCompartment,
+    wrapCompartment,
+    errorLineCompartment,
+    handleUpdate,
+  ]);
 
   useEffect(() => {
-    if (!view) return;
-    view.dispatch({ effects: configuration.reconfigure(extensions) });
-    syncGutterBackground(view);
-  }, [view, configuration, extensions, syncGutterBackground]);
-
-  useEffect(() => {
-    if (!view) return;
-    view.dispatch({ effects: errorLineCompartment.reconfigure(createErrorLineExtension(errorLine)) });
-  }, [view, errorLineCompartment, errorLine]);
+    if (!view || appliedRef.current.view !== view) return;
+    const effects = [];
+    let gutterMayChange = false;
+    if (appliedRef.current.core !== coreExtensions) {
+      appliedRef.current.core = coreExtensions;
+      effects.push(coreCompartment.reconfigure(coreExtensions));
+      gutterMayChange = true;
+    }
+    if (appliedRef.current.language !== languageBundle) {
+      appliedRef.current.language = languageBundle;
+      effects.push(languageCompartment.reconfigure(languageBundle));
+    }
+    if (appliedRef.current.completion !== completionExtension) {
+      appliedRef.current.completion = completionExtension;
+      effects.push(completionCompartment.reconfigure(completionExtension));
+    }
+    if (appliedRef.current.search !== searchHighlighting) {
+      appliedRef.current.search = searchHighlighting;
+      effects.push(searchCompartment.reconfigure(searchHighlighting));
+    }
+    if (appliedRef.current.wrap !== wrapExtension) {
+      appliedRef.current.wrap = wrapExtension;
+      effects.push(wrapCompartment.reconfigure(wrapExtension));
+      gutterMayChange = true;
+    }
+    if (appliedRef.current.errorLine !== errorLine) {
+      appliedRef.current.errorLine = errorLine;
+      effects.push(errorLineCompartment.reconfigure(createErrorLineExtension(errorLine)));
+    }
+    if (effects.length === 0) return;
+    view.dispatch({ effects });
+    if (gutterMayChange) syncGutterBackground(view);
+  }, [
+    view,
+    coreCompartment,
+    coreExtensions,
+    languageCompartment,
+    languageBundle,
+    completionCompartment,
+    completionExtension,
+    searchCompartment,
+    searchHighlighting,
+    wrapCompartment,
+    wrapExtension,
+    errorLineCompartment,
+    errorLine,
+    syncGutterBackground,
+  ]);
 
   useEffect(() => {
     if (!view || !horizontalScrollRef.current) return;
@@ -829,7 +922,9 @@ export default function CodeEditorImpl({
   }, [view, colorTheme, syncGutterBackground]);
 
   useEffect(() => {
-    if (!view || value === view.state.doc.toString()) return;
+    if (!view || value === lastDocValueRef.current) return;
+    lastDocValueRef.current = value;
+    if (value === view.state.doc.toString()) return;
     view.dispatch({
       changes: { from: 0, to: view.state.doc.length, insert: value },
       annotations: EXTERNAL_CHANGE.of(true),

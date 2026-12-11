@@ -52,10 +52,6 @@ export function GeneratedPdfPreview({
     };
   }, [file, definitionKey, inspect, attempt, t]);
 
-  useEffect(() => {
-    if (state.status === "completed") requestThumbnails([currentPage]);
-  }, [currentPage, requestThumbnails, state.status, previews]);
-
   const error =
     failure ||
     (state.error
@@ -147,7 +143,12 @@ function PagePreview({
   }, [pageNumber, requestThumbnails]);
   const page = previews.find((entry) => entry.pageNumber === pageNumber);
   return page?.url ? (
-    <img alt={t("mediaPageNumber", { page: pageNumber })} className="h-full w-full object-contain" src={page.url} />
+    <img
+      alt={t("mediaPageNumber", { page: pageNumber })}
+      className="h-full w-full object-contain"
+      decoding="async"
+      src={page.url}
+    />
   ) : (
     <Muted role="status">{t("mediaRenderingPageNumber", { page: pageNumber })}</Muted>
   );

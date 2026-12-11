@@ -390,3 +390,267 @@ export function useWorkbenchFocus(container: RefObject<HTMLElement | null>) {
   }, [container, focused, setFocused]);
   return { focused, placeholderHeight };
 }
+
+export type WorkbenchScrollExpandInput = {
+  wrapperTop: number;
+  wrapperLeft: number;
+  wrapperRight: number;
+  scrollY: number;
+  viewportWidth: number;
+  viewportHeight: number;
+};
+
+export type WorkbenchScrollExpandMetrics = {
+  active: boolean;
+  enterProgress: number;
+  widthProgress: number;
+  heightProgress: number;
+  maxExpandLeft: number;
+  maxExpandRight: number;
+};
+
+const SCROLL_EXPAND_MIN_WIDTH = 1024;
+const SCROLL_EXPAND_MAX_WIDTH = 1536;
+const SCROLL_EXPAND_MIN_HEIGHT = 600;
+const SCROLL_EXPAND_TARGET_INSET_X = 12;
+const SCROLL_EXPAND_TARGET_TOP = 12;
+const SCROLL_EXPAND_EXIT_START_TOP = -40;
+const SCROLL_EXPAND_EXIT_DISTANCE = 220;
+const SCROLL_EXPAND_BASE_INSET_Y = 72;
+const SCROLL_EXPAND_TARGET_INSET_Y = 24;
+const SCROLL_EXPAND_BASE_RADIUS = 12;
+const SCROLL_EXPAND_TARGET_RADIUS = 8;
+const SCROLL_EXPAND_SMOOTH_SPEED = 14;
+const SCROLL_EXPAND_SETTLE_EPSILON = 0.001;
+
+function clamp01(value: number) {
+  return value <= 0 ? 0 : value >= 1 ? 1 : value;
+}
+
+function smootherstep(t: number) {
+  const x = clamp01(t);
+  return x * x * x * (x * (x * 6 - 15) + 10);
+}
+
+/** Pure scroll-linked viewport expansion math for desktop workbenches. */
+export function computeWorkbenchScrollExpand({
+  wrapperTop,
+  wrapperLeft,
+  wrapperRight,
+  scrollY,
+  viewportWidth,
+  viewportHeight,
+}: WorkbenchScrollExpandInput): WorkbenchScrollExpandMetrics {
+  if (
+    viewportWidth < SCROLL_EXPAND_MIN_WIDTH ||
+    viewportWidth > SCROLL_EXPAND_MAX_WIDTH ||
+    viewportHeight < SCROLL_EXPAND_MIN_HEIGHT
+  ) {
+    return {
+      active: false,
+      enterProgress: 0,
+      widthProgress: 0,
+      heightProgress: 0,
+      maxExpandLeft: 0,
+      maxExpandRight: 0,
+    };
+  }
+
+  const docTop = wrapperTop + scrollY;
+  const scrollRange = docTop - SCROLL_EXPAND_TARGET_TOP;
+  if (scrollRange <= 1) {
+    return {
+      active: false,
+      enterProgress: 0,
+      widthProgress: 0,
+      heightProgress: 0,
+      maxExpandLeft: 0,
+      maxExpandRight: 0,
+    };
+  }
+
+  const enterProgress = smootherstep(scrollY / scrollRange);
+  const exitRaw =
+    wrapperTop < SCROLL_EXPAND_EXIT_START_TOP
+      ? clamp01((SCROLL_EXPAND_EXIT_START_TOP - wrapperTop) / SCROLL_EXPAND_EXIT_DISTANCE)
+      : 0;
+  const exitFactor = 1 - smootherstep(exitRaw);
+
+  const widthProgress = enterProgress * exitFactor;
+  const heightProgress = enterProgress;
+
+  // Floor to whole pixels so subpixel rounding never causes horizontal overflow.
+  const maxExpandLeft = Math.max(0, Math.floor(wrapperLeft - SCROLL_EXPAND_TARGET_INSET_X));
+  const maxExpandRight = Math.max(0, Math.floor(viewportWidth - wrapperRight - SCROLL_EXPAND_TARGET_INSET_X));
+
+  return {
+    active: true,
+    enterProgress,
+    widthProgress,
+    heightProgress,
+    maxExpandLeft,
+    maxExpandRight,
+  };
+}
+
+function clearWorkbenchScrollVars(element: HTMLElement) {
+  element.style.removeProperty("--wb-scroll-left");
+  element.style.removeProperty("--wb-scroll-right");
+  element.style.removeProperty("--wb-scroll-inset-y");
+  element.style.removeProperty("--wb-scroll-radius");
+}
+
+function applyWorkbenchScrollVars(
+  element: HTMLElement,
+  widthProgress: number,
+  heightProgress: number,
+  maxExpandLeft: number,
+  maxExpandRight: number,
+) {
+  if (widthProgress <= 0 && heightProgress <= 0) {
+    clearWorkbenchScrollVars(element);
+    return;
+  }
+  const expandLeft = maxExpandLeft * widthProgress;
+  const expandRight = maxExpandRight * widthProgress;
+  const insetY =
+    SCROLL_EXPAND_BASE_INSET_Y - (SCROLL_EXPAND_BASE_INSET_Y - SCROLL_EXPAND_TARGET_INSET_Y) * heightProgress;
+  const radius = SCROLL_EXPAND_BASE_RADIUS - (SCROLL_EXPAND_BASE_RADIUS - SCROLL_EXPAND_TARGET_RADIUS) * widthProgress;
+
+  element.style.setProperty("--wb-scroll-left", `${expandLeft.toFixed(2)}px`);
+  element.style.setProperty("--wb-scroll-right", `${expandRight.toFixed(2)}px`);
+  element.style.setProperty("--wb-scroll-inset-y", `${insetY.toFixed(2)}px`);
+  element.style.setProperty("--wb-scroll-radius", `${radius.toFixed(2)}px`);
+}
+
+/** Smoothly expand desktop workbenches toward viewport width × height as the user scrolls into them. */
+export function useWorkbenchScrollExpand(
+  wrapperRef: RefObject<HTMLDivElement | null>,
+  sectionRef: RefObject<HTMLElement | null>,
+  enabled: boolean,
+  focused: boolean,
+) {
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    const section = sectionRef.current;
+    if (!enabled || !wrapper || !section) {
+      if (section) clearWorkbenchScrollVars(section);
+      return;
+    }
+    if (focused) return;
+
+    let frame = 0;
+    let lastTime = 0;
+    let currentWidth = 0;
+    let currentHeight = 0;
+    let targetWidth = 0;
+    let targetHeight = 0;
+    let maxExpandLeft = 0;
+    let maxExpandRight = 0;
+
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+    function readTarget() {
+      const rect = wrapper!.getBoundingClientRect();
+      const metrics = computeWorkbenchScrollExpand({
+        wrapperTop: rect.top,
+        wrapperLeft: rect.left,
+        wrapperRight: rect.right,
+        scrollY: window.scrollY,
+        viewportWidth: document.documentElement.clientWidth,
+        viewportHeight: window.innerHeight,
+      });
+      targetWidth = metrics.widthProgress;
+      targetHeight = metrics.heightProgress;
+      maxExpandLeft = metrics.maxExpandLeft;
+      maxExpandRight = metrics.maxExpandRight;
+      return metrics;
+    }
+
+    function applyImmediate() {
+      const metrics = readTarget();
+      if (!metrics.active) {
+        currentWidth = 0;
+        currentHeight = 0;
+        clearWorkbenchScrollVars(section!);
+        return;
+      }
+      currentWidth = targetWidth;
+      currentHeight = targetHeight;
+      applyWorkbenchScrollVars(section!, currentWidth, currentHeight, maxExpandLeft, maxExpandRight);
+    }
+
+    function step(now: number) {
+      frame = 0;
+      const dt = lastTime ? Math.min(0.05, Math.max(0, (now - lastTime) / 1000)) : 1 / 60;
+      lastTime = now;
+
+      const alpha = 1 - Math.exp(-SCROLL_EXPAND_SMOOTH_SPEED * dt);
+      currentWidth += (targetWidth - currentWidth) * alpha;
+      currentHeight += (targetHeight - currentHeight) * alpha;
+
+      const widthDone = Math.abs(targetWidth - currentWidth) < SCROLL_EXPAND_SETTLE_EPSILON;
+      const heightDone = Math.abs(targetHeight - currentHeight) < SCROLL_EXPAND_SETTLE_EPSILON;
+
+      if (widthDone) currentWidth = targetWidth;
+      if (heightDone) currentHeight = targetHeight;
+
+      applyWorkbenchScrollVars(section!, currentWidth, currentHeight, maxExpandLeft, maxExpandRight);
+
+      if (!widthDone || !heightDone) {
+        frame = requestAnimationFrame(step);
+      } else {
+        lastTime = 0;
+      }
+    }
+
+    function onScroll() {
+      const metrics = readTarget();
+      if (!metrics.active || reducedMotion.matches) {
+        if (frame) {
+          cancelAnimationFrame(frame);
+          frame = 0;
+          lastTime = 0;
+        }
+        currentWidth = targetWidth;
+        currentHeight = targetHeight;
+        applyWorkbenchScrollVars(section!, currentWidth, currentHeight, maxExpandLeft, maxExpandRight);
+        return;
+      }
+      if (!frame) {
+        lastTime = 0;
+        frame = requestAnimationFrame(step);
+      }
+    }
+
+    function onResize() {
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        lastTime = 0;
+      }
+      applyImmediate();
+    }
+
+    applyImmediate();
+    let lastWrapperWidth = wrapper.offsetWidth;
+    const resizeObserver = new ResizeObserver(() => {
+      const nextWidth = wrapper.offsetWidth;
+      if (nextWidth === lastWrapperWidth) return;
+      lastWrapperWidth = nextWidth;
+      onResize();
+    });
+    resizeObserver.observe(wrapper);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
+    reducedMotion.addEventListener("change", onResize);
+
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      resizeObserver.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+      reducedMotion.removeEventListener("change", onResize);
+    };
+  }, [wrapperRef, sectionRef, enabled, focused]);
+}

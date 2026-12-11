@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "tool_id": "devtools.react-compiler",
+  "summary": "Include package.json in React Compiler starter project and update how-to-use copy",
+  "operations": [
+    {
+      "op": "update",
+      "on": "spec",
+      "set": {
+        "content.examples": [
+          {
+            "label": "Starter",
+            "text": "{\"tailwind\":true,\"files\":[{\"name\":\"App.tsx\",\"content\":\"import { useState } from \\\"react\\\";\\nimport { Plus, RotateCcw, Sparkles } from \\\"lucide-react\\\";\\n\\nexport default function App() {\\n  const [count, setCount] = useState(0);\\n\\n  const increment = () => {\\n    const next = count + 1;\\n    setCount(next);\\n    console.log(\\\"Count updated:\\\", next);\\n  };\\n\\n  return (\\n    <main className=\\\"min-h-screen bg-slate-50 flex items-center justify-center p-6\\\">\\n      <div className=\\\"w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm text-center space-y-5\\\">\\n        <div className=\\\"inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700\\\">\\n          <Sparkles className=\\\"size-3.5\\\" />\\n          React 19 + Tailwind\\n        </div>\\n\\n        <div className=\\\"space-y-1\\\">\\n          <h1 className=\\\"text-xl font-semibold text-slate-900\\\">Hello, React!</h1>\\n          <p className=\\\"text-sm text-slate-500\\\">Edit App.tsx and see changes live.</p>\\n        </div>\\n\\n        <div className=\\\"text-4xl font-bold tabular-nums text-slate-900\\\">{count}</div>\\n\\n        <div className=\\\"flex items-center justify-center gap-2\\\">\\n          <button\\n            onClick={increment}\\n            className=\\\"inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 active:scale-[0.98] transition\\\"\\n          >\\n            <Plus className=\\\"size-4\\\" />\\n            Increment\\n          </button>\\n          <button\\n            onClick={() => setCount(0)}\\n            className=\\\"inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition\\\"\\n          >\\n            <RotateCcw className=\\\"size-3.5\\\" />\\n            Reset\\n          </button>\\n        </div>\\n      </div>\\n    </main>\\n  );\\n}\\n\"},{\"name\":\"styles.css\",\"content\":\"/* Custom styles (works alongside Tailwind CSS) */\\nbody {\\n  margin: 0;\\n  font-family: system-ui, -apple-system, sans-serif;\\n}\\n\"},{\"name\":\"package.json\",\"content\":\"{\\n  \\\"name\\\": \\\"react-playground\\\",\\n  \\\"private\\\": true,\\n  \\\"dependencies\\\": {\\n    \\\"react\\\": \\\"19.2.7\\\",\\n    \\\"react-dom\\\": \\\"19.2.7\\\",\\n    \\\"lucide-react\\\": \\\"1.90.0\\\",\\n    \\\"tailwindcss\\\": \\\"4\\\"\\n  }\\n}\\n\"}]}"
+          }
+        ],
+        "content.howToUse": [
+          "Start with the sample React component in App.tsx — Auto-run renders your app live as soon as the page opens.",
+          "Use the left File Explorer to edit App.tsx, styles.css, and package.json, or create new files and folders and import them with relative paths like ./components/Badge.",
+          "Open the Packages panel on the left rail to view installed dependencies (React 19, Tailwind CSS, lucide-react) or add any browser-compatible npm package directly to package.json.",
+          "Open the Console panel from the preview toolbar whenever you want to inspect console.log output or runtime errors, switch viewports, or save a shareable link."
+        ]
+      }
+    }
+  ]
+}

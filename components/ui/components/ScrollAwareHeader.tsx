@@ -41,10 +41,11 @@ export function ScrollAwareHeader({ className, ...props }: ComponentProps<"heade
       distance = Math.sign(delta) === Math.sign(distance) ? distance + delta : delta;
 
       const interacting = header!.contains(document.activeElement) || header!.querySelector('[aria-expanded="true"]');
-      if (current <= header!.offsetHeight || interacting) {
+      const topRevealThreshold = Math.min(24, header!.offsetHeight);
+      if (current <= topRevealThreshold || interacting) {
         distance = 0;
         setHidden(false);
-      } else if (distance >= 20) {
+      } else if (distance >= 12) {
         setHidden(true);
         distance = 0;
       } else if (distance <= -10) {

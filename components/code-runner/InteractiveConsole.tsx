@@ -639,7 +639,7 @@ export function InteractiveConsole({
         ) : null}
 
         <div
-          className="min-h-0 flex-1 overflow-auto px-4 py-3 font-mono text-sm leading-relaxed"
+          className="min-h-0 flex-1 overflow-auto px-4 py-3 font-mono text-xs leading-relaxed"
           onClick={() => {
             if (state.canSendInput) inputRef.current?.focus();
           }}
@@ -657,7 +657,7 @@ export function InteractiveConsole({
               <Muted className="font-sans text-xs">Your program finished without printing anything.</Muted>
             ) : null
           ) : (
-            <pre className="m-0 whitespace-pre-wrap break-words font-mono text-sm leading-relaxed">
+            <pre className="m-0 whitespace-pre-wrap break-words font-mono text-xs leading-relaxed">
               {groupedChunks.map((chunk, chunkIndex) => {
                 if (chunk.stream === "stdin") {
                   return (
@@ -680,13 +680,13 @@ export function InteractiveConsole({
 
         {state.running ? (
           <div className="flex items-center gap-2 border-t border-border bg-muted/20 px-3 py-2">
-            <span aria-hidden="true" className="select-none font-mono text-sm font-semibold text-primary">
+            <span aria-hidden="true" className="select-none font-mono text-xs font-semibold text-primary">
               &gt;
             </span>
             <input
               aria-label="Interactive program input"
               autoComplete="off"
-              className="min-w-0 flex-1 bg-transparent font-mono text-sm text-foreground outline-none placeholder:font-sans placeholder:text-xs placeholder:text-muted-foreground disabled:opacity-50"
+              className="min-w-0 flex-1 bg-transparent font-mono text-xs text-foreground outline-none placeholder:font-sans placeholder:text-xs placeholder:text-muted-foreground disabled:opacity-50"
               disabled={!state.canSendInput || sending}
               onChange={(event) => setDraft(event.currentTarget.value)}
               onKeyDown={onInputKeyDown}

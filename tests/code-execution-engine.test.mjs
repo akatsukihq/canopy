@@ -47,7 +47,7 @@ describe("registry", () => {
   });
   test("every server-run tools/*-compiler folder has an entry", () => {
     const folders = readdirSync(new URL("../tools", import.meta.url)).filter(
-      (n) => n.endsWith("-compiler") && !["sql-compiler", "html-compiler"].includes(n), // client-side runners
+      (n) => n.endsWith("-compiler") && !["sql-compiler", "html-compiler", "react-compiler"].includes(n), // client-side runners
     );
     for (const folder of folders) expect(CODE_LANGUAGES).toHaveProperty([folder]);
   });

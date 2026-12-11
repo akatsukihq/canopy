@@ -52,6 +52,41 @@ export type ToolRunHandle = {
   readonly reset: () => void;
 };
 
+const MAX_IN_FLIGHT_PREVIEWS = 4;
+const MAX_PREVIEW_BATCH = 3;
+const MAX_THUMBNAIL_BATCH = 6;
+
+type PendingThumbnailEntry = {
+  readonly pageNumber: number;
+  readonly renderWidth: number | undefined;
+};
+
+/** Picks the highest-priority (most recently requested) compatible batch to dispatch next. */
+export function selectNextThumbnailBatch(
+  pending: Map<number, number | undefined>,
+  maxCount: number,
+): { readonly pageNumbers: number[]; readonly renderWidth: number | undefined } | null {
+  if (pending.size === 0 || maxCount < 1) return null;
+  const entries = Array.from(pending.entries()) as readonly (readonly [number, number | undefined])[];
+  const newest = entries[entries.length - 1];
+  const targetWidth = newest[1];
+  const batchLimit = Math.min(maxCount, targetWidth === undefined ? MAX_THUMBNAIL_BATCH : MAX_PREVIEW_BATCH);
+  const selected: PendingThumbnailEntry[] = [];
+  for (let index = entries.length - 1; index >= 0 && selected.length < batchLimit; index -= 1) {
+    const [pageNumber, width] = entries[index];
+    if (width === targetWidth) {
+      selected.push({ pageNumber, renderWidth: width });
+    }
+  }
+  for (const entry of selected) pending.delete(entry.pageNumber);
+  // Keep ascending page order within the small batch so adjacent pages render top-to-bottom.
+  selected.sort((left, right) => left.pageNumber - right.pageNumber);
+  return {
+    pageNumbers: selected.map((entry) => entry.pageNumber),
+    renderWidth: targetWidth,
+  };
+}
+
 /** `spec` is attached to every run and inspection; the worker has no other copy. */
 export function useToolRun(spec?: ToolSpec): ToolRunHandle {
   const [state, setState] = useState<ToolJobState>(createToolJobState);
@@ -63,7 +98,9 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
   const completedArtifactJobs = useRef(new Set<string>());
   const inspectionRef = useRef<{
     readonly jobId: string;
-    readonly inFlight: Set<number>;
+    readonly inFlight: Map<number, number | undefined>;
+    readonly pending: Map<number, number | undefined>;
+    flushScheduled: boolean;
   } | null>(null);
   const pendingTextRef = useRef<
     Array<{
@@ -140,6 +177,46 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
     [abortWorker, cleanupJob, rejectPendingText, terminate],
   );
 
+  const drainThumbnails = useCallback(() => {
+    const session = inspectionRef.current;
+    const worker = workerRef.current;
+    const current = stateRef.current;
+    if (!session || !worker || current.jobId !== session.jobId || current.status !== "completed") {
+      return;
+    }
+    const cacheLimit = getRuntimeLimits().pdfThumbnailCacheSize;
+    const maxInFlight = Math.min(MAX_IN_FLIGHT_PREVIEWS, cacheLimit);
+    const available = maxInFlight - session.inFlight.size;
+    if (available < 1 || session.pending.size === 0) return;
+
+    const previewByPage = new Map(current.previews.map((preview) => [preview.pageNumber, preview] as const));
+    for (const [pageNumber, wantedWidth] of session.pending) {
+      const preview = previewByPage.get(pageNumber);
+      if (!preview) {
+        session.pending.delete(pageNumber);
+        continue;
+      }
+      const buffer = (preview as { readonly buffer?: unknown }).buffer;
+      const renderedWidth = (preview as { readonly renderWidth?: number }).renderWidth ?? 0;
+      if (buffer instanceof ArrayBuffer && (wantedWidth === undefined || renderedWidth >= wantedWidth)) {
+        session.pending.delete(pageNumber);
+      }
+    }
+
+    const batch = selectNextThumbnailBatch(session.pending, available);
+    if (!batch || batch.pageNumbers.length === 0) return;
+    for (const pageNumber of batch.pageNumbers) {
+      session.inFlight.set(pageNumber, batch.renderWidth);
+    }
+    worker.postMessage(
+      createToolThumbnailRequest({
+        jobId: session.jobId,
+        pageNumbers: batch.pageNumbers,
+        renderWidth: batch.renderWidth,
+      }),
+    );
+  }, []);
+
   /** One job at a time: every dispatch replaces the worker and the job state. */
   const dispatch = useCallback(
     (message: ToolWorkerMessage): string => {
@@ -150,7 +227,12 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
         rejectPendingText();
         cleanupJob(previousJobId);
         apply(beginWorkerJob(stateRef.current, message.jobId));
-        inspectionRef.current = { jobId: message.jobId, inFlight: new Set() };
+        inspectionRef.current = {
+          jobId: message.jobId,
+          inFlight: new Map(),
+          pending: new Map(),
+          flushScheduled: false,
+        };
         // `inspectJob` closes the previous range-backed document before opening
         // this one, so a selection change does not rely on abrupt termination.
         inspectionWorker.postMessage(message);
@@ -181,6 +263,7 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
             session.inFlight.delete(preview.pageNumber);
           }
           apply(reduceWorkerJobState(stateRef.current, event.data));
+          drainThumbnails();
           return;
         }
         if (event.data.type === "inspect-text-result") {
@@ -201,7 +284,9 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
         if (event.data.type === "inspected" && next.status === "completed") {
           inspectionRef.current = {
             jobId: event.data.jobId,
-            inFlight: new Set(),
+            inFlight: new Map(),
+            pending: new Map(),
+            flushScheduled: false,
           };
         } else if (next.status !== "running") {
           terminate();
@@ -210,12 +295,17 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
       };
       apply(beginWorkerJob(stateRef.current, message.jobId));
       if (message.type === "inspect") {
-        inspectionRef.current = { jobId: message.jobId, inFlight: new Set() };
+        inspectionRef.current = {
+          jobId: message.jobId,
+          inFlight: new Map(),
+          pending: new Map(),
+          flushScheduled: false,
+        };
       }
       worker.postMessage(message);
       return message.jobId;
     },
-    [abortWorker, apply, cleanupJob, rejectPendingText, terminate],
+    [abortWorker, apply, cleanupJob, drainThumbnails, rejectPendingText, terminate],
   );
 
   const start = useCallback(
@@ -244,35 +334,58 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
     [dispatch, spec],
   );
 
-  const requestThumbnails = useCallback((pageNumbers: readonly number[], renderWidth?: number) => {
-    const session = inspectionRef.current;
-    const worker = workerRef.current;
-    const current = stateRef.current;
-    if (!session || !worker || current.jobId !== session.jobId || current.status !== "completed") {
-      return;
-    }
-    const geometryPages = new Set(current.previews.map((preview) => preview.pageNumber));
-    const bufferedPages = new Set(
-      current.previews
-        .filter((preview) => {
-          const buffer = (preview as { readonly buffer?: unknown }).buffer;
-          const renderedWidth = (preview as { readonly renderWidth?: number }).renderWidth ?? 0;
-          return buffer instanceof ArrayBuffer && (renderWidth === undefined || renderedWidth >= renderWidth);
-        })
-        .map((preview) => preview.pageNumber),
-    );
-    const room = getRuntimeLimits().pdfThumbnailCacheSize - session.inFlight.size;
-    if (room < 1) return;
-    const requested = [...new Set(pageNumbers)]
-      .filter(
-        (pageNumber) =>
-          geometryPages.has(pageNumber) && !bufferedPages.has(pageNumber) && !session.inFlight.has(pageNumber),
-      )
-      .slice(0, room);
-    if (requested.length === 0) return;
-    for (const pageNumber of requested) session.inFlight.add(pageNumber);
-    worker.postMessage(createToolThumbnailRequest({ jobId: session.jobId, pageNumbers: requested, renderWidth }));
-  }, []);
+  const requestThumbnails = useCallback(
+    (pageNumbers: readonly number[], renderWidth?: number) => {
+      const session = inspectionRef.current;
+      const worker = workerRef.current;
+      const current = stateRef.current;
+      if (!session || !worker || current.jobId !== session.jobId || current.status !== "completed") {
+        return;
+      }
+      const previewByPage = new Map(current.previews.map((preview) => [preview.pageNumber, preview] as const));
+      const cacheLimit = getRuntimeLimits().pdfThumbnailCacheSize;
+      let queued = false;
+      for (const pageNumber of new Set(pageNumbers)) {
+        const preview = previewByPage.get(pageNumber);
+        if (!preview) continue;
+        const buffer = (preview as { readonly buffer?: unknown }).buffer;
+        const renderedWidth = (preview as { readonly renderWidth?: number }).renderWidth ?? 0;
+        if (buffer instanceof ArrayBuffer && (renderWidth === undefined || renderedWidth >= renderWidth)) {
+          continue;
+        }
+        if (session.inFlight.has(pageNumber)) {
+          const inFlightWidth = session.inFlight.get(pageNumber);
+          if (renderWidth === undefined || (inFlightWidth !== undefined && inFlightWidth >= renderWidth)) {
+            continue;
+          }
+        }
+        const existingPendingWidth = session.pending.get(pageNumber);
+        const mergedWidth =
+          renderWidth === undefined
+            ? existingPendingWidth
+            : existingPendingWidth === undefined
+              ? renderWidth
+              : Math.max(existingPendingWidth, renderWidth);
+        // Move to back of Map so recently scrolled-to pages render first (LIFO).
+        session.pending.delete(pageNumber);
+        session.pending.set(pageNumber, mergedWidth);
+        queued = true;
+      }
+      while (session.pending.size > cacheLimit) {
+        const oldest = session.pending.keys().next().value as number | undefined;
+        if (oldest === undefined) break;
+        session.pending.delete(oldest);
+      }
+      if (!queued || session.flushScheduled) return;
+      session.flushScheduled = true;
+      queueMicrotask(() => {
+        if (inspectionRef.current !== session) return;
+        session.flushScheduled = false;
+        drainThumbnails();
+      });
+    },
+    [drainThumbnails],
+  );
 
   const requestText = useCallback((pageNumbers?: readonly number[]): Promise<readonly ToolPageText[]> => {
     const session = inspectionRef.current;

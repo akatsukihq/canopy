@@ -236,3 +236,34 @@ test("console bridge caps deep structures so huge objects do not hang", () => {
   assert.equal(messages.length, 1);
   assert.ok(messages[0].payload.text.includes("[Object]"));
 });
+
+test("console bridge preserves full strings, arrays, objects, tables, and stack traces without trimming", () => {
+  const { context, messages } = createBridgeSandbox();
+
+  vm.runInContext(
+    `
+      const longStr = "x".repeat(12000);
+      const longArr = Array.from({ length: 80 }, (_, i) => i);
+      const wideObj = Object.fromEntries(Array.from({ length: 45 }, (_, i) => ["k" + i, "v".repeat(600)]));
+      const err = new Error("boom");
+      err.stack = "Error: boom\\n" + Array.from({ length: 8 }, (_, i) => "    at fn" + i + " (app.js:" + (i + 1) + ":1)").join("\\n");
+      const longCell = "cell-".repeat(20) + "END";
+
+      console.log(longStr);
+      console.log(longArr);
+      console.log(wideObj);
+      console.error(err);
+      console.table([{ col: longCell }]);
+    `,
+    context,
+  );
+
+  assert.equal(messages.length, 5);
+  assert.equal(messages[0].payload.text.length, 12000);
+  assert.ok(messages[1].payload.text.includes("79]"));
+  assert.ok(!messages[1].payload.text.includes("more"));
+  assert.ok(messages[2].payload.text.includes("k44:"));
+  assert.ok(messages[2].payload.text.includes("v".repeat(600)));
+  assert.ok(messages[3].payload.text.includes("at fn7 (app.js:8:1)"));
+  assert.ok(messages[4].payload.text.includes("END"));
+});

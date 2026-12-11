@@ -22,7 +22,10 @@ const { TOOL_CATEGORIES } = await import("../lib/tool-framework/categories.ts");
 const sqlDefinition = await toolSpec("sql-compiler");
 
 const folders = readdirSync(path.join(root, "tools"))
-  .filter((name) => name.endsWith("-compiler") && name !== "sql-compiler" && name !== "html-compiler")
+  .filter(
+    (name) =>
+      name.endsWith("-compiler") && name !== "sql-compiler" && name !== "html-compiler" && name !== "react-compiler",
+  )
   .sort();
 const keys = Object.keys(CODE_LANGUAGES).sort();
 

@@ -26,6 +26,7 @@ export function PaperworkWorkspace({
     <ToolbarActionsContext.Provider value={{ target: toolbarTarget }}>
       <WorkbenchShell
         aria-label={t("shared.workspace.title", { title })}
+        scrollExpand
         workspaceTitle={title}
         className="print:h-auto print:overflow-visible print:border-0 print:shadow-none"
         variant="utility"

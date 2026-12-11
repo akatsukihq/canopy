@@ -22,6 +22,18 @@ const OPTIONAL_CLOSE = new Set([
   "html",
 ]);
 
+const MAX_LINT_LENGTH = 200_000;
+const LINT_PARSE_TIMEOUT_MS = 100;
+const cssPropertySupportCache = new Map<string, boolean>();
+
+function isSupportedCssProperty(name: string): boolean {
+  const cached = cssPropertySupportCache.get(name);
+  if (cached !== undefined) return cached;
+  const supported = typeof CSS === "undefined" || CSS.supports(name, "initial");
+  if (cssPropertySupportCache.size < 2_000) cssPropertySupportCache.set(name, supported);
+  return supported;
+}
+
 /** A zero-width error still needs something to underline: widen it to the nearest character. */
 function span(state: EditorState, from: number, to: number) {
   const length = state.doc.length;
@@ -30,8 +42,9 @@ function span(state: EditorState, from: number, to: number) {
 }
 
 function cssDiagnostics(state: EditorState): Diagnostic[] {
+  if (state.doc.length > MAX_LINT_LENGTH) return [];
   const found: Diagnostic[] = [];
-  ensureSyntaxTree(state, state.doc.length, 300)?.iterate({
+  ensureSyntaxTree(state, state.doc.length, LINT_PARSE_TIMEOUT_MS)?.iterate({
     enter(node) {
       if (node.type.isError) {
         const { from, to } = span(state, node.from, node.to);
@@ -48,7 +61,7 @@ function cssDiagnostics(state: EditorState): Diagnostic[] {
       } else if (node.name === "PropertyName") {
         const name = state.sliceDoc(node.from, node.to);
         // Custom properties and vendor prefixes are valid even when this browser doesn't know them.
-        if (name.startsWith("-") || typeof CSS === "undefined" || CSS.supports(name, "initial")) return;
+        if (name.startsWith("-") || isSupportedCssProperty(name)) return;
         let inRule = false;
         for (let parent = node.node.parent; parent; parent = parent.parent)
           if (parent.name === "RuleSet") inRule = true;
@@ -66,13 +79,14 @@ function cssDiagnostics(state: EditorState): Diagnostic[] {
 }
 
 function htmlDiagnostics(state: EditorState): Diagnostic[] {
+  if (state.doc.length > MAX_LINT_LENGTH) return [];
   const found: Diagnostic[] = [];
   const tagName = (from: number, to: number, name: string) =>
     state
       .sliceDoc(from, to)
       .replace(/^<\/?/, "")
       .replace(/[\s>/].*$/s, "") || name;
-  ensureSyntaxTree(state, state.doc.length, 300)?.iterate({
+  ensureSyntaxTree(state, state.doc.length, LINT_PARSE_TIMEOUT_MS)?.iterate({
     enter(node) {
       if (node.name === "MismatchedCloseTag") {
         found.push({

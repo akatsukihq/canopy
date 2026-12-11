@@ -201,15 +201,23 @@ export const indentGuides = ViewPlugin.fromClass(
       this.decorations = decorations(view);
     }
     update(update: ViewUpdate) {
-      if (
+      const structuralChange =
         update.docChanged ||
         update.viewportChanged ||
-        update.selectionSet ||
         update.focusChanged ||
         syntaxTree(update.startState) !== syntaxTree(update.state) ||
-        update.startState.facet(language) !== update.state.facet(language)
-      )
+        update.startState.facet(language) !== update.state.facet(language);
+      if (structuralChange) {
         this.decorations = decorations(update.view);
+        return;
+      }
+      if (update.selectionSet && update.view.hasFocus) {
+        const previousLine = update.startState.doc.lineAt(update.startState.selection.main.head).number;
+        const currentLine = update.state.doc.lineAt(update.state.selection.main.head).number;
+        if (previousLine !== currentLine) {
+          this.decorations = decorations(update.view);
+        }
+      }
     }
   },
   { decorations: (plugin) => plugin.decorations },

@@ -52,6 +52,9 @@ export interface PdfViewerProps {
 const MIN_ZOOM = 50;
 const MAX_ZOOM = 200;
 const ZOOM_STEP = 10;
+/** Mount full page content only within this window around the current page on long PDFs. */
+const PAGE_MOUNT_WINDOW_RADIUS = 6;
+const PAGE_MOUNT_FULL_THRESHOLD = 20;
 
 function clamp(value: number, minimum: number, maximum: number) {
   return Math.min(Math.max(value, minimum), maximum);
@@ -59,6 +62,23 @@ function clamp(value: number, minimum: number, maximum: number) {
 
 function normalizePage(page: number, pageCount: number) {
   return clamp(Number.isFinite(page) ? Math.round(page) : 1, 1, pageCount);
+}
+
+/** Finds the last outline section at or before `page` in a page-sorted outline array. */
+function findSectionAtPage(sortedOutline: readonly PdfOutlineItem[], page: number): PdfOutlineItem | undefined {
+  let low = 0;
+  let high = sortedOutline.length - 1;
+  let match: PdfOutlineItem | undefined;
+  while (low <= high) {
+    const mid = (low + high) >>> 1;
+    if (sortedOutline[mid].page <= page) {
+      match = sortedOutline[mid];
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return match;
 }
 
 export function PdfViewer({
@@ -100,6 +120,7 @@ export function PdfViewer({
   const pageViewport = React.useRef<HTMLDivElement | null>(null);
   const pageElements = React.useRef(new Map<number, HTMLDivElement>());
   const scrollSelection = React.useRef<number | null>(null);
+  const scrollSyncFrame = React.useRef<number | null>(null);
   const resolvedZoom = clamp(Number.isFinite(zoom) ? Math.round(zoom ?? 100) : internalZoom, MIN_ZOOM, MAX_ZOOM);
   const pageChapters = React.useMemo(
     () =>
@@ -108,6 +129,14 @@ export function PdfViewer({
         return { id: `page-${page}`, title: t("mediaPageNumber", { page }) };
       }),
     [resolvedPageCount, t],
+  );
+  const sortedOutline = React.useMemo(() => [...outline].sort((left, right) => left.page - right.page), [outline]);
+
+  React.useEffect(
+    () => () => {
+      if (scrollSyncFrame.current !== null) cancelAnimationFrame(scrollSyncFrame.current);
+    },
+    [],
   );
 
   React.useLayoutEffect(() => {
@@ -125,14 +154,33 @@ export function PdfViewer({
     viewport.scrollTop += target.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
   }
 
-  function syncVisiblePage() {
+  function syncVisiblePageNow() {
     if (outlineAnimating.current) return;
     const viewport = pageViewport.current;
     if (!viewport || !pages?.length) return;
     const bounds = viewport.getBoundingClientRect();
+    // Binary search for the first page whose bottom enters the viewport.
+    let low = 0;
+    let high = pages.length - 1;
+    let startIndex = pages.length;
+    while (low <= high) {
+      const mid = (low + high) >>> 1;
+      const element = pageElements.current.get(pages[mid].pageNumber);
+      if (!element) {
+        low = mid + 1;
+        continue;
+      }
+      if (element.getBoundingClientRect().bottom > bounds.top) {
+        startIndex = mid;
+        high = mid - 1;
+      } else {
+        low = mid + 1;
+      }
+    }
     let visible = pages[0];
     let largestVisibleHeight = 0;
-    for (const page of pages) {
+    for (let index = startIndex; index < pages.length; index += 1) {
+      const page = pages[index];
       const element = pageElements.current.get(page.pageNumber);
       if (!element) continue;
       const rect = element.getBoundingClientRect();
@@ -147,6 +195,14 @@ export function PdfViewer({
       scrollSelection.current = visible.pageNumber;
       onPageChange(visible.pageNumber);
     }
+  }
+
+  function syncVisiblePage() {
+    if (scrollSyncFrame.current !== null) return;
+    scrollSyncFrame.current = requestAnimationFrame(() => {
+      scrollSyncFrame.current = null;
+      syncVisiblePageNow();
+    });
   }
 
   React.useEffect(() => {
@@ -164,10 +220,16 @@ export function PdfViewer({
   }, [outline, query]);
 
   function sectionAtPage(page: number) {
-    return [...outline].filter((item) => item.page <= page).sort((left, right) => right.page - left.page)[0];
+    return findSectionAtPage(sortedOutline, page);
   }
 
   const currentSection = sectionAtPage(resolvedCurrentPage);
+  const activePageIndex = pages
+    ? Math.max(
+        0,
+        pages.findIndex((page) => page.pageNumber === resolvedCurrentPage),
+      )
+    : 0;
 
   function selectPage(page: number) {
     const nextPage = normalizePage(page, resolvedPageCount);
@@ -462,6 +524,7 @@ export function PdfViewer({
             <div
               aria-label={t("mediaPdfPages")}
               className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain"
+              data-slot="pdf-viewer-viewport"
               onScroll={syncVisiblePage}
               ref={pageViewport}
               role="region"
@@ -472,30 +535,35 @@ export function PdfViewer({
                 className="mx-auto flex flex-col gap-4"
                 style={{ width: fit === "page" ? "100%" : `${resolvedZoom}%` }}
               >
-                {pages.map((page) => (
-                  <div
-                    className={cn(
-                      "relative w-full shrink-0 overflow-hidden border border-input bg-card shadow-sm",
-                      pageClassName,
-                    )}
-                    key={page.pageNumber}
-                    ref={(element) => {
-                      if (element) pageElements.current.set(page.pageNumber, element);
-                      else pageElements.current.delete(page.pageNumber);
-                    }}
-                    style={{
-                      aspectRatio: `${page.width} / ${page.height}`,
-                      ...(fit === "page"
-                        ? {
-                            marginInline: "auto",
-                            width: `min(${resolvedZoom}cqw, ${(resolvedZoom * page.width) / page.height}cqh)`,
-                          }
-                        : {}),
-                    }}
-                  >
-                    {page.content}
-                  </div>
-                ))}
+                {pages.map((page, index) => {
+                  const mountContent =
+                    pages.length <= PAGE_MOUNT_FULL_THRESHOLD ||
+                    Math.abs(index - activePageIndex) <= PAGE_MOUNT_WINDOW_RADIUS;
+                  return (
+                    <div
+                      className={cn(
+                        "relative w-full shrink-0 overflow-hidden border border-input bg-card shadow-sm",
+                        pageClassName,
+                      )}
+                      key={page.pageNumber}
+                      ref={(element) => {
+                        if (element) pageElements.current.set(page.pageNumber, element);
+                        else pageElements.current.delete(page.pageNumber);
+                      }}
+                      style={{
+                        aspectRatio: `${page.width} / ${page.height}`,
+                        ...(fit === "page"
+                          ? {
+                              marginInline: "auto",
+                              width: `min(${resolvedZoom}cqw, ${(resolvedZoom * page.width) / page.height}cqh)`,
+                            }
+                          : {}),
+                      }}
+                    >
+                      {mountContent ? page.content : null}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           ) : (

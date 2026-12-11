@@ -204,12 +204,12 @@ async function thumbnailJob(message: ToolWorkerThumbnailRequest): Promise<void> 
   const current = inspection;
   if (!current || current.jobId !== message.jobId) return;
   try {
-    const previews = await current.session.renderThumbnails(message.pageNumbers, message.renderWidth);
-    if (inspection !== current || current.controller.signal.aborted) return;
-    scope.postMessage(
-      { type: "thumbnails", jobId: message.jobId, previews },
-      previews.map((preview) => preview.buffer),
-    );
+    // Stream each page as soon as it finishes so visible pages appear immediately
+    // without waiting for prefetched neighbor pages in the same batch.
+    await current.session.renderThumbnails(message.pageNumbers, message.renderWidth, (preview) => {
+      if (inspection !== current || current.controller.signal.aborted) return;
+      scope.postMessage({ type: "thumbnails", jobId: message.jobId, previews: [preview] }, [preview.buffer]);
+    });
   } catch (error) {
     if (inspection !== current) return;
     scope.postMessage(toFailureMessage(error, message.jobId));

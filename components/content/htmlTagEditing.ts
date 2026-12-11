@@ -46,12 +46,14 @@ const TAG_NAME_EDIT_CHARS_RE = /^[A-Za-z0-9:._-]*$/;
 const HTML_TAG_NAME_RE = /^[A-Za-z][A-Za-z0-9:._-]*$/;
 const XML_TAG_NAME_RE = /^[A-Za-z_][A-Za-z0-9:._-]*$/;
 const EMPTY_PAIR_SCAN_LIMIT = 20_000;
+const LOCAL_PARSE_LOOKAHEAD = 8_000;
 
 const LINKED_TAG_EDIT = Annotation.define<boolean>();
 const SET_EMPTY_TAG_PAIR = Annotation.define<EmptyTagPair | null>();
 
-function getTree(state: EditorState): SyntaxTree {
-  return ensureSyntaxTree(state, state.doc.length, 50) ?? syntaxTree(state);
+function getTree(state: EditorState, upto?: number): SyntaxTree {
+  const target = upto === undefined ? state.doc.length : Math.min(state.doc.length, upto);
+  return ensureSyntaxTree(state, target, 35) ?? syntaxTree(state);
 }
 
 function isValidTagName(name: string, mode: HtmlTagEditingMode): boolean {
@@ -232,7 +234,7 @@ function shouldSkipExistingGt(state: EditorState, tree: SyntaxTree, pos: number)
 function handleOpenAngleBracket(view: EditorView, from: number, to: number, mode: HtmlTagEditingMode): boolean {
   const { state } = view;
   if (!isModeLanguageActiveAt(state, from, mode)) return false;
-  const tree = getTree(state);
+  const tree = getTree(state, from + LOCAL_PARSE_LOOKAHEAD);
   if (
     isNonMarkupPosition(state, tree, from, mode, {
       allowInsideTag: false,
@@ -262,7 +264,7 @@ function handleCloseAngleBracket(
 ): boolean {
   const { state } = view;
   if (!isModeLanguageLoaded(state, mode)) return false;
-  const treeBefore = getTree(state);
+  const treeBefore = getTree(state, from + LOCAL_PARSE_LOOKAHEAD);
   if (
     isNonMarkupPosition(state, treeBefore, from, mode, {
       allowInsideTag: true,
@@ -283,7 +285,7 @@ function handleCloseAngleBracket(
 
   const stateAfter = baseTr.state;
   const afterGt = from + 1;
-  const treeAfter = getTree(stateAfter);
+  const treeAfter = getTree(stateAfter, afterGt + LOCAL_PARSE_LOOKAHEAD);
   const afterNode = treeAfter.resolveInner(afterGt, -1);
 
   let closeInsert: string | null = null;
@@ -367,7 +369,7 @@ function handleSlashAfterOpenAngle(
   if (from < 1 || state.doc.sliceString(from - 1, from) !== "<") return false;
   if (!isModeLanguageLoaded(state, mode)) return false;
 
-  const treeBefore = getTree(state);
+  const treeBefore = getTree(state, from + LOCAL_PARSE_LOOKAHEAD);
   if (
     isNonMarkupPosition(state, treeBefore, from, mode, {
       allowInsideTag: true,
@@ -382,7 +384,7 @@ function handleSlashAfterOpenAngle(
   const head = from + 1;
   if (stateAfter.doc.sliceString(head - 2, head) !== "</") return false;
 
-  const treeAfter = getTree(stateAfter);
+  const treeAfter = getTree(stateAfter, head + LOCAL_PARSE_LOOKAHEAD);
   const afterNode = treeAfter.resolveInner(head, -1);
   if (
     (afterNode.name !== "IncompleteCloseTag" && afterNode.name !== "StartCloseTag") ||
@@ -601,8 +603,19 @@ function createLinkedTagRenameFilter(mode: HtmlTagEditingMode): Extension {
     if (changeCount !== 1) return tr;
     if (!TAG_NAME_EDIT_CHARS_RE.test(insertedText)) return tr;
 
-    const tree = getTree(startState);
-    const ownTagName = findTagNameNodeForEdit(tree, changeFrom, changeTo);
+    let tree = getTree(startState, changeTo + LOCAL_PARSE_LOOKAHEAD);
+    let ownTagName = findTagNameNodeForEdit(tree, changeFrom, changeTo);
+    // If editing an opening tag whose closing tag lies beyond the local parse window,
+    // extend the syntax tree only for this actual tag-name edit.
+    if (
+      ownTagName &&
+      ownTagName.parent?.name === "OpenTag" &&
+      ownTagName.parent.parent?.lastChild?.name !== "CloseTag" &&
+      tree.length < startState.doc.length
+    ) {
+      tree = getTree(startState);
+      ownTagName = findTagNameNodeForEdit(tree, changeFrom, changeTo);
+    }
 
     if (ownTagName) {
       const ownTag = ownTagName.parent;
@@ -726,7 +739,7 @@ function createTagKeymap(mode: HtmlTagEditingMode): Extension {
           if (state.doc.sliceString(head - 1, head + 1) !== "<>") return false;
           if (!isModeLanguageActiveAt(state, head, mode)) return false;
 
-          const tree = getTree(state);
+          const tree = getTree(state, head + LOCAL_PARSE_LOOKAHEAD);
           if (
             isNonMarkupPosition(state, tree, head - 1, mode, {
               allowInsideTag: false,
@@ -758,7 +771,7 @@ function createTagKeymap(mode: HtmlTagEditingMode): Extension {
           if (state.doc.sliceString(head, head + 2) !== "</") return false;
           if (!isModeLanguageLoaded(state, mode)) return false;
 
-          const tree = getTree(state);
+          const tree = getTree(state, head + LOCAL_PARSE_LOOKAHEAD);
           const beforeNode = tree.resolveInner(head, -1);
           const afterNode = tree.resolveInner(head, 1);
 
