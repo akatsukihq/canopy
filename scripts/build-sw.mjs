@@ -41,7 +41,14 @@ function walkFiles(dir, baseDir = dir) {
 
 function collectStaticEntries() {
   return walkFiles(nextStaticDir)
-    .filter(({ relativePosix }) => !relativePosix.endsWith(".map"))
+    .filter(({ relativePosix }) => {
+      if (relativePosix.endsWith(".map")) return false;
+      // Turbopack passes worker bootstrap chunks via URL `#params=...`. Returning a precached
+      // Response from a Service Worker resets the worker's `location.href` to `response.url`
+      // without the fragment, throwing "Missing worker bootstrap config".
+      const baseName = path.posix.basename(relativePosix);
+      return !baseName.startsWith("turbopack-worker-");
+    })
     .map(({ fullPath, relativePosix }) => {
       const baseName = path.posix.basename(relativePosix);
       const revision = HASHED_ASSET_PATTERN.test(baseName) ? null : md5File(fullPath);

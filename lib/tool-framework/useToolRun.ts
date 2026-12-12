@@ -293,6 +293,23 @@ export function useToolRun(spec?: ToolSpec): ToolRunHandle {
         }
         apply(next);
       };
+      worker.onerror = (event: ErrorEvent) => {
+        if (workerRef.current !== worker) return;
+        const jobId = stateRef.current.jobId;
+        if (!jobId) return;
+        rejectPendingText();
+        cleanupJob(jobId);
+        terminate();
+        apply(
+          reduceWorkerJobState(stateRef.current, {
+            type: "failure",
+            jobId,
+            code: "worker-crashed",
+            message: event.message || "The browser worker failed to start.",
+            recovery: "Reload the page and try again.",
+          }),
+        );
+      };
       apply(beginWorkerJob(stateRef.current, message.jobId));
       if (message.type === "inspect") {
         inspectionRef.current = {
