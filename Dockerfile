@@ -52,6 +52,9 @@ const result = spawnSync("pnpm", ["build"], {
 if (result.error) throw new Error("Unable to start the application build.");
 process.exit(result.status ?? 1);
 NODE
+# Bundle `migrate-tools.mjs` (inlines `lib/tool-migrations` + `zod`) and stage colocated migration files.
+RUN ./node_modules/.bin/esbuild db/scripts/migrate-tools.mjs --bundle --minify --platform=node --format=esm --target=node24 --external:pg --external:dotenv --outfile=/tmp/tool-migrations-bundle/db/scripts/migrate-tools.mjs \
+    && for d in tools/*/migrations tools/_migrations app/paperwork/migrations; do if [ -d "$d" ]; then cp --parents -r "$d" /tmp/tool-migrations-bundle/; fi; done
 
 FROM node:${NODE_VERSION} AS runner
 ENV NODE_ENV=production
@@ -66,10 +69,12 @@ WORKDIR /app
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
-# Lets a release run a migration from inside the container (`pg` ships in the standalone output):
-#   npm run db:migrate -- <folder>   (NODE_ENV=production defaults to --env process)
+# Lets a release run schema and tool-data migrations from inside the container (`pg` ships in standalone):
+#   npm run db:migrate -- <folder>          (NODE_ENV=production defaults to --env process)
+#   npm run db:migrate:tools -- --dry-run   (or --apply)
 COPY --from=builder --chown=nextjs:nodejs /app/db/migration ./db/migration
 COPY --from=builder --chown=nextjs:nodejs /app/db/scripts/migrate.mjs ./db/scripts/migrate.mjs
+COPY --from=builder --chown=nextjs:nodejs /tmp/tool-migrations-bundle ./
 
 USER nextjs
 EXPOSE 3000
