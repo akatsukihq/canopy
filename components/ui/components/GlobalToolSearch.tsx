@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/lib/i18n/config";
 import { Muted, Small, Strong } from "./typography.tsx";
@@ -74,6 +75,7 @@ export function useToolSearch() {
 }
 
 export function GlobalToolSearchProvider({ children, publicSiteUrl }: { children: ReactNode; publicSiteUrl?: string }) {
+  const pathname = usePathname();
   const [session, setSession] = useState<SearchSession | null>(null);
   const [shortcut, setShortcut] = useState("⌘ K");
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -103,6 +105,10 @@ export function GlobalToolSearchProvider({ children, publicSiteUrl }: { children
         target?.focus({ preventScroll: true });
       });
   }, []);
+
+  useEffect(() => {
+    if (isOpenRef.current) closeSearch(false);
+  }, [closeSearch, pathname]);
   const isOpen = session !== null;
   const value = useMemo(
     () => ({ isOpen, shortcut, openSearch, closeSearch }),

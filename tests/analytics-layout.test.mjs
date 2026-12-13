@@ -15,6 +15,9 @@ vi.mock("../components/ui/components/GlobalToolSearch", () => ({
 }));
 vi.mock("next-intl", () => ({ NextIntlClientProvider: ({ children }) => children }));
 vi.mock("../components/i18n/DirectionProvider", () => ({ DirectionProvider: ({ children }) => children }));
+vi.mock("../components/canopy/UnsavedChangesGuard", () => ({
+  UnsavedChangesGuardProvider: ({ children }) => children,
+}));
 vi.mock("../components/analytics/Analytics", () => ({
   Analytics: ({ children }) => {
     telemetry.analytics();

@@ -324,7 +324,7 @@ function SqlResults({ error, result, running, spec }: Pick<WorkspaceProps, "erro
 export default function SqlCompilerWorkspace(props: WorkspaceProps) {
   const t = useTranslations("Tool.runtime");
   const w = useTranslations("Workbench");
-  const { input, onInputChange, onSettingChange, primaryAction, onToolbarActionsChange } = props;
+  const { input, onInputChange, onSeedBaseline, onSettingChange, primaryAction, onToolbarActionsChange } = props;
   const engine = toEngine(props.settings.engine);
   const engineField = props.spec.settings.fields.engine;
   const engineChoices = engineField?.kind === "select" ? engineField.choices : [];
@@ -344,8 +344,12 @@ export default function SqlCompilerWorkspace(props: WorkspaceProps) {
   useEffect(() => {
     if (seeded.current) return;
     seeded.current = true;
-    if (!latest.current.text && latest.current.files.length === 0) onInputChange({ ...latest.current, text: starter });
-  }, [onInputChange, starter]);
+    if (!latest.current.text && latest.current.files.length === 0) {
+      const next = { ...latest.current, text: starter };
+      onInputChange(next);
+      onSeedBaseline?.(next);
+    }
+  }, [onInputChange, onSeedBaseline, starter]);
 
   // Load the chosen engine once the page is idle so the first Run starts at once; failures surface on Run.
   useEffect(() => {

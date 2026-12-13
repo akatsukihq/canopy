@@ -1,4 +1,5 @@
 "use client";
+import { usePathname } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { localizeHref, unlocalizedPathname, type Locale } from "@/lib/i18n/config";
 
@@ -56,6 +57,7 @@ export function SavedToolsProvider({ children, publicSiteUrl }: { children: Reac
     [locale],
   );
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [currentHref, setCurrentHref] = useState("");
@@ -74,6 +76,10 @@ export function SavedToolsProvider({ children, publicSiteUrl }: { children: Reac
   useEffect(() => {
     openRef.current = open;
   }, [open]);
+
+  useEffect(() => {
+    if (openRef.current) setOpen(false);
+  }, [pathname]);
 
   const registerConsumer = useCallback(() => {
     consumers.current += 1;

@@ -131,7 +131,7 @@ function consoleLevelStyle(level: string) {
 
 export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
   const t = useTranslations("Tool.runtime");
-  const { input, onInputChange, primaryAction, onToolbarActionsChange, result } = props;
+  const { input, onInputChange, onSeedBaseline, primaryAction, onToolbarActionsChange, result } = props;
   const [file, setFile] = useState<keyof WebFiles>("html");
   const [lines, setLines] = useState<readonly ConsoleLine[]>([]);
   const [parentOrigin, setParentOrigin] = useState("");
@@ -171,8 +171,12 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
   useEffect(() => {
     if (seeded.current) return;
     seeded.current = true;
-    if (!latest.current.text) onInputChange({ ...latest.current, text: starter });
-  }, [onInputChange, starter]);
+    if (!latest.current.text) {
+      const next = { ...latest.current, text: starter };
+      onInputChange(next);
+      onSeedBaseline?.(next);
+    }
+  }, [onInputChange, onSeedBaseline, starter]);
 
   const clearAckTimer = () => {
     if (ackTimerRef.current) {

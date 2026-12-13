@@ -35,6 +35,8 @@ type UseToolSaveOptions = {
   initialSave?: ToolSaveRecord | null;
   input: WorkspaceInputState;
   settings: Readonly<Record<string, unknown>>;
+  onSaved?: (payload: ToolSavePayload) => void;
+  onDeletedActiveSave?: () => void;
 };
 
 function payloadMatches(
@@ -58,6 +60,8 @@ export function useToolSave({
   initialSave = null,
   input,
   settings,
+  onSaved,
+  onDeletedActiveSave,
 }: UseToolSaveOptions) {
   const t = useTranslations("Workbench");
   const locale = useLocale() as Locale;
@@ -230,6 +234,7 @@ export function useToolSave({
       const { payload: _payload, ...summary } = saved;
       setMySaves((prev) => [summary, ...prev.filter((item) => item.slug !== saved.slug)]);
       replaceBrowserPath(saved.slug);
+      onSaved?.(saved.payload);
       return { ok: true, save: saved };
     } catch {
       return { ok: false, error: { code: "network-error", message: t("saveFailedGeneric") } };
@@ -270,6 +275,7 @@ export function useToolSave({
       setActiveSave(saved);
       const { payload: _payload, ...summary } = saved;
       setMySaves((prev) => [summary, ...prev.filter((item) => item.slug !== saved.slug)]);
+      onSaved?.(saved.payload);
       return { ok: true, save: saved };
     } catch {
       return { ok: false, error: { code: "network-error", message: t("saveFailedGeneric") } };
@@ -293,6 +299,7 @@ export function useToolSave({
       if (activeSave?.slug === slug) {
         setActiveSave(null);
         replaceBrowserPath(null);
+        onDeletedActiveSave?.();
       }
       toast.success(t("saveDeleted"));
       return true;

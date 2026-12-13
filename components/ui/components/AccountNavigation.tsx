@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useState } from "react";
+import { useUnsavedChangesGuard } from "@/components/canopy/UnsavedChangesGuard";
 import { Button } from "./button.tsx";
 import { PreviewIcon, useEcosystemGroups } from "./EcosystemTabFilters.tsx";
 import { cn } from "../lib/utils.ts";
@@ -85,10 +86,11 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
 
 export function useSignOut(destination: string) {
   const t = useTranslations("Common");
+  const { confirmDiscard } = useUnsavedChangesGuard();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
-  async function signOut() {
+  async function performSignOut() {
     if (pending) return;
     setPending(true);
     setError("");
@@ -104,6 +106,13 @@ export function useSignOut(destination: string) {
       setError(t("signOutFailed"));
       setPending(false);
     }
+  }
+
+  function signOut() {
+    if (pending) return;
+    confirmDiscard(() => {
+      void performSignOut();
+    });
   }
 
   return { pending, error, signOut };

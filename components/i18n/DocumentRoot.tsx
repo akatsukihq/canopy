@@ -12,6 +12,7 @@ import { SerwistProvider } from "@serwist/next/react";
 import { defaultLocale, direction, type Locale } from "@/lib/i18n/config";
 import { getCommonMessages } from "@/lib/i18n/messages";
 import { DirectionProvider } from "./DirectionProvider";
+import { UnsavedChangesGuardProvider } from "@/components/canopy/UnsavedChangesGuard";
 
 const SW_REGISTRATION_OPTIONS: RegistrationOptions = { type: "classic" };
 
@@ -108,15 +109,17 @@ export function DocumentRoot({
   const content = (
     <NextIntlClientProvider locale={locale} messages={getCommonMessages(locale)} timeZone="UTC">
       <DirectionProvider dir={direction(locale)}>
-        <SavedToolsProvider publicSiteUrl={config.appUrl}>
-          <GlobalToolSearchProvider publicSiteUrl={config.appUrl}>
-            {publicTracking ? (
-              <Analytics measurementId={measurementId(config.analytics)}>{children}</Analytics>
-            ) : (
-              children
-            )}
-          </GlobalToolSearchProvider>
-        </SavedToolsProvider>
+        <UnsavedChangesGuardProvider>
+          <SavedToolsProvider publicSiteUrl={config.appUrl}>
+            <GlobalToolSearchProvider publicSiteUrl={config.appUrl}>
+              {publicTracking ? (
+                <Analytics measurementId={measurementId(config.analytics)}>{children}</Analytics>
+              ) : (
+                children
+              )}
+            </GlobalToolSearchProvider>
+          </SavedToolsProvider>
+        </UnsavedChangesGuardProvider>
       </DirectionProvider>
     </NextIntlClientProvider>
   );

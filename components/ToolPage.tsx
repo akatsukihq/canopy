@@ -81,6 +81,7 @@ import { clearToolHandoffAsync, readToolHandoffAsync } from "@/lib/tool-framewor
 import { useToolRun } from "@/lib/tool-framework/useToolRun";
 import { useToolShare } from "@/lib/tool-framework/useToolShare";
 import type { ToolShareState } from "@/lib/tool-framework/toolShare";
+import type { ToolSavePayload } from "@/db/schema";
 import type { ToolSaveRecord } from "@/lib/tool-saves/repository";
 import { SavePopover } from "@/components/tool-saves/SavePopover";
 import { MySavesDrawer } from "@/components/tool-saves/MySavesDrawer";
@@ -324,7 +325,19 @@ async function runOnServer(
 // Chrome shared with the workbench's toolbar and workspace slots.
 // ---------------------------------------------------------------------------
 
+interface CleanBaseline {
+  readonly text: string;
+  readonly secondary: string;
+  readonly settings: RuntimeSettings;
+}
+
 interface ToolChrome {
+  readonly cleanBaseline: CleanBaseline;
+  readonly extraDirty: boolean;
+  readonly seedBaseline: (input: WorkspaceInputState) => void;
+  readonly setExtraDirty: (dirty: boolean) => void;
+  readonly markSavedClean: (payload: ToolSavePayload) => void;
+  readonly markSaveDeleted: () => void;
   readonly errorLocation?: { line: number; column: number };
   readonly cleanupWorkerArtifacts: () => void;
   readonly onSettingChange: (key: string, value: unknown) => void;
@@ -411,6 +424,8 @@ function ToolSaveHeaderActions(): ReactElement | null {
     initialSave: chrome.initialSave,
     input: runtime.input,
     settings: chrome.settings,
+    onSaved: chrome.markSavedClean,
+    onDeletedActiveSave: chrome.markSaveDeleted,
   });
 
   if (!toolSave.eligible) return null;
@@ -726,11 +741,12 @@ function ToolWorkspaceSlot(): ReactElement {
     };
   }, [chrome.shareInitialized, chrome.spec, runtime.setInput]);
   const dirty =
-    runtime.input.text !== "" ||
-    Boolean(runtime.input.secondary) ||
+    chrome.extraDirty ||
     runtime.input.files.length > 0 ||
-    Object.entries(chrome.spec.settings.fields).some(
-      ([key, field]) => JSON.stringify(chrome.settings[key]) !== JSON.stringify(field.default),
+    runtime.input.text !== chrome.cleanBaseline.text ||
+    (runtime.input.secondary ?? "") !== chrome.cleanBaseline.secondary ||
+    Object.keys(chrome.spec.settings.fields).some(
+      (key) => JSON.stringify(chrome.settings[key]) !== JSON.stringify(chrome.cleanBaseline.settings[key]),
     );
 
   useEffect(() => {
@@ -772,6 +788,8 @@ function ToolWorkspaceSlot(): ReactElement {
         input={runtime.input}
         lifecycle={runtime.lifecycle}
         onInputChange={runtime.setInput}
+        onSeedBaseline={chrome.seedBaseline}
+        onDirtyChange={chrome.setExtraDirty}
         onSettingChange={chrome.onSettingChange}
         onToolbarActionsChange={chrome.setToolbarActions}
         onValidationChange={chrome.onValidationChange}
@@ -896,6 +914,21 @@ function ToolPageState({
   const [settings, setSettings] = useState<RuntimeSettings>(() =>
     initialSave ? { ...defaultSettings(spec), ...initialSave.payload.settings } : defaultSettings(spec),
   );
+  const [cleanBaseline, setCleanBaseline] = useState<CleanBaseline>(() =>
+    initialSave
+      ? {
+          text: initialSave.payload.input.text,
+          secondary: initialSave.payload.input.secondary ?? "",
+          settings: { ...defaultSettings(spec), ...initialSave.payload.settings },
+        }
+      : {
+          text: "",
+          secondary: "",
+          settings: defaultSettings(spec),
+        },
+  );
+  const starterBaselineRef = useRef<CleanBaseline | null>(null);
+  const [extraDirty, setExtraDirty] = useState(false);
   const [validationReason, setValidationReason] = useState<string | null>(null);
   const [toolbarActions, setToolbarActions] = useState<WorkspaceToolbarActions | null>(null);
   const [workspaceKey, setWorkspaceKey] = useState(0);
@@ -916,10 +949,54 @@ function ToolPageState({
     setSettings((current) => (Object.is(current[key], value) ? current : { ...current, [key]: value }));
   }, []);
 
+  const seedBaseline = useCallback(
+    (seededInput: WorkspaceInputState) => {
+      const baseline: CleanBaseline = {
+        text: seededInput.text,
+        secondary: seededInput.secondary ?? "",
+        settings: defaultSettings(spec),
+      };
+      starterBaselineRef.current = baseline;
+      setCleanBaseline(baseline);
+    },
+    [spec],
+  );
+
+  const markSavedClean = useCallback(
+    (payload: ToolSavePayload) => {
+      setCleanBaseline({
+        text: payload.input.text,
+        secondary: payload.input.secondary ?? "",
+        settings: { ...defaultSettings(spec), ...payload.settings },
+      });
+      setExtraDirty(false);
+    },
+    [spec],
+  );
+
+  const markSaveDeleted = useCallback(() => {
+    setCleanBaseline(
+      starterBaselineRef.current ?? {
+        text: "",
+        secondary: "",
+        settings: defaultSettings(spec),
+      },
+    );
+  }, [spec]);
+
   const initializeSharing = useCallback(
     (state: ToolShareState | null) => {
       if (state || shareInitialized) {
-        setSettings(state?.settings ?? defaultSettings(spec));
+        const nextSettings = state?.settings ?? defaultSettings(spec);
+        setSettings(nextSettings);
+        if (state) {
+          setCleanBaseline({
+            text: state.input.text ?? "",
+            secondary: state.input.secondary ?? "",
+            settings: nextSettings,
+          });
+          setExtraDirty(false);
+        }
         completedShare.current = null;
         setValidationReason(null);
         setWorkspaceKey((current) => current + 1);
@@ -931,7 +1008,11 @@ function ToolPageState({
 
   const resetPageState = useCallback(() => {
     completedShare.current = null;
-    setSettings(defaultSettings(spec));
+    const defaults = defaultSettings(spec);
+    setSettings(defaults);
+    starterBaselineRef.current = null;
+    setCleanBaseline({ text: "", secondary: "", settings: defaults });
+    setExtraDirty(false);
     setValidationReason(null);
     resetWorker();
     setWorkspaceKey((current) => current + 1);
@@ -1044,6 +1125,12 @@ function ToolPageState({
 
   const chrome = useMemo<ToolChrome>(
     () => ({
+      cleanBaseline,
+      extraDirty,
+      seedBaseline,
+      setExtraDirty,
+      markSavedClean,
+      markSaveDeleted,
       errorLocation,
       cleanupWorkerArtifacts,
       onSettingChange,
@@ -1071,6 +1158,11 @@ function ToolPageState({
       returnTo: account.returnTo,
     }),
     [
+      cleanBaseline,
+      extraDirty,
+      seedBaseline,
+      markSavedClean,
+      markSaveDeleted,
       errorLocation,
       t,
       cleanupWorkerArtifacts,

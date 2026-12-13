@@ -176,7 +176,7 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
   const prefersReducedMotion = useReducedMotion();
   const drawerTransition = prefersReducedMotion ? { duration: 0 } : { duration: 0.22, ease: DRAWER_EASE };
   const microTransition = prefersReducedMotion ? { duration: 0 } : { duration: 0.15, ease: DRAWER_EASE };
-  const { error, input, onInputChange, primaryAction, onToolbarActionsChange, result } = props;
+  const { error, input, onInputChange, onSeedBaseline, primaryAction, onToolbarActionsChange, result } = props;
   const starter = props.spec.content.examples?.[0]?.text || stringifyReactProject(REACT_STARTER);
   const project = parseReactProject(input.text);
   const entryFile = findEntryFile(project.files);
@@ -239,8 +239,12 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
   useEffect(() => {
     if (seeded.current) return;
     seeded.current = true;
-    if (!latest.current.text) onInputChange({ ...latest.current, text: starter });
-  }, [onInputChange, starter]);
+    if (!latest.current.text) {
+      const next = { ...latest.current, text: starter };
+      onInputChange(next);
+      onSeedBaseline?.(next);
+    }
+  }, [onInputChange, onSeedBaseline, starter]);
 
   useEffect(() => {
     if (createDraft) {

@@ -73,6 +73,10 @@ export interface WorkspaceProps {
   input: WorkspaceInputState;
   lifecycle: ToolLifecycle;
   onInputChange: (input: WorkspaceInputState) => void;
+  /** Marks initial starter input as clean so opening a seeded tool is not dirty. */
+  onSeedBaseline?: (input: WorkspaceInputState) => void;
+  /** Reports dirty state owned outside `input`/`settings` (e.g. extra project files). */
+  onDirtyChange?: (dirty: boolean) => void;
   onSettingChange: (key: string, value: unknown) => void;
   onToolbarActionsChange?: (actions: WorkspaceToolbarActions | null) => void;
   /**

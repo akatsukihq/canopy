@@ -56,6 +56,19 @@ const messages = {
       unavailableTitle: "Page unavailable",
       unavailableDescription: "This page is unavailable. It may not be translated into this language yet.",
       tryEnglish: "Open English page",
+      unsavedLeaveTitle: "Leave this page?",
+      unsavedLeaveDescription: "You have unsaved changes. Leaving now will discard your local work.",
+      unsavedLeaveRunningTitle: "Leave while running?",
+      unsavedLeaveRunningDescription:
+        "A task is still running. Leaving now will cancel it and discard your local work.",
+      unsavedReloadTitle: "Reload this page?",
+      unsavedReloadDescription: "You have unsaved changes. Reloading now will discard your local work.",
+      unsavedReloadRunningTitle: "Reload while running?",
+      unsavedReloadRunningDescription:
+        "A task is still running. Reloading now will cancel it and discard your local work.",
+      unsavedStay: "Stay",
+      unsavedDiscardLeave: "Leave & discard",
+      unsavedDiscardReload: "Reload & discard",
     },
     Footer: {
       copyright: "© {year} SmartTools. All rights reserved.",
@@ -239,6 +252,19 @@ const messages = {
       unavailableTitle: "पेज उपलब्ध नहीं है",
       unavailableDescription: "यह पेज उपलब्ध नहीं है। हो सकता है कि इसका इस भाषा में अनुवाद अभी न हुआ हो।",
       tryEnglish: "अंग्रेज़ी पेज खोलें",
+      unsavedLeaveTitle: "क्या यह पेज छोड़ें?",
+      unsavedLeaveDescription: "आपके पास बिना सेव किए गए बदलाव हैं। अभी छोड़ने पर आपका स्थानीय काम हट जाएगा।",
+      unsavedLeaveRunningTitle: "चलते समय पेज छोड़ें?",
+      unsavedLeaveRunningDescription:
+        "एक प्रक्रिया अभी चल रही है। अभी छोड़ने पर वह रद्द हो जाएगी और आपका स्थानीय काम हट जाएगा।",
+      unsavedReloadTitle: "क्या यह पेज रीलोड करें?",
+      unsavedReloadDescription: "आपके पास बिना सेव किए गए बदलाव हैं। अभी रीलोड करने पर आपका स्थानीय काम हट जाएगा।",
+      unsavedReloadRunningTitle: "चलते समय पेज रीलोड करें?",
+      unsavedReloadRunningDescription:
+        "एक प्रक्रिया अभी चल रही है। अभी रीलोड करने पर वह रद्द हो जाएगी और आपका स्थानीय काम हट जाएगा।",
+      unsavedStay: "यहीं रहें",
+      unsavedDiscardLeave: "छोड़ें और हटाएं",
+      unsavedDiscardReload: "रीलोड करें और हटाएं",
     },
     Footer: {
       copyright: "© {year} SmartTools. सर्वाधिकार सुरक्षित।",
@@ -422,6 +448,19 @@ const messages = {
       unavailableTitle: "Página no disponible",
       unavailableDescription: "Esta página no está disponible. Es posible que aún no esté traducida a este idioma.",
       tryEnglish: "Abrir página en inglés",
+      unsavedLeaveTitle: "¿Salir de esta página?",
+      unsavedLeaveDescription: "Tienes cambios sin guardar. Si sales ahora, se descartará tu trabajo local.",
+      unsavedLeaveRunningTitle: "¿Salir mientras se ejecuta?",
+      unsavedLeaveRunningDescription:
+        "Hay una tarea en curso. Si sales ahora, se cancelará y se descartará tu trabajo local.",
+      unsavedReloadTitle: "¿Recargar esta página?",
+      unsavedReloadDescription: "Tienes cambios sin guardar. Si recargas ahora, se descartará tu trabajo local.",
+      unsavedReloadRunningTitle: "¿Recargar mientras se ejecuta?",
+      unsavedReloadRunningDescription:
+        "Hay una tarea en curso. Si recargas ahora, se cancelará y se descartará tu trabajo local.",
+      unsavedStay: "Quedarme",
+      unsavedDiscardLeave: "Salir y descartar",
+      unsavedDiscardReload: "Recargar y descartar",
     },
     Footer: {
       copyright: "© {year} SmartTools. Todos los derechos reservados.",
@@ -608,6 +647,19 @@ const messages = {
       unavailableDescription:
         "Cette page n’est pas disponible. Elle n’a peut-être pas encore été traduite dans cette langue.",
       tryEnglish: "Ouvrir la page en anglais",
+      unsavedLeaveTitle: "Quitter cette page ?",
+      unsavedLeaveDescription: "Vous avez des modifications non enregistrées. Quitter maintenant les supprimera.",
+      unsavedLeaveRunningTitle: "Quitter pendant l’exécution ?",
+      unsavedLeaveRunningDescription:
+        "Une tâche est encore en cours. Quitter maintenant l’annulera et supprimera votre travail local.",
+      unsavedReloadTitle: "Recharger cette page ?",
+      unsavedReloadDescription: "Vous avez des modifications non enregistrées. Recharger maintenant les supprimera.",
+      unsavedReloadRunningTitle: "Recharger pendant l’exécution ?",
+      unsavedReloadRunningDescription:
+        "Une tâche est encore en cours. Recharger maintenant l’annulera et supprimera votre travail local.",
+      unsavedStay: "Rester",
+      unsavedDiscardLeave: "Quitter et supprimer",
+      unsavedDiscardReload: "Recharger et supprimer",
     },
     Footer: {
       copyright: "© {year} SmartTools. Tous droits réservés.",
@@ -794,6 +846,20 @@ const messages = {
       unavailableDescription:
         "Diese Seite ist nicht verfügbar. Möglicherweise wurde sie noch nicht in diese Sprache übersetzt.",
       tryEnglish: "Englische Seite öffnen",
+      unsavedLeaveTitle: "Diese Seite verlassen?",
+      unsavedLeaveDescription:
+        "Du hast ungespeicherte Änderungen. Wenn du jetzt gehst, wird deine lokale Arbeit verworfen.",
+      unsavedLeaveRunningTitle: "Während der Ausführung verlassen?",
+      unsavedLeaveRunningDescription:
+        "Ein Vorgang läuft noch. Wenn du jetzt gehst, wird er abgebrochen und deine lokale Arbeit verworfen.",
+      unsavedReloadTitle: "Diese Seite neu laden?",
+      unsavedReloadDescription: "Du hast ungespeicherte Änderungen. Beim Neuladen wird deine lokale Arbeit verworfen.",
+      unsavedReloadRunningTitle: "Während der Ausführung neu laden?",
+      unsavedReloadRunningDescription:
+        "Ein Vorgang läuft noch. Beim Neuladen wird er abgebrochen und deine lokale Arbeit verworfen.",
+      unsavedStay: "Bleiben",
+      unsavedDiscardLeave: "Verlassen & verwerfen",
+      unsavedDiscardReload: "Neu laden & verwerfen",
     },
     Footer: {
       copyright: "© {year} SmartTools. Alle Rechte vorbehalten.",
@@ -979,6 +1045,19 @@ const messages = {
       unavailableDescription:
         "Esta página não está disponível. Talvez ainda não tenha sido traduzida para este idioma.",
       tryEnglish: "Abrir página em inglês",
+      unsavedLeaveTitle: "Sair desta página?",
+      unsavedLeaveDescription: "Você tem alterações não salvas. Sair agora descartará seu trabalho local.",
+      unsavedLeaveRunningTitle: "Sair durante a execução?",
+      unsavedLeaveRunningDescription:
+        "Uma tarefa ainda está em andamento. Sair agora irá cancelá-la e descartar seu trabalho local.",
+      unsavedReloadTitle: "Recarregar esta página?",
+      unsavedReloadDescription: "Você tem alterações não salvas. Recarregar agora descartará seu trabalho local.",
+      unsavedReloadRunningTitle: "Recarregar durante a execução?",
+      unsavedReloadRunningDescription:
+        "Uma tarefa ainda está em andamento. Recarregar agora irá cancelá-la e descartar seu trabalho local.",
+      unsavedStay: "Permanecer",
+      unsavedDiscardLeave: "Sair e descartar",
+      unsavedDiscardReload: "Recarregar e descartar",
     },
     Footer: {
       copyright: "© {year} SmartTools. Todos os direitos reservados.",
@@ -1163,6 +1242,17 @@ const messages = {
       unavailableTitle: "الصفحة غير متاحة",
       unavailableDescription: "هذه الصفحة غير متاحة. قد لا تكون مترجمة إلى هذه اللغة بعد.",
       tryEnglish: "فتح الصفحة الإنجليزية",
+      unsavedLeaveTitle: "هل تريد مغادرة هذه الصفحة؟",
+      unsavedLeaveDescription: "لديك تغييرات غير محفوظة. المغادرة الآن ستؤدي إلى تجاهل عملك المحلي.",
+      unsavedLeaveRunningTitle: "هل تريد المغادرة أثناء التشغيل؟",
+      unsavedLeaveRunningDescription: "لا تزال هناك مهمة قيد التشغيل. المغادرة الآن ستلغيها وتتجاهل عملك المحلي.",
+      unsavedReloadTitle: "هل تريد إعادة تحميل هذه الصفحة؟",
+      unsavedReloadDescription: "لديك تغييرات غير محفوظة. إعادة التحميل الآن ستؤدي إلى تجاهل عملك المحلي.",
+      unsavedReloadRunningTitle: "هل تريد إعادة التحميل أثناء التشغيل؟",
+      unsavedReloadRunningDescription: "لا تزال هناك مهمة قيد التشغيل. إعادة التحميل الآن ستلغيها وتتجاهل عملك المحلي.",
+      unsavedStay: "البقاء",
+      unsavedDiscardLeave: "مغادرة وتجاهل",
+      unsavedDiscardReload: "إعادة التحميل والتجاهل",
     },
     Footer: {
       copyright: "© {year} SmartTools. جميع الحقوق محفوظة.",
@@ -1348,6 +1438,17 @@ const messages = {
       unavailableTitle: "页面不可用",
       unavailableDescription: "此页面暂不可用，可能尚未翻译为当前语言。",
       tryEnglish: "打开英文页面",
+      unsavedLeaveTitle: "确定离开此页面？",
+      unsavedLeaveDescription: "你有尚未保存的更改。现在离开将丢弃本地工作内容。",
+      unsavedLeaveRunningTitle: "确定在运行时离开？",
+      unsavedLeaveRunningDescription: "当前仍有任务正在运行。现在离开将取消该任务并丢弃本地工作内容。",
+      unsavedReloadTitle: "确定重新加载此页面？",
+      unsavedReloadDescription: "你有尚未保存的更改。现在重新加载将丢弃本地工作内容。",
+      unsavedReloadRunningTitle: "确定在运行时重新加载？",
+      unsavedReloadRunningDescription: "当前仍有任务正在运行。现在重新加载将取消该任务并丢弃本地工作内容。",
+      unsavedStay: "留在此页",
+      unsavedDiscardLeave: "离开并丢弃",
+      unsavedDiscardReload: "重新加载并丢弃",
     },
     Footer: {
       copyright: "© {year} SmartTools。保留所有权利。",
@@ -1529,6 +1630,20 @@ const messages = {
       unavailableTitle: "ページを表示できません",
       unavailableDescription: "このページは利用できません。まだこの言語に翻訳されていない可能性があります。",
       tryEnglish: "英語のページを開く",
+      unsavedLeaveTitle: "このページを離れますか？",
+      unsavedLeaveDescription: "保存されていない変更があります。このまま離れるとローカルの作業内容が破棄されます。",
+      unsavedLeaveRunningTitle: "処理中にページを離れますか？",
+      unsavedLeaveRunningDescription:
+        "処理が実行中です。このまま離れると処理がキャンセルされ、ローカルの作業内容が破棄されます。",
+      unsavedReloadTitle: "このページを再読み込みしますか？",
+      unsavedReloadDescription:
+        "保存されていない変更があります。このまま再読み込みするとローカルの作業内容が破棄されます。",
+      unsavedReloadRunningTitle: "処理中に再読み込みしますか？",
+      unsavedReloadRunningDescription:
+        "処理が実行中です。このまま再読み込みすると処理がキャンセルされ、ローカルの作業内容が破棄されます。",
+      unsavedStay: "このまま残る",
+      unsavedDiscardLeave: "破棄して離れる",
+      unsavedDiscardReload: "破棄して再読み込み",
     },
     Footer: {
       copyright: "© {year} SmartTools. 無断転載を禁じます。",
@@ -1712,6 +1827,19 @@ const messages = {
       unavailableTitle: "Страница недоступна",
       unavailableDescription: "Эта страница недоступна. Возможно, она ещё не переведена на этот язык.",
       tryEnglish: "Открыть страницу на английском",
+      unsavedLeaveTitle: "Покинуть эту страницу?",
+      unsavedLeaveDescription: "У вас есть несохранённые изменения. Если уйти сейчас, локальная работа будет потеряна.",
+      unsavedLeaveRunningTitle: "Покинуть во время выполнения?",
+      unsavedLeaveRunningDescription:
+        "Задача ещё выполняется. Если уйти сейчас, она будет отменена, а локальная работа потеряна.",
+      unsavedReloadTitle: "Перезагрузить эту страницу?",
+      unsavedReloadDescription: "У вас есть несохранённые изменения. Перезагрузка приведёт к потере локальной работы.",
+      unsavedReloadRunningTitle: "Перезагрузить во время выполнения?",
+      unsavedReloadRunningDescription:
+        "Задача ещё выполняется. Перезагрузка отменит её и приведёт к потере локальной работы.",
+      unsavedStay: "Остаться",
+      unsavedDiscardLeave: "Уйти и сбросить",
+      unsavedDiscardReload: "Перезагрузить и сбросить",
     },
     Footer: {
       copyright: "© {year} SmartTools. Все права защищены.",

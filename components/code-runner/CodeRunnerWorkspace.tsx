@@ -147,7 +147,15 @@ export function CodeRunnerWorkspace(props: WorkspaceProps) {
 
 function CodeRunner({ language, ...props }: WorkspaceProps & { language: CodeLanguage }) {
   const t = useTranslations("Tool.runtime");
-  const { input, onInputChange, onSettingChange, primaryAction, onToolbarActionsChange } = props;
+  const {
+    input,
+    onDirtyChange,
+    onInputChange,
+    onSeedBaseline,
+    onSettingChange,
+    primaryAction,
+    onToolbarActionsChange,
+  } = props;
   const key = language.definitionKey;
   const [cancelled, setCancelled] = useState(false);
   const [seeded, setSeeded] = useState(false);
@@ -190,21 +198,37 @@ function CodeRunner({ language, ...props }: WorkspaceProps & { language: CodeLan
 
   // First paint: restore this browser's project draft unless hydrated from a saved snapshot.
   const seededOnce = useRef(false);
+  const seededExtraRef = useRef<{ extraFiles: readonly CodeProjectFile[]; argsText: string }>({
+    extraFiles: [],
+    argsText: "",
+  });
   useEffect(() => {
     if (seededOnce.current) return;
     seededOnce.current = true;
     if (!props.hasSavedSnapshot && latest.current.text === "") {
       const restored = loadProjectDraft(browserDraftStorage(), key, language.fileName);
       if (restored) {
-        onInputChange({ ...latest.current, text: restored.text });
+        const next = { ...latest.current, text: restored.text };
+        onInputChange(next);
+        onSeedBaseline?.(next);
+        seededExtraRef.current = { extraFiles: restored.extraFiles, argsText: restored.argsText };
         if (restored.extraFiles.length > 0) setExtraFiles(restored.extraFiles);
         if (restored.argsText !== "") setArgsText(restored.argsText);
       } else {
-        onInputChange({ ...latest.current, text: language.starter });
+        const next = { ...latest.current, text: language.starter };
+        onInputChange(next);
+        onSeedBaseline?.(next);
       }
     }
     setSeeded(true);
-  }, [key, language.fileName, language.starter, onInputChange, props.hasSavedSnapshot]);
+  }, [key, language.fileName, language.starter, onInputChange, onSeedBaseline, props.hasSavedSnapshot]);
+
+  useEffect(() => {
+    if (!seeded) return;
+    const base = seededExtraRef.current;
+    const extraDirty = argsText !== base.argsText || JSON.stringify(extraFiles) !== JSON.stringify(base.extraFiles);
+    onDirtyChange?.(extraDirty);
+  }, [argsText, extraFiles, onDirtyChange, seeded]);
 
   useEffect(() => {
     setEditorPrefs(loadEditorPrefs(browserPrefsStorage()));
