@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "tool_id": "media.blur-image",
+  "summary": "Create Blur Image tool with interactive region drawing, Gaussian blur, mosaic pixelation, and solid bar redaction",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "media",
+        "slug": "blur-image",
+        "name": "Blur Image",
+        "description": "Blur, pixelate, or black out sensitive areas of an image locally in your browser with interactive region selection.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "media.blur-image",
+          "app": "media",
+          "slug": "blur-image",
+          "category": "image-editing",
+          "keywords": [
+            "blur image",
+            "pixelate image",
+            "censor photo",
+            "redact image",
+            "blur face",
+            "hide text",
+            "mosaic",
+            "privacy blur",
+            "black bar"
+          ],
+          "name": "Blur Image",
+          "description": "Blur, pixelate, or black out sensitive areas of an image locally in your browser with interactive region selection.",
+          "input": {
+            "kind": "files",
+            "label": "Add an image to blur or redact",
+            "dropzoneDescription": "PNG, JPG, or WebP · 1 file · 25 MiB max · edited locally on your device",
+            "accept": "image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp",
+            "multiple": false,
+            "engine": "image",
+            "maxFiles": 1,
+            "maxBytes": 26214400,
+            "maxTotalBytes": 26214400
+          },
+          "settings": {
+            "fields": {
+              "mode": {
+                "kind": "select",
+                "label": "Redaction mode",
+                "help": "Choose soft blur, mosaic blocks, or a solid color bar for all marked regions.",
+                "default": "blur",
+                "choices": [
+                  { "label": "Gaussian blur", "value": "blur" },
+                  { "label": "Pixelate (mosaic)", "value": "pixelate" },
+                  { "label": "Solid bar", "value": "solid" }
+                ]
+              },
+              "intensity": {
+                "kind": "slider",
+                "label": "Intensity",
+                "help": "Controls blur strength or mosaic block size.",
+                "default": 16,
+                "min": 4,
+                "max": 40,
+                "step": 1,
+                "suffix": "px"
+              },
+              "fillColor": {
+                "kind": "color",
+                "label": "Bar color",
+                "help": "Color used for solid redaction bars.",
+                "default": "#000000",
+                "visibleWhen": { "key": "mode", "equals": "solid" }
+              },
+              "outputFormat": {
+                "kind": "select",
+                "label": "Output format",
+                "default": "original",
+                "choices": [
+                  { "label": "Keep original format", "value": "original" },
+                  { "label": "PNG (Lossless)", "value": "png" },
+                  { "label": "JPEG", "value": "jpeg" },
+                  { "label": "WebP", "value": "webp" }
+                ]
+              },
+              "regionsJson": {
+                "kind": "text",
+                "label": "Regions",
+                "default": "[]"
+              }
+            }
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Apply & Download"
+          },
+          "capabilities": {
+            "cancel": true,
+            "download": true,
+            "progress": true
+          },
+          "workbenchMark": {
+            "text": "BLUR"
+          },
+          "labels": {
+            "empty": "Drop one PNG, JPG, or WebP image (up to 25 MiB) to blur or redact sensitive regions.",
+            "ready": "Your redacted image is ready to download.",
+            "running": "Applying redactions…"
+          },
+          "messages": {
+            "workspace.dragHint": "Click and drag on the image to draw one or more redaction boxes.",
+            "workspace.regionCount": "{count, plural, one {# region} other {# regions}}",
+            "workspace.canvasLabel": "Interactive image redaction preview",
+            "workspace.loadingImage": "Loading image preview…",
+            "workspace.livePreviewHint": "Preview updates live. Click Apply & Download to export at full original resolution.",
+            "workspace.regionsHeading": "Marked regions",
+            "workspace.undoLast": "Undo last",
+            "workspace.clearAll": "Clear all",
+            "workspace.regionItem": "Region #{number} ({width}% × {height}%)",
+            "workspace.removeRegion": "Remove region {number}",
+            "workspace.emptyRegionsHint": "No regions marked yet. Drag across any face, license plate, or text on the image.",
+            "workspace.localPrivacyNote": "Processed locally in your browser. Your image never leaves your device.",
+            "workspace.decodeFailed": "This image could not be decoded for preview. Try another file.",
+            "workspace.tooLarge": "This image exceeds the 100 megapixel limit.",
+            "readiness.noRegions": "Drag on the image to draw at least one area to blur or redact.",
+            "progress.decodingImage": "Decoding image",
+            "progress.applyingRedactions": "Applying redactions",
+            "progress.encodingImage": "Encoding image",
+            "progress.imageComplete": "Image complete",
+            "errors.noFiles": "Choose an image to blur or redact.",
+            "errors.noRegions": "Draw at least one redaction region on the image first.",
+            "errors.decodeFailed": "Could not read this image file.",
+            "errors.encodeFailed": "Could not export the redacted image.",
+            "media.image.canvasUnavailable": "This browser cannot create an image canvas.",
+            "media.validateMediaSignature.invalidSignature": "The file does not have a supported signature.",
+            "media.validateMediaSignature.unsupportedType": "This file type is not supported by this tool.",
+            "media.validateMediaSignature.mimeMismatch": "The file contents do not match its reported type.",
+            "media.validateMediaSignature.animatedImage": "Animated WebP files are not supported. Choose a static image.",
+            "media.validateMediaSignature.imageSequence": "Multi-image HEIC sequences are not supported. Choose a single image.",
+            "media.validateImageSelection.noFiles": "Choose at least one image.",
+            "media.validateImageSelection.tooManyFiles": "Choose no more than {limit, number} images.",
+            "media.validateImageSelection.invalidSize": "A selected file has an invalid size.",
+            "media.validateImageSelection.fileTooLarge": "Each image must be 25 MiB or smaller.",
+            "media.validateImageSelection.totalTooLarge": "The selected images must total 100 MiB or less.",
+            "media.validateDecodedImageDimensions.invalidDimensions": "The image dimensions are invalid.",
+            "media.validateDecodedImageDimensions.tooManyPixels": "The decoded image must be 100 megapixels or less."
+          },
+          "content": {
+            "seoTitle": "Blur Image — Free Local Photo Blur & Pixelate Redaction Tool",
+            "howToUse": [
+              "Drop, browse, or paste a PNG, JPG, or WebP image up to 25 MiB. Everything stays locally in your browser on your device.",
+              "Click and drag directly on the image to draw one or more rectangular regions over faces, text, addresses, or license plates.",
+              "Switch between Gaussian blur, Pixelate mosaic blocks, or Solid bar, and adjust the intensity slider while watching the live preview.",
+              "Use Undo last or Clear all to refine your selection, then click Apply & Download to export the full-resolution image."
+            ],
+            "limitations": [
+              "Redactions are permanently burned into the exported copy; your original input file on disk is never modified.",
+              "For highly sensitive text such as passwords or account numbers, Solid bar is stronger than mild blur or pixelation.",
+              "Images must be 25 MiB or smaller and 100 megapixels or less."
+            ],
+            "faq": [
+              {
+                "q": "Is my image uploaded to a server before blurring?",
+                "a": "No. Preview rendering and full-resolution export both run locally in your browser on your device. Nothing is ever uploaded."
+              },
+              {
+                "q": "Can I blur multiple areas in the same image?",
+                "a": "Yes. Draw as many rectangular regions as you need, undo the last one, remove any individual region, or clear all regions at once."
+              },
+              {
+                "q": "Should I use Gaussian blur, Pixelate, or Solid bar for sensitive text?",
+                "a": "Solid bar completely replaces the pixels with a flat color and is the safest option for passwords, IDs, or private text. Gaussian blur and Pixelate work well for faces, backgrounds, and plates."
+              },
+              {
+                "q": "Does the downloaded image keep my original resolution?",
+                "a": "Yes. While the on-screen preview scales to fit your window, clicking Apply & Download renders every redaction onto the full original image dimensions."
+              }
+            ],
+            "relatedToolIds": ["media.crop-image", "media.remove-image-metadata", "media.compress-image"]
+          }
+        }
+      }
+    }
+  ]
+}

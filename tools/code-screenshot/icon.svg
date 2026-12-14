@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img">
+  <title>Code Screenshot</title>
+  <rect x="2.5" y="3.5" width="19" height="17" rx="3" stroke="#0066FF" stroke-width="1.8" />
+  <path d="M2.5 8.5h19" stroke="#0066FF" stroke-width="1.4" opacity="0.55" />
+  <circle cx="5.6" cy="6" r="0.9" fill="#1A1A1A" />
+  <circle cx="8.3" cy="6" r="0.9" fill="#0066FF" />
+  <circle cx="11" cy="6" r="0.9" fill="#1A1A1A" opacity="0.45" />
+  <path d="M9.2 12.2L6.8 14.5l2.4 2.3M14.8 12.2l2.4 2.3-2.4 2.3M12.8 11.6l-1.6 5.8" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

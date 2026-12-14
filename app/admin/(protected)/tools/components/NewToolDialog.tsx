@@ -25,8 +25,10 @@ import { createToolAction, type ToolSpecActionState } from "../actions";
 const IDLE: ToolSpecActionState = { status: "idle", message: "" };
 
 const APPS: readonly { readonly app: ToolApp; readonly label: string }[] = [
+  { app: "pdf", label: "PDF tools" },
   { app: "devtools", label: "Developer tools" },
   { app: "media", label: "Media tools" },
+  { app: "design", label: "Design tools" },
 ];
 
 /** Mirrors the server default without letting an unslugifiable name throw. */

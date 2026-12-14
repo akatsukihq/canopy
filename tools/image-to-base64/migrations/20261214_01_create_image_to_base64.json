@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "tool_id": "media.image-to-base64",
+  "summary": "Create bidirectional Image to Base64 and Base64 to Image converter tool",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "media",
+        "slug": "image-to-base64",
+        "name": "Image to Base64",
+        "description": "Convert PNG, JPG, WebP, SVG, GIF, or AVIF images into Base64, Data URIs, HTML <img> tags, and CSS backgrounds — or decode Base64 back into downloadable images.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "media.image-to-base64",
+          "app": "media",
+          "slug": "image-to-base64",
+          "category": "image-conversion",
+          "keywords": [
+            "image to base64",
+            "base64 to image",
+            "data uri generator",
+            "png to base64",
+            "svg to base64",
+            "jpg to base64",
+            "webp to base64",
+            "base64 image decoder",
+            "css background image base64"
+          ],
+          "name": "Image to Base64",
+          "description": "Convert PNG, JPG, WebP, SVG, GIF, or AVIF images into Base64, Data URIs, HTML <img> tags, and CSS backgrounds — or decode Base64 back into downloadable images.",
+          "input": {
+            "kind": "text",
+            "required": false,
+            "label": "Base64 or Data URI",
+            "maxLength": 2000000,
+            "placeholder": "Paste a Data URI (data:image/png;base64,...) or raw Base64 image string"
+          },
+          "settings": {
+            "fields": {}
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 150
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "B64"
+          },
+          "labels": {
+            "empty": "Drop an image to encode, or switch to Base64 → Image and paste a Data URI.",
+            "ready": "Ready to copy or download.",
+            "running": "Decoding image…"
+          },
+          "content": {
+            "seoTitle": "Image to Base64 & Base64 to Image Converter — Free Local Tool",
+            "howToUse": [
+              "In Image → Base64 mode, drop, choose, or paste (Ctrl+V) any PNG, JPG, WebP, SVG, GIF, or AVIF image to inspect its dimensions and file size.",
+              "Copy the ready-to-use Data URI, Raw Base64 string, HTML <img> tag, or CSS background-image snippet with one click.",
+              "Switch to Base64 → Image mode and paste any Data URI or raw Base64 string to detect its image format, preview it live, and download the decoded image file."
+            ],
+            "limitations": [
+              "Base64 encoding increases payload size by roughly 33% compared to raw binary image files, so inline Data URIs work best for small icons, placeholders, and emails.",
+              "Everything runs locally in your browser with zero uploads. Very long Base64 strings display a bounded preview in the workspace while copying always copies the complete string."
+            ],
+            "faq": [
+              {
+                "q": "Which image formats are supported?",
+                "a": "Image → Base64 supports PNG, JPG, WebP, SVG, GIF, and AVIF. Base64 → Image automatically detects PNG, JPG, WebP, GIF, SVG, AVIF, BMP, and ICO from either a Data URI or raw Base64."
+              },
+              {
+                "q": "Can I decode raw Base64 without the data:image/... prefix?",
+                "a": "Yes. Paste a raw Base64 string and the tool inspects the decoded file header to identify the image MIME type and extension automatically."
+              },
+              {
+                "q": "Is my image uploaded to a server?",
+                "a": "No. Both encoding and decoding happen entirely inside your browser tab."
+              }
+            ],
+            "examples": [
+              {
+                "label": "Sample SVG Data URI",
+                "text": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjAiIGhlaWdodD0iMTIwIiB2aWV3Qm94PSIwIDAgMTIwIDEyMCI+PHJlY3Qgd2lkdGg9IjEyMCIgaGVpZ2h0PSIxMjAiIHJ4PSIyNCIgZmlsbD0iIzAwNjZmZiIvPjxjaXJjbGUgY3g9IjYwIiBjeT0iNjAiIHI9IjI4IiBmaWxsPSIjZmZmZmZmIi8+PC9zdmc+"
+              }
+            ],
+            "relatedToolIds": ["media.png-to-webp", "media.compress-image", "media.favicon-generator"]
+          }
+        }
+      }
+    }
+  ]
+}

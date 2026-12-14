@@ -1,0 +1,195 @@
+{
+  "version": 1,
+  "tool_id": "pdf.markdown-to-pdf",
+  "summary": "Create Markdown to PDF converter tool with live paginated PDF preview and direct download",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "pdf",
+        "slug": "markdown-to-pdf",
+        "name": "Markdown to PDF",
+        "description": "Convert Markdown or basic HTML into a clean, auto-paginated PDF with custom page sizes, margins, typography, and page numbers locally in your browser.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "pdf.markdown-to-pdf",
+          "app": "pdf",
+          "slug": "markdown-to-pdf",
+          "category": "pdf-conversion",
+          "keywords": [
+            "markdown to pdf",
+            "md to pdf",
+            "convert markdown to pdf",
+            "html to pdf",
+            "markdown pdf converter",
+            "export markdown as pdf",
+            "readme to pdf",
+            "free markdown to pdf"
+          ],
+          "name": "Markdown to PDF",
+          "description": "Convert Markdown or basic HTML into a clean, auto-paginated PDF with custom page sizes, margins, typography, and page numbers locally in your browser.",
+          "input": {
+            "kind": "text",
+            "label": "Markdown or HTML",
+            "language": "markdown",
+            "showLineNumbers": true,
+            "placeholder": "# Document Title\n\nWrite or paste Markdown or basic HTML here to build a paginated PDF.",
+            "maxLength": 262144
+          },
+          "settings": {
+            "fields": {
+              "pageSize": {
+                "kind": "select",
+                "label": "Page size",
+                "default": "A4",
+                "choices": [
+                  { "label": "A4 (210 × 297 mm)", "value": "A4" },
+                  { "label": "US Letter (8.5 × 11 in)", "value": "Letter" },
+                  { "label": "US Legal (8.5 × 14 in)", "value": "Legal" }
+                ]
+              },
+              "margin": {
+                "kind": "select",
+                "label": "Page margin",
+                "default": "normal",
+                "choices": [
+                  { "label": "Normal", "value": "normal" },
+                  { "label": "Narrow", "value": "narrow" },
+                  { "label": "Wide", "value": "wide" }
+                ]
+              },
+              "fontFamily": {
+                "kind": "select",
+                "label": "Font style",
+                "default": "helvetica",
+                "choices": [
+                  { "label": "Sans-serif (Clean)", "value": "helvetica" },
+                  { "label": "Serif (Editorial)", "value": "times" },
+                  { "label": "Monospace (Technical)", "value": "courier" }
+                ]
+              },
+              "fontSize": {
+                "kind": "number",
+                "label": "Base font size",
+                "default": 11,
+                "min": 9,
+                "max": 16,
+                "step": 1,
+                "suffix": "pt"
+              },
+              "includePageNumbers": {
+                "kind": "toggle",
+                "label": "Include page numbers",
+                "help": "Adds centered page numbers in the footer of every page.",
+                "default": true
+              },
+              "documentTitle": {
+                "kind": "text",
+                "label": "Document title",
+                "help": "Sets the PDF document title and default filename. Defaults to the first heading if left blank.",
+                "default": "",
+                "placeholder": "Optional PDF title",
+                "maxLength": 120
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 500
+          },
+          "capabilities": {
+            "cancel": true,
+            "download": true,
+            "progress": true
+          },
+          "optionsPanel": {
+            "collapsible": true,
+            "defaultCollapsed": false,
+            "title": "PDF layout"
+          },
+          "workbenchMark": {
+            "text": "MDPF"
+          },
+          "labels": {
+            "empty": "Write or paste Markdown or HTML on the left to preview and download a formatted PDF.",
+            "ready": "Your PDF is ready to download.",
+            "result": "PDF Preview",
+            "running": "Generating PDF…"
+          },
+          "messages": {
+            "workspace.downloadPdf": "Download PDF",
+            "progress.parsing": "Parsing Markdown document",
+            "progress.rendering": "Laying out PDF pages",
+            "progress.saving": "Finalizing PDF",
+            "stats.pages": "Pages",
+            "stats.pageSize": "Page size",
+            "stats.fileSize": "File size",
+            "errors.emptyDocument": "Enter Markdown or HTML content to generate a PDF."
+          },
+          "content": {
+            "seoTitle": "Markdown to PDF Converter — Free Local Markdown & HTML to PDF",
+            "howToUse": [
+              "Type or paste Markdown or basic HTML into the editor, or load one of the starter examples.",
+              "Open PDF layout settings to choose A4, Letter, or Legal page size, narrow/normal/wide margins, font style, base font size, page numbers, and an optional document title.",
+              "Inspect the live paginated PDF preview as you edit — formatting, wrapping, and page breaks happen locally on your device.",
+              "Click Download PDF to save your clean, searchable PDF file."
+            ],
+            "limitations": [
+              "Supports standard Markdown and common HTML tags including headings, paragraphs, bold, italic, inline code, fenced code blocks, lists, blockquotes, tables, and horizontal rules.",
+              "Uses standard built-in document fonts optimized for fast local generation and Latin scripts; remote web fonts and external images are not fetched.",
+              "Documents up to 262,144 characters are supported in the editor."
+            ],
+            "faq": [
+              {
+                "q": "Is my Markdown document uploaded to a server?",
+                "a": "No. Parsing, pagination, and PDF creation run completely locally in your browser. Zero bytes leave your device."
+              },
+              {
+                "q": "Can I paste basic HTML instead of Markdown?",
+                "a": "Yes. Standard HTML blocks such as headings, paragraphs, lists, blockquotes, preformatted code blocks, bold, italic, and horizontal rules are parsed and formatted cleanly."
+              },
+              {
+                "q": "Is the text inside the generated PDF selectable and searchable?",
+                "a": "Yes. Text is written directly as real vector PDF text rather than rasterized screenshots, so you can select, copy, and search every word."
+              },
+              {
+                "q": "How is the output PDF filename chosen?",
+                "a": "If you enter a Document title, it is used for both the PDF metadata title and the filename. Otherwise, the first top-level heading is used automatically."
+              }
+            ],
+            "examples": [
+              {
+                "label": "Project Brief",
+                "text": "# Q4 Product Launch Brief\n\n**Prepared by:** Product Operations  \n**Status:** Ready for review\n\n## Executive Summary\n\nThis document outlines the launch scope, rollout schedule, and success criteria for our upcoming release. All deliverables are built to run *locally on the user's device* with zero server uploads.\n\n> Privacy is not an optional add-on — local-first processing eliminates unnecessary file transfers from day one.\n\n## Key Deliverables\n\n1. **Document Signing Studio** with draw, type, and upload signature options.\n2. **Metadata Inspector & Scrubber** for reviewing and cleaning PDF properties.\n3. **Markdown to PDF Exporter** supporting crisp typography and automatic pagination.\n\n### Quality Checklist\n\n- [x] Selectable vector text output\n- [x] Automatic multi-page wrapping\n- [x] Configurable A4, Letter, and Legal layouts\n\n## Rollout Schedule\n\n| Phase | Target Window | Owner |\n| --- | --- | --- |\n| Internal QA | Week 1 | Core Engineering |\n| Beta Preview | Week 2 | Product & Design |\n| General Availability | Week 3 | Launch Ops |\n\n---\n\n## Quick Configuration Example\n\n```json\n{\n  \"pageSize\": \"A4\",\n  \"margin\": \"normal\",\n  \"includePageNumbers\": true\n}\n```\n\nFor feedback, reply directly in the team release thread.\n",
+                "settings": {
+                  "pageSize": "A4",
+                  "margin": "normal",
+                  "fontFamily": "helvetica",
+                  "fontSize": 11,
+                  "includePageNumbers": true,
+                  "documentTitle": "Q4 Product Launch Brief"
+                }
+              },
+              {
+                "label": "HTML Release Notes",
+                "text": "<h1>Release Notes — v2.4</h1>\n<p>This release introduces <strong>faster local PDF processing</strong> and cleaner typography defaults across all document tools.</p>\n<h2>Highlights</h2>\n<ul>\n  <li>Added <em>automatic pagination</em> with heading keep-with-next protection.</li>\n  <li>Improved inline <code>code</code> readability and shaded fenced code blocks.</li>\n  <li>Added support for US Letter, US Legal, and A4 page sizes.</li>\n</ul>\n<blockquote><p>Every conversion runs strictly on your device — no documents are transmitted over the network.</p></blockquote>\n<hr />\n<pre><code>export const status = \"ready\";</code></pre>\n",
+                "settings": {
+                  "pageSize": "Letter",
+                  "margin": "normal",
+                  "fontFamily": "times",
+                  "fontSize": 11,
+                  "includePageNumbers": true,
+                  "documentTitle": "Release Notes v2.4"
+                }
+              }
+            ],
+            "relatedToolIds": ["pdf.image-to-pdf", "pdf.merge-pdf", "pdf.add-page-numbers", "pdf.pdf-metadata-editor"]
+          }
+        }
+      }
+    }
+  ]
+}

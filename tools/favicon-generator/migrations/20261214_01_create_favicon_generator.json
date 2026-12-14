@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "tool_id": "media.favicon-generator",
+  "summary": "Create Favicon Generator tool that builds a multi-size favicon.ico, PNG icons, site.webmanifest, and HTML head tags in favicons.zip",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "media",
+        "slug": "favicon-generator",
+        "name": "Favicon Generator",
+        "description": "Generate a complete favicon bundle with multi-size favicon.ico, PNG icons for desktop, iOS, and Android, site.webmanifest, and HTML head tags locally in your browser.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "media.favicon-generator",
+          "app": "media",
+          "slug": "favicon-generator",
+          "category": "image-assets",
+          "keywords": [
+            "favicon generator",
+            "favicon.ico",
+            "ico generator",
+            "apple touch icon",
+            "android chrome icon",
+            "site.webmanifest",
+            "website icon",
+            "pwa icons",
+            "png to ico"
+          ],
+          "name": "Favicon Generator",
+          "description": "Generate a complete favicon bundle with multi-size favicon.ico, PNG icons for desktop, iOS, and Android, site.webmanifest, and HTML head tags locally in your browser.",
+          "input": {
+            "kind": "files",
+            "label": "Add a source logo or image",
+            "dropzoneDescription": "PNG, JPG, or WebP · 1 file · 25 MiB max · generated locally on this device",
+            "accept": "image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp",
+            "multiple": false,
+            "engine": "image",
+            "maxFiles": 1,
+            "maxBytes": 26214400,
+            "maxTotalBytes": 26214400
+          },
+          "settings": {
+            "fields": {
+              "appName": {
+                "kind": "text",
+                "label": "App name",
+                "help": "Written into site.webmanifest and the iOS home-screen title tag.",
+                "default": "My App",
+                "placeholder": "My App",
+                "maxLength": 80
+              },
+              "themeColor": {
+                "kind": "color",
+                "label": "Theme color",
+                "help": "Tint color for browser toolbars and site.webmanifest.",
+                "default": "#0066ff"
+              },
+              "backgroundColor": {
+                "kind": "color",
+                "label": "Background color",
+                "help": "Fill color behind padded icons, Apple touch icon, and splash screens.",
+                "default": "#ffffff"
+              },
+              "padding": {
+                "kind": "slider",
+                "label": "Icon padding",
+                "help": "Adds even breathing room around your logo inside every square icon.",
+                "default": 0,
+                "min": 0,
+                "max": 25,
+                "step": 1,
+                "suffix": "%"
+              }
+            }
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Generate favicons"
+          },
+          "capabilities": {
+            "cancel": true,
+            "download": true,
+            "progress": true
+          },
+          "optionsPanel": {
+            "defaultCollapsed": false
+          },
+          "workbenchMark": {
+            "text": "ICO"
+          },
+          "labels": {
+            "empty": "Drop a PNG, JPG, or WebP image to generate a complete favicon bundle.",
+            "ready": "Your favicons.zip bundle is ready to download.",
+            "running": "Generating favicon bundle…"
+          },
+          "content": {
+            "seoTitle": "Favicon Generator — Free Multi-Size ICO, PNG & Web Manifest Pack",
+            "howToUse": [
+              "Drop or choose a high-resolution square PNG, JPG, or WebP logo (512×512 px or larger is recommended for crisp results at every size).",
+              "Set your App name, Theme color, and Background color for site.webmanifest and browser meta tags, and optionally adjust Icon padding between 0% and 25%.",
+              "Click Generate favicons to render every icon locally in your browser and package them into favicons.zip.",
+              "Extract favicons.zip into your site's public root folder and paste the tags from head-tags.html inside your HTML <head>."
+            ],
+            "limitations": [
+              "For the sharpest 512×512 Android Chrome icon, upload a source image that is at least 512×512 pixels; smaller images are scaled up smoothly.",
+              "All resizing, ICO packaging, and ZIP creation run locally in your browser. Your artwork is never uploaded to a server."
+            ],
+            "faq": [
+              {
+                "q": "What files are included inside favicons.zip?",
+                "a": "The archive contains a multi-size favicon.ico (embedding 16×16, 32×32, and 48×48 PNG frames), favicon-16x16.png, favicon-32x32.png, apple-touch-icon.png (180×180), android-chrome-192x192.png, android-chrome-512x512.png, site.webmanifest, and head-tags.html."
+              },
+              {
+                "q": "Does favicon.ico contain multiple sizes?",
+                "a": "Yes. The generated favicon.ico is a real multi-entry ICO container with 16×16, 32×32, and 48×48 pixel frames so browsers and operating systems pick the sharpest size automatically."
+              },
+              {
+                "q": "What happens if my uploaded logo is not square?",
+                "a": "Your logo is centered inside each square icon while preserving its original aspect ratio, so it is never stretched or distorted."
+              },
+              {
+                "q": "Why does apple-touch-icon.png use the background color?",
+                "a": "iOS home screens fill transparent areas of touch icons with solid black. Applying your chosen background color keeps the icon clean and legible on every wallpaper."
+              }
+            ],
+            "relatedToolIds": ["media.resize-image", "media.compress-image", "media.image-to-base64"]
+          }
+        }
+      }
+    }
+  ]
+}

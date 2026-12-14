@@ -40,7 +40,7 @@ export function isPublicPagePath(pathname: string): boolean {
     return false;
   return (
     path === "/" ||
-    /^\/(?:devtools|media|paperwork|blog)(?:\/|$)/.test(path) ||
+    /^\/(?:devtools|media|pdf|design|paperwork|blog)(?:\/|$)/.test(path) ||
     /^\/(?:privacy|contact|offline)\/?$/.test(path)
   );
 }

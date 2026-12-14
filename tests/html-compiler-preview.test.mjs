@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import test from "node:test";
 import vm from "node:vm";
+
+const { test } = await import(process.env.VITEST ? "vitest" : "node:test");
 
 import { buildDocument, parseWebFiles, stringifyWebFiles, WEB_STARTER } from "../tools/html-compiler/files.ts";
 import { resolvePreviewOrigin } from "../tools/html-compiler/previewOrigin.ts";

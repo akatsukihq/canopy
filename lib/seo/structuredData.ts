@@ -9,11 +9,13 @@ import { locales, localizeHref, type Locale } from "../i18n/config.ts";
 
 const SITE_NAME = "SmartTools";
 
-type Suite = "devtools" | "media" | "paperwork";
+type Suite = "devtools" | "media" | "pdf" | "design" | "paperwork";
 
 const APPLICATION_CATEGORY: Record<Suite, string> = {
   devtools: "DeveloperApplication",
   media: "MultimediaApplication",
+  pdf: "UtilitiesApplication",
+  design: "DesignApplication",
   paperwork: "BusinessApplication",
 };
 

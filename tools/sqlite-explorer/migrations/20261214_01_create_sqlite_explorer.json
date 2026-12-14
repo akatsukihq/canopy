@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "tool_id": "devtools.sqlite-explorer",
+  "summary": "Create SQLite Explorer tool with schema browser, paginated data grid, custom SQL queries, sample database, and CSV/JSON export",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "sqlite-explorer",
+        "name": "SQLite Explorer",
+        "description": "Open .sqlite and .db files locally in your browser to inspect tables, views, indexes, and schemas, browse paginated data, run SQL queries, and export CSV or JSON.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "devtools.sqlite-explorer",
+          "app": "devtools",
+          "slug": "sqlite-explorer",
+          "category": "database-tools",
+          "keywords": [
+            "sqlite viewer",
+            "sqlite explorer",
+            "sqlite browser online",
+            "open sqlite file online",
+            "db file viewer",
+            "sqlite3 viewer",
+            "inspect sqlite database",
+            "sqlite to csv",
+            "sqlite to json",
+            "run sql on sqlite file"
+          ],
+          "name": "SQLite Explorer",
+          "description": "Open .sqlite and .db files locally in your browser to inspect tables, views, indexes, and schemas, browse paginated data, run SQL queries, and export CSV or JSON.",
+          "input": {
+            "kind": "files",
+            "engine": "database",
+            "label": "SQLite database file",
+            "dropzoneDescription": "Drop a .sqlite, .sqlite3, .db, or .s3db file to explore tables, schemas, and run SQL queries locally.",
+            "accept": ".sqlite,.sqlite3,.db,.s3db,application/x-sqlite3,application/vnd.sqlite3",
+            "multiple": false,
+            "maxFiles": 1,
+            "maxBytes": 104857600,
+            "maxTotalBytes": 104857600
+          },
+          "settings": {
+            "fields": {}
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Inspect"
+          },
+          "capabilities": {
+            "cancel": true,
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "SQL",
+            "tone": "accent"
+          },
+          "labels": {
+            "result": "Database Explorer",
+            "empty": "Drop a .sqlite or .db file or load the sample database to start exploring.",
+            "ready": "Database loaded and ready to query.",
+            "running": "Opening SQLite database…"
+          },
+          "content": {
+            "seoTitle": "SQLite Explorer — View .sqlite & .db Files Online Locally",
+            "relatedToolIds": ["devtools.sql-compiler", "devtools.json-visualizer", "devtools.csv-to-json"],
+            "howToUse": [
+              "Drop any .sqlite, .sqlite3, .db, or .s3db file into the workspace, or click Load sample database to explore immediately.",
+              "Browse Tables, Views, and Indexes in the left sidebar along with row counts, column types, primary keys, and full CREATE DDL.",
+              "Use the Browse Data tab to paginate rows 50 at a time, sort by any column header, quick-filter across all columns, or click any cell to copy its value.",
+              "Switch to the SQL Query tab to write and run custom SQL statements with execution timing, then export any table or query result as CSV or JSON in one click."
+            ],
+            "limitations": [
+              "Your database file is opened and queried entirely inside your browser tab; nothing is uploaded to a server.",
+              "Changes made with INSERT, UPDATE, DELETE, or CREATE TABLE run against an in-memory copy and do not modify your original file on disk.",
+              "Encrypted SQLite databases (such as SQLCipher) are not supported. Files up to 100 MiB are supported."
+            ],
+            "faq": [
+              {
+                "q": "Is my SQLite database uploaded to a server?",
+                "a": "No. Your database file stays completely on your device and is opened locally inside your browser tab."
+              },
+              {
+                "q": "Can I try the explorer without a local .db file?",
+                "a": "Yes. Click Load sample database to open a ready-made storefront database with customers, products, orders, order items, a revenue view, and indexes."
+              },
+              {
+                "q": "Can I export filtered tables or SQL query results?",
+                "a": "Yes. Both the Browse Data tab and the SQL Query tab include one-click Export CSV and Export JSON buttons."
+              },
+              {
+                "q": "Does it support WAL-mode SQLite files?",
+                "a": "Yes. Main database files saved in WAL journal mode are normalized automatically in memory so you can browse committed pages without needing the separate -wal sidecar file."
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -19,8 +19,8 @@ vi.mock("@/lib/blog/queries", () => ({
 
 const { default: sitemap } = await import("@/app/sitemap.ts");
 const { locales } = await import("@/lib/i18n/config.ts");
-// Home, three suite hubs, two paperwork pages, privacy and contact in every locale, plus the blog index.
-const PAGE_COUNT = 8 * locales.length + 1;
+// Home, five suite hubs, two paperwork pages, privacy and contact in every locale, plus the blog index.
+const PAGE_COUNT = 10 * locales.length + 1;
 const originalUrl = process.env.APP_URL;
 beforeEach(() => {
   Object.assign(state, { tools: [], posts: [], toolsError: false, postsError: false, limits: [] });
@@ -39,8 +39,10 @@ test("sitemap lists localized home, hub and static pages with hreflang alternate
   for (const url of [
     "https://smarttools.example/",
     "https://smarttools.example/ja",
+    "https://smarttools.example/pdf",
     "https://smarttools.example/devtools",
     "https://smarttools.example/de/media",
+    "https://smarttools.example/es/design",
     "https://smarttools.example/fr/paperwork/about",
     "https://smarttools.example/privacy",
     "https://smarttools.example/blog",

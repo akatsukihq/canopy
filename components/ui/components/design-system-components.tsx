@@ -1,6 +1,18 @@
 "use client";
 
-import { cloneElement, isValidElement, useRef, type ComponentProps, type HTMLAttributes, type ReactNode } from "react";
+import { Search } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import {
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type HTMLAttributes,
+  type ReactNode,
+} from "react";
+import { defaultLocale, isLocale, localizeHref } from "@/lib/i18n/config";
 import {
   WorkbenchPresentationProvider,
   WorkbenchFocusButton,
@@ -12,9 +24,12 @@ import {
 
 import { Badge } from "./badge.tsx";
 import { Card, CardDescription, CardHeader, CardTitle } from "./card.tsx";
+import { SmartToolsLogoMark } from "./SmartToolsLogoMark.tsx";
 import { Toaster } from "./toast.tsx";
 import { Tabs, TabsList, TabsTrigger } from "./tabs.tsx";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip.tsx";
 import { Caption } from "./typography.tsx";
+import { dispatchOpenGlobalSearch } from "../lib/global-search-event.ts";
 import { cn } from "../lib/utils.ts";
 
 const LEGACY_TOOLBAR_BUTTON_SIZE_CLASSES = new Set([
@@ -88,6 +103,7 @@ function Toast(props: ComponentProps<typeof Toaster>) {
 }
 
 type WorkbenchShellProps = HTMLAttributes<HTMLElement> & {
+  autoDock?: boolean;
   children: ReactNode;
   layoutStorageKey?: string;
   options?: ReactNode;
@@ -100,6 +116,123 @@ type WorkbenchShellProps = HTMLAttributes<HTMLElement> & {
   variant?: "json" | "conversion" | "media" | "utility";
 };
 
+function useHeaderScrolledPast(enabled: boolean) {
+  const [scrolledPast, setScrolledPast] = useState(false);
+
+  useEffect(() => {
+    if (!enabled) {
+      setScrolledPast(false);
+      return;
+    }
+
+    const header = document.querySelector<HTMLElement>("header[data-product-name]");
+
+    if (header && typeof IntersectionObserver !== "undefined") {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[entries.length - 1];
+          if (!entry) return;
+          const past = !entry.isIntersecting && entry.boundingClientRect.bottom <= 0;
+          setScrolledPast((prev) => (prev === past ? prev : past));
+        },
+        { threshold: 0 },
+      );
+      observer.observe(header);
+      return () => observer.disconnect();
+    }
+
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const past = header ? header.getBoundingClientRect().bottom <= 0 : window.scrollY > 120;
+      setScrolledPast((prev) => (prev === past ? prev : past));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+
+    check();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [enabled]);
+
+  return scrolledPast;
+}
+
+function WorkbenchAutoDock({ docked }: { docked: boolean }) {
+  const common = useTranslations("Common");
+  const search = useTranslations("Search");
+  const requestedLocale = useLocale();
+  const locale = isLocale(requestedLocale) ? requestedLocale : defaultLocale;
+  const [shortcut, setShortcut] = useState("⌘K");
+
+  useEffect(() => {
+    setShortcut(/Mac|iPhone|iPad|iPod/.test(navigator.platform) ? "⌘K" : "Ctrl K");
+  }, []);
+
+  return (
+    <div
+      aria-hidden={!docked || undefined}
+      className={cn(
+        "grid shrink-0 transition-[grid-template-columns,opacity,transform] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none print:hidden",
+        docked
+          ? "grid-cols-[1fr] translate-x-0 opacity-100"
+          : "pointer-events-none grid-cols-[0fr] -translate-x-2 opacity-0 rtl:translate-x-2",
+      )}
+      data-docked={docked}
+      data-slot="workbench-auto-dock"
+      inert={!docked}
+    >
+      <div className="overflow-hidden">
+        <TooltipProvider>
+          <div className="flex items-center gap-1.5 pe-2">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <a
+                  aria-label={common("home")}
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-md outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none"
+                  data-slot="workbench-dock-home"
+                  href={localizeHref("/", locale)}
+                >
+                  <SmartToolsLogoMark aria-hidden="true" className="size-6 shrink-0" />
+                </a>
+              </TooltipTrigger>
+              <TooltipContent>{common("home")}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  aria-haspopup="dialog"
+                  aria-keyshortcuts="Meta+K Control+K"
+                  aria-label={search("searchTools")}
+                  className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-muted/70 px-2 text-xs text-muted-foreground outline-none transition-colors hover:border-input hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none"
+                  data-slot="workbench-dock-search"
+                  data-tool-search-trigger
+                  onClick={(event) => dispatchOpenGlobalSearch({ trigger: event.currentTarget })}
+                  type="button"
+                >
+                  <Search aria-hidden="true" className="size-3.5 shrink-0" />
+                  <kbd
+                    aria-hidden="true"
+                    className="hidden rounded border border-border bg-card px-1 py-0.5 font-caption text-[10px] leading-none font-semibold text-muted-foreground sm:inline-flex"
+                  >
+                    {shortcut}
+                  </kbd>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>{search("placeholder")}</TooltipContent>
+            </Tooltip>
+            <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-border" />
+          </div>
+        </TooltipProvider>
+      </div>
+    </div>
+  );
+}
+
 function WorkbenchShell({ layoutStorageKey, ...props }: WorkbenchShellProps) {
   return (
     <WorkbenchPresentationProvider storageKey={layoutStorageKey}>
@@ -109,6 +242,7 @@ function WorkbenchShell({ layoutStorageKey, ...props }: WorkbenchShellProps) {
 }
 
 function WorkbenchShellContent({
+  autoDock,
   children,
   className,
   options,
@@ -125,6 +259,9 @@ function WorkbenchShellContent({
   const containerRef = useRef<HTMLElement>(null);
   const { focused, placeholderHeight } = useWorkbenchFocus(containerRef);
   useWorkbenchScrollExpand(wrapperRef, containerRef, scrollExpand, focused);
+  const dockEnabled = autoDock ?? scrollExpand;
+  const headerScrolledPast = useHeaderScrolledPast(dockEnabled);
+  const docked = dockEnabled && (focused || headerScrolledPast);
   const compactToolbarActions = isValidElement<{ className?: string }>(toolbarActions)
     ? cloneElement(toolbarActions, {
         className: toolbarActions.props.className
@@ -166,11 +303,14 @@ function WorkbenchShellContent({
               : "flex flex-wrap justify-between",
           )}
         >
-          <div className="flex min-w-0 items-center gap-2">
-            {toolbar}
-            {focused && workspaceTitle ? (
-              <span className="truncate font-sans text-sm font-semibold">{workspaceTitle}</span>
-            ) : null}
+          <div className="flex min-w-0 items-center">
+            {dockEnabled ? <WorkbenchAutoDock docked={docked} /> : null}
+            <div className="flex min-w-0 items-center gap-2">
+              {toolbar}
+              {focused && workspaceTitle ? (
+                <span className="truncate font-sans text-sm font-semibold">{workspaceTitle}</span>
+              ) : null}
+            </div>
           </div>
           {focused ? (
             <div className="order-3 col-span-2 justify-self-center min-[64rem]:order-none min-[64rem]:col-span-1">

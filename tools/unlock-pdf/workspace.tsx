@@ -484,9 +484,20 @@ export default function UnlockPdfWorkspace(props: WorkspaceProps) {
 
       <ToolOptionsPanel
         aria-label={toolText("workspace.options")}
-        className="min-h-0 shrink-0 p-5 lg:overflow-y-auto max-sm:[&_[data-slot=button]]:!min-h-11 [@media(pointer:coarse)]:[&_[data-slot=button]]:!min-h-11"
+        className="min-h-0 shrink-0 bg-card lg:overflow-y-auto max-sm:[&_[data-slot=button]]:!min-h-11 [@media(pointer:coarse)]:[&_[data-slot=button]]:!min-h-11"
+        stickyAction
         title={toolText("workspace.options")}
         variant="plain"
+        action={
+          <Button
+            className="w-full"
+            disabled={props.running || Boolean(reason) || props.primaryAction?.disabled}
+            loading={props.running}
+            onClick={props.primaryAction?.onRun}
+          >
+            {actionLabel}
+          </Button>
+        }
       >
         <TooltipProvider>
           <div className="grid gap-4">
@@ -562,15 +573,6 @@ export default function UnlockPdfWorkspace(props: WorkspaceProps) {
             </div>
           </div>
         </TooltipProvider>
-
-        <Button
-          className="w-full"
-          disabled={props.running || Boolean(reason) || props.primaryAction?.disabled}
-          loading={props.running}
-          onClick={props.primaryAction?.onRun}
-        >
-          {actionLabel}
-        </Button>
 
         <WorkspaceSurface
           title={t("mediaProcessedOutput")}

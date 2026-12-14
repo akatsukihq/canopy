@@ -126,7 +126,7 @@ test("invalid, mismatched, or over-limit specs are rejected with issues and no w
   const { spec, row } = await fixture();
   const cases = [
     [{ ...spec, trigger: "nonsense" }, [], /trigger/],
-    [{ ...spec, toolId: "devtools.other-tool" }, [], /^toolId: /],
+    [{ ...spec, toolId: `${spec.app}.other-tool` }, [], /^toolId: /],
     [spec, ["input.maxLength 9 exceeds max_editable_text_chars 1"], /exceeds/],
   ];
   for (const [candidate, violations, issue] of cases) {

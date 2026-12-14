@@ -56,6 +56,8 @@ export type ToolInputField = {
   readonly maxLength?: number;
 };
 
+export type ToolFileEngine = "image" | "pdf" | "document-image" | "video" | "audio" | "database";
+
 export type ToolInputSpec =
   | {
       kind: "text";
@@ -94,7 +96,7 @@ export type ToolInputSpec =
       dropzoneDescription?: string;
       accept: string;
       multiple: boolean;
-      engine: "image" | "pdf";
+      engine: ToolFileEngine;
       maxFiles?: number;
       maxBytes?: number;
       maxTotalBytes?: number;

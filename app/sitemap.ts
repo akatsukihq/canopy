@@ -16,8 +16,10 @@ export const dynamic = "force-dynamic";
 
 const LOCALIZED_PAGES = [
   "/",
+  "/pdf",
   "/devtools",
   "/media",
+  "/design",
   "/paperwork",
   "/paperwork/about",
   "/paperwork/terms",

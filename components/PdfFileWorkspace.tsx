@@ -432,9 +432,24 @@ export function PdfFileWorkspace({
       </div>
       <ToolOptionsPanel
         aria-label={optionsTitle}
-        className="min-h-0 shrink-0 p-5 lg:overflow-y-auto max-sm:[&_[data-slot=button]]:!min-h-11 [@media(pointer:coarse)]:[&_[data-slot=button]]:!min-h-11"
+        className="min-h-0 shrink-0 bg-card lg:overflow-y-auto max-sm:[&_[data-slot=button]]:!min-h-11 [@media(pointer:coarse)]:[&_[data-slot=button]]:!min-h-11"
+        stickyAction
         title={optionsTitle}
         variant="plain"
+        action={
+          !(primaryOutput && completionActions) || props.running || props.error || cancelled ? (
+            <Button
+              className="w-full"
+              disabled={props.running || Boolean(reason) || props.primaryAction?.disabled}
+              loading={props.running}
+              onClick={props.primaryAction?.onRun}
+            >
+              {actionLabel}
+            </Button>
+          ) : canDownload && primaryOutput ? (
+            completionActions
+          ) : undefined
+        }
       >
         {renderOptions ? (
           renderOptions(pages, helpers)
@@ -451,16 +466,6 @@ export function PdfFileWorkspace({
             <AlertTitle>{t("mediaCheckYourSettings")}</AlertTitle>
             <AlertDescription>{plan.error}</AlertDescription>
           </Alert>
-        )}
-        {(!(primaryOutput && completionActions) || props.running || props.error || cancelled) && (
-          <Button
-            className="w-full"
-            disabled={props.running || Boolean(reason) || props.primaryAction?.disabled}
-            loading={props.running}
-            onClick={props.primaryAction?.onRun}
-          >
-            {actionLabel}
-          </Button>
         )}
         {(props.running || Boolean(props.error) || cancelled || canDownload) && (
           <WorkspaceSurface
@@ -568,7 +573,7 @@ export function PdfFileWorkspace({
             )}
           </WorkspaceSurface>
         )}
-        {canDownload && primaryOutput ? completionActions : secondaryActions}
+        {!(canDownload && primaryOutput && completionActions) ? secondaryActions : null}
       </ToolOptionsPanel>
       <MediaPreview
         open={expanded}

@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "tool_id": "devtools.gitignore-generator",
+  "summary": "Create .gitignore Generator tool with 25 curated stack templates, searchable multi-select pills, deduplication, custom rules, and 1-click Copy/Download",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "gitignore-generator",
+        "name": ".gitignore Generator",
+        "description": "Build a clean, deduplicated .gitignore file from curated templates for Node.js, Next.js, Python, Go, Rust, Docker, Terraform, macOS, VS Code, JetBrains, and 15+ more stacks.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "devtools.gitignore-generator",
+          "app": "devtools",
+          "slug": "gitignore-generator",
+          "category": "infra-devops-tools",
+          "keywords": [
+            "gitignore generator",
+            "gitignore templates",
+            "node gitignore",
+            "python gitignore",
+            "nextjs gitignore",
+            "terraform gitignore",
+            "git ignore builder",
+            "macos vscode gitignore"
+          ],
+          "name": ".gitignore Generator",
+          "description": "Build a clean, deduplicated .gitignore file from curated templates for Node.js, Next.js, Python, Go, Rust, Docker, Terraform, macOS, VS Code, JetBrains, and 15+ more stacks.",
+          "input": {
+            "kind": "none"
+          },
+          "outputShowLineNumbers": true,
+          "settings": {
+            "fields": {
+              "stacks": {
+                "kind": "text",
+                "label": "Selected stacks",
+                "help": "Comma-separated stack IDs combined into the generated .gitignore.",
+                "default": "node,env-secrets,macos,vscode",
+                "placeholder": "node,nextjs,env-secrets,macos,vscode",
+                "maxLength": 512
+              },
+              "customRules": {
+                "kind": "textarea",
+                "label": "Custom extra rules",
+                "help": "Optional project-specific file paths or glob patterns appended at the end.",
+                "default": "",
+                "rows": 4
+              },
+              "deduplicate": {
+                "kind": "toggle",
+                "label": "Deduplicate rules",
+                "help": "Automatically removes duplicate ignore rules across overlapping stacks.",
+                "default": true
+              },
+              "includeHeader": {
+                "kind": "toggle",
+                "label": "Include section headers",
+                "help": "Groups ignore rules under # === Stack Name === headers.",
+                "default": true
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 80
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "GIT"
+          },
+          "labels": {
+            "empty": "Select one or more stacks to generate a clean .gitignore file.",
+            "ready": ".gitignore ready to copy or download.",
+            "running": "Building .gitignore…"
+          },
+          "content": {
+            "seoTitle": ".gitignore Generator — Curated Multi-Stack Gitignore Builder",
+            "howToUse": [
+              "Search or browse the categorized stack pills (Languages & Frameworks, Infra & Tools, OS & Editors) and toggle everything your repository uses.",
+              "Or click a starter bundle such as Full-Stack Next.js, Python & Django, or Go + Infra to preselect a common combination.",
+              "Add any project-specific paths or globs in Custom extra rules; duplicate patterns are automatically cleaned up.",
+              "Click Copy or Download .gitignore to save the file directly into your repository root."
+            ],
+            "limitations": [
+              "Adding a rule to .gitignore only ignores untracked files; files already committed to Git must be untracked with `git rm --cached <path>`."
+            ],
+            "faq": [
+              {
+                "q": "How does automatic deduplication work?",
+                "a": "When multiple stacks share a pattern (such as `build/` or `dist/` across Node.js, TypeScript, and Next.js), the first stack keeps the rule and later duplicates are removed while preserving clean `# === Stack ===` headers."
+              },
+              {
+                "q": "Should I commit `.env.example` when ignoring `.env` files?",
+                "a": "Yes. The Env/Secrets template ignores `.env` and `.env.*` while explicitly whitelisting `!.env.example`, `!.env.template`, and `!.env.sample` so teammates still get safe config templates."
+              },
+              {
+                "q": "Should `Cargo.lock` or `package-lock.json` be ignored?",
+                "a": "For applications and services, commit lockfiles so builds are reproducible. For published libraries (like Rust crates), ignoring `Cargo.lock` is common — adjust with custom rules if needed."
+              }
+            ],
+            "examples": [
+              {
+                "label": "Next.js + TypeScript",
+                "text": "",
+                "settings": {
+                  "stacks": "node,nextjs,typescript,env-secrets,macos,vscode"
+                }
+              },
+              {
+                "label": "Python + Django + Docker",
+                "text": "",
+                "settings": {
+                  "stacks": "python,django,docker,env-secrets,macos,vscode"
+                }
+              },
+              {
+                "label": "Go + Terraform + Docker",
+                "text": "",
+                "settings": {
+                  "stacks": "go,docker,terraform,env-secrets,linux,jetbrains"
+                }
+              }
+            ],
+            "relatedToolIds": ["devtools.docker-compose-converter", "devtools.env-to-json", "devtools.chmod-calculator"]
+          }
+        }
+      }
+    }
+  ]
+}

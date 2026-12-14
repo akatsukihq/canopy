@@ -44,7 +44,7 @@ export function toolSpec(definitionKey) {
       definitionKey,
       connection()
         .query("SELECT spec FROM managed_tools WHERE tool_id = ANY($1) AND spec IS NOT NULL", [
-          [`devtools.${definitionKey}`, `media.${definitionKey}`],
+          [`devtools.${definitionKey}`, `media.${definitionKey}`, `pdf.${definitionKey}`, `design.${definitionKey}`],
         ])
         .then(({ rows }) => {
           if (rows.length !== 1) {

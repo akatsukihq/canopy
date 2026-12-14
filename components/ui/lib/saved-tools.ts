@@ -97,7 +97,7 @@ export async function requestSavedTools(operation?: SavedMutation, locale = "en"
           typeof t.category === "string" &&
           (t.locale === undefined || isLocale(t.locale)) &&
           typeof t.href === "string" &&
-          /^\/(devtools|media|paperwork)\/[a-z0-9-]+$/.test(t.href)
+          /^\/(devtools|media|pdf|design|paperwork)\/[a-z0-9-]+$/.test(t.href)
         );
       }))
   )

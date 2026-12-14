@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "tool_id": "devtools.jwt-generator",
+  "summary": "Create JWT Generator tool supporting HS256, HS384, HS512, RS256, and ES256 signing locally in the browser",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "jwt-generator",
+        "name": "JWT Generator",
+        "description": "Create and sign JSON Web Tokens locally with HS256, HS384, HS512, RS256, or ES256, generate test secrets and keypairs, and add standard claims in one click.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "devtools.jwt-generator",
+          "app": "devtools",
+          "slug": "jwt-generator",
+          "category": "jwt-api-tools",
+          "keywords": [
+            "jwt generator",
+            "jwt signer",
+            "create jwt",
+            "sign jwt",
+            "hs256",
+            "hs384",
+            "hs512",
+            "rs256",
+            "es256",
+            "json web token",
+            "jwk",
+            "pem keypair"
+          ],
+          "name": "JWT Generator",
+          "description": "Create and sign JSON Web Tokens locally with HS256, HS384, HS512, RS256, or ES256, generate test secrets and keypairs, and add standard claims in one click.",
+          "input": {
+            "kind": "text",
+            "language": "json",
+            "label": "JWT Payload (JSON)",
+            "maxLength": 65536,
+            "showLineNumbers": true,
+            "placeholder": "{\n  \"sub\": \"user_123\",\n  \"name\": \"Ada Lovelace\",\n  \"role\": \"admin\"\n}"
+          },
+          "outputLanguage": "jwt",
+          "resultView": {
+            "default": "preview",
+            "previewLabel": "Token",
+            "showTabs": true
+          },
+          "resultStats": "status-only",
+          "settings": {
+            "fields": {
+              "algorithm": {
+                "kind": "select",
+                "label": "Signing algorithm",
+                "default": "HS256",
+                "choices": [
+                  { "label": "HS256 (HMAC SHA-256)", "value": "HS256" },
+                  { "label": "HS384 (HMAC SHA-384)", "value": "HS384" },
+                  { "label": "HS512 (HMAC SHA-512)", "value": "HS512" },
+                  { "label": "RS256 (RSA SHA-256)", "value": "RS256" },
+                  { "label": "ES256 (ECDSA P-256)", "value": "ES256" }
+                ]
+              },
+              "secret": {
+                "kind": "password",
+                "label": "Signing secret",
+                "default": "canopy-dev-secret-change-in-production",
+                "placeholder": "Enter shared HMAC secret"
+              },
+              "privateKey": {
+                "kind": "textarea",
+                "label": "Private key (PEM or JWK)",
+                "default": "",
+                "rows": 4
+              },
+              "headerJson": {
+                "kind": "textarea",
+                "label": "Custom header JSON",
+                "default": "{\n  \"typ\": \"JWT\"\n}",
+                "rows": 3
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 120
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "JWT"
+          },
+          "labels": {
+            "empty": "Enter a JSON payload and signing secret or keypair to generate a signed JWT.",
+            "ready": "JWT signed locally.",
+            "result": "Signed JWT",
+            "running": "Signing JWT…"
+          },
+          "content": {
+            "seoTitle": "JWT Generator & Signer (HS256, RS256, ES256) — Local Browser Tool",
+            "howToUse": [
+              "Choose a signing algorithm: HS256, HS384, or HS512 for shared-secret HMAC tokens, or RS256 and ES256 for asymmetric public/private keypair tokens.",
+              "Edit your JWT payload JSON or use the quick claim buttons to insert iat (current time), exp (+15m, +1h, +24h, +7d), and a random UUID for jti.",
+              "Optionally expand Custom header to add fields like kid or custom typ values.",
+              "Copy the color-coded signed JWT directly, and for RS256 or ES256 tokens, copy the matching PEM or JWK public key to verify signatures in your API."
+            ],
+            "limitations": [
+              "All cryptographic signing and keypair generation runs locally inside your browser tab; secrets and private keys are never sent to a server.",
+              "Asymmetric PEM imports require PKCS#8 format (-----BEGIN PRIVATE KEY-----) or a valid RSA/P-256 JSON Web Key (JWK).",
+              "Generated tokens are intended for development, testing, and debugging. Never paste production signing keys into shared devices."
+            ],
+            "faq": [
+              {
+                "q": "Which JWT signing algorithms are supported?",
+                "a": "You can sign tokens with symmetric HMAC algorithms (HS256, HS384, HS512) and asymmetric algorithms (RS256 using 2048-bit RSA and ES256 using P-256 ECDSA)."
+              },
+              {
+                "q": "How do I test RS256 or ES256 verification without creating keys on the command line?",
+                "a": "Select RS256 or ES256 and click Generate keypair. The tool creates a matching private and public key in both PEM and JWK formats so you can copy the public key straight into your verifier."
+              },
+              {
+                "q": "Does the JWT payload stay encrypted?",
+                "a": "No. Standard JWTs (JWS) are Base64URL-encoded and cryptographically signed for integrity, not encrypted. Anyone who holds the token can decode the header and payload."
+              }
+            ],
+            "examples": [
+              {
+                "label": "User access token (HS256)",
+                "text": "{\n  \"iss\": \"https://auth.example.com\",\n  \"sub\": \"usr_01J9K7M2P4\",\n  \"aud\": \"https://api.example.com\",\n  \"name\": \"Ada Lovelace\",\n  \"email\": \"ada@example.com\",\n  \"roles\": [\"editor\", \"admin\"],\n  \"iat\": 1735689600,\n  \"exp\": 1735693200\n}",
+                "settings": {
+                  "algorithm": "HS256",
+                  "secret": "canopy-dev-secret-change-in-production",
+                  "headerJson": "{\n  \"typ\": \"JWT\",\n  \"kid\": \"hmac-dev-1\"\n}"
+                }
+              },
+              {
+                "label": "Service-to-service token (HS512)",
+                "text": "{\n  \"iss\": \"billing-worker\",\n  \"sub\": \"svc_invoices\",\n  \"scope\": \"invoices:read invoices:write\",\n  \"jti\": \"9f3c7e1a-4b8d-41c2-9a6e-5d2f1a8c3b7e\",\n  \"iat\": 1735689600,\n  \"exp\": 1735690500\n}",
+                "settings": {
+                  "algorithm": "HS512",
+                  "secret": "internal-service-signing-key-512-bit-example",
+                  "headerJson": "{\n  \"typ\": \"JWT\"\n}"
+                }
+              }
+            ],
+            "relatedToolIds": [
+              "devtools.jwt-decoder",
+              "devtools.jwt-expiration-checker",
+              "devtools.basic-auth-generator",
+              "devtools.api-key-generator"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

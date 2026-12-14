@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { StoredToolArtifact } from "@/lib/tool-framework/artifacts";
+import type { ToolApp } from "@/lib/tool-framework/categories";
 
 export type ToolLifecycle = "empty" | "ready" | "invalid" | "running" | "failed" | "completed";
 
@@ -112,7 +113,7 @@ export type ToolSelectSettingDefinition = {
 };
 
 export type ToolDefinition = {
-  app: "devtools" | "media";
+  app: ToolApp;
   capabilities: {
     cancel?: boolean;
     copy?: boolean;

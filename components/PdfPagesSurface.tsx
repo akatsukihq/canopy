@@ -466,12 +466,13 @@ export function PdfPreviewPage({
     };
     const observer = new IntersectionObserver(
       ([entry]) => {
+        if (!entry) return;
         clearPrefetch();
         visibleRef.current = entry.isIntersecting;
         if (!entry.isIntersecting) return;
         const viewportRect = scrollRoot ? scrollRoot.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
-        const onScreen =
-          entry.boundingClientRect.bottom > viewportRect.top && entry.boundingClientRect.top < viewportRect.bottom;
+        const rect = entry.boundingClientRect;
+        const onScreen = !rect || (rect.bottom > viewportRect.top && rect.top < viewportRect.bottom);
         if (onScreen) {
           render();
         } else {

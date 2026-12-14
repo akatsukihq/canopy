@@ -5,22 +5,34 @@
 
 const SUITES = [
   {
-    app: "paperwork",
-    name: "Paperwork",
-    path: "/paperwork",
-    summary: "invoices, receipts, expense reports, mileage logs, tax estimates, and contractor records",
+    app: "pdf",
+    name: "PDF tools",
+    path: "/pdf",
+    summary: "sign, merge, split, compress, protect, unlock, redact, convert, and run OCR on PDFs in the browser",
   },
   {
     app: "devtools",
     name: "Developer tools",
     path: "/devtools",
-    summary: "JSON, CSV, Base64, regex, hashing, encoding, and code utilities",
+    summary: "JSON, CSV, Base64, SQLite, JWT, OpenAPI, regex, hashing, encoding, and online code compilers",
   },
   {
     app: "media",
     name: "Media",
     path: "/media",
-    summary: "compress, convert, merge, split, crop, and resize PDFs and images in the browser",
+    summary: "convert, edit, remove backgrounds from images, and compress or trim video and audio in the browser",
+  },
+  {
+    app: "design",
+    name: "Design",
+    path: "/design",
+    summary: "color palettes, contrast, CSS generators, SVG optimization, diagrams, LaTeX, and code visuals",
+  },
+  {
+    app: "paperwork",
+    name: "Paperwork",
+    path: "/paperwork",
+    summary: "invoices, receipts, expense reports, mileage logs, tax estimates, and contractor records",
   },
 ] as const;
 
@@ -36,11 +48,7 @@ function linkText(value: string): string {
   return inline(value).replace(/[[\]\\]/g, "\\$&");
 }
 
-export function buildLlmsTxt(
-  tools: readonly LlmsTool[],
-  appUrl: string,
-  posts?: readonly LlmsPost[],
-): string {
+export function buildLlmsTxt(tools: readonly LlmsTool[], appUrl: string, posts?: readonly LlmsPost[]): string {
   const hostname = new URL(appUrl).hostname;
   const url = (path: string) => new URL(path, appUrl).href;
   const lines = [
@@ -81,7 +89,9 @@ export function buildLlmsTxt(
     for (const post of posts) {
       const postUrl = url(`/blog/${encodeURIComponent(post.slug)}/llms.txt`);
       const summary = post.excerpt ? inline(post.excerpt) : "";
-      lines.push(summary ? `- [${linkText(post.title)}](${postUrl}): ${summary}` : `- [${linkText(post.title)}](${postUrl})`);
+      lines.push(
+        summary ? `- [${linkText(post.title)}](${postUrl}): ${summary}` : `- [${linkText(post.title)}](${postUrl})`,
+      );
     }
   }
 

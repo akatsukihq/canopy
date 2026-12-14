@@ -60,22 +60,34 @@ const GROUPS: readonly {
   title: string;
 }[] = [
   {
-    app: "paperwork",
-    title: "Paperwork",
-    description: "Documents and business workflows",
-    icon: BriefcaseBusiness,
+    app: "pdf",
+    title: "PDF tools",
+    description: "PDF organization, conversion, signing, OCR, and security",
+    icon: Boxes,
   },
   {
     app: "devtools",
     title: "Developer tools",
-    description: "Data, code, and web utilities",
+    description: "Data, code, databases, and API utilities",
     icon: Braces,
   },
   {
     app: "media",
     title: "Media tools",
-    description: "PDF and image processing",
+    description: "Image, AI, video, and audio processing",
     icon: Boxes,
+  },
+  {
+    app: "design",
+    title: "Design tools",
+    description: "Colors, CSS, SVG, diagrams, and visuals",
+    icon: Braces,
+  },
+  {
+    app: "paperwork",
+    title: "Paperwork",
+    description: "Documents and business workflows",
+    icon: BriefcaseBusiness,
   },
 ];
 

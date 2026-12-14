@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "tool_id": "design.flowchart-studio",
+  "summary": "Create Flowchart Studio tool with interactive drag-and-drop flowchart shapes, architecture blocks, smart connector routing, auto-layout, and crisp SVG/PNG/JSON export",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "design",
+        "slug": "flowchart-studio",
+        "name": "Flowchart Studio",
+        "description": "Design interactive flowcharts and system architecture diagrams with drag-and-drop shapes, smart connectors, auto-layout, inline editing, and crisp SVG, PNG, or JSON export.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "design.flowchart-studio",
+          "app": "design",
+          "slug": "flowchart-studio",
+          "category": "diagram-tools",
+          "keywords": [
+            "flowchart studio",
+            "flowchart maker",
+            "architecture diagram editor",
+            "system design diagram",
+            "online diagram tool",
+            "draw flowchart svg",
+            "microservices diagram",
+            "workflow diagram builder"
+          ],
+          "name": "Flowchart Studio",
+          "description": "Design interactive flowcharts and system architecture diagrams with drag-and-drop shapes, smart connectors, auto-layout, inline editing, and crisp SVG, PNG, or JSON export.",
+          "input": {
+            "kind": "text",
+            "label": "Diagram JSON",
+            "required": false,
+            "language": "json",
+            "maxLength": 524288,
+            "placeholder": "Diagram document JSON…"
+          },
+          "resultStats": "status-only",
+          "settings": {
+            "fields": {
+              "background": {
+                "kind": "select",
+                "label": "Canvas background",
+                "help": "Choose dot grid, line grid, or a blank canvas surface.",
+                "default": "dots",
+                "choices": [
+                  {
+                    "label": "Dots",
+                    "value": "dots"
+                  },
+                  {
+                    "label": "Grid",
+                    "value": "grid"
+                  },
+                  {
+                    "label": "Blank",
+                    "value": "blank"
+                  }
+                ]
+              },
+              "exportBackground": {
+                "kind": "select",
+                "label": "Export background",
+                "help": "Background applied when exporting SVG or PNG images.",
+                "default": "white",
+                "choices": [
+                  {
+                    "label": "White",
+                    "value": "white"
+                  },
+                  {
+                    "label": "Dot Grid",
+                    "value": "dots"
+                  },
+                  {
+                    "label": "Transparent",
+                    "value": "transparent"
+                  }
+                ]
+              },
+              "snapGrid": {
+                "kind": "toggle",
+                "label": "Snap to grid",
+                "help": "Align dragged and dropped nodes to a 16 px grid.",
+                "default": true
+              },
+              "showMinimap": {
+                "kind": "toggle",
+                "label": "Show minimap",
+                "help": "Display a mini navigation overview in the bottom-right corner.",
+                "default": true
+              },
+              "defaultRouting": {
+                "kind": "select",
+                "label": "Default edge routing",
+                "help": "Line style assigned to newly drawn connectors.",
+                "default": "smoothstep",
+                "choices": [
+                  {
+                    "label": "Orthogonal",
+                    "value": "smoothstep"
+                  },
+                  {
+                    "label": "Curved",
+                    "value": "bezier"
+                  },
+                  {
+                    "label": "Straight",
+                    "value": "straight"
+                  }
+                ]
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 180
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "FLOW"
+          },
+          "labels": {
+            "result": "Diagram SVG",
+            "empty": "Add shapes from the left rail or pick a starter template to build a diagram.",
+            "ready": "Your diagram is ready to share or export as SVG, PNG, or JSON.",
+            "running": "Rendering vector diagram…"
+          },
+          "content": {
+            "seoTitle": "Flowchart & Architecture Diagram Studio — Free Online Visual Diagram Editor",
+            "howToUse": [
+              "Start from one of the built-in templates (SaaS Microservices, OAuth 2.0 + PKCE, CI/CD Pipeline, or E-Commerce Order Flow) or clear the canvas to sketch from scratch.",
+              "Click or drag shapes and pre-styled architecture blocks from the left rail onto the canvas, then drag from any node port to connect them.",
+              "Double-click any node or connector to edit its label inline, or select it to adjust shape, theme color, custom fill, icon, border style, routing, arrowheads, and animated flow in the right inspector.",
+              "Use Auto-layout to organize complex graphs left-to-right or top-to-bottom, then export a scalable vector SVG, high-DPI 2x/3x PNG, or reusable JSON file."
+            ],
+            "limitations": [
+              "Auto-layout arranges foreground nodes by dependency layer while preserving group zone containers so you can resize zones around clusters.",
+              "All diagram editing, layout calculation, and SVG/PNG rendering run locally in your browser without uploading your diagrams to a server."
+            ],
+            "faq": [
+              {
+                "q": "What diagram types can I build in Flowchart Studio?",
+                "a": "You can build process flowcharts, decision trees, cloud and microservice architecture diagrams, authentication flows, CI/CD pipelines, and annotated system maps using 8 core shapes and pre-styled architecture blocks."
+              },
+              {
+                "q": "Can I save and reopen my diagram later?",
+                "a": "Yes. Export your work as a JSON file from the Export menu and re-import it anytime using the Import button, or save and share a link directly from the toolbar."
+              },
+              {
+                "q": "Are exported SVG and PNG files high resolution?",
+                "a": "SVG exports are pure vector graphics that scale cleanly to any size for docs and slides. PNG exports render at 2x or 3x pixel density with optional white, dot-grid, or transparent backgrounds."
+              }
+            ],
+            "examples": [
+              {
+                "label": "SaaS Microservices",
+                "text": "{\n  \"version\": 1,\n  \"nodes\": [\n    {\n      \"id\": \"zone-core\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 290,\n        \"y\": 24\n      },\n      \"width\": 470,\n      \"height\": 300,\n      \"style\": {\n        \"width\": 470,\n        \"height\": 300\n      },\n      \"zIndex\": -10,\n      \"data\": {\n        \"label\": \"Core API Cluster · Private VPC\",\n        \"kind\": \"group\",\n        \"color\": \"cobalt\",\n        \"icon\": \"layers\",\n        \"borderStyle\": \"dashed\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"zone-data\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 810,\n        \"y\": 24\n      },\n      \"width\": 248,\n      \"height\": 300,\n      \"style\": {\n        \"width\": 248,\n        \"height\": 300\n      },\n      \"zIndex\": -10,\n      \"data\": {\n        \"label\": \"Persistence & Messaging\",\n        \"kind\": \"group\",\n        \"color\": \"emerald\",\n        \"icon\": \"database\",\n        \"borderStyle\": \"dashed\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"client\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 24,\n        \"y\": 126\n      },\n      \"width\": 192,\n      \"height\": 102,\n      \"style\": {\n        \"width\": 192,\n        \"height\": 102\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Web & Mobile\",\n        \"subtitle\": \"HTTPS · TLS 1.3\",\n        \"kind\": \"cloud\",\n        \"color\": \"indigo\",\n        \"icon\": \"globe\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"gateway\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 316,\n        \"y\": 144\n      },\n      \"width\": 196,\n      \"height\": 70,\n      \"style\": {\n        \"width\": 196,\n        \"height\": 70\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"API Gateway\",\n        \"subtitle\": \"Rate limit · JWT verify\",\n        \"kind\": \"process\",\n        \"color\": \"cobalt\",\n        \"icon\": \"shield\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"orders\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 554,\n        \"y\": 72\n      },\n      \"width\": 184,\n      \"height\": 68,\n      \"style\": {\n        \"width\": 184,\n        \"height\": 68\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Orders Service\",\n        \"subtitle\": \"Node.js · gRPC\",\n        \"kind\": \"process\",\n        \"color\": \"violet\",\n        \"icon\": \"server\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"billing\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 554,\n        \"y\": 174\n      },\n      \"width\": 184,\n      \"height\": 68,\n      \"style\": {\n        \"width\": 184,\n        \"height\": 68\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Billing Worker\",\n        \"subtitle\": \"Webhooks · Ledger\",\n        \"kind\": \"process\",\n        \"color\": \"teal\",\n        \"icon\": \"zap\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"postgres\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 846,\n        \"y\": 62\n      },\n      \"width\": 176,\n      \"height\": 92,\n      \"style\": {\n        \"width\": 176,\n        \"height\": 92\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"PostgreSQL\",\n        \"subtitle\": \"Primary + Replica\",\n        \"kind\": \"database\",\n        \"color\": \"emerald\",\n        \"icon\": \"none\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"queue\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 838,\n        \"y\": 194\n      },\n      \"width\": 190,\n      \"height\": 68,\n      \"style\": {\n        \"width\": 190,\n        \"height\": 68\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Event Bus\",\n        \"subtitle\": \"Async jobs · Retries\",\n        \"kind\": \"process\",\n        \"color\": \"amber\",\n        \"icon\": \"workflow\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"note-1\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 24,\n        \"y\": 260\n      },\n      \"width\": 214,\n      \"height\": 82,\n      \"style\": {\n        \"width\": 214,\n        \"height\": 82\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Tip: Double-click any node or arrow to edit its label inline.\",\n        \"kind\": \"note\",\n        \"color\": \"amber\",\n        \"icon\": \"none\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"id\": \"e-client-gw\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"client\",\n      \"target\": \"gateway\",\n      \"sourceHandle\": \"right\",\n      \"targetHandle\": \"left\",\n      \"animated\": true,\n      \"data\": {\n        \"label\": \"REST / GraphQL\",\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"solid\",\n        \"arrow\": \"end\",\n        \"color\": \"cobalt\",\n        \"animated\": true\n      }\n    },\n    {\n      \"id\": \"e-gw-orders\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"gateway\",\n      \"target\": \"orders\",\n      \"sourceHandle\": \"right\",\n      \"targetHandle\": \"left\",\n      \"animated\": false,\n      \"data\": {\n        \"label\": \"Sync\",\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"solid\",\n        \"arrow\": \"end\",\n        \"color\": \"indigo\",\n        \"animated\": false\n      }\n    },\n    {\n      \"id\": \"e-gw-billing\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"gateway\",\n      \"target\": \"billing\",\n      \"sourceHandle\": \"right\",\n      \"targetHandle\": \"left\",\n      \"animated\": false,\n      \"data\": {\n        \"label\": \"Invoices\",\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"solid\",\n        \"arrow\": \"end\",\n        \"color\": \"teal\",\n        \"animated\": false\n      }\n    },\n    {\n      \"id\": \"e-orders-pg\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"orders\",\n      \"target\": \"postgres\",\n      \"sourceHandle\": \"right\",\n      \"targetHandle\": \"left\",\n      \"animated\": false,\n      \"data\": {\n        \"label\": \"SQL\",\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"solid\",\n        \"arrow\": \"end\",\n        \"color\": \"emerald\",\n        \"animated\": false\n      }\n    },\n    {\n      \"id\": \"e-orders-queue\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"orders\",\n      \"target\": \"queue\",\n      \"sourceHandle\": \"bottom\",\n      \"targetHandle\": \"left\",\n      \"animated\": true,\n      \"data\": {\n        \"label\": \"order.created\",\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"dashed\",\n        \"arrow\": \"end\",\n        \"color\": \"amber\",\n        \"animated\": true\n      }\n    },\n    {\n      \"id\": \"e-billing-queue\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"billing\",\n      \"target\": \"queue\",\n      \"sourceHandle\": \"right\",\n      \"targetHandle\": \"left\",\n      \"animated\": false,\n      \"data\": {\n        \"label\": \"Consume\",\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"dashed\",\n        \"arrow\": \"end\",\n        \"color\": \"amber\",\n        \"animated\": false\n      }\n    }\n  ]\n}"
+              },
+              {
+                "label": "OAuth 2.0 + PKCE Flow",
+                "text": "{\n  \"version\": 1,\n  \"nodes\": [\n    {\n      \"id\": \"start\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 40,\n        \"y\": 146\n      },\n      \"width\": 176,\n      \"height\": 54,\n      \"style\": {\n        \"width\": 176,\n        \"height\": 54\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"User clicks Sign In\",\n        \"kind\": \"terminator\",\n        \"color\": \"emerald\",\n        \"icon\": \"user\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"pkce\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 268,\n        \"y\": 138\n      },\n      \"width\": 204,\n      \"height\": 70,\n      \"style\": {\n        \"width\": 204,\n        \"height\": 70\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Generate PKCE Pair\",\n        \"subtitle\": \"code_verifier + SHA-256\",\n        \"kind\": \"process\",\n        \"color\": \"cobalt\",\n        \"icon\": \"lock\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"consent\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 532,\n        \"y\": 118\n      },\n      \"width\": 170,\n      \"height\": 110,\n      \"style\": {\n        \"width\": 170,\n        \"height\": 110\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Credentials\\nValid?\",\n        \"kind\": \"decision\",\n        \"color\": \"amber\",\n        \"icon\": \"none\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"exchange\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 764,\n        \"y\": 62\n      },\n      \"width\": 204,\n      \"height\": 70,\n      \"style\": {\n        \"width\": 204,\n        \"height\": 70\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Exchange Auth Code\",\n        \"subtitle\": \"Verify PKCE challenge\",\n        \"kind\": \"process\",\n        \"color\": \"indigo\",\n        \"icon\": \"shield\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"session\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 778,\n        \"y\": 206\n      },\n      \"width\": 176,\n      \"height\": 92,\n      \"style\": {\n        \"width\": 176,\n        \"height\": 92\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Session Store\",\n        \"subtitle\": \"HttpOnly cookie + Refresh\",\n        \"kind\": \"database\",\n        \"color\": \"emerald\",\n        \"icon\": \"none\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"denied\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 534,\n        \"y\": 294\n      },\n      \"width\": 166,\n      \"height\": 52,\n      \"style\": {\n        \"width\": 166,\n        \"height\": 52\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Show Auth Error\",\n        \"kind\": \"terminator\",\n        \"color\": \"rose\",\n        \"icon\": \"none\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"id\": \"e1\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"start\",\n      \"target\": \"pkce\",\n      \"sourceHandle\": \"right\",\n      \"targetHandle\": \"left\",\n      \"animated\": false,\n      \"data\": {\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"solid\",\n        \"arrow\": \"end\",\n        \"color\": \"emerald\",\n        \"animated\": false\n      }\n    },\n    {\n      \"id\": \"e2\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"pkce\",\n      \"target\": \"consent\",\n      \"sourceHandle\": \"right\",\n      \"targetHandle\": \"left\",\n      \"animated\": false,\n      \"data\": {\n        \"label\": \"Redirect /authorize\",\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"solid\",\n        \"arrow\": \"end\",\n        \"color\": \"cobalt\",\n        \"animated\": false\n      }\n    },\n    {\n      \"id\": \"e3\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"consent\",\n      \"target\": \"exchange\",\n      \"sourceHandle\": \"right\",\n      \"targetHandle\": \"left\",\n      \"animated\": true,\n      \"data\": {\n        \"label\": \"Yes\",\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"solid\",\n        \"arrow\": \"end\",\n        \"color\": \"emerald\",\n        \"animated\": true\n      }\n    },\n    {\n      \"id\": \"e4\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"consent\",\n      \"target\": \"denied\",\n      \"sourceHandle\": \"bottom\",\n      \"targetHandle\": \"top\",\n      \"animated\": false,\n      \"data\": {\n        \"label\": \"No\",\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"dashed\",\n        \"arrow\": \"end\",\n        \"color\": \"rose\",\n        \"animated\": false\n      }\n    },\n    {\n      \"id\": \"e5\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"exchange\",\n      \"target\": \"session\",\n      \"sourceHandle\": \"bottom\",\n      \"targetHandle\": \"top\",\n      \"animated\": false,\n      \"data\": {\n        \"label\": \"Issue tokens\",\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"solid\",\n        \"arrow\": \"end\",\n        \"color\": \"indigo\",\n        \"animated\": false\n      }\n    }\n  ]\n}"
+              },
+              {
+                "label": "CI/CD Release Pipeline",
+                "text": "{\n  \"version\": 1,\n  \"nodes\": [\n    {\n      \"id\": \"push\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 36,\n        \"y\": 134\n      },\n      \"width\": 170,\n      \"height\": 52,\n      \"style\": {\n        \"width\": 170,\n        \"height\": 52\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Git Push to main\",\n        \"kind\": \"terminator\",\n        \"color\": \"indigo\",\n        \"icon\": \"terminal\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"build\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 258,\n        \"y\": 126\n      },\n      \"width\": 196,\n      \"height\": 68,\n      \"style\": {\n        \"width\": 196,\n        \"height\": 68\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Build & Typecheck\",\n        \"subtitle\": \"pnpm lint · next build\",\n        \"kind\": \"process\",\n        \"color\": \"cobalt\",\n        \"icon\": \"cpu\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"tests\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 514,\n        \"y\": 106\n      },\n      \"width\": 172,\n      \"height\": 108,\n      \"style\": {\n        \"width\": 172,\n        \"height\": 108\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"All Checks\\nGreen?\",\n        \"kind\": \"decision\",\n        \"color\": \"amber\",\n        \"icon\": \"none\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"staging\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 750,\n        \"y\": 56\n      },\n      \"width\": 196,\n      \"height\": 68,\n      \"style\": {\n        \"width\": 196,\n        \"height\": 68\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Canary Rollout\",\n        \"subtitle\": \"10% traffic · 5m watch\",\n        \"kind\": \"process\",\n        \"color\": \"violet\",\n        \"icon\": \"layers\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"prod\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 754,\n        \"y\": 198\n      },\n      \"width\": 188,\n      \"height\": 100,\n      \"style\": {\n        \"width\": 188,\n        \"height\": 100\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Production Edge\",\n        \"subtitle\": \"100% live · Zero downtime\",\n        \"kind\": \"cloud\",\n        \"color\": \"emerald\",\n        \"icon\": \"globe\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"notify\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 512,\n        \"y\": 286\n      },\n      \"width\": 176,\n      \"height\": 64,\n      \"style\": {\n        \"width\": 176,\n        \"height\": 64\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Alert Developer\",\n        \"subtitle\": \"PR comment + logs\",\n        \"kind\": \"process\",\n        \"color\": \"rose\",\n        \"icon\": \"mail\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"id\": \"c1\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"push\",\n      \"target\": \"build\",\n      \"sourceHandle\": \"right\",\n      \"targetHandle\": \"left\",\n      \"animated\": false,\n      \"data\": {\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"solid\",\n        \"arrow\": \"end\",\n        \"color\": \"indigo\",\n        \"animated\": false\n      }\n    },\n    {\n      \"id\": \"c2\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"build\",\n      \"target\": \"tests\",\n      \"sourceHandle\": \"right\",\n      \"targetHandle\": \"left\",\n      \"animated\": false,\n      \"data\": {\n        \"label\": \"Docker image\",\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"solid\",\n        \"arrow\": \"end\",\n        \"color\": \"cobalt\",\n        \"animated\": false\n      }\n    },\n    {\n      \"id\": \"c3\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"tests\",\n      \"target\": \"staging\",\n      \"sourceHandle\": \"right\",\n      \"targetHandle\": \"left\",\n      \"animated\": true,\n      \"data\": {\n        \"label\": \"Pass\",\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"solid\",\n        \"arrow\": \"end\",\n        \"color\": \"emerald\",\n        \"animated\": true\n      }\n    },\n    {\n      \"id\": \"c4\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"staging\",\n      \"target\": \"prod\",\n      \"sourceHandle\": \"bottom\",\n      \"targetHandle\": \"top\",\n      \"animated\": false,\n      \"data\": {\n        \"label\": \"Promote\",\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"solid\",\n        \"arrow\": \"end\",\n        \"color\": \"emerald\",\n        \"animated\": false\n      }\n    },\n    {\n      \"id\": \"c5\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"tests\",\n      \"target\": \"notify\",\n      \"sourceHandle\": \"bottom\",\n      \"targetHandle\": \"top\",\n      \"animated\": false,\n      \"data\": {\n        \"label\": \"Fail\",\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"dashed\",\n        \"arrow\": \"end\",\n        \"color\": \"rose\",\n        \"animated\": false\n      }\n    }\n  ]\n}"
+              },
+              {
+                "label": "E-Commerce Order Flow",
+                "text": "{\n  \"version\": 1,\n  \"nodes\": [\n    {\n      \"id\": \"checkout\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 32,\n        \"y\": 134\n      },\n      \"width\": 178,\n      \"height\": 54,\n      \"style\": {\n        \"width\": 178,\n        \"height\": 54\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Customer Checkout\",\n        \"kind\": \"terminator\",\n        \"color\": \"cobalt\",\n        \"icon\": \"user\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"stock\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 268,\n        \"y\": 106\n      },\n      \"width\": 168,\n      \"height\": 108,\n      \"style\": {\n        \"width\": 168,\n        \"height\": 108\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"In Stock?\",\n        \"kind\": \"decision\",\n        \"color\": \"amber\",\n        \"icon\": \"none\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"payment\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 500,\n        \"y\": 62\n      },\n      \"width\": 190,\n      \"height\": 68,\n      \"style\": {\n        \"width\": 190,\n        \"height\": 68\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Capture Payment\",\n        \"subtitle\": \"Stripe · 3DS2\",\n        \"kind\": \"process\",\n        \"color\": \"indigo\",\n        \"icon\": \"shield\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"warehouse\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 748,\n        \"y\": 62\n      },\n      \"width\": 202,\n      \"height\": 68,\n      \"style\": {\n        \"width\": 202,\n        \"height\": 68\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Dispatch Shipment\",\n        \"subtitle\": \"Print label · Tracking ID\",\n        \"kind\": \"process\",\n        \"color\": \"emerald\",\n        \"icon\": \"box\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    },\n    {\n      \"id\": \"backorder\",\n      \"type\": \"diagramNode\",\n      \"position\": {\n        \"x\": 500,\n        \"y\": 214\n      },\n      \"width\": 190,\n      \"height\": 68,\n      \"style\": {\n        \"width\": 190,\n        \"height\": 68\n      },\n      \"zIndex\": 1,\n      \"data\": {\n        \"label\": \"Reserve Backorder\",\n        \"subtitle\": \"Notify ETA via email\",\n        \"kind\": \"process\",\n        \"color\": \"rose\",\n        \"icon\": \"mail\",\n        \"borderStyle\": \"solid\",\n        \"fontSize\": 13\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"id\": \"o1\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"checkout\",\n      \"target\": \"stock\",\n      \"sourceHandle\": \"right\",\n      \"targetHandle\": \"left\",\n      \"animated\": false,\n      \"data\": {\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"solid\",\n        \"arrow\": \"end\",\n        \"color\": \"cobalt\",\n        \"animated\": false\n      }\n    },\n    {\n      \"id\": \"o2\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"stock\",\n      \"target\": \"payment\",\n      \"sourceHandle\": \"right\",\n      \"targetHandle\": \"left\",\n      \"animated\": true,\n      \"data\": {\n        \"label\": \"Available\",\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"solid\",\n        \"arrow\": \"end\",\n        \"color\": \"emerald\",\n        \"animated\": true\n      }\n    },\n    {\n      \"id\": \"o3\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"payment\",\n      \"target\": \"warehouse\",\n      \"sourceHandle\": \"right\",\n      \"targetHandle\": \"left\",\n      \"animated\": false,\n      \"data\": {\n        \"label\": \"Paid\",\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"solid\",\n        \"arrow\": \"end\",\n        \"color\": \"emerald\",\n        \"animated\": false\n      }\n    },\n    {\n      \"id\": \"o4\",\n      \"type\": \"diagramEdge\",\n      \"source\": \"stock\",\n      \"target\": \"backorder\",\n      \"sourceHandle\": \"bottom\",\n      \"targetHandle\": \"left\",\n      \"animated\": false,\n      \"data\": {\n        \"label\": \"Out of stock\",\n        \"routing\": \"smoothstep\",\n        \"strokeStyle\": \"dashed\",\n        \"arrow\": \"end\",\n        \"color\": \"rose\",\n        \"animated\": false\n      }\n    }\n  ]\n}"
+              }
+            ],
+            "relatedToolIds": ["design.diagram-generator", "design.svg-optimizer", "design.code-screenshot"]
+          }
+        }
+      }
+    }
+  ]
+}

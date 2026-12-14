@@ -1,0 +1,221 @@
+{
+  "version": 1,
+  "tool_id": "pdf.pdf-metadata-editor",
+  "summary": "Create PDF Metadata Editor tool to inspect, edit, or strip PDF document properties locally",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "pdf",
+        "slug": "pdf-metadata-editor",
+        "name": "PDF Metadata Editor",
+        "description": "Inspect, update, or strip PDF title, author, subject, keywords, creator, producer, and dates locally in your browser.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "pdf.pdf-metadata-editor",
+          "app": "pdf",
+          "slug": "pdf-metadata-editor",
+          "category": "pdf-optimization",
+          "keywords": [
+            "pdf metadata",
+            "edit pdf metadata",
+            "remove pdf metadata",
+            "strip pdf metadata",
+            "pdf properties",
+            "change pdf author",
+            "change pdf title",
+            "clean pdf metadata",
+            "pdf info editor",
+            "sanitize pdf"
+          ],
+          "name": "PDF Metadata Editor",
+          "description": "Inspect, update, or strip PDF title, author, subject, keywords, creator, producer, and dates locally in your browser.",
+          "layout": "stacked",
+          "input": {
+            "kind": "files",
+            "label": "Add a PDF to edit metadata",
+            "dropzoneDescription": "PDF · 1 file · 100 MiB max · edited locally on your device",
+            "accept": "application/pdf,.pdf",
+            "multiple": false,
+            "engine": "pdf",
+            "inspect": true,
+            "maxFiles": 1,
+            "maxBytes": 104857600,
+            "maxTotalBytes": 104857600
+          },
+          "settings": {
+            "fields": {
+              "stripAll": {
+                "kind": "toggle",
+                "label": "Strip all metadata",
+                "help": "Removes all document properties, dates, and embedded XMP metadata.",
+                "default": false
+              },
+              "title": {
+                "kind": "text",
+                "label": "Title",
+                "default": "",
+                "placeholder": "Document title",
+                "maxLength": 256
+              },
+              "author": {
+                "kind": "text",
+                "label": "Author",
+                "default": "",
+                "placeholder": "Author name or organization",
+                "maxLength": 256
+              },
+              "subject": {
+                "kind": "text",
+                "label": "Subject",
+                "default": "",
+                "placeholder": "Short description or subject",
+                "maxLength": 512
+              },
+              "keywords": {
+                "kind": "text",
+                "label": "Keywords",
+                "default": "",
+                "placeholder": "Comma-separated keywords",
+                "maxLength": 512
+              },
+              "creator": {
+                "kind": "text",
+                "label": "Creator application",
+                "default": "",
+                "placeholder": "Application that created the original document",
+                "maxLength": 256
+              },
+              "producer": {
+                "kind": "text",
+                "label": "PDF producer",
+                "default": "",
+                "placeholder": "Software that produced the PDF",
+                "maxLength": 256
+              },
+              "creationDate": {
+                "kind": "text",
+                "label": "Creation date",
+                "default": "",
+                "maxLength": 32
+              },
+              "modificationDate": {
+                "kind": "text",
+                "label": "Modification date",
+                "default": "",
+                "maxLength": 32
+              }
+            }
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Save Metadata & Download"
+          },
+          "capabilities": {
+            "cancel": true,
+            "download": true,
+            "progress": true
+          },
+          "workbenchMark": {
+            "text": "META"
+          },
+          "labels": {
+            "empty": "Drop a PDF (.pdf, up to 100 MiB) to inspect, edit, or strip its metadata.",
+            "ready": "Your updated PDF is ready to download.",
+            "running": "Updating PDF metadata…"
+          },
+          "messages": {
+            "workspace.optionsTitle": "PDF metadata",
+            "workspace.inspectingMetadata": "Reading existing PDF metadata…",
+            "workspace.inspectError": "Existing metadata could not be pre-read, but you can still enter new values or strip all metadata.",
+            "workspace.stripAllLabel": "Strip all metadata",
+            "workspace.stripAllHelp": "Clear Title, Author, Subject, Keywords, Creator, Producer, dates, and embedded XMP metadata.",
+            "workspace.stripNotice": "All document properties and hidden XMP metadata will be removed from the exported PDF.",
+            "workspace.documentProperties": "Document properties",
+            "workspace.fieldsPopulated": "{count, plural, one {# field set} other {# fields set}}",
+            "workspace.resetFields": "Reset",
+            "workspace.fieldTitle": "Title",
+            "workspace.placeholderTitle": "Document title",
+            "workspace.fieldAuthor": "Author",
+            "workspace.placeholderAuthor": "Author or organization",
+            "workspace.fieldSubject": "Subject",
+            "workspace.placeholderSubject": "Topic or summary",
+            "workspace.fieldKeywords": "Keywords",
+            "workspace.placeholderKeywords": "report, finance, 2026",
+            "workspace.fieldCreator": "Creator",
+            "workspace.placeholderCreator": "Authoring app",
+            "workspace.fieldProducer": "Producer",
+            "workspace.placeholderProducer": "PDF generator",
+            "workspace.fieldCreationDate": "Creation date",
+            "workspace.fieldModificationDate": "Modified date",
+            "workspace.saveMetadata": "Save Metadata & Download",
+            "workspace.stripAndDownload": "Strip Metadata & Download",
+            "workspace.editAgain": "Edit metadata again",
+            "workspace.editAnotherPdf": "Edit another PDF",
+            "workspace.planStripTitle": "{count, plural, one {# page will be exported with clean metadata} other {# pages will be exported with clean metadata}}",
+            "workspace.planStripDetail": "{populated, plural, one {# existing property} other {# existing properties}} and any embedded XMP metadata will be removed.",
+            "workspace.planUpdateTitle": "{updated, plural, one {# field updated} other {# fields updated}} · {cleared, plural, one {# field cleared} other {# fields cleared}}",
+            "workspace.planUpdateDetail": "Metadata updates apply losslessly across {count, plural, one {# page} other {# pages}} without re-encoding page content.",
+            "workspace.localPrivacyNote": "Metadata is read and rewritten locally on your device. Your PDF is never uploaded.",
+            "progress.readingPdf": "Reading PDF metadata",
+            "progress.strippingMetadata": "Stripping metadata",
+            "progress.updatingMetadata": "Updating metadata",
+            "progress.savingPdf": "Saving PDF",
+            "stats.fieldsUpdated": "Updated",
+            "stats.fieldsCleared": "Cleared",
+            "stats.pages": "Pages",
+            "errors.noFiles": "Choose a PDF to edit metadata.",
+            "media.validateMediaSignature.invalidSignature": "The file does not have a supported signature.",
+            "media.validateMediaSignature.unsupportedType": "This file type is not supported by this tool.",
+            "media.validateMediaSignature.mimeMismatch": "The file contents do not match its reported type.",
+            "media.validatePdfSelection.noFiles": "Choose at least one PDF.",
+            "media.validatePdfSelection.invalidSize": "A selected file has an invalid size.",
+            "media.validatePdfSelection.fileTooLarge": "Each PDF must be 100 MiB or smaller.",
+            "media.validatePdfSelection.invalidPageCount": "The PDF page count is invalid.",
+            "media.validatePdfSelection.tooManyPages": "This operation supports at most {limit, number} pages.",
+            "media.pdf.encryptedPdf": "Encrypted or password-protected PDFs must be unlocked before editing metadata.",
+            "media.pdf.malformedPdf": "The PDF is malformed or unsupported.",
+            "media.pdf.fileReadFailed": "The PDF could not be read from this device.",
+            "media.recovery.pdf.fileReadFailed": "Choose the file again and keep it available until processing finishes."
+          },
+          "content": {
+            "seoTitle": "PDF Metadata Editor — View, Edit & Strip PDF Properties Free",
+            "howToUse": [
+              "Drop or select a PDF up to 100 MiB. Existing metadata fields are inspected immediately on your device without uploading the file.",
+              "Edit any field — Title, Author, Subject, Keywords, Creator, Producer, Creation date, or Modification date — or clear individual fields by emptying them.",
+              "Turn on Strip all metadata to scrub all document properties, dates, and embedded XMP metadata in one click.",
+              "Click Save Metadata & Download to export a clean copy with your changes applied losslessly."
+            ],
+            "limitations": [
+              "Editing or stripping metadata rewrites the PDF structure and will invalidate any existing cryptographic digital signatures.",
+              "Encrypted PDFs that restrict modification should be unlocked first using Unlock PDF.",
+              "Supports single PDF files up to 100 MiB and 500 pages."
+            ],
+            "faq": [
+              {
+                "q": "Does editing metadata affect page text, images, or layout?",
+                "a": "No. Only the PDF document info dictionary and embedded metadata streams are modified — all pages, fonts, images, and links stay untouched."
+              },
+              {
+                "q": "What does Strip all metadata remove?",
+                "a": "It clears Title, Author, Subject, Keywords, Creator, Producer, Creation date, Modification date, and removes the embedded XMP metadata stream from the document catalog."
+              },
+              {
+                "q": "Is my PDF uploaded anywhere to inspect its metadata?",
+                "a": "No. Inspection, editing, and saving happen entirely locally in your browser. Zero bytes leave your device."
+              },
+              {
+                "q": "How should I format multiple keywords?",
+                "a": "Separate keywords with commas (for example: proposal, Q4, confidential). They are stored cleanly in the PDF metadata."
+              }
+            ],
+            "relatedToolIds": ["pdf.redact-pdf", "pdf.protect-pdf", "pdf.compress-pdf", "pdf.sign-pdf"]
+          }
+        }
+      }
+    }
+  ]
+}

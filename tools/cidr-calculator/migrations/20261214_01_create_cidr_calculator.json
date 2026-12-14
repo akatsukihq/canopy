@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "tool_id": "devtools.cidr-calculator",
+  "summary": "Create CIDR Calculator tool with full BigInt IPv4/IPv6 subnet math, IP membership testing, binary breakdown, and child subnet splitting",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "cidr-calculator",
+        "name": "CIDR Calculator",
+        "description": "Calculate IPv4 and IPv6 CIDR subnets with BigInt precision — network, broadcast, subnet and wildcard masks, usable host range, RFC scope, binary view, IP membership checks, and subnet splitting.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "devtools.cidr-calculator",
+          "app": "devtools",
+          "slug": "cidr-calculator",
+          "category": "infra-devops-tools",
+          "keywords": [
+            "cidr calculator",
+            "subnet calculator",
+            "ipv4 subnet",
+            "ipv6 cidr",
+            "wildcard mask",
+            "subnet splitter",
+            "ip range checker",
+            "rfc 1918",
+            "network address"
+          ],
+          "name": "CIDR Calculator",
+          "description": "Calculate IPv4 and IPv6 CIDR subnets with BigInt precision — network, broadcast, subnet and wildcard masks, usable host range, RFC scope, binary view, IP membership checks, and subnet splitting.",
+          "input": {
+            "kind": "text",
+            "label": "CIDR block or IP address",
+            "maxLength": 128,
+            "placeholder": "192.168.1.0/24 or 2001:db8::/32"
+          },
+          "settings": {
+            "fields": {
+              "checkIp": {
+                "kind": "text",
+                "label": "Check IP membership",
+                "help": "Optional IPv4 or IPv6 address to test whether it falls inside this CIDR block.",
+                "default": "",
+                "placeholder": "e.g. 192.168.1.42 or 2001:db8::1",
+                "maxLength": 64
+              },
+              "splitPrefix": {
+                "kind": "number",
+                "label": "Split into prefix",
+                "help": "Enter a larger prefix length than the input CIDR to list up to 64 child subnets (0 disables splitting).",
+                "default": 0,
+                "min": 0,
+                "max": 128,
+                "step": 1,
+                "suffix": "bits"
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 100
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "optionsPanel": {
+            "defaultCollapsed": false
+          },
+          "workbenchMark": {
+            "text": "IP"
+          },
+          "labels": {
+            "empty": "Enter an IPv4 or IPv6 CIDR block (e.g. 192.168.1.0/24 or 2001:db8::/32).",
+            "ready": "Subnet details calculated.",
+            "running": "Calculating subnet…"
+          },
+          "content": {
+            "seoTitle": "CIDR Calculator — Free IPv4 & IPv6 Subnet Calculator and Splitter",
+            "howToUse": [
+              "Enter an IPv4 or IPv6 CIDR block such as 192.168.1.0/24, 10.0.0.0/16, or 2001:db8::/32 (a bare IP defaults to /32 or /128).",
+              "Inspect the network address, broadcast address, subnet mask, wildcard mask, usable host range, RFC scope, and binary bit view.",
+              "Optionally enter an IP address in Check IP membership to verify whether it belongs to the CIDR block.",
+              "Set Split into prefix to a larger prefix length (such as 26 for a /24) to divide the network into up to 64 child subnets."
+            ],
+            "limitations": [
+              "Subnet splitting renders the first 64 child subnets to keep the workspace responsive on very wide prefix splits.",
+              "All calculations run locally in your browser using 128-bit BigInt arithmetic."
+            ],
+            "faq": [
+              {
+                "q": "How are /31 and /32 IPv4 subnets handled?",
+                "a": "A /32 represents a single host route (1 usable host). A /31 follows RFC 3021 point-to-point link semantics with 2 usable addresses and no separate network or broadcast address."
+              },
+              {
+                "q": "Is IPv6 arithmetic accurate for /32 or /48 blocks?",
+                "a": "Yes. All 128-bit IPv6 masks, address ranges, and total address counts are computed with native JavaScript BigInt rather than floating-point numbers, so there is zero precision loss."
+              },
+              {
+                "q": "What happens if I enter a host IP with a subnet mask, like 192.168.1.42/24?",
+                "a": "The calculator masks the host bits to show the canonical network 192.168.1.0/24 and displays a helpful note indicating that host bits were set in the input."
+              }
+            ],
+            "examples": [
+              {
+                "label": "IPv4 Private /24",
+                "text": "192.168.1.0/24",
+                "settings": {
+                  "checkIp": "192.168.1.42",
+                  "splitPrefix": 26
+                }
+              },
+              {
+                "label": "AWS VPC /16",
+                "text": "10.20.0.0/16",
+                "settings": {
+                  "checkIp": "10.20.5.14",
+                  "splitPrefix": 20
+                }
+              },
+              {
+                "label": "IPv6 Docs /32",
+                "text": "2001:db8::/32",
+                "settings": {
+                  "checkIp": "2001:db8:abcd::1",
+                  "splitPrefix": 36
+                }
+              },
+              {
+                "label": "CGNAT /10",
+                "text": "100.64.0.0/10",
+                "settings": {
+                  "checkIp": "",
+                  "splitPrefix": 0
+                }
+              }
+            ],
+            "relatedToolIds": ["devtools.chmod-calculator", "devtools.docker-compose-converter", "devtools.dns-checker"]
+          }
+        }
+      }
+    }
+  ]
+}

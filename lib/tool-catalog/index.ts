@@ -10,9 +10,9 @@
  * The application-side manifest provider is `lib/tool-framework/manifest.ts`.
  */
 
-import { isCategoryKey, TOOL_CATEGORIES } from "../tool-framework/categories.ts";
+import { isCategoryKey, TOOL_CATEGORIES, type PublicToolApp } from "../tool-framework/categories.ts";
 
-export type ToolApp = "paperwork" | "devtools" | "media";
+export type ToolApp = PublicToolApp;
 
 /** One tool as the application knows it, before database overrides. */
 export interface ToolManifestEntry {
@@ -46,6 +46,8 @@ export const reservedToolSlugs = {
   paperwork: ["admin", "api"],
   devtools: ["api"],
   media: ["api"],
+  pdf: ["api"],
+  design: ["api"],
 } as const satisfies Readonly<Record<ToolApp, readonly string[]>>;
 
 export const TOOL_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -132,6 +134,8 @@ export function mergeToolManifest(managedTools: unknown, manifest: readonly Tool
     paperwork: 0,
     devtools: 0,
     media: 0,
+    pdf: 0,
+    design: 0,
   };
 
   return manifest.map((entry) => {

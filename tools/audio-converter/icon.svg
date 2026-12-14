@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" role="img">
+  <title>Audio Converter</title>
+  <path d="M4 9.5v5M7.5 6.5v11M11 8.5v7" stroke="#0066FF" stroke-width="2" />
+  <path d="M14.5 9.5h5.5m0 0-2.2-2.2M20 9.5l-2.2 2.2" stroke="#1A1A1A" stroke-width="1.8" />
+  <path d="M20 14.5h-5.5m0 0 2.2-2.2M14.5 14.5l2.2 2.2" stroke="#1A1A1A" stroke-width="1.8" />
+</svg>

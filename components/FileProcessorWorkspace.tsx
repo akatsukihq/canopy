@@ -20,7 +20,7 @@ import {
   WorkspacePanelHeader,
   toast,
 } from "@/components/ui/index.tsx";
-import { Download, FileText, Upload, X } from "lucide-react";
+import { AudioLines, Download, FileText, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 
 import { validateFileSelection, workspaceFileId } from "@/components/FileInput";
@@ -35,7 +35,7 @@ import type { WorkspaceProps } from "@/components/ToolWorkspace";
 import { WorkspaceInputSurface } from "@/components/WorkspaceInput";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import { loadToolHooks } from "@/lib/tool-framework/hooks";
-import { readArtifact } from "@/lib/tool-framework/artifacts";
+import { readArtifact, type StoredToolArtifact } from "@/lib/tool-framework/artifacts";
 import type { ToolHooks, ToolPagePreview, ToolRunFile } from "@/lib/tool-framework/run";
 import { parseSettings } from "@/lib/tool-framework/settings";
 import type { ToolSpec } from "@/lib/tool-framework/spec";
@@ -46,6 +46,75 @@ type Hooks = ToolHooks<Record<string, unknown>>;
 
 const NO_HOOKS: Hooks = {};
 const NO_PREVIEWS: readonly ToolPagePreview[] = [];
+
+function MediaPlayerSurface({
+  kind,
+  name,
+  size,
+  url,
+}: {
+  kind: "video" | "audio";
+  name: string;
+  size: number;
+  url: string;
+}) {
+  if (kind === "video") {
+    return (
+      <div className="flex h-full min-h-0 flex-1 items-center justify-center bg-muted/40 p-4">
+        <video
+          aria-label={name}
+          className="max-h-full max-w-full rounded-lg border border-border bg-black shadow-sm"
+          controls
+          playsInline
+          preload="metadata"
+          src={url}
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="flex h-full min-h-0 flex-1 flex-col items-center justify-center gap-4 bg-muted/20 p-6">
+      <div className="grid size-14 place-items-center rounded-2xl border border-border bg-card text-primary shadow-xs">
+        <AudioLines aria-hidden="true" className="size-7" />
+      </div>
+      <div className="grid max-w-md gap-0.5 text-center">
+        <p className="truncate text-sm font-semibold text-foreground">{name}</p>
+        <Muted>{formatFileSize(size)}</Muted>
+      </div>
+      <audio aria-label={name} className="w-full max-w-md" controls preload="metadata" src={url} />
+    </div>
+  );
+}
+
+function SourceMediaPreview({ file, kind }: { file: File; kind: "video" | "audio" }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const objectUrl = URL.createObjectURL(file);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
+  if (!url) return null;
+  return <MediaPlayerSurface kind={kind} name={file.name} size={file.size} url={url} />;
+}
+
+function ArtifactMediaPreview({ file, kind }: { file: StoredToolArtifact; kind: "video" | "audio" }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    let objectUrl: string | null = null;
+    void readArtifact(file).then((blob) => {
+      if (!active) return;
+      objectUrl = URL.createObjectURL(blob);
+      setUrl(objectUrl);
+    });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [file]);
+  if (!url) return null;
+  return <MediaPlayerSurface kind={kind} name={file.name} size={file.size} url={url} />;
+}
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1_000) return `${bytes} B`;
@@ -407,7 +476,7 @@ export interface FileProcessorWorkspaceProps extends WorkspaceProps {
 export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
   const t = useTranslations("Workbench");
   const outputId = useId();
-  const persistentOutput = props.spec.app === "media";
+  const persistentOutput = props.spec.app === "media" || props.spec.app === "pdf";
   const hooks = useToolHooks(props.spec.toolId);
   const fileInputSpec = props.spec.input.kind === "files" ? props.spec.input : null;
   const hasSourcePdfPreview =
@@ -583,10 +652,21 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
       </ToolActionButton>
     </>
   );
+  const hasSourceMediaPreview = Boolean(
+    fileInputSpec &&
+    (fileInputSpec.engine === "video" || fileInputSpec.engine === "audio") &&
+    !props.detail &&
+    props.input.files.length === 1,
+  );
+  const sourceMediaKind: "video" | "audio" | null = hasSourceMediaPreview
+    ? fileInputSpec?.engine === "audio" || props.input.files[0]?.type.startsWith("audio/")
+      ? "audio"
+      : "video"
+    : null;
   const inputSurface = fileInputSpec ? (
     <Stack
       className={
-        hasSourcePdfPreview
+        hasSourcePdfPreview || hasSourceMediaPreview
           ? "shrink-0"
           : hasDetailSurface
             ? props.compactFileToolbar
@@ -627,7 +707,8 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
           onFiles={addFiles}
           title={t("mediaInputFiles")}
         />
-      ) : (props.compactFileToolbar || hasSourcePdfPreview) && props.input.files.length === 1 ? (
+      ) : (props.compactFileToolbar || hasSourcePdfPreview || hasSourceMediaPreview) &&
+        props.input.files.length === 1 ? (
         <WorkspacePanelHeader
           aria-label={fileInputSpec.engine === "pdf" ? t("mediaSourcePdf") : t("mediaSourceImage")}
           actions={fileActions}
@@ -725,6 +806,11 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
         onRetry={retryPreview}
       />
     </Stack>
+  ) : hasSourceMediaPreview && sourceMediaKind ? (
+    <Stack className="h-full min-h-0 max-[1025px]:h-[24rem]">
+      {inputSurface}
+      <SourceMediaPreview file={props.input.files[0]} key={filesKey} kind={sourceMediaKind} />
+    </Stack>
   ) : hasDetailSurface ? (
     <Stack className="h-full overflow-y-auto max-[1025px]:h-[28rem]">
       {inputSurface}
@@ -758,8 +844,15 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
   const primaryOutput =
     outputFiles.find((file) => file.mime === "application/zip") ??
     (outputFiles.length === 1 ? outputFiles[0] : undefined);
+  const outputMediaKind: "video" | "audio" | null =
+    primaryOutput && primaryOutput.mime.startsWith("video/")
+      ? "video"
+      : primaryOutput && primaryOutput.mime.startsWith("audio/")
+        ? "audio"
+        : null;
   const hasPdfPreview = Boolean(outputPdf);
   const hasImageGallery = !hasPdfPreview && outputImages.length > 0;
+  const hasMediaPreview = !hasPdfPreview && !hasImageGallery && Boolean(primaryOutput && outputMediaKind);
   const additionalOutputs = outputFiles.filter(
     (file) => file !== primaryOutput && (!hasImageGallery || !outputImages.includes(file)),
   );
@@ -779,6 +872,8 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
         disabled={props.running}
         primaryOutputId={primaryOutput?.id}
       />
+    ) : hasMediaPreview && primaryOutput && outputMediaKind ? (
+      <ArtifactMediaPreview file={primaryOutput} key={primaryOutput.id} kind={outputMediaKind} />
     ) : null;
   const processingStatus = (
     <ProcessingStatus
@@ -813,9 +908,30 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
   const settingsSurface = (
     <ToolOptionsPanel
       aria-label={t("options")}
-      className="h-full overflow-y-auto bg-card p-[22px] max-sm:[&_[data-slot=button]]:!min-h-11 [@media(pointer:coarse)]:[&_[data-slot=button]]:!min-h-11"
+      bodyClassName={fixedOptions ? "p-[22px]" : undefined}
+      className={
+        fixedOptions
+          ? "h-full overflow-y-auto bg-card max-sm:[&_[data-slot=button]]:!min-h-11 [@media(pointer:coarse)]:[&_[data-slot=button]]:!min-h-11"
+          : "h-full overflow-y-auto bg-card p-[22px] max-sm:[&_[data-slot=button]]:!min-h-11 [@media(pointer:coarse)]:[&_[data-slot=button]]:!min-h-11"
+      }
+      stickyAction={fixedOptions}
       title={t("options")}
       variant="plain"
+      action={
+        fixedOptions ? (
+          props.running ? (
+            processingStatus
+          ) : (
+            <Button
+              className="w-full"
+              disabled={props.disabled || props.primaryAction?.disabled}
+              onClick={props.primaryAction?.onRun}
+            >
+              {props.primaryAction?.label ?? t("run")}
+            </Button>
+          )
+        ) : undefined
+      }
     >
       {props.renderOptions ? (
         props.renderOptions()
@@ -830,18 +946,6 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
           values={props.settings}
         />
       ) : null}
-      {fixedOptions &&
-        (props.running ? (
-          processingStatus
-        ) : (
-          <Button
-            className="w-full"
-            disabled={props.disabled || props.primaryAction?.disabled}
-            onClick={props.primaryAction?.onRun}
-          >
-            {props.primaryAction?.label ?? t("run")}
-          </Button>
-        ))}
     </ToolOptionsPanel>
   );
   const resultSurface = (
@@ -863,7 +967,7 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
       }
       className="h-full"
       contentClassName={
-        hasImageGallery || hasPdfPreview
+        hasImageGallery || hasPdfPreview || hasMediaPreview
           ? "min-h-0 overflow-hidden gap-0"
           : `overflow-y-auto [&>*]:shrink-0 ${resultPreview ? "gap-0" : "gap-4 p-4"} ${!props.result ? "justify-center" : ""}`
       }
@@ -887,7 +991,11 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
           {t("mediaUpdateCancelledYourPreviousOutputIsStill")}
         </Muted>
       ) : null}
-      {hasPdfPreview && resultPreview ? <div className="min-h-0 flex-1">{resultPreview}</div> : resultPreview}
+      {(hasPdfPreview || hasMediaPreview) && resultPreview ? (
+        <div className="min-h-0 flex-1">{resultPreview}</div>
+      ) : (
+        resultPreview
+      )}
       {props.result?.render === "files" && (additionalOutputs.length > 0 || (primaryOutput && !resultPreview)) ? (
         <div className={`grid min-w-0 shrink-0 gap-3 ${hasPdfPreview ? "px-4 pb-4" : resultPreview ? "p-4" : ""}`}>
           {additionalOutputs.map((file) => (
@@ -905,7 +1013,7 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
       ) : props.result && props.result.render !== "files" ? (
         <>
           <DownloadResult metadata={props.spec.labels.ready} title={t("mediaProcessingComplete")} />
-          <ResultView result={props.result} />
+          <ResultView hideStats={props.spec.resultStats === "status-only"} result={props.result} />
         </>
       ) : !props.result && !props.running ? (
         <ContentState

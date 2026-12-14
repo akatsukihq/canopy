@@ -48,7 +48,7 @@ beforeEach(() => {
         this.callback = callback;
       }
       observe(target) {
-        this.callback([{ target, isIntersecting: true }]);
+        this.callback([{ target, isIntersecting: true, boundingClientRect: target.getBoundingClientRect() }]);
       }
       unobserve() {}
       disconnect() {}

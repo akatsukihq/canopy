@@ -216,7 +216,8 @@ test("tool routes share the design-system page shell", async () => {
   ]);
 
   expect(index).toMatch(/function ToolPageShell\b/);
-  expect(index).toMatch(/<ProductHeader/);
+  expect(index).toMatch(/<ProductHeader[\s\S]*?sticky=\{false\}/);
+  expect(index).not.toMatch(/<ProductHeader[\s\S]*?className="sticky top-0 z-50/);
   expect(index).toMatch(/<ToolPageIntro/);
   expect(index).toMatch(/systemControls/);
   expect(workbench).toMatch(/<ToolPageShell/);

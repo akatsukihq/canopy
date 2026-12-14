@@ -16,7 +16,7 @@ test("llms.txt groups public tools by suite with absolute links and descriptions
 
   expect(text.startsWith("# SmartTools\n\n> ")).toBe(true);
   const sections = text.split("\n## ").map((section) => section.split("\n")[0]);
-  expect(sections.slice(1)).toEqual(["Suites", "Paperwork", "Developer tools", "Media", "Optional"]);
+  expect(sections.slice(1)).toEqual(["Suites", "Developer tools", "Media", "Paperwork", "Optional"]);
   expect(text).toContain("- [JSON Formatter](https://smarttools.example/devtools/json-formatter): Format JSON.");
   expect(text).toContain("- [Merge PDF](https://smarttools.example/media/merge-pdf): Combine PDFs.");
   expect(text).toContain("SmartTools (smarttools.example)");

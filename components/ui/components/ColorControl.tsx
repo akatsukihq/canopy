@@ -73,31 +73,17 @@ export function ColorControl({
         <FieldLabel htmlFor={`${id}-text`} id={`${id}-label`}>
           {label}
         </FieldLabel>
-        <div
-          className={inline ? "relative min-w-0" : "grid min-w-0 grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-2"}
-        >
-          {inline ? (
-            <span className="group/color-picker absolute inset-y-0 left-2 z-10 flex w-6 items-center justify-center">
-              <span aria-hidden="true">
-                <ColorSwatch
-                  className="size-4 rounded-full group-focus-within/color-picker:ring-2 group-focus-within/color-picker:ring-ring group-focus-within/color-picker:ring-offset-2"
-                  color={color ? rgbToHex(color) : "transparent"}
-                />
-              </span>
-              <Input
-                aria-label={`Choose ${label.toLowerCase()} visually`}
-                className="absolute inset-0 size-full cursor-pointer opacity-0"
-                disabled={disabled}
-                type="color"
-                value={opaque}
-                onChange={(event) =>
-                  onChange(editableColor({ ...parseColor(event.target.value), alpha: color?.alpha ?? 1 }))
-                }
+        <div className="relative min-w-0">
+          <span className="group/color-picker absolute inset-y-0 left-2 z-10 flex w-6 items-center justify-center">
+            <span aria-hidden="true">
+              <ColorSwatch
+                className="size-4 rounded-[4px] group-focus-within/color-picker:ring-2 group-focus-within/color-picker:ring-ring group-focus-within/color-picker:ring-offset-2"
+                color={color ? rgbToHex(color) : "transparent"}
               />
             </span>
-          ) : (
             <Input
               aria-label={`Choose ${label.toLowerCase()} visually`}
+              className="absolute inset-0 size-full cursor-pointer opacity-0"
               disabled={disabled}
               type="color"
               value={opaque}
@@ -105,7 +91,7 @@ export function ColorControl({
                 onChange(editableColor({ ...parseColor(event.target.value), alpha: color?.alpha ?? 1 }))
               }
             />
-          )}
+          </span>
           <Input
             aria-describedby={error ? `${id}-error` : undefined}
             aria-invalid={Boolean(error)}
@@ -113,7 +99,7 @@ export function ColorControl({
             code
             disabled={disabled}
             id={`${id}-text`}
-            leadingIcon={inline ? <span className="size-4" /> : undefined}
+            leadingIcon={<span className="size-4" />}
             onChange={(event) => onChange(event.target.value)}
             placeholder="#2563eb, rgb(), hsl(), or a name"
             spellCheck={false}
@@ -156,13 +142,6 @@ export function ColorControl({
           {opacityInput}
         </div>
       )}
-      {!compact && !inline ? (
-        <ColorSwatch
-          className="h-9"
-          color={color ? rgbToHex(color) : "transparent"}
-          label={color ? `${label}: ${rgbToHex(color)}` : `${label}: no valid color`}
-        />
-      ) : null}
     </div>
   );
 }

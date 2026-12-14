@@ -11,7 +11,6 @@ import {
   Muted,
   List,
   H2,
-  H3,
   AccountNavigation,
   AlertDialog,
   AlertDialogAction,
@@ -32,7 +31,9 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   ArrowUpRight,
+  BookOpen,
   CheckCircle2,
+  ChevronDown,
   CircleHelp,
   Globe2,
   ListChecks,
@@ -40,7 +41,7 @@ import {
   Undo2,
   Wrench,
 } from "lucide-react";
-import { type ComponentType, type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { type ComponentType, type ReactNode, useEffect, useId, useState, useSyncExternalStore } from "react";
 
 import { ToolRuntimeProvider, useToolRuntime } from "@/lib/tool-runtime/useToolRuntime";
 import type { CategoryKey } from "@/lib/tool-framework/categories";
@@ -197,31 +198,65 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
   const runtime = useToolRuntime<Input, Settings, Result>();
   const workbenchMarkText = workbenchMark?.text.trim();
   const isBusy = runtime.lifecycle === "running";
-  const factSummary = runtime.facts
-    .map((fact) => {
-      const labelKey = fact.labelMessage ? `Tool.runtime.${fact.labelMessage.key}` : undefined;
-      const valueKey = fact.valueMessage ? `Tool.runtime.${fact.valueMessage.key}` : undefined;
-      const label = labelKey && messages.has(labelKey) ? messages(labelKey, fact.labelMessage?.values) : fact.label;
-      const value = valueKey && messages.has(valueKey) ? messages(valueKey, fact.valueMessage?.values) : fact.value;
-      return `${label}: ${value}`;
-    })
-    .join(" · ");
+  const resolvedFacts = runtime.facts.map((fact) => {
+    const labelKey = fact.labelMessage ? `Tool.runtime.${fact.labelMessage.key}` : undefined;
+    const valueKey = fact.valueMessage ? `Tool.runtime.${fact.valueMessage.key}` : undefined;
+    const label = labelKey && messages.has(labelKey) ? messages(labelKey, fact.labelMessage?.values) : fact.label;
+    const value = valueKey && messages.has(valueKey) ? messages(valueKey, fact.valueMessage?.values) : fact.value;
+    return { label, value };
+  });
+  const hasCustomStatusMeta = statusMeta !== undefined && statusMeta !== null;
+  const factsStatusMeta =
+    runtime.lifecycle === "completed" && resolvedFacts.length > 0 ? (
+      <span className="inline-flex flex-wrap items-center justify-end gap-x-2.5 gap-y-0.5">
+        {resolvedFacts.map((fact, index) => (
+          <span
+            className="inline-flex items-baseline gap-1 whitespace-nowrap"
+            key={`${fact.label}-${fact.value}-${index}`}
+          >
+            {index > 0 ? (
+              <span aria-hidden="true" className="mr-1.5 text-border">
+                ·
+              </span>
+            ) : null}
+            <span>{fact.label}</span>
+            <span className="font-semibold text-foreground tabular-nums">{fact.value}</span>
+          </span>
+        ))}
+      </span>
+    ) : undefined;
+  const factSummary = resolvedFacts.map((fact) => `${fact.label}: ${fact.value}`).join(" · ");
   const status =
     runtime.lifecycle === "running"
       ? definition.labels.running
       : runtime.lifecycle === "completed"
         ? runtime.notice ||
           completedStatus ||
-          [definition.labels.ready.replace(/[.!?]+$/, ""), factSummary].filter(Boolean).join(" · ")
+          (hasCustomStatusMeta || StatusMeta
+            ? [definition.labels.ready.replace(/[.!?]+$/, ""), factSummary].filter(Boolean).join(" · ")
+            : definition.labels.ready.replace(/[.!?]+$/, ""))
         : runtime.notice ||
           runtime.error ||
           runtime.issues[0]?.message ||
           validationReason ||
           lifecycleLabel(definition, runtime.lifecycle, t);
-  const isMedia = definition.app === "media";
+  const family =
+    definition.app === "pdf"
+      ? { href: "/pdf", commonKey: "pdf" as const, isFileSuite: true, eyebrowKey: "pdfTool" as const }
+      : definition.app === "media"
+        ? { href: "/media", commonKey: "media" as const, isFileSuite: true, eyebrowKey: "mediaTool" as const }
+        : definition.app === "design"
+          ? { href: "/design", commonKey: "design" as const, isFileSuite: false, eyebrowKey: "designTool" as const }
+          : {
+              href: "/devtools",
+              commonKey: "developer" as const,
+              isFileSuite: false,
+              eyebrowKey: "developerTool" as const,
+            };
+  const isMedia = family.isFileSuite;
   const usesNetwork = Boolean(definition.capabilities.network);
-  const productHref = localizeHref(isMedia ? "/media" : "/devtools", locale);
-  const productName = common(isMedia ? "media" : "developer");
+  const productHref = localizeHref(family.href, locale);
+  const productName = common(family.commonKey);
   const privacyBadge = t(usesNetwork ? "onlineService" : isMedia ? "privateFiles" : "privateBrowser");
   const PrivacyIcon = usesNetwork ? Globe2 : LockKeyhole;
   const capabilityBadge = definition.labels.primaryAction?.toUpperCase() ?? t(isMedia ? "fileTool" : "browserTool");
@@ -261,7 +296,7 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
         category={category}
         categoryHref={`${productHref}?category=${encodeURIComponent(categoryKey)}`}
         description={description}
-        eyebrow={t(isMedia ? "mediaTool" : "developerTool")}
+        eyebrow={t(family.eyebrowKey)}
         footer={<CanopyFooter />}
         account={account}
         headerActions={<AccountNavigation {...account} />}
@@ -286,7 +321,7 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
           status={
             <footer
               aria-live="polite"
-              className="flex w-full min-w-0 items-center justify-between gap-4 text-muted-foreground"
+              className="flex min-w-0 flex-1 items-center justify-between gap-4 text-muted-foreground"
               data-testid="tool-status-line"
               role="status"
             >
@@ -318,7 +353,11 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
               </Caption>
             </footer>
           }
-          statusMeta={statusMeta ?? (runtime.lifecycle === "completed" && StatusMeta ? <StatusMeta /> : undefined)}
+          statusMeta={
+            statusMeta ??
+            (runtime.lifecycle === "completed" && StatusMeta ? <StatusMeta /> : undefined) ??
+            factsStatusMeta
+          }
           tabIndex={-1}
           toolbar={
             <IconTile
@@ -368,17 +407,11 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
           />
         ) : null}
 
-        <section
-          aria-labelledby="before-you-continue-heading"
-          className="mt-4 border-t border-border pt-4"
-          data-testid="tool-support"
-        >
-          {/* Real headings for crawlers and assistive tech; preflight resets them, so the overline look stays. */}
-          <h2 id="before-you-continue-heading">
-            <Overline className="text-primary">{t("beforeContinue")}</Overline>
-          </h2>
+        <section aria-labelledby="before-you-continue-heading" className="mt-12" data-testid="tool-support">
+          {/* Real headings for crawlers and assistive tech. */}
+          <SectionDisplayHeader icon={BookOpen} id="before-you-continue-heading" text={t("beforeContinue")} />
           <div
-            className={`mt-3 grid gap-3 max-[52rem]:grid-cols-1 ${supportItems.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}
+            className={`grid gap-3 max-[52rem]:grid-cols-1 ${supportItems.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}
           >
             {supportItems.map((item) => {
               const Icon = item.icon;
@@ -403,32 +436,9 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
             })}
           </div>
 
-          {content.faq?.length ? (
-            // Always rendered, never collapsed: a closed accordion unmounts its answers,
-            // which hides them from crawlers that read the server HTML.
-            <section aria-labelledby="tool-faq-heading" className="mt-4" data-testid="tool-faq">
-              <h2 id="tool-faq-heading">
-                <Overline className="flex items-center gap-2">
-                  <CircleHelp aria-hidden="true" className="size-4 text-primary" />
-                  {t("faq")}
-                </Overline>
-              </h2>
-              <dl className="mt-3 grid grid-cols-2 gap-3 max-[52rem]:grid-cols-1">
-                {content.faq.map((entry, index) => (
-                  <div className="rounded-lg border border-border bg-muted/55 px-4 py-3" key={`faq-${index}`}>
-                    <dt>
-                      <H3 className="text-sm font-semibold">{entry.q}</H3>
-                    </dt>
-                    <dd className="mt-1.5">
-                      <Muted className="text-muted-foreground">{entry.a}</Muted>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ) : null}
+          {content.faq?.length ? <ToolFaqSection faq={content.faq} faqLabel={t("faq")} /> : null}
 
-          <div className="mt-4 flex min-h-20 items-center justify-between gap-6 py-3 max-[52rem]:items-start max-[52rem]:flex-col">
+          <div className="mt-8 flex min-h-20 items-center justify-between gap-6 py-3 max-[52rem]:items-start max-[52rem]:flex-col">
             <div>
               <Overline className="flex items-center gap-2">
                 <ArrowLeftRight aria-hidden="true" className="size-4 text-primary" />
@@ -454,6 +464,100 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
         </section>
       </ToolPageShell>
     </>
+  );
+}
+
+function SectionDisplayHeader({
+  icon: Icon,
+  id,
+  text,
+}: {
+  icon: ComponentType<{ className?: string; stroke?: string }>;
+  id: string;
+  text: string;
+}) {
+  const gradientId = `section-icon-grad-${useId().replaceAll(":", "")}`;
+  return (
+    <div className="mb-5 flex items-center justify-center gap-2.5 text-center">
+      <svg aria-hidden="true" className="pointer-events-none absolute size-0 overflow-hidden" focusable="false">
+        <defs>
+          <linearGradient id={gradientId} x1="0%" x2="100%" y1="0%" y2="100%">
+            <stop offset="0%" stopColor="#020617" />
+            <stop offset="45%" stopColor="#1e293b" />
+            <stop offset="100%" stopColor="#1d4ed8" />
+          </linearGradient>
+        </defs>
+      </svg>
+      <Icon aria-hidden="true" className="size-5 shrink-0" stroke={`url(#${gradientId})`} />
+      <H2
+        className="bg-gradient-to-r from-slate-950 via-slate-800 to-blue-700 bg-clip-text text-2xl leading-tight font-bold tracking-[-0.03em] text-transparent sm:text-[1.75rem]"
+        id={id}
+      >
+        {text}
+      </H2>
+    </div>
+  );
+}
+
+function ToolFaqSection({
+  faq,
+  faqLabel,
+}: {
+  faq: readonly { readonly q: string; readonly a: string }[];
+  faqLabel: string;
+}) {
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+
+  return (
+    <section aria-labelledby="tool-faq-heading" className="mx-auto mt-14 max-w-4xl" data-testid="tool-faq">
+      <SectionDisplayHeader icon={CircleHelp} id="tool-faq-heading" text={faqLabel} />
+
+      {/* All answers stay mounted in SSR HTML for crawlers while collapsing smoothly via CSS grid rows. */}
+      <div className="divide-y divide-border border-y border-border">
+        {faq.map((entry, index) => {
+          const isOpen = openIndex === index;
+          const panelId = `tool-faq-panel-${index}`;
+          const triggerId = `tool-faq-trigger-${index}`;
+          return (
+            <div key={`faq-${index}`}>
+              <h3>
+                <button
+                  aria-controls={panelId}
+                  aria-expanded={isOpen}
+                  className="group flex w-full cursor-pointer items-center justify-between gap-4 py-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  id={triggerId}
+                  onClick={() => setOpenIndex((current) => (current === index ? null : index))}
+                  type="button"
+                >
+                  <span className="text-[15px] font-medium leading-snug text-foreground transition-colors group-hover:text-primary">
+                    {entry.q}
+                  </span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`size-4 shrink-0 text-muted-foreground transition-transform duration-200 ${
+                      isOpen ? "rotate-180 text-foreground" : "group-hover:text-foreground"
+                    }`}
+                  />
+                </button>
+              </h3>
+              <div
+                aria-hidden={!isOpen}
+                aria-labelledby={triggerId}
+                className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+                  isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                }`}
+                id={panelId}
+                role="region"
+              >
+                <div className="overflow-hidden">
+                  <p className="max-w-3xl pb-4 text-sm leading-relaxed text-muted-foreground">{entry.a}</p>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

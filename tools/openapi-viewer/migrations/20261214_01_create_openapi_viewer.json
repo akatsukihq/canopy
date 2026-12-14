@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "tool_id": "devtools.openapi-viewer",
+  "summary": "Create OpenAPI and Swagger interactive viewer and structural validator tool",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "openapi-viewer",
+        "name": "OpenAPI Viewer",
+        "description": "Validate and browse OpenAPI 3.0, OpenAPI 3.1, and Swagger 2.0 YAML or JSON specs interactively with resolved schemas, parameter tables, examples, and one-click cURL commands.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "devtools.openapi-viewer",
+          "app": "devtools",
+          "slug": "openapi-viewer",
+          "category": "jwt-api-tools",
+          "keywords": [
+            "openapi viewer",
+            "swagger viewer",
+            "openapi validator",
+            "swagger editor",
+            "openapi 3.0",
+            "openapi 3.1",
+            "swagger 2.0",
+            "api docs viewer",
+            "yaml openapi",
+            "openapi to curl"
+          ],
+          "name": "OpenAPI Viewer",
+          "description": "Validate and browse OpenAPI 3.0, OpenAPI 3.1, and Swagger 2.0 YAML or JSON specs interactively with resolved schemas, parameter tables, examples, and one-click cURL commands.",
+          "input": {
+            "kind": "text",
+            "language": "yaml",
+            "label": "OpenAPI / Swagger (YAML or JSON)",
+            "maxLength": 524288,
+            "showLineNumbers": true,
+            "placeholder": "Paste an OpenAPI 3.0, 3.1, or Swagger 2.0 specification in YAML or JSON, or drop a .yaml / .json file…",
+            "acceptFiles": {
+              "accept": ".yaml,.yml,.json,application/json,text/yaml",
+              "maxBytes": 524288
+            }
+          },
+          "outputLanguage": "json",
+          "resultView": {
+            "default": "preview",
+            "previewLabel": "API Docs",
+            "showTabs": true
+          },
+          "resultStats": "status-only",
+          "settings": {
+            "fields": {}
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 200
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "API"
+          },
+          "labels": {
+            "empty": "Paste or drop an OpenAPI 3.x or Swagger 2.0 file (YAML or JSON) to validate and explore endpoints.",
+            "ready": "OpenAPI documentation rendered.",
+            "result": "API Documentation",
+            "running": "Parsing and validating specification…"
+          },
+          "content": {
+            "seoTitle": "OpenAPI & Swagger Viewer + Validator (YAML & JSON) — Free Browser Tool",
+            "howToUse": [
+              "Paste an OpenAPI 3.0, OpenAPI 3.1, or Swagger 2.0 document in YAML or JSON, or drag and drop a .yaml, .yml, or .json file directly into the editor.",
+              "Review the structural validation banner at the top of the docs panel to spot missing required fields, broken $ref pointers, duplicate operationIds, invalid HTTP methods, or missing responses.",
+              "Filter endpoints by keyword or HTTP method, expand any endpoint to inspect resolved schemas, parameters, and request/response JSON examples, and click Copy cURL to test it in your terminal."
+            ],
+            "limitations": [
+              "Only internal JSON Pointer references (starting with #/) are resolved locally; external file or remote HTTP $ref URLs are not fetched over the network.",
+              "Everything is parsed and validated locally inside your browser tab, so private API schemas never leave your machine."
+            ],
+            "faq": [
+              {
+                "q": "Does this viewer support both YAML and JSON?",
+                "a": "Yes. Because JSON is valid YAML, you can paste or drop either format without switching modes."
+              },
+              {
+                "q": "What structural checks are performed?",
+                "a": "The validator checks for a valid openapi or swagger version, info.title and info.version, a valid paths object, unresolved internal $ref targets, duplicate operationId values, invalid HTTP methods, undeclared path parameters, and operations missing responses."
+              },
+              {
+                "q": "How are cURL examples generated?",
+                "a": "Each endpoint builds a ready-to-run cURL snippet using your chosen server URL, path and query parameter examples, inferred authentication headers from securitySchemes, and a sample JSON request body synthesized from the resolved schema."
+              }
+            ],
+            "examples": [
+              {
+                "label": "Pet & Orders Store (OpenAPI 3.0)",
+                "text": "openapi: 3.0.3\ninfo:\n  title: Harbor Pet & Orders API\n  version: 2.4.0\n  description: Manage adoptable pets, inventory status, and customer orders.\nservers:\n  - url: https://api.harborpets.example/v2\n    description: Production\n  - url: https://staging.harborpets.example/v2\n    description: Staging\ntags:\n  - name: Pets\n    description: Browse and register pets available for adoption\n  - name: Orders\n    description: Create and track store orders\ncomponents:\n  securitySchemes:\n    bearerAuth:\n      type: http\n      scheme: bearer\n      bearerFormat: JWT\n  schemas:\n    Pet:\n      type: object\n      required: [id, name, status]\n      properties:\n        id:\n          type: integer\n          example: 104\n          description: Unique pet identifier\n        name:\n          type: string\n          example: Milo\n          description: Pet display name\n        species:\n          type: string\n          enum: [dog, cat, rabbit, bird]\n          example: dog\n        status:\n          type: string\n          enum: [available, pending, adopted]\n          example: available\n    CreatePetRequest:\n      type: object\n      required: [name, species]\n      properties:\n        name:\n          type: string\n          example: Luna\n        species:\n          type: string\n          enum: [dog, cat, rabbit, bird]\n          example: cat\n        status:\n          type: string\n          enum: [available, pending]\n          default: available\n    Order:\n      type: object\n      required: [orderId, petId, quantity, status]\n      properties:\n        orderId:\n          type: string\n          example: ord_90210\n        petId:\n          type: integer\n          example: 104\n        quantity:\n          type: integer\n          minimum: 1\n          example: 1\n        status:\n          type: string\n          enum: [placed, approved, delivered]\n          example: placed\n        createdAt:\n          type: string\n          format: date-time\n    ErrorResponse:\n      type: object\n      required: [code, message]\n      properties:\n        code:\n          type: string\n          example: NOT_FOUND\n        message:\n          type: string\n          example: Requested resource was not found.\npaths:\n  /pets:\n    get:\n      tags: [Pets]\n      summary: List adoptable pets\n      description: Returns paginated pets filtered by availability status.\n      operationId: listPets\n      parameters:\n        - name: status\n          in: query\n          description: Filter pets by adoption status\n          schema:\n            type: string\n            enum: [available, pending, adopted]\n            example: available\n        - name: limit\n          in: query\n          description: Maximum number of pets to return\n          schema:\n            type: integer\n            default: 20\n            example: 20\n      responses:\n        '200':\n          description: Paginated list of pets\n          content:\n            application/json:\n              schema:\n                type: array\n                items:\n                  $ref: '#/components/schemas/Pet'\n    post:\n      tags: [Pets]\n      summary: Register a new pet\n      operationId: createPet\n      security:\n        - bearerAuth: []\n      requestBody:\n        required: true\n        description: Pet profile to register\n        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/CreatePetRequest'\n      responses:\n        '201':\n          description: Pet created successfully\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/Pet'\n        '400':\n          description: Invalid request body\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/ErrorResponse'\n  /pets/{petId}:\n    parameters:\n      - name: petId\n        in: path\n        required: true\n        description: Numeric ID of the pet\n        schema:\n          type: integer\n          example: 104\n    get:\n      tags: [Pets]\n      summary: Get pet by ID\n      operationId: getPetById\n      responses:\n        '200':\n          description: Pet details\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/Pet'\n        '404':\n          description: Pet not found\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/ErrorResponse'\n    delete:\n      tags: [Pets]\n      summary: Remove a pet listing\n      operationId: deletePet\n      security:\n        - bearerAuth: []\n      responses:\n        '204':\n          description: Pet listing deleted\n  /orders:\n    post:\n      tags: [Orders]\n      summary: Place a store order\n      operationId: placeOrder\n      security:\n        - bearerAuth: []\n      requestBody:\n        required: true\n        content:\n          application/json:\n            schema:\n              type: object\n              required: [petId, quantity]\n              properties:\n                petId:\n                  type: integer\n                  example: 104\n                quantity:\n                  type: integer\n                  example: 1\n      responses:\n        '201':\n          description: Order created\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/Order'\n  /orders/{orderId}:\n    get:\n      tags: [Orders]\n      summary: Get order status\n      operationId: getOrderById\n      security:\n        - bearerAuth: []\n      parameters:\n        - name: orderId\n          in: path\n          required: true\n          schema:\n            type: string\n            example: ord_90210\n      responses:\n        '200':\n          description: Order details\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/Order'\n        '404':\n          description: Order not found\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/ErrorResponse'\n"
+              },
+              {
+                "label": "Swagger 2.0 Inventory API (JSON)",
+                "text": "{\n  \"swagger\": \"2.0\",\n  \"info\": {\n    \"title\": \"Warehouse Inventory API\",\n    \"version\": \"1.2.0\",\n    \"description\": \"Legacy Swagger 2.0 inventory service.\"\n  },\n  \"host\": \"inventory.example.com\",\n  \"basePath\": \"/api/v1\",\n  \"schemes\": [\"https\"],\n  \"produces\": [\"application/json\"],\n  \"consumes\": [\"application/json\"],\n  \"paths\": {\n    \"/items\": {\n      \"get\": {\n        \"tags\": [\"Inventory\"],\n        \"summary\": \"List warehouse items\",\n        \"operationId\": \"listItems\",\n        \"responses\": {\n          \"200\": {\n            \"description\": \"Item array\",\n            \"schema\": {\n              \"type\": \"array\",\n              \"items\": { \"$ref\": \"#/definitions/Item\" }\n            }\n          }\n        }\n      },\n      \"post\": {\n        \"tags\": [\"Inventory\"],\n        \"summary\": \"Create warehouse item\",\n        \"operationId\": \"createItem\",\n        \"parameters\": [\n          {\n            \"name\": \"body\",\n            \"in\": \"body\",\n            \"required\": true,\n            \"schema\": { \"$ref\": \"#/definitions/Item\" }\n          }\n        ],\n        \"responses\": {\n          \"201\": {\n            \"description\": \"Created item\",\n            \"schema\": { \"$ref\": \"#/definitions/Item\" }\n          }\n        }\n      }\n    }\n  },\n  \"definitions\": {\n    \"Item\": {\n      \"type\": \"object\",\n      \"required\": [\"sku\", \"stock\"],\n      \"properties\": {\n        \"sku\": { \"type\": \"string\", \"example\": \"SKU-4821\" },\n        \"stock\": { \"type\": \"integer\", \"example\": 85 }\n      }\n    }\n  }\n}"
+              }
+            ],
+            "relatedToolIds": [
+              "devtools.curl-to-code",
+              "devtools.yaml-to-json",
+              "devtools.json-schema-validator",
+              "devtools.http-status-codes"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

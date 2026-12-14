@@ -278,16 +278,45 @@ function DownloadResult({
 
 function ToolOptionsPanel({
   action,
+  bodyClassName,
   children,
   className,
+  stickyAction = false,
   title = "Tool options",
   variant = "card",
   ...props
 }: HTMLAttributes<HTMLElement> & {
   action?: ReactNode;
+  bodyClassName?: string;
+  stickyAction?: boolean;
   title?: ReactNode;
   variant?: "card" | "plain";
 }) {
+  if (stickyAction && action) {
+    return (
+      <section
+        data-slot="tool-options-panel"
+        data-variant={variant}
+        className={cn(
+          "flex w-full flex-col",
+          variant === "card" && "rounded-xl border border-border bg-card",
+          className,
+        )}
+        {...props}
+      >
+        <div className={cn("flex flex-1 flex-col gap-4 p-5", bodyClassName)}>
+          <H2 className="text-heading-3 text-muted-foreground">{title}</H2>
+          {children}
+        </div>
+        <div
+          data-slot="tool-options-sticky-action"
+          className="sticky bottom-0 z-10 mt-auto shrink-0 bg-card/95 px-5 py-3.5 backdrop-blur-sm"
+        >
+          {action}
+        </div>
+      </section>
+    );
+  }
   return (
     <section
       data-slot="tool-options-panel"

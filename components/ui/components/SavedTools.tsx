@@ -26,7 +26,7 @@ import { matchBreakpoint } from "../lib/breakpoints.ts";
 import { SavedToolsStore, requestSavedTools, STORAGE_KEY, type SavedTool } from "../lib/saved-tools.ts";
 
 const ACTIVE_SAVE_BUTTON_CLASS_NAME =
-  "border-primary/25 bg-accent text-primary ring-1 ring-inset ring-primary/25 hover:bg-primary/15 hover:text-primary active:bg-primary/20 active:text-primary";
+  "border-primary/35 bg-accent text-primary hover:border-primary/40 hover:bg-accent hover:text-primary active:bg-accent active:text-primary";
 
 const SAVED_TOOLS_FRESHNESS_MS = 60_000;
 const TRIGGER_DEDUPE_MS = 2_000;
@@ -130,7 +130,10 @@ export function SavedToolsProvider({ children, publicSiteUrl }: { children: Reac
       trigger.current = element;
       anchorRect.current = element.getBoundingClientRect();
       setCurrentHref(
-        unlocalizedPathname(window.location.pathname).replace(/^(\/(?:devtools|media|paperwork)\/[^/]+)\/[^/]+$/, "$1"),
+        unlocalizedPathname(window.location.pathname).replace(
+          /^(\/(?:devtools|media|pdf|design|paperwork)\/[^/]+)\/[^/]+$/,
+          "$1",
+        ),
       );
       setRemoved(null);
       setNotice("");
@@ -421,7 +424,7 @@ export function SaveToolButton({
 
   useEffect(() => (href ? registerConsumer?.() : undefined), [href, registerConsumer]);
   const normalizedHref = href
-    ? unlocalizedPathname(href).replace(/^(\/(?:devtools|media|paperwork)\/[^/]+)\/[^/]+$/, "$1")
+    ? unlocalizedPathname(href).replace(/^(\/(?:devtools|media|pdf|design|paperwork)\/[^/]+)\/[^/]+$/, "$1")
     : undefined;
   const tool = normalizedHref
     ? saved?.state.tools.find((item) => unlocalizedPathname(item.href) === normalizedHref)

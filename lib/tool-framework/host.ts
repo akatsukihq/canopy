@@ -12,6 +12,7 @@
 import type { ToolExecutionOutcome, ToolRuntimeSpec, ToolSettings } from "@/lib/tool-runtime/types";
 
 import { cleanupArtifactJobWithRetry, createArtifactWriter } from "./artifacts";
+import { assertRunnableFiles } from "./fileGuard";
 import { assertRunnableText } from "./inputGuard";
 import type { ToolResult } from "./result";
 import type { ToolRun, ToolRunInput, ToolRunProgress } from "./run";
@@ -30,7 +31,11 @@ export function createExecute<S extends SettingsSpec>(spec: ToolSpec<S>, run: To
     signal: AbortSignal,
   ): Promise<ToolExecutionOutcome<ToolResult>> => {
     signal.throwIfAborted();
-    assertRunnableText(spec, input);
+    if (spec.input.kind === "files") {
+      await assertRunnableFiles(spec, input.files, signal);
+    } else {
+      assertRunnableText(spec, input);
+    }
     const jobId = crypto.randomUUID();
     const writer = createArtifactWriter(jobId, { signal });
     try {

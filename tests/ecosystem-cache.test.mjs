@@ -16,10 +16,20 @@ vi.mock("@/lib/tool-framework/catalog", () => ({
 const { GET } = await import("@/app/api/tools/ecosystem/route.ts");
 
 test("ecosystem groups use the public catalog, preserve previews and counts, and recover from failures", async () => {
-  const tools = ["paperwork", "devtools", "media"].flatMap((app) =>
+  const apps = ["pdf", "devtools", "media", "design", "paperwork"];
+  const tools = apps.flatMap((app) =>
     Array.from({ length: 5 }, (_, index) => ({
       app,
-      categoryKey: app === "paperwork" ? null : app === "devtools" ? "text-tools" : "image-editing",
+      categoryKey:
+        app === "paperwork"
+          ? null
+          : app === "devtools"
+            ? "text-tools"
+            : app === "pdf"
+              ? "pdf-organization"
+              : app === "design"
+                ? "color-design-tools"
+                : "image-editing",
       href: `/${app}/tool-${index}`,
       icon: { kind: "url", url: `https://example.test/${app}-${index}.png` },
       name: `${app} tool ${index}`,
@@ -29,8 +39,8 @@ test("ecosystem groups use the public catalog, preserve previews and counts, and
   state.tools = tools;
   state.failure = false;
   const { groups } = await (await GET()).json();
-  expect(groups.map(({ id }) => id)).toEqual(["documents", "developer", "media"]);
-  for (const [index, app] of ["paperwork", "devtools", "media"].entries()) {
+  expect(groups.map(({ id }) => id)).toEqual(["pdf", "developer", "media", "design", "documents"]);
+  for (const [index, app] of apps.entries()) {
     const matching = tools.filter((tool) => tool.app === app);
     expect(groups[index].count).toBe(5);
     expect(groups[index].href).toBe(`/${app}`);
@@ -48,8 +58,10 @@ test("ecosystem groups use the public catalog, preserve previews and counts, and
         .map(([key, category]) => ({
           count: matching.filter((tool) => tool.categoryKey === key).length,
           href: `/${app}?category=${encodeURIComponent(key)}`,
+          key,
           label: category.label,
-        })),
+        }))
+        .filter((item) => item.count > 0),
     );
   }
 

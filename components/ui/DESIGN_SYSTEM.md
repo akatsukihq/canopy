@@ -386,7 +386,7 @@ Do **not** replace field errors, the upload/drop surface, cached data during bac
 | `AlertBanner`                               | `index.tsx`        | `variant: info \| success \| warning \| error`; `error` → `role="alert"`, others → `role="status"` |
 | `AlertDialog` + parts                       | `alert-dialog.tsx` | `AlertDialogContent size: default \| sm`; `AlertDialogMedia` 64px icon slot                        |
 | `Toaster` / `toast`                         | `sonner.tsx`       | ink surface; presets success/info/warning/error/loading                                            |
-| `Tooltip` + parts                           | `tooltip.tsx`      | `delayDuration` 300, `sideOffset` 6                                                                |
+| `Tooltip` + parts / `OverflowTooltip`       | `tooltip.tsx`      | `delayDuration` 300, `sideOffset` 6, `showArrow` false by default                                  |
 | `ProcessingStatus`                          | `patterns.tsx`     | optional `progress` (clamped 0–100), `aria-live="polite"`                                          |
 | `RightPanelProcessing`                      | `patterns.tsx`     | `progress` **required** here                                                                       |
 | `Empty` + parts                             | `empty.tsx`        | `EmptyMedia variant: default \| icon`                                                              |

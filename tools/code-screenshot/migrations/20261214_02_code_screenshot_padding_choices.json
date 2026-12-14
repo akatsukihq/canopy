@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "tool_id": "design.code-screenshot",
+  "summary": "Add None (0 px), 16 px, and 96 px padding choices to Code Screenshot Generator",
+  "operations": [
+    {
+      "op": "update",
+      "on": "spec",
+      "set": {
+        "settings.fields.padding.choices": [
+          { "label": "None (0 px)", "value": "0" },
+          { "label": "16 px", "value": "16" },
+          { "label": "32 px", "value": "32" },
+          { "label": "48 px", "value": "48" },
+          { "label": "64 px", "value": "64" },
+          { "label": "80 px", "value": "80" },
+          { "label": "96 px", "value": "96" }
+        ]
+      }
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ToolSavePayload, ToolSaveReportReason, ToolSaveVisibility } from "@/db/schema";
 import { parseColor } from "../devtools/shared/color.ts";
+import { familyForApp } from "../tool-framework/categories.ts";
 import type { FieldSpec } from "../tool-framework/settings.ts";
 import type { ToolSpec } from "../tool-framework/spec.ts";
 import {
@@ -16,7 +17,7 @@ import {
 const RESERVED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 export function isToolSaveEligible(spec: Pick<ToolSpec, "app" | "input">): boolean {
-  if (spec.app !== "devtools") return false;
+  if (!familyForApp(spec.app).saveEligible) return false;
   if (spec.input.kind === "files") return false;
   if (spec.input.kind === "fields" && spec.input.fields.some((field) => field.secret)) return false;
   return true;

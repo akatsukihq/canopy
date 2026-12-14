@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -75,3 +75,41 @@ const tsLibs = Object.fromEntries(
 );
 await mkdir(tsTarget, { recursive: true });
 await writeIfChanged(join(tsTarget, "lib.json"), JSON.stringify(tsLibs));
+
+// Heavy browser-runtime assets (FFmpeg ~32 MB, Tesseract ~13 MB) are served from R2 when
+// NEXT_PUBLIC_MEDIA_VENDOR_ORIGIN is configured, so skip bundling them into the app container.
+const remoteMediaVendorOrigin = (process.env.NEXT_PUBLIC_MEDIA_VENDOR_ORIGIN ?? "").trim();
+const ffmpegTarget = join(appRoot, "public/media/vendor/ffmpeg");
+const tesseractTarget = join(appRoot, "public/media/vendor/tesseract");
+
+if (remoteMediaVendorOrigin) {
+  await Promise.all([
+    rm(ffmpegTarget, { recursive: true, force: true }),
+    rm(tesseractTarget, { recursive: true, force: true }),
+  ]);
+} else {
+  // FFmpeg multi-threaded core WASM for local video/audio tools.
+  const ffmpegCoreEsmDir = dirname(fileURLToPath(import.meta.resolve("@ffmpeg/core-mt")));
+  await mkdir(ffmpegTarget, { recursive: true });
+  await Promise.all([
+    copyIfChanged(join(ffmpegCoreEsmDir, "ffmpeg-core.js"), join(ffmpegTarget, "ffmpeg-core.js")),
+    copyIfChanged(join(ffmpegCoreEsmDir, "ffmpeg-core.wasm"), join(ffmpegTarget, "ffmpeg-core.wasm")),
+    copyIfChanged(join(ffmpegCoreEsmDir, "ffmpeg-core.worker.js"), join(ffmpegTarget, "ffmpeg-core.worker.js")),
+  ]);
+
+  // Tesseract OCR worker, WASM cores, and English traineddata (fast 4.0.0) for local OCR.
+  const tesseractRoot = join(appRoot, "node_modules/tesseract.js");
+  const tesseractCoreRoot = join(appRoot, "node_modules/tesseract.js-core");
+  const tesseractEngRoot = join(appRoot, "node_modules/@tesseract.js-data/eng");
+  const tesseractCoreTarget = join(tesseractTarget, "core");
+  const tesseractLangTarget = join(tesseractTarget, "lang");
+  await Promise.all([mkdir(tesseractCoreTarget, { recursive: true }), mkdir(tesseractLangTarget, { recursive: true })]);
+  const tesseractCoreFiles = (await readdir(tesseractCoreRoot)).filter((name) =>
+    /^tesseract-core.*\.(?:js|wasm)$/.test(name),
+  );
+  await Promise.all([
+    copyIfChanged(join(tesseractRoot, "dist/worker.min.js"), join(tesseractTarget, "worker.min.js")),
+    ...tesseractCoreFiles.map((name) => copyIfChanged(join(tesseractCoreRoot, name), join(tesseractCoreTarget, name))),
+    copyIfChanged(join(tesseractEngRoot, "4.0.0/eng.traineddata.gz"), join(tesseractLangTarget, "eng.traineddata.gz")),
+  ]);
+}

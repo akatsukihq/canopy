@@ -175,10 +175,13 @@ test("public configuration exposes only browser-safe values", (t) => {
     APP_URL: "https://smarttools.test",
     NEXT_PUBLIC_SENTRY_DSN: "https://public@example.test/1",
     NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME: "public-cloud",
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: "public-turnstile-site-key",
+    NEXT_PUBLIC_HTML_PREVIEW_ORIGIN: "https://preview.smarttools.test",
     DATABASE_URL: "postgres://private",
     BETTER_AUTH_SECRET: "private-auth-secret",
     CLOUDINARY_API_SECRET: "private-cloudinary-secret",
     SENTRY_AUTH_TOKEN: "private-sentry-token",
+    TURNSTILE_SECRET_KEY: "private-turnstile-secret",
     CLOUDFLARE_EMAIL_ACCOUNT_ID: "email-account",
     CLOUDFLARE_EMAIL_API_TOKEN: "private-email-token",
   };
@@ -187,5 +190,7 @@ test("public configuration exposes only browser-safe values", (t) => {
     appUrl: "https://smarttools.test",
     sentryDsn: "https://public@example.test/1",
     cloudinaryCloudName: "public-cloud",
+    turnstileSiteKey: "public-turnstile-site-key",
+    htmlPreviewOrigin: "https://preview.smarttools.test",
   });
 });

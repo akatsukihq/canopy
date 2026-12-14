@@ -1,3 +1,4 @@
+import { isPublicToolApp } from "@/lib/tool-framework/categories";
 import { getPublicToolListings } from "@/lib/tool-framework/catalog";
 import { searchTools } from "@/lib/tool-catalog/index";
 import { errorMessage } from "@/utils/errorMessage";
@@ -8,12 +9,18 @@ import { defaultLocale, isLocale } from "@/lib/i18n/config";
 // Curated discovery order; names, URLs and availability still come from the public catalog.
 const SUGGESTED_TOOL_IDS = [
   "devtools.json-formatter",
-  "media.merge-pdf",
+  "pdf.merge-pdf",
+  "media.compress-image",
+  "design.color-picker",
   "paperwork.invoice-generator",
   "devtools.qr-code-generator",
   "devtools.json-editor",
+  "pdf.compress-pdf",
+  "pdf.split-pdf",
   "media.resize-image",
-  "media.compress-image",
+  "media.crop-image",
+  "design.gradient-generator",
+  "design.svg-optimizer",
   "paperwork.receipt-generator",
   "paperwork.expense-report",
 ];
@@ -25,7 +32,7 @@ export async function GET(request: Request) {
   const query = params.get("q")?.trim().toLowerCase() ?? "";
   const family = params.get("family");
 
-  if (family !== null && family !== "paperwork" && family !== "devtools" && family !== "media") {
+  if (family !== null && !isPublicToolApp(family)) {
     return Response.json({ error: "Invalid tool family" }, { status: 400 });
   }
 

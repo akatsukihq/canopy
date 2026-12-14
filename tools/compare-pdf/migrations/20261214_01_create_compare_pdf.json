@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "tool_id": "pdf.compare-pdf",
+  "summary": "Create Compare PDF tool for line-by-line local comparison of two PDF documents",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "pdf",
+        "slug": "compare-pdf",
+        "name": "Compare PDF",
+        "description": "Compare two PDF documents line by line side by side or in unified view locally in your browser.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "pdf.compare-pdf",
+          "app": "pdf",
+          "slug": "compare-pdf",
+          "category": "pdf-ocr-extract",
+          "keywords": [
+            "compare pdf",
+            "pdf diff",
+            "diff pdf",
+            "compare two pdfs",
+            "pdf comparison",
+            "document diff",
+            "find differences in pdf",
+            "pdf redline",
+            "compare pdf text"
+          ],
+          "name": "Compare PDF",
+          "description": "Compare two PDF documents line by line side by side or in unified view locally in your browser.",
+          "input": {
+            "kind": "files",
+            "label": "Add 2 PDFs to compare",
+            "dropzoneDescription": "PDF · 2 files (original first, revised second) · 100 MiB total max · compared locally on your device",
+            "accept": "application/pdf,.pdf",
+            "multiple": true,
+            "engine": "pdf",
+            "maxFiles": 2,
+            "maxBytes": 104857600,
+            "maxTotalBytes": 104857600
+          },
+          "settings": {
+            "fields": {
+              "ignoreWhitespace": {
+                "kind": "toggle",
+                "label": "Ignore whitespace differences",
+                "help": "Collapse repeated spaces and trim line endings before comparing so minor spacing shifts do not clutter the diff.",
+                "default": true
+              },
+              "includePageMarkers": {
+                "kind": "toggle",
+                "label": "Include page markers",
+                "help": "Insert a page marker before each page so additions and removals stay anchored to page numbers.",
+                "default": true
+              }
+            }
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Compare PDFs"
+          },
+          "capabilities": {
+            "cancel": true,
+            "copy": true,
+            "download": true,
+            "progress": true
+          },
+          "workbenchMark": {
+            "text": "DIFF"
+          },
+          "labels": {
+            "empty": "Select two PDF files (original and revised) to compare their text locally on your device.",
+            "ready": "PDF comparison complete. Review changes side by side or in unified view.",
+            "result": "PDF comparison",
+            "running": "Comparing PDFs…"
+          },
+          "messages": {
+            "workspace.sourceTitle": "PDF files to compare",
+            "workspace.orderHint": "First file is Original; second file is Revised. Drag to reorder or click Swap.",
+            "workspace.originalBadge": "Original",
+            "workspace.revisedBadge": "Revised",
+            "workspace.swap": "Swap",
+            "workspace.addSecondPdf": "Add second PDF",
+            "workspace.secondPdfTitle": "Second PDF needed",
+            "workspace.options": "Comparison settings",
+            "workspace.viewModeLabel": "Diff view layout",
+            "workspace.splitView": "Side by side",
+            "workspace.unifiedView": "Unified",
+            "workspace.addedLabel": "added",
+            "workspace.removedLabel": "removed",
+            "workspace.runningDetail": "Extracting text from both PDFs and aligning differences locally…",
+            "workspace.localPrivacyNote": "Both PDFs are compared strictly locally in your browser. Neither document ever leaves your device.",
+            "progress.readingOriginal": "Reading original PDF",
+            "progress.extractingOriginal": "Extracting original PDF ({page}/{total})",
+            "progress.extractingRevised": "Extracting revised PDF ({page}/{total})",
+            "progress.computingDiff": "Computing line-by-line diff",
+            "progress.complete": "Comparison complete",
+            "stats.addedLines": "Added lines",
+            "stats.removedLines": "Removed lines",
+            "stats.originalPages": "Original pages",
+            "stats.revisedPages": "Revised pages",
+            "verdict.changed": "{added} {added, plural, one {line} other {lines}} added · {removed} {removed, plural, one {line} other {lines}} removed",
+            "verdict.identical": "No text differences found",
+            "verdict.pageSummary": "Original: {leftPages, plural, one {# page} other {# pages}} · Revised: {rightPages, plural, one {# page} other {# pages}}",
+            "issues.noSelectableText": "One or both PDFs contain no selectable text. If these are scanned documents, run PDF OCR first to compare their text.",
+            "readiness.secondPdfRequired": "Select a second PDF file to compare.",
+            "readiness.exactlyTwoPdfs": "Select exactly two PDF files to compare.",
+            "errors.twoFilesRequired": "Select exactly two PDF files to compare.",
+            "recovery.twoFilesRequired": "Add both an original PDF and a revised PDF, then run the comparison again.",
+            "media.pdf.encryptedPdf": "Encrypted or password-protected PDFs are not supported. Unlock the PDF first.",
+            "media.pdf.malformedPdf": "The PDF is malformed or unsupported.",
+            "media.pdf.fileReadFailed": "The PDF could not be read from this device.",
+            "media.recovery.pdf.fileReadFailed": "Choose the file again and keep it available until comparison finishes."
+          },
+          "content": {
+            "seoTitle": "Compare PDF — Free Local Side-by-Side PDF Diff Tool",
+            "howToUse": [
+              "Drop or select two PDF files (up to 100 MiB combined): the first is treated as the Original and the second as the Revised version.",
+              "Drag files to reorder them or click Swap if you need to reverse the comparison direction.",
+              "Keep Ignore whitespace differences enabled to focus on meaningful text edits, and Include page markers to anchor changes to page numbers.",
+              "Click Compare PDFs, toggle between Side by side and Unified diff views, and copy or download the diff report."
+            ],
+            "limitations": [
+              "Compares embedded selectable text layers rather than visual pixel layouts, images, or annotations.",
+              "For scanned PDFs without selectable text, run PDF OCR on each file first before comparing.",
+              "Password-protected PDFs must be unlocked before comparing."
+            ],
+            "faq": [
+              {
+                "q": "Are my confidential contracts or PDFs uploaded to a server?",
+                "a": "No. Both PDFs are parsed and diffed locally on your device inside your browser. Zero bytes are uploaded."
+              },
+              {
+                "q": "Can I switch between side-by-side and unified diff views?",
+                "a": "Yes. Use the Side by side and Unified buttons in the comparison header at any time after running the diff."
+              },
+              {
+                "q": "What does Ignore whitespace differences do?",
+                "a": "PDF exports often vary slightly in trailing spaces or kerning gaps. Enabling this option collapses repeated whitespace and trims line edges so you see only actual wording changes."
+              },
+              {
+                "q": "Can I compare two PDFs with different page counts?",
+                "a": "Yes. Compare PDF aligns lines across both documents even when pages were added or removed, and summarizes both page counts in the diff header."
+              }
+            ],
+            "relatedToolIds": ["pdf.pdf-to-text", "pdf.pdf-ocr", "pdf.merge-pdf"]
+          }
+        }
+      }
+    }
+  ]
+}

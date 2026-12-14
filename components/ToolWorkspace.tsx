@@ -34,6 +34,10 @@ const FileProcessorWorkspace = dynamic(
   () => import("@/components/FileProcessorWorkspace").then((module) => module.FileProcessorWorkspace),
   { loading: LoadingWorkspace },
 );
+const MediaTimelineWorkspace = dynamic(
+  () => import("@/components/MediaTimelineWorkspace").then((module) => module.MediaTimelineWorkspace),
+  { loading: LoadingWorkspace },
+);
 
 export interface WorkspaceInputState {
   readonly files: readonly File[];
@@ -270,7 +274,12 @@ export function ToolWorkspace(
   props: WorkspaceProps &
     Pick<
       ResultSurfaceProps,
-      "initialJsonView" | "renderPreview" | "renderResult" | "renderResultActions" | "retainedResult"
+      | "initialJsonView"
+      | "renderPreview"
+      | "renderResult"
+      | "renderResultActions"
+      | "resultStatusBadge"
+      | "retainedResult"
     > & {
       highlightedInput?: ReactNode;
       inputHighlightMode?: "persistent" | "preview";
@@ -292,6 +301,9 @@ export function ToolWorkspace(
   if (props.spec.input.kind === "files") {
     if (props.spec.input.engine === "image" && props.spec.category === "image-conversion") {
       return <ImageConversionWorkspace {...props} />;
+    }
+    if (props.spec.input.engine === "video" || props.spec.input.engine === "audio") {
+      return <MediaTimelineWorkspace {...props} />;
     }
     return <FileProcessorWorkspace {...props} />;
   }
@@ -341,6 +353,7 @@ export function ToolWorkspace(
       renderPreview={props.renderPreview}
       renderResult={props.renderResult}
       renderResultActions={props.renderResultActions}
+      resultStatusBadge={props.resultStatusBadge}
       running={props.running}
       spec={props.spec}
       title={surfaceVariant === "card" ? stackedResultTitle(props.spec) : props.spec.labels.result}

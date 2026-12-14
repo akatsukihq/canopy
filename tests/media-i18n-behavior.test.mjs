@@ -65,17 +65,33 @@ async function pdfFile() {
   return { id: "source", name: source.name, mime: source.type, size: source.size, source };
 }
 
-const mediaDefinitions = (await allToolSpecs()).filter((spec) => spec.app === "media");
+const mediaDefinitions = (await allToolSpecs()).filter((spec) => spec.app === "media" || spec.app === "pdf");
 const mediaWorkers = import.meta.glob("../tools/*/run.worker.ts");
+const mediaMainRunners = import.meta.glob("../tools/*/run.ts");
 
-test("every Media tool has a publishable native ICU contract and a declared empty-input failure", async () => {
+test("every Media and PDF tool has a publishable native ICU contract and a declared empty-input failure", async () => {
   expect(mediaDefinitions.length).toBeGreaterThan(0);
   for (const spec of mediaDefinitions) {
     const source = extractToolMessages(spec);
     expect(validateToolTranslation("en", source, source, { publish: true }), spec.toolId).toEqual([]);
-    const worker = await mediaWorkers[`../tools/${spec.toolId.split(".")[1]}/run.worker.ts`]();
-    const error = await failure(() => worker.run(context(parseSettings(spec.settings, {}))));
-    expect(translator(spec)(error.details.messageRef)).toBe(error.message);
+    const slug = spec.toolId.split(".")[1];
+    const loader = mediaWorkers[`../tools/${slug}/run.worker.ts`] ?? mediaMainRunners[`../tools/${slug}/run.ts`];
+    expect(loader, `missing runner for ${spec.toolId}`).toBeTypeOf("function");
+    const runner = await loader();
+    const emptyContext = context(parseSettings(spec.settings, {}));
+    if (spec.input.kind === "text" && spec.trigger?.mode === "live") {
+      try {
+        const result = await runner.run(emptyContext);
+        expect(result, spec.toolId).toEqual({ render: "none" });
+        continue;
+      } catch (error) {
+        expect(error, spec.toolId).toBeInstanceOf(ToolError);
+        expect(translator(spec)(error.details.messageRef), spec.toolId).toBe(error.message);
+        continue;
+      }
+    }
+    const error = await failure(() => runner.run(emptyContext));
+    expect(translator(spec)(error.details.messageRef), spec.toolId).toBe(error.message);
   }
 });
 

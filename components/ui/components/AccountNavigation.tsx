@@ -13,9 +13,13 @@ import {
   ChevronDown,
   ChevronRight,
   CodeXml,
+  Database,
+  FileCheck2,
   FileCode,
   FileOutput,
+  FileSearch,
   Files,
+  Film,
   FolderTree,
   Globe,
   ImagePlay,
@@ -24,8 +28,11 @@ import {
   LayoutGrid,
   LogOut,
   Minimize2,
+  Music,
   Network,
   Palette,
+  PenTool,
+  QrCode,
   ScanLine,
   Shield,
   Sparkles,
@@ -33,6 +40,7 @@ import {
   Table2,
   Type,
   UserRound,
+  Wand2,
   type LucideIcon,
 } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
@@ -57,9 +65,11 @@ const itemClassName =
 
 export const SITE_NAVIGATION_ITEMS = [
   { href: "/", label: "All tools", messageKey: "allTools", icon: LayoutGrid },
-  { href: "/paperwork", label: "Documents", messageKey: "documents", icon: Files },
+  { href: "/pdf", label: "PDF", messageKey: "pdf", icon: FileCheck2 },
   { href: "/devtools", label: "Developer", messageKey: "developer", icon: CodeXml },
   { href: "/media", label: "Media", messageKey: "media", icon: ImagePlay },
+  { href: "/design", label: "Design", messageKey: "design", icon: Palette },
+  { href: "/paperwork", label: "Documents", messageKey: "documents", icon: Files },
   { href: "/blog", label: "Blog", messageKey: "blog", icon: BookOpen },
 ];
 
@@ -72,16 +82,25 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
   "jwt-api-tools": KeyRound,
   "web-markup-tools": FileCode,
   "color-design-tools": Palette,
+  "svg-vector-tools": PenTool,
   "date-time-tools": CalendarClock,
   "developer-generators": Sparkles,
   compilers: SquareTerminal,
+  "database-tools": Database,
   "diagram-tools": Network,
   "seo-domain-tools": Globe,
+  "infra-devops-tools": SquareTerminal,
   "pdf-conversion": FileOutput,
   "pdf-organization": FolderTree,
+  "pdf-signing": PenTool,
+  "pdf-ocr-extract": FileSearch,
   "pdf-optimization": Minimize2,
   "image-conversion": Images,
   "image-editing": ScanLine,
+  "image-ai": Wand2,
+  "image-assets": QrCode,
+  "video-tools": Film,
+  "audio-tools": Music,
 };
 
 export function useSignOut(destination: string) {

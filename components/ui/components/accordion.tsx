@@ -44,7 +44,7 @@ function AccordionContent({ className, children, ...props }: React.ComponentProp
   return (
     <AccordionPrimitive.Content
       data-slot="accordion-content"
-      className="overflow-hidden text-sm data-[state=open]:animate-[canopy-fade-in_var(--duration-ui)_var(--ease-out)]"
+      className="overflow-hidden text-sm data-[state=closed]:hidden data-[state=open]:animate-[canopy-fade-in_var(--duration-ui)_var(--ease-out)]"
       {...props}
     >
       <div className={cn("pb-4", className)}>{children}</div>

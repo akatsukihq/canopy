@@ -183,10 +183,10 @@ test("a folder key that is not a valid slug is rejected before any read", async 
   }
 });
 
-test("an app outside devtools and media is rejected", async () => {
+test("an app outside framework tool families is rejected", async () => {
   await withFakeDatabase([EDITOR], async (state) => {
     await expect(() => createManagedTool("actor", { ...DRAFT, app: "paperwork" })).rejects.toThrow(
-      /must be "devtools" or "media"/,
+      /must be "devtools", "media", "pdf", or "design"/,
     );
     expect(state.inserts).toEqual([]);
   });
@@ -324,7 +324,7 @@ test("name and description are required and stored trimmed", async () => {
 /** A stored spec re-addressed to the tool being created, so only the case under test differs. */
 async function specFor(overrides = {}) {
   const stored = await toolSpec("gradient-generator");
-  return { ...stored, toolId: `${APP}.${KEY}`, app: APP, ...overrides };
+  return { ...stored, toolId: `${APP}.${KEY}`, app: APP, category: CATEGORY, ...overrides };
 }
 
 test("a valid spec is validated and stored as the draft, never as the live spec", async () => {

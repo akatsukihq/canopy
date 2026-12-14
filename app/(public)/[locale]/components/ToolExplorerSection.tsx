@@ -11,24 +11,30 @@ import type { MatchableTool } from "@/lib/tool-framework/inputMatcher";
 import { SmoothHeight } from "./SmoothHeight";
 import styles from "./homeInteractive.module.css";
 
-type SuiteFilter = "all" | "devtools" | "media" | "paperwork";
+type SuiteFilter = "all" | "pdf" | "devtools" | "media" | "design" | "paperwork";
 
 const SUITE_TABS: readonly { id: SuiteFilter; label: string }[] = [
   { id: "all", label: "All suites" },
+  { id: "pdf", label: "PDF" },
   { id: "devtools", label: "Developer" },
-  { id: "media", label: "Media & PDF" },
-  { id: "paperwork", label: "Paperwork" },
+  { id: "media", label: "Media" },
+  { id: "design", label: "Design" },
+  { id: "paperwork", label: "Documents" },
 ];
 
 const SUITE_LABEL: Readonly<Record<MatchableTool["app"], string>> = {
+  pdf: "PDF",
   devtools: "Developer",
   media: "Media",
-  paperwork: "Paperwork",
+  design: "Design",
+  paperwork: "Documents",
 };
 
 const SUITE_DOT_CLASS: Readonly<Record<MatchableTool["app"], string>> = {
+  pdf: "bg-[#DC2626]",
   devtools: "bg-primary",
   media: "bg-[#0284C7]",
+  design: "bg-[#7C3AED]",
   paperwork: "bg-success",
 };
 
@@ -123,8 +129,10 @@ export function ToolExplorerSection({
   const suiteCounts = useMemo(() => {
     const counts: Record<SuiteFilter, number> = {
       all: tools.length,
+      pdf: 0,
       devtools: 0,
       media: 0,
+      design: 0,
       paperwork: 0,
     };
     for (const tool of tools) {

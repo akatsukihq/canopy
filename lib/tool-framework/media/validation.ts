@@ -1,5 +1,19 @@
 import type { ToolErrorDetails } from "../run.ts";
-export type MediaKind = "pdf" | "jpeg" | "png" | "webp" | "heic";
+export type MediaKind =
+  | "pdf"
+  | "jpeg"
+  | "png"
+  | "webp"
+  | "heic"
+  | "avif"
+  | "mp4"
+  | "webm"
+  | "mov"
+  | "mp3"
+  | "wav"
+  | "ogg"
+  | "flac"
+  | "sqlite";
 
 export type RuleResult<T extends object = object> =
   ({ ok: true } & T) | { ok: false; code: string; message: string; details: ToolErrorDetails };
@@ -28,6 +42,15 @@ const MIME_BY_KIND: Record<MediaKind, string> = {
   png: "image/png",
   webp: "image/webp",
   heic: "image/heic",
+  avif: "image/avif",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  flac: "audio/flac",
+  sqlite: "application/x-sqlite3",
 };
 
 const ACCEPTED_MIMES: Record<MediaKind, readonly string[]> = {
@@ -36,12 +59,42 @@ const ACCEPTED_MIMES: Record<MediaKind, readonly string[]> = {
   png: ["image/png"],
   webp: ["image/webp"],
   heic: ["image/heic", "image/heif"],
+  avif: ["image/avif"],
+  mp4: ["video/mp4", "audio/mp4", "video/x-m4v", "audio/x-m4a"],
+  webm: ["video/webm", "audio/webm", "video/x-matroska", "audio/x-matroska"],
+  mov: ["video/quicktime", "video/mp4"],
+  mp3: ["audio/mpeg", "audio/mp3"],
+  wav: ["audio/wav", "audio/x-wav", "audio/wave"],
+  ogg: ["audio/ogg", "video/ogg", "application/ogg"],
+  flac: ["audio/flac", "audio/x-flac"],
+  sqlite: ["application/x-sqlite3", "application/vnd.sqlite3", "application/sqlite3"],
 };
 
 const ALL_KINDS = Object.keys(MIME_BY_KIND) as MediaKind[];
-const GENERIC_MIMES = new Set(["", "application/octet-stream"]);
+const GENERIC_MIMES = new Set(["", "application/octet-stream", "binary/octet-stream"]);
 const HEIC_SINGLE_BRANDS = new Set(["heic", "heix", "heif", "mif1"]);
 const HEIC_SEQUENCE_BRANDS = new Set(["hevc", "hevx", "heim", "heis", "hevm", "hevs", "msf1"]);
+const AVIF_BRANDS = new Set(["avif", "avis"]);
+const MOV_BRANDS = new Set(["qt  ", "qt"]);
+const MP4_BRANDS = new Set([
+  "isom",
+  "iso2",
+  "iso3",
+  "iso4",
+  "iso5",
+  "iso6",
+  "mp41",
+  "mp42",
+  "avc1",
+  "M4V ",
+  "M4A ",
+  "m4v ",
+  "m4a ",
+  "dash",
+  "3gp4",
+  "3gp5",
+  "3gp6",
+]);
 
 export function detectMediaKind(bytes: Uint8Array): MediaKind | null {
   if (startsWith(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d])) return "pdf";
@@ -52,9 +105,39 @@ export function detectMediaKind(bytes: Uint8Array): MediaKind | null {
   if (ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 4) === "WEBP") {
     return "webp";
   }
+  if (ascii(bytes, 0, 16) === "SQLite format 3\0") {
+    return "sqlite";
+  }
+  if (startsWith(bytes, [0x1a, 0x45, 0xdf, 0xa3])) {
+    return "webm";
+  }
+  if (ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 4) === "WAVE") {
+    return "wav";
+  }
+  if (ascii(bytes, 0, 4) === "OggS") {
+    return "ogg";
+  }
+  if (ascii(bytes, 0, 4) === "fLaC") {
+    return "flac";
+  }
+  if (ascii(bytes, 0, 3) === "ID3" || (bytes.length >= 2 && bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)) {
+    return "mp3";
+  }
   const brands = readFtypBrands(bytes);
+  if (brands.some((brand) => AVIF_BRANDS.has(brand))) {
+    return "avif";
+  }
   if (brands.some((brand) => HEIC_SINGLE_BRANDS.has(brand) || HEIC_SEQUENCE_BRANDS.has(brand))) {
     return "heic";
+  }
+  if (brands.some((brand) => MOV_BRANDS.has(brand))) {
+    return "mov";
+  }
+  if (brands.length > 0 && brands.some((brand) => MP4_BRANDS.has(brand))) {
+    return "mp4";
+  }
+  if (brands.length > 0) {
+    return "mp4";
   }
   return null;
 }

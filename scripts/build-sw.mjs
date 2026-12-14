@@ -59,13 +59,13 @@ function collectStaticEntries() {
     });
 }
 
-function collectPublicLogoEntries() {
-  if (!existsSync(publicDir)) return [];
-  return readdirSync(publicDir, { withFileTypes: true })
+export function collectPublicLogoEntries(dir = publicDir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isFile() && /^logo.*\.svg$/i.test(entry.name))
     .map((entry) => ({
       url: `/${entry.name}`,
-      revision: md5File(path.join(publicDir, entry.name)),
+      revision: md5File(path.join(dir, entry.name)),
     }));
 }
 

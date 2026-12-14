@@ -126,7 +126,7 @@ type ToolContentDbRow = {
   published_at: Date | string | null;
 };
 
-const TOOL_ID_PATTERN = /^(paperwork|devtools|media)\.[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const TOOL_ID_PATTERN = /^(paperwork|devtools|media|pdf|design)\.[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 async function assertTrackingTableExists(client: SqlQueryClient): Promise<void> {
   const { rows } = await client.query<{ exists: boolean }>(
@@ -155,9 +155,7 @@ async function hasTable(client: SqlQueryClient, tableName: string): Promise<bool
 
 async function loadSystemLimitsFromClient(client: SqlQueryClient): Promise<SystemLimits> {
   if (!(await hasTable(client, "system_limits"))) return {};
-  const { rows } = await client.query<{ key: string; value: string | number }>(
-    "SELECT key, value FROM system_limits",
-  );
+  const { rows } = await client.query<{ key: string; value: string | number }>("SELECT key, value FROM system_limits");
   return Object.fromEntries(rows.map((row) => [row.key, Number(row.value)]));
 }
 

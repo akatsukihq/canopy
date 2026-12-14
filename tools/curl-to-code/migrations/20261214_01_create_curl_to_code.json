@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "tool_id": "devtools.curl-to-code",
+  "summary": "Create cURL to Code converter supporting Python requests, Go net/http, PHP cURL, Node.js fetch, and Rust reqwest",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "curl-to-code",
+        "name": "cURL to Code",
+        "description": "Convert cURL commands into clean, idiomatic Python (requests), Go (net/http), PHP (cURL), Node.js (fetch), or Rust (reqwest) code locally in your browser.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "devtools.curl-to-code",
+          "app": "devtools",
+          "slug": "curl-to-code",
+          "category": "jwt-api-tools",
+          "keywords": [
+            "curl to code",
+            "curl to python",
+            "curl to go",
+            "curl to php",
+            "curl to node",
+            "curl to rust",
+            "curl converter",
+            "python requests",
+            "go net/http",
+            "rust reqwest"
+          ],
+          "name": "cURL to Code",
+          "description": "Convert cURL commands into clean, idiomatic Python (requests), Go (net/http), PHP (cURL), Node.js (fetch), or Rust (reqwest) code locally in your browser.",
+          "input": {
+            "kind": "text",
+            "language": "bash",
+            "label": "cURL command",
+            "maxLength": 131072,
+            "showLineNumbers": true,
+            "placeholder": "curl -X POST https://api.example.com/v1/orders \\\n  -H 'Authorization: Bearer token' \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"item\": \"espresso\", \"qty\": 2}'"
+          },
+          "outputShowLineNumbers": true,
+          "settings": {
+            "fields": {
+              "target": {
+                "kind": "select",
+                "label": "Target language",
+                "default": "python-requests",
+                "choices": [
+                  { "label": "Python (requests)", "value": "python-requests" },
+                  { "label": "Go (net/http)", "value": "go-http" },
+                  { "label": "PHP (cURL)", "value": "php-curl" },
+                  { "label": "Node.js (fetch)", "value": "node-fetch" },
+                  { "label": "Rust (reqwest)", "value": "rust-reqwest" }
+                ]
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 120
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "cURL"
+          },
+          "labels": {
+            "empty": "Paste a cURL command to convert it into Python, Go, PHP, Node.js, or Rust code.",
+            "ready": "Code generated from cURL.",
+            "result": "Generated Code",
+            "running": "Converting cURL command…"
+          },
+          "content": {
+            "seoTitle": "cURL to Python, Go, PHP, Node.js & Rust Converter — Local Browser Tool",
+            "howToUse": [
+              "Paste any single-line or multiline cURL command (including DevTools Copy as cURL output with backslash continuations and single, double, or ANSI-C quotes).",
+              "Pick your target runtime from the language selector: Python (requests), Go (net/http), PHP (cURL), Node.js (fetch), or Rust (reqwest).",
+              "Review the generated imports, headers, auth, query parameters, multipart form fields, or JSON payload, then copy or download the script."
+            ],
+            "limitations": [
+              "Shell environment variable expansion ($TOKEN) and command substitutions ($(...)) are kept as literal text rather than evaluated.",
+              "Some rarely used cURL transport flags (such as custom client certificates or Unix domain sockets) are skipped; review generated code before deploying to production."
+            ],
+            "faq": [
+              {
+                "q": "Which cURL flags are supported?",
+                "a": "Supports -X/--request, -H/--header, -d/--data/--data-raw/--data-binary/--data-urlencode, --json, -F/--form, -u/--user (Basic Auth), -b/--cookie, -A/--user-agent, -e/--referer, -L/--location, -k/--insecure, -G/--get, -I/--head, -m/--max-time, and multiline backslash continuations."
+              },
+              {
+                "q": "How does -G / --get affect -d data?",
+                "a": "Just like cURL, passing -G forces a GET request and appends any -d or --data-urlencode arguments onto the URL query string instead of sending a request body."
+              },
+              {
+                "q": "Are my API keys or tokens sent to a server?",
+                "a": "No. Parsing and code generation happen completely locally inside your browser tab."
+              }
+            ],
+            "examples": [
+              {
+                "label": "JSON POST with Bearer token",
+                "text": "curl -X POST 'https://api.example.com/v1/orders' \\\n  -H 'Authorization: Bearer sk_live_example_12345' \\\n  -H 'Content-Type: application/json' \\\n  -A 'CanopyClient/1.0' \\\n  -d '{\"customerId\":\"cus_904\",\"items\":[{\"sku\":\"COFFEE-01\",\"quantity\":2}],\"express\":true}'",
+                "settings": {
+                  "target": "python-requests"
+                }
+              },
+              {
+                "label": "GET with -G query params & Basic Auth",
+                "text": "curl -G -L 'https://api.example.com/v1/search' \\\n  -u 'api_user:s3cr3t_pass' \\\n  --data-urlencode 'q=open source tools' \\\n  --data-urlencode 'limit=25' \\\n  -b 'session=abc123' \\\n  -e 'https://app.example.com/dashboard'",
+                "settings": {
+                  "target": "go-http"
+                }
+              },
+              {
+                "label": "Multipart form upload (-F)",
+                "text": "curl -X POST 'https://uploads.example.com/v1/avatars' \\\n  -H 'X-Request-ID: req_8821' \\\n  -F 'user_id=42' \\\n  -F 'avatar=@./profile.png;type=image/png'",
+                "settings": {
+                  "target": "rust-reqwest"
+                }
+              }
+            ],
+            "relatedToolIds": [
+              "devtools.curl-to-fetch",
+              "devtools.curl-to-axios",
+              "devtools.openapi-viewer",
+              "devtools.basic-auth-generator"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

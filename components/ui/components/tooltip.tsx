@@ -20,9 +20,12 @@ function TooltipTrigger(props: React.ComponentProps<typeof TooltipPrimitive.Trig
 function TooltipContent({
   className,
   sideOffset = 6,
+  showArrow = false,
   children,
   ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Content>) {
+}: React.ComponentProps<typeof TooltipPrimitive.Content> & {
+  showArrow?: boolean;
+}) {
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content
@@ -35,10 +38,54 @@ function TooltipContent({
         {...props}
       >
         {children}
-        <TooltipPrimitive.Arrow className="h-1 w-2 fill-surface-ink" />
+        {showArrow ? <TooltipPrimitive.Arrow className="h-1 w-2 fill-surface-ink" /> : null}
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
   );
 }
 
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger };
+function OverflowTooltip({
+  children,
+  className,
+  contentClassName,
+  side,
+  tooltip,
+  ...props
+}: React.ComponentProps<"span"> & {
+  contentClassName?: string;
+  side?: React.ComponentProps<typeof TooltipContent>["side"];
+  tooltip?: React.ReactNode;
+}) {
+  const ref = React.useRef<HTMLSpanElement>(null);
+  const [open, setOpen] = React.useState(false);
+
+  function handleOpenChange(nextOpen: boolean) {
+    if (!nextOpen) {
+      setOpen(false);
+      return;
+    }
+    const el = ref.current;
+    if (!el) return;
+    setOpen(el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
+  }
+
+  return (
+    <TooltipProvider>
+      <Tooltip open={open} onOpenChange={handleOpenChange}>
+        <TooltipTrigger asChild>
+          <span ref={ref} className={className} {...props}>
+            {children}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent
+          className={cn("max-w-xs break-words font-normal leading-relaxed", contentClassName)}
+          side={side}
+        >
+          {tooltip ?? children}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+export { OverflowTooltip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger };

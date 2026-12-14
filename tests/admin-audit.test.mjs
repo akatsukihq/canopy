@@ -69,7 +69,7 @@ test("admin audit table renders the readable event treatment", async () => {
   const page = await readFile(new URL("app/admin/(protected)/audit/page.tsx", root), "utf8");
 
   expect(page).toMatch(/auditEventPresentation\(event\.action\)/);
-  expect(page).toMatch(/<EventIcon aria-hidden=["']true["']/);
+  expect(page).toMatch(/<EventIcon\s+aria-hidden=["']true["']/);
   expect(page).toMatch(/\{label\}/);
   expect(page).not.toMatch(/<StatusBadge/);
 });

@@ -8,7 +8,7 @@
  */
 import { z } from "zod";
 
-import { TOOL_CATEGORIES, type CategoryKey } from "./categories.ts";
+import { FRAMEWORK_TOOL_APPS, TOOL_CATEGORIES, type CategoryKey } from "./categories.ts";
 import type { FieldSpec, SettingsSpec } from "./settings.ts";
 import type { ToolSpec } from "./spec.ts";
 import type { WatermarkPosition } from "./workerProtocol.ts";
@@ -149,7 +149,7 @@ const input = z.discriminatedUnion("kind", [
     dropzoneDescription: z.string().optional(),
     accept: text,
     multiple: z.boolean(),
-    engine: z.enum(["image", "pdf"]),
+    engine: z.enum(["image", "pdf", "document-image", "video", "audio", "database"]),
     maxFiles: count.optional(),
     maxBytes: count.optional(),
     maxTotalBytes: count.optional(),
@@ -165,8 +165,13 @@ const example = z.strictObject({
 });
 
 const spec = z.strictObject({
-  toolId: z.string().regex(/^(devtools|media)\.[a-z0-9]+(?:-[a-z0-9]+)*$/, "must be <app>.<kebab-case-key>"),
-  app: z.enum(["devtools", "media"]),
+  toolId: z
+    .string()
+    .regex(
+      new RegExp(`^(?:${FRAMEWORK_TOOL_APPS.join("|")})\\.[a-z0-9]+(?:-[a-z0-9]+)*$`),
+      "must be <app>.<kebab-case-key>",
+    ),
+  app: z.enum(FRAMEWORK_TOOL_APPS),
   slug: z.string().optional(),
   category: z.string().refine((value) => Object.hasOwn(TOOL_CATEGORIES, value), "is not a known category"),
   keywords: z.array(text),

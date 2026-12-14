@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img">
+  <title>GraphQL Formatter</title>
+  <polygon points="12,3.2 19.6,7.6 19.6,16.4 12,20.8 4.4,16.4 4.4,7.6" stroke="#0066FF" stroke-width="1.6" stroke-linejoin="round" />
+  <polygon points="12,4.4 18.6,15.8 5.4,15.8" stroke="#1A1A1A" stroke-width="1.4" stroke-linejoin="round" />
+  <circle cx="12" cy="3.2" r="1.5" fill="#0066FF" />
+  <circle cx="19.6" cy="7.6" r="1.5" fill="#0066FF" />
+  <circle cx="19.6" cy="16.4" r="1.5" fill="#0066FF" />
+  <circle cx="12" cy="20.8" r="1.5" fill="#0066FF" />
+  <circle cx="4.4" cy="16.4" r="1.5" fill="#0066FF" />
+  <circle cx="4.4" cy="7.6" r="1.5" fill="#0066FF" />
+</svg>

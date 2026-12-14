@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "tool_id": "devtools.graphql-formatter",
+  "summary": "Create GraphQL Formatter, Minifier, and HTTP JSON Payload generator tool",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "graphql-formatter",
+        "name": "GraphQL Formatter",
+        "description": "Format, validate, minify, and sort GraphQL queries, mutations, fragments, and schemas (SDL), or package operations into ready-to-send HTTP JSON payloads.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "devtools.graphql-formatter",
+          "app": "devtools",
+          "slug": "graphql-formatter",
+          "category": "jwt-api-tools",
+          "keywords": [
+            "graphql formatter",
+            "graphql beautifier",
+            "graphql minifier",
+            "graphql validator",
+            "graphql sdl formatter",
+            "graphql json payload",
+            "format graphql query",
+            "minify graphql"
+          ],
+          "name": "GraphQL Formatter",
+          "description": "Format, validate, minify, and sort GraphQL queries, mutations, fragments, and schemas (SDL), or package operations into ready-to-send HTTP JSON payloads.",
+          "input": {
+            "kind": "text",
+            "label": "GraphQL query or schema",
+            "maxLength": 262144,
+            "showLineNumbers": true,
+            "placeholder": "Paste a GraphQL query, mutation, subscription, fragment, or SDL schema…"
+          },
+          "outputShowLineNumbers": true,
+          "settings": {
+            "fields": {
+              "mode": {
+                "kind": "select",
+                "label": "Mode",
+                "default": "format",
+                "pane": "main",
+                "choices": [
+                  { "label": "Format", "value": "format" },
+                  { "label": "Minify", "value": "minify" },
+                  { "label": "JSON Payload (HTTP body)", "value": "json-payload" }
+                ]
+              },
+              "indent": {
+                "kind": "select",
+                "label": "Indentation",
+                "default": "2",
+                "pane": "main",
+                "choices": [
+                  { "label": "2 spaces", "value": "2" },
+                  { "label": "4 spaces", "value": "4" },
+                  { "label": "Tab", "value": "tab" }
+                ]
+              },
+              "sortFields": {
+                "kind": "toggle",
+                "label": "Sort fields alphabetically",
+                "default": false,
+                "pane": "main"
+              },
+              "variablesJson": {
+                "kind": "text",
+                "label": "Variables JSON (optional)",
+                "default": "",
+                "placeholder": "{\"id\": \"usr_42\", \"limit\": 10}",
+                "pane": "main",
+                "span": "full",
+                "visibleWhen": { "key": "mode", "equals": "json-payload" }
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 150
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "GQL"
+          },
+          "labels": {
+            "empty": "Paste a GraphQL query, mutation, fragment, or SDL schema to format, minify, or build an HTTP JSON payload.",
+            "ready": "GraphQL processed.",
+            "result": "Formatted GraphQL",
+            "running": "Formatting GraphQL…"
+          },
+          "content": {
+            "seoTitle": "GraphQL Formatter, Validator & Minifier (Queries + SDL) — Local Tool",
+            "howToUse": [
+              "Paste any GraphQL query, mutation, subscription, fragment, or Schema Definition Language (SDL) document into the input editor.",
+              "Choose Format to pretty-print with 2 spaces, 4 spaces, or tabs; Minify to strip comments and redundant whitespace; or JSON Payload to generate an HTTP POST body.",
+              "Optionally enable Sort fields alphabetically to normalize selection sets and schema fields for cleaner diffs.",
+              "In JSON Payload mode, enter optional Variables JSON to bundle operationName, query, and variables into a ready-to-send request body."
+            ],
+            "limitations": [
+              "Performs full syntactic validation against GraphQL grammar with line and column error reporting, without requiring a live server schema.",
+              "Type checking against a remote GraphQL endpoint is not performed because all parsing runs offline in your browser."
+            ],
+            "faq": [
+              {
+                "q": "Does it support both GraphQL queries and Schema Definition Language (SDL)?",
+                "a": "Yes. It parses executable operations (query, mutation, subscription, fragments, inline fragments, directives, variables) and full SDL definitions (type, input, enum, interface, union, scalar, schema, directive, and extend)."
+              },
+              {
+                "q": "What happens to comments and block strings?",
+                "a": "Format mode preserves # comments and neatly indents triple-quoted block strings (\"\"\"...\"\"\"). Minify mode removes # comments while keeping block strings and string literals intact."
+              },
+              {
+                "q": "How does JSON Payload mode work?",
+                "a": "It validates and minifies your GraphQL document, automatically extracts operationName when a single named operation is present, validates any Variables JSON you provide, and outputs a valid HTTP JSON request body."
+              }
+            ],
+            "examples": [
+              {
+                "label": "Query with fragments & directives",
+                "text": "# Fetch customer profile and recent orders\nquery GetCustomerDashboard($customerId:ID!,$includeArchived:Boolean=false){customer(id:$customerId){...CustomerCore orders(limit:10,filter:{includeArchived:$includeArchived}){edges{node{id totalCents status ...on DigitalOrder{downloadUrl @include(if:true)}...on PhysicalOrder{trackingNumber carrier}}}}}} fragment CustomerCore on Customer{id email displayName tier}",
+                "settings": {
+                  "mode": "format",
+                  "indent": "2",
+                  "sortFields": false
+                }
+              },
+              {
+                "label": "Schema SDL (types, interfaces & unions)",
+                "text": "\"\"\"Core storefront schema\"\"\"\nschema{query:Query mutation:Mutation} scalar DateTime interface Node{id:ID! createdAt:DateTime!} enum OrderStatus{PENDING PAID SHIPPED CANCELLED} type Product implements Node{id:ID! createdAt:DateTime! sku:String! priceCents:Int! tags:[String!]!} type Order implements Node{id:ID! createdAt:DateTime! status:OrderStatus! items:[Product!]!} union SearchResult=Product|Order input CreateOrderInput{productIds:[ID!]! couponCode:String} type Query{node(id:ID!):Node search(term:String!,limit:Int=20):[SearchResult!]!} type Mutation{createOrder(input:CreateOrderInput!):Order!}",
+                "settings": {
+                  "mode": "format",
+                  "indent": "2",
+                  "sortFields": false
+                }
+              },
+              {
+                "label": "Mutation as HTTP JSON payload",
+                "text": "mutation CreateOrder($input: CreateOrderInput!) {\n  createOrder(input: $input) {\n    id\n    status\n    createdAt\n  }\n}",
+                "settings": {
+                  "mode": "json-payload",
+                  "indent": "2",
+                  "sortFields": false,
+                  "variablesJson": "{\"input\": {\"productIds\": [\"prod_101\", \"prod_204\"], \"couponCode\": \"SPRING20\"}}"
+                }
+              }
+            ],
+            "relatedToolIds": [
+              "devtools.openapi-viewer",
+              "devtools.curl-to-code",
+              "devtools.json-formatter",
+              "devtools.jwt-generator"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

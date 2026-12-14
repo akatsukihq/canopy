@@ -51,7 +51,7 @@ import {
 import { getEnabledTools, isToolAvailable, isValidToolSlug, mergeToolManifest } from "../tool-catalog/index.ts";
 import type { ToolApp as PublicToolApp } from "../tool-catalog/index.ts";
 
-import type { CategoryKey, ToolApp } from "./categories";
+import { FRAMEWORK_TOOL_APPS, type CategoryKey, type ToolApp } from "./categories";
 import { resolveContent } from "./content";
 import { resolveIcon, type ResolvedIcon } from "./icons";
 import type { ToolContent, ToolSpec } from "./spec";
@@ -153,7 +153,7 @@ export async function loadSpec(toolId: string): Promise<ToolSpec | null> {
 /** Loads the stored definition of the code folder `tools/<definitionKey>`. */
 export async function loadSpecByDefinitionKey(definitionKey: string): Promise<ToolSpec | null> {
   if (!DEFINITION_KEY_PATTERN.test(definitionKey)) return null;
-  for (const app of ["devtools", "media"] as const) {
+  for (const app of FRAMEWORK_TOOL_APPS) {
     const spec = await loadSpec(`${app}.${definitionKey}`);
     if (spec) return spec;
   }
@@ -303,7 +303,7 @@ async function buildToolListing(
 const loadToolListings = cache(async (app: ToolApp | undefined, locale: Locale) => {
   const rows = app
     ? await loadDiscoveryRows(locale, app)
-    : (await Promise.all([loadDiscoveryRows(locale, "devtools"), loadDiscoveryRows(locale, "media")])).flat();
+    : (await Promise.all(FRAMEWORK_TOOL_APPS.map((frameworkApp) => loadDiscoveryRows(locale, frameworkApp)))).flat();
   const built = await Promise.all(
     rows.flatMap(({ tool, content }) =>
       tool.app !== "paperwork" && isToolAvailable(tool) && isValidToolSlug(tool.app, tool.slug)

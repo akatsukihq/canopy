@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "tool_id": "devtools.chmod-calculator",
+  "summary": "Create Chmod Calculator tool with bidirectional octal, symbolic, checkbox matrix, special bits, quick presets, and ready-to-copy chmod commands",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "chmod-calculator",
+        "name": "Chmod Calculator",
+        "description": "Visually calculate Unix file permissions with bidirectional sync between octal, symbolic notation, Owner/Group/Public checkboxes, Setuid/Setgid/Sticky bits, and ready-to-copy chmod commands.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "devtools.chmod-calculator",
+          "app": "devtools",
+          "slug": "chmod-calculator",
+          "category": "infra-devops-tools",
+          "keywords": [
+            "chmod calculator",
+            "unix permissions",
+            "linux file permissions",
+            "octal to symbolic",
+            "chmod 755",
+            "chmod 600",
+            "setuid setgid sticky bit",
+            "rwxr-xr-x"
+          ],
+          "name": "Chmod Calculator",
+          "description": "Visually calculate Unix file permissions with bidirectional sync between octal, symbolic notation, Owner/Group/Public checkboxes, Setuid/Setgid/Sticky bits, and ready-to-copy chmod commands.",
+          "input": {
+            "kind": "text",
+            "required": false,
+            "label": "Octal or symbolic mode",
+            "maxLength": 32,
+            "placeholder": "755 or rwxr-xr-x"
+          },
+          "settings": {
+            "fields": {}
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 80
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "MOD"
+          },
+          "labels": {
+            "empty": "Toggle checkboxes or enter an octal/symbolic permission mode such as 755 or rwxr-xr-x.",
+            "ready": "Permission mode calculated.",
+            "running": "Updating permissions…"
+          },
+          "content": {
+            "seoTitle": "Chmod Calculator — Interactive Linux & Unix File Permission Generator",
+            "howToUse": [
+              "Toggle Read (4), Write (2), and Execute (1) checkboxes for Owner, Group, and Public, or enable Setuid, Setgid, and Sticky special bits.",
+              "Alternatively, type an octal mode (like 755, 0644, or 4755) or symbolic string (like -rwxr-xr-x) to sync all checkboxes instantly.",
+              "Pick a quick preset for common tasks such as SSH keys (600), standard files (644), or executable scripts and directories (755).",
+              "Copy the generated chmod command for a single path, recursive directory, or symbolic syntax."
+            ],
+            "limitations": [
+              "Covers standard POSIX discretionary permissions and special mode bits (Setuid, Setgid, Sticky); extended ACLs (setfacl) are outside standard chmod notation."
+            ],
+            "faq": [
+              {
+                "q": "What is the difference between chmod 600 and chmod 400 for SSH keys?",
+                "a": "chmod 600 grants the owner read and write access while blocking group and public access; chmod 400 makes the key read-only even for the owner to prevent accidental edits."
+              },
+              {
+                "q": "What do lowercase s/t vs uppercase S/T mean in symbolic notation?",
+                "a": "Lowercase s or t means the special bit (Setuid, Setgid, or Sticky) is set AND the underlying execute bit is enabled. Uppercase S or T means the special bit is set without the execute bit."
+              },
+              {
+                "q": "Why should I avoid chmod 777?",
+                "a": "chmod 777 allows any local user or compromised process to modify or replace the file. Use 755 for directories and executables, 644 for normal files, or 775 with a dedicated group for shared folders."
+              }
+            ],
+            "examples": [
+              {
+                "label": "Executable / Dir (755)",
+                "text": "755"
+              },
+              {
+                "label": "SSH Private Key (600)",
+                "text": "600"
+              },
+              {
+                "label": "Setgid Team Dir (2775)",
+                "text": "2775"
+              },
+              {
+                "label": "Shared Temp Dir (1777)",
+                "text": "1777"
+              }
+            ],
+            "relatedToolIds": ["devtools.cidr-calculator", "devtools.docker-compose-converter", "devtools.env-to-json"]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -66,6 +66,7 @@ test("the root-owned frontend has one manifest and merged Next.js configuration"
   expect(postcssConfig).toMatch(/["']@tailwindcss\/postcss["']/);
   expect(tsconfig.extends).toBe("./tsconfig.base.json");
   expect(tsconfig.compilerOptions).toEqual({
+    tsBuildInfoFile: ".tsc-cache/tsconfig.tsbuildinfo",
     paths: {
       "@/*": ["./*"],
     },

@@ -1,7 +1,7 @@
 import type { ToolApp as PublicToolApp } from "../tool-catalog/index.ts";
 import type { CategoryKey } from "./categories.ts";
 import type { ResolvedIcon } from "./icons.ts";
-import type { ToolInputSpec, ToolSyntaxLanguage } from "./spec.ts";
+import type { ToolFileEngine, ToolInputSpec, ToolSyntaxLanguage } from "./spec.ts";
 import type { DetectedInput, DetectedInputKind, ImageSubtype } from "./inputDetector.ts";
 
 /** Serializable, DB-backed tool summary with input capability metadata. */
@@ -9,7 +9,7 @@ export type MatchableToolInput = {
   readonly kind: ToolInputSpec["kind"];
   readonly language?: ToolSyntaxLanguage;
   readonly accept?: string;
-  readonly engine?: "image" | "pdf";
+  readonly engine?: ToolFileEngine;
   readonly acceptFiles?: string;
   readonly multiple?: boolean;
 };

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowDown, ArrowUpRight, Braces, FileCheck2, FileImage } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Braces, FileCheck2, FileImage, FileText, Palette } from "lucide-react";
 import { H2, H3, Overline } from "@/components/ui/index.tsx";
 import { localizeHref, type Locale } from "@/lib/i18n/config";
 import type { MatchableTool } from "@/lib/tool-framework/inputMatcher";
@@ -93,6 +93,8 @@ export function SuiteQuickOverview({
     paperwork: 0,
     devtools: 0,
     media: 0,
+    pdf: 0,
+    design: 0,
   };
   for (const tool of tools) {
     counts[tool.app] += 1;

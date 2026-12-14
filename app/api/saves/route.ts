@@ -199,7 +199,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         save: created.save,
         used: created.used,
         limit: created.limit,
-        sharePath: `/devtools/${toolSlug}/${created.save.slug}`,
+        sharePath: `/${spec.app}/${toolSlug}/${created.save.slug}`,
       },
       { status: 201, headers: { "Cache-Control": "private, no-store" } },
     );

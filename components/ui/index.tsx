@@ -5,7 +5,20 @@ import { LanguageSelector } from "@/components/canopy/LanguageSelector";
 export { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "./components/accordion.tsx";
 export { InlineTextEditor, type InlineTextEditorProps } from "./components/InlineTextEditor.tsx";
 export { KeyValueFields, type KeyValueFieldsProps } from "./components/KeyValueFields.tsx";
-import { Caption, Display, H1, H2, Large, Lead, Muted, Overline, P, Strong, Text } from "./components/typography.tsx";
+import {
+  Caption,
+  Display,
+  H1,
+  H2,
+  Large,
+  Lead,
+  Muted,
+  Overline,
+  P,
+  Strong,
+  Text,
+  typographyStyles,
+} from "./components/typography.tsx";
 export {
   H1,
   H2,
@@ -40,7 +53,7 @@ import type { AnchorHTMLAttributes, ComponentProps, HTMLAttributes, ReactElement
 import { Alert, AlertDescription, AlertTitle } from "./components/alert.tsx";
 import { Badge } from "./components/badge.tsx";
 import { Checkbox as CheckboxControl } from "./components/checkbox.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "./components/tooltip.tsx";
+import { OverflowTooltip, Tooltip, TooltipContent, TooltipTrigger } from "./components/tooltip.tsx";
 export { ErrorPage, RouteError, type ErrorPageProps } from "./components/ErrorPage.tsx";
 export { ContentState, ContentState as EmptyState, type ContentStateProps } from "./components/ContentState.tsx";
 import {
@@ -55,6 +68,7 @@ import { MobileNavigation } from "./components/MobileNavigation.tsx";
 import type { AccountNavigationProps } from "./components/AccountNavigation.tsx";
 import { ToolPageIntro } from "./components/patterns.tsx";
 import { ScrollAwareHeader } from "./components/ScrollAwareHeader.tsx";
+import { SmartToolsLogoMark } from "./components/SmartToolsLogoMark.tsx";
 import { cn } from "./lib/utils.ts";
 
 export { DESIGN_SYSTEM_COMPONENTS } from "./design-system-manifest.ts";
@@ -199,7 +213,7 @@ export { Tabs, TabsContent, TabsList, TabsTrigger, tabsListVariants } from "./co
 export { BackButton } from "./components/BackButton.tsx";
 export { ActionMenuButton, CreateMenuButton } from "./components/ActionMenuButton.tsx";
 export { Textarea } from "./components/textarea.tsx";
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./components/tooltip.tsx";
+export { OverflowTooltip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./components/tooltip.tsx";
 
 export function AppContainer({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cn("mx-auto w-full max-w-[1328px] px-4 lg:px-16", className)} {...props} />;
@@ -208,24 +222,8 @@ export function AppContainer({ className, ...props }: HTMLAttributes<HTMLDivElem
 export { AccountNavigation } from "./components/AccountNavigation.tsx";
 export type { AccountNavigationProps } from "./components/AccountNavigation.tsx";
 
-type SmartToolsLogoMarkProps = Omit<ComponentProps<"img">, "alt" | "src"> & {
-  alt?: string;
-  mode?: "light" | "dark";
-  title?: string;
-};
-
-export function SmartToolsLogoMark({ alt, className, mode = "light", title, ...props }: SmartToolsLogoMarkProps) {
-  return (
-    <img
-      alt={alt ?? title ?? ""}
-      className={cn("block", className)}
-      height={160}
-      src={mode === "dark" ? "/logo-dark.svg" : "/logo.svg"}
-      width={160}
-      {...props}
-    />
-  );
-}
+export { SmartToolsLogoMark } from "./components/SmartToolsLogoMark.tsx";
+export type { SmartToolsLogoMarkProps } from "./components/SmartToolsLogoMark.tsx";
 
 export function BrandLockup({ className, href, name }: { className?: string; href: string; name: string }) {
   const linkClassName = cn(
@@ -263,6 +261,7 @@ export function ProductHeader({
   compact = false,
   minimal = false,
   showSearch = true,
+  sticky = true,
   account,
   publicSiteUrl = account?.publicSiteUrl,
   href,
@@ -274,6 +273,7 @@ export function ProductHeader({
   compact?: boolean;
   minimal?: boolean;
   showSearch?: boolean;
+  sticky?: boolean;
   account?: AccountNavigationProps;
   publicSiteUrl?: string;
   href: string;
@@ -282,10 +282,11 @@ export function ProductHeader({
 }) {
   const t = useTranslations("Common");
   const locale = useLocale() as Locale;
+  const HeaderElement = sticky ? ScrollAwareHeader : "header";
   return (
-    <ScrollAwareHeader
+    <HeaderElement
       aria-label={t("navigation")}
-      className={cn("border-b border-border bg-card print:hidden", className)}
+      className={cn(!sticky && "relative z-40", "border-b border-border bg-card print:hidden", className)}
       data-product-name={name}
     >
       <AppContainer
@@ -337,7 +338,7 @@ export function ProductHeader({
           ) : null}
         </div>
       </AppContainer>
-    </ScrollAwareHeader>
+    </HeaderElement>
   );
 }
 
@@ -402,10 +403,11 @@ export function ToolPageShell({
       <ProductHeader
         actions={headerActions}
         account={account}
-        className="sticky top-0 z-50 border-border bg-card"
+        className="border-border bg-card"
         compact
         href={localizeHref(productHref, locale)}
         name={productName}
+        sticky={false}
       />
 
       <main className="flex-1 bg-card">
@@ -801,7 +803,13 @@ export function CatalogCard({
           </span>
         ) : null}
         <Large className={icon || status ? undefined : "pr-12"}>{title}</Large>
-        <Caption className="-mt-2 text-muted-foreground">{description}</Caption>
+        <OverflowTooltip
+          className={cn(typographyStyles.caption, "-mt-2 line-clamp-2 text-muted-foreground")}
+          data-slot="typography-caption"
+          side="bottom"
+        >
+          {description}
+        </OverflowTooltip>
         <Caption className="mt-auto text-primary group-hover:underline">{action}</Caption>
       </a>
       <div className="absolute top-5 right-5">

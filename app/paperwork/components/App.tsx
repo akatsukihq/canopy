@@ -531,11 +531,7 @@ function AppContent({ availableLocales = ["en"], account, componentKey, template
         };
       case "1099-nec-tracker":
         return {
-          howToUse: [
-            t("nec.candidateScope"),
-            t("nec.warnings.classificationReview"),
-            t("nec.warnings.rentExcluded"),
-          ],
+          howToUse: [t("nec.candidateScope"), t("nec.warnings.classificationReview"), t("nec.warnings.rentExcluded")],
           advice: [
             terms("adviceBody"),
             t("nec.reportDisclaimer"),
@@ -760,13 +756,28 @@ function AppContent({ availableLocales = ["en"], account, componentKey, template
         ) : null}
         <section
           aria-labelledby="before-you-continue-heading"
-          className="mt-4 border-t border-border pt-4 print:hidden"
+          className="mt-12 print:hidden"
           data-testid="tool-support"
         >
-          <h2 id="before-you-continue-heading">
-            <Overline className="text-primary">{workbench("beforeContinue")}</Overline>
-          </h2>
-          <div className="mt-3 grid grid-cols-2 gap-3 max-[52rem]:grid-cols-1">
+          <div className="mb-5 flex items-center justify-center gap-2.5 text-center">
+            <svg aria-hidden="true" className="pointer-events-none absolute size-0 overflow-hidden" focusable="false">
+              <defs>
+                <linearGradient id="paperwork-section-icon-grad" x1="0%" x2="100%" y1="0%" y2="100%">
+                  <stop offset="0%" stopColor="#020617" />
+                  <stop offset="45%" stopColor="#1e293b" />
+                  <stop offset="100%" stopColor="#1d4ed8" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <BookOpen aria-hidden="true" className="size-5 shrink-0" stroke="url(#paperwork-section-icon-grad)" />
+            <H2
+              className="bg-gradient-to-r from-slate-950 via-slate-800 to-blue-700 bg-clip-text text-2xl leading-tight font-bold tracking-[-0.03em] text-transparent sm:text-[1.75rem]"
+              id="before-you-continue-heading"
+            >
+              {workbench("beforeContinue")}
+            </H2>
+          </div>
+          <div className="grid grid-cols-2 gap-3 max-[52rem]:grid-cols-1">
             {supportItems.map((item) => {
               const Icon = item.icon;
               return (

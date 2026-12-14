@@ -1,7 +1,16 @@
 import { getRuntimeLimits } from "./limits.ts";
-import { detectMediaKind, validateMediaSignature } from "./media/validation.ts";
+import { detectMediaKind, validateMediaSignature, type MediaKind } from "./media/validation.ts";
 import { ToolError, type ToolRunFile } from "./run.ts";
-import type { ToolInputSpec, ToolSpec } from "./spec.ts";
+import type { ToolFileEngine, ToolInputSpec, ToolSpec } from "./spec.ts";
+
+const ENGINE_KINDS: Record<ToolFileEngine, readonly MediaKind[]> = {
+  image: ["jpeg", "png", "webp", "heic", "avif"],
+  pdf: ["pdf"],
+  "document-image": ["pdf", "jpeg", "png", "webp", "heic", "avif"],
+  video: ["mp4", "webm", "mov"],
+  audio: ["mp3", "wav", "ogg", "flac", "mp4", "webm", "mov"],
+  database: ["sqlite"],
+};
 
 const DEFAULT_MAX_FILES = 50;
 const SIGNATURE_PREFIX_BYTES = 64 * 1024;
@@ -103,7 +112,8 @@ export async function assertRunnableFiles(
     if (spec.input.kind === "files") {
       const signature = validateMediaSignature(prefix, file.mime);
       if (!signature.ok) throw new ToolError(signature.code, signature.message);
-      const matchesEngine = spec.input.engine === "pdf" ? signature.kind === "pdf" : signature.kind !== "pdf";
+      const allowedKinds = ENGINE_KINDS[spec.input.engine];
+      const matchesEngine = allowedKinds.includes(signature.kind);
       if (!matchesEngine && (!limits.accept.trim() || !isAccepted(limits.accept, signature.mime, ""))) {
         throw new ToolError("unsupported-type", "This file type is not supported by this tool.");
       }

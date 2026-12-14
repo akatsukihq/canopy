@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "tool_id": "media.avif-converter",
+  "summary": "Create bidirectional AVIF Converter tool supporting AVIF, PNG, JPEG, and WebP batch conversion locally",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "media",
+        "slug": "avif-converter",
+        "name": "AVIF Converter",
+        "description": "Convert images to AVIF or turn AVIF files into PNG, JPEG, or WebP locally in your browser with batch ZIP export.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "media.avif-converter",
+          "app": "media",
+          "slug": "avif-converter",
+          "category": "image-conversion",
+          "keywords": [
+            "avif converter",
+            "avif to png",
+            "avif to jpg",
+            "jpg to avif",
+            "png to avif",
+            "webp to avif",
+            "avif to webp",
+            "convert avif",
+            "batch image converter"
+          ],
+          "name": "AVIF Converter",
+          "description": "Convert images to AVIF or turn AVIF files into PNG, JPEG, or WebP locally in your browser with batch ZIP export.",
+          "input": {
+            "kind": "files",
+            "label": "Add images to convert",
+            "dropzoneDescription": "AVIF, JPG, PNG, or WebP · up to 25 files · 25 MiB per file · 100 MiB total · converted locally on your device",
+            "accept": "image/avif,image/jpeg,image/png,image/webp,.avif,.jpg,.jpeg,.png,.webp",
+            "multiple": true,
+            "engine": "image",
+            "maxFiles": 25,
+            "maxBytes": 26214400,
+            "maxTotalBytes": 104857600
+          },
+          "settings": {
+            "fields": {
+              "targetFormat": {
+                "kind": "select",
+                "label": "Target format",
+                "help": "Convert any input image into AVIF, PNG, JPEG, or WebP.",
+                "default": "avif",
+                "choices": [
+                  { "label": "AVIF (Smallest modern size)", "value": "avif" },
+                  { "label": "PNG (Lossless, transparent)", "value": "png" },
+                  { "label": "JPEG (Universal compatibility)", "value": "jpeg" },
+                  { "label": "WebP (Fast web format)", "value": "webp" }
+                ]
+              },
+              "quality": {
+                "kind": "slider",
+                "label": "Quality",
+                "help": "Applies to AVIF, JPEG, and WebP outputs. PNG is always lossless.",
+                "default": 70,
+                "min": 10,
+                "max": 100,
+                "step": 1,
+                "suffix": "%"
+              },
+              "speed": {
+                "kind": "slider",
+                "label": "Encoding speed",
+                "help": "Higher values encode faster; lower values spend more time to shrink AVIF file size.",
+                "default": 6,
+                "min": 0,
+                "max": 10,
+                "step": 1,
+                "visibleWhen": { "key": "targetFormat", "equals": "avif" }
+              }
+            }
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Convert images"
+          },
+          "capabilities": {
+            "cancel": true,
+            "download": true,
+            "progress": true
+          },
+          "workbenchMark": {
+            "text": "AVIF"
+          },
+          "labels": {
+            "empty": "Drop up to 25 AVIF, JPG, PNG, or WebP images to convert them locally on your device.",
+            "ready": "Your converted images are ready to download.",
+            "running": "Converting images…"
+          },
+          "messages": {
+            "progress.decodingImage": "Decoding image",
+            "progress.encodingImage": "Encoding image",
+            "progress.imageComplete": "Image complete",
+            "errors.decodeFailed": "Could not decode this image file.",
+            "errors.encodeFailed": "Could not encode this image to AVIF.",
+            "media.image.canvasUnavailable": "This browser cannot create an image canvas.",
+            "media.image.unsupportedType": "Choose a supported image file.",
+            "media.image.imageSequence": "Multi-image HEIC sequences are not supported.",
+            "media.validateMediaSignature.invalidSignature": "The file does not have a supported signature.",
+            "media.validateMediaSignature.unsupportedType": "This file type is not supported by this tool.",
+            "media.validateMediaSignature.mimeMismatch": "The file contents do not match its reported type.",
+            "media.validateMediaSignature.animatedImage": "Animated WebP files are not supported. Choose a static image.",
+            "media.validateMediaSignature.imageSequence": "Multi-image HEIC sequences are not supported. Choose a single image.",
+            "media.validateImageSelection.noFiles": "Choose at least one image.",
+            "media.validateImageSelection.tooManyFiles": "Choose no more than {limit, number} images.",
+            "media.validateImageSelection.invalidSize": "A selected file has an invalid size.",
+            "media.validateImageSelection.fileTooLarge": "Each image must be 25 MiB or smaller.",
+            "media.validateImageSelection.totalTooLarge": "The selected images must total 100 MiB or less.",
+            "media.validateDecodedImageDimensions.invalidDimensions": "The image dimensions are invalid.",
+            "media.validateDecodedImageDimensions.tooManyPixels": "The decoded image must be 100 megapixels or less."
+          },
+          "content": {
+            "seoTitle": "AVIF Converter — Free Local AVIF to PNG, JPG, WebP & Back",
+            "howToUse": [
+              "Drop, browse, or paste up to 25 AVIF, JPG, PNG, or WebP images. Every conversion runs locally in your browser on your device.",
+              "Pick your target format: encode to AVIF for tiny web-ready files, or convert AVIF images to PNG, JPEG, or WebP for universal compatibility.",
+              "Adjust the Quality slider (and Encoding speed when outputting AVIF) to balance file size and visual sharpness.",
+              "Click Convert images to download your file directly, or grab all converted images at once in a single ZIP archive."
+            ],
+            "limitations": [
+              "High-resolution AVIF encoding at low speed settings (0–3) takes noticeably longer on your device's CPU.",
+              "Converting transparent PNG, WebP, or AVIF images to JPEG flattens transparent pixels onto a white background.",
+              "Animated AVIF sequences and animated WebP files are not supported; only static images are converted.",
+              "Up to 25 images per batch, 25 MiB per file, and 100 MiB total."
+            ],
+            "faq": [
+              {
+                "q": "Are my images uploaded to a server during conversion?",
+                "a": "No. Both decoding and encoding run locally in your browser on your device. Your files never leave your computer or phone."
+              },
+              {
+                "q": "Can I convert both to AVIF and from AVIF?",
+                "a": "Yes. You can drop JPG, PNG, or WebP files and convert them to AVIF, or drop AVIF files and export them as PNG, JPEG, or WebP."
+              },
+              {
+                "q": "What does the Encoding speed slider do for AVIF?",
+                "a": "Higher numbers (like 6–8) encode much faster with good compression. Lower numbers (like 2–4) spend more time searching for smaller file sizes at the same quality."
+              },
+              {
+                "q": "How are multiple files downloaded?",
+                "a": "Converting a single image gives you a direct image download. Converting two or more images packages everything into one ZIP archive while also letting you preview and download individual files."
+              }
+            ],
+            "relatedToolIds": ["media.jpg-to-webp", "media.png-to-webp", "media.compress-image"]
+          }
+        }
+      }
+    }
+  ]
+}

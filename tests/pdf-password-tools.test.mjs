@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
+import { toolSpec } from "./helpers/toolSpec.mjs";
 
 import {
   buildProtectPdfArguments,
@@ -236,9 +237,9 @@ test("unlock-pdf hooks allow empty password for permissions-only PDFs and reject
 });
 
 test("protect-pdf and unlock-pdf tool migrations validate cleanly against migration and spec schemas", async () => {
-  for (const path of [
-    "tools/protect-pdf/migrations/20261211_01_create_protect_pdf.json",
-    "tools/unlock-pdf/migrations/20261211_01_create_unlock_pdf.json",
+  for (const [slug, path] of [
+    ["protect-pdf", "tools/protect-pdf/migrations/20261211_01_create_protect_pdf.json"],
+    ["unlock-pdf", "tools/unlock-pdf/migrations/20261211_01_create_unlock_pdf.json"],
   ]) {
     const raw = JSON.parse(await readFile(new URL(`../${path}`, import.meta.url), "utf8"));
     const parsedMigration = parseToolJsonMigration(raw);
@@ -246,7 +247,11 @@ test("protect-pdf and unlock-pdf tool migrations validate cleanly against migrat
     const createOp = parsedMigration.migration.operations[0];
     expect(createOp.op).toBe("create");
     expect(createOp.on).toBe("managed_tools");
-    const parsedSpec = parseToolSpec(createOp.data.spec);
-    expect(parsedSpec.ok, `${path} spec: ${parsedSpec.ok ? "" : parsedSpec.issues.join("; ")}`).toBe(true);
+
+    const liveSpec = await toolSpec(slug);
+    expect(liveSpec.app).toBe("pdf");
+    expect(liveSpec.category).toBe("pdf-optimization");
+    const parsedSpec = parseToolSpec(liveSpec);
+    expect(parsedSpec.ok, `${slug} spec: ${parsedSpec.ok ? "" : parsedSpec.issues.join("; ")}`).toBe(true);
   }
 });

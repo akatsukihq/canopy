@@ -1,15 +1,9 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 
-vi.mock("../lib/config/config.ts", () => ({
-  default: { environment: "production", appUrl: "https://canopy.example", sentry: {}, ci: false },
-}));
-vi.mock("../lib/config/public.ts", () => ({ default: { sentryDsn: "" } }));
-vi.mock("@sentry/nextjs/config", () => ({ withSentryConfig: (config) => config }));
-
-const { default: nextConfig } = await import("../next.config.ts");
+import { collectPublicLogoEntries } from "../scripts/build-sw.mjs";
 
 test("public precaching limits entries to lightweight root logos", () => {
   const directory = mkdtempSync(join(tmpdir(), "canopy-precache-"));
@@ -26,24 +20,11 @@ test("public precaching limits entries to lightweight root logos", () => {
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, "fixture");
     }
-    const compilation = nextConfig.webpack(
-      {
-        context: process.cwd(),
-        resolve: { alias: {} },
-        plugins: [],
-        output: { path: join(directory, ".next"), publicPath: "/_next/" },
-        entry: async () => ({}),
-      },
-      {
-        dir: directory,
-        config: {},
-        dev: false,
-        isServer: false,
-        webpack: { DefinePlugin: class {}, NormalModuleReplacementPlugin: class {} },
-      },
-    );
-    const entries = compilation.plugins.flatMap((plugin) => plugin.config?.additionalPrecacheEntries ?? []);
+    const entries = collectPublicLogoEntries(join(directory, "public"));
     expect(entries.map(({ url }) => url).sort()).toEqual(["/logo-dark.svg", "/logo.svg"]);
+    for (const entry of entries) {
+      expect(entry.revision).toMatch(/^[a-f0-9]{32}$/);
+    }
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

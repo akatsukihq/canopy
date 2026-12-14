@@ -61,6 +61,8 @@ export default async function HomePage() {
       paperwork: localizeHref("/paperwork", locale),
       devtools: localizeHref("/devtools", locale),
       media: localizeHref("/media", locale),
+      pdf: localizeHref("/pdf", locale),
+      design: localizeHref("/design", locale),
     },
   };
 

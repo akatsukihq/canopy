@@ -569,7 +569,7 @@ const updateRuntimeSettingInput = z
 
 const createManagedToolInput = z
   .object({
-    app: z.enum(["devtools", "media"]),
+    app: z.enum(["devtools", "media", "pdf", "design"]),
     key: z
       .string()
       .trim()
@@ -605,7 +605,7 @@ const updateToolContentInput = z
 
 const reorderManagedToolsInput = z
   .object({
-    app: z.enum(["paperwork", "devtools", "media"]),
+    app: z.enum(["paperwork", "devtools", "media", "pdf", "design"]),
     toolIds: z
       .array(z.string().trim().min(1).max(160))
       .min(1)

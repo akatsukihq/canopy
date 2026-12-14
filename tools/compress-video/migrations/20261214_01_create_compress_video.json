@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "tool_id": "media.compress-video",
+  "summary": "Create Compress Video tool for local browser video compression with H.264 quality presets, optional resizing, and audio removal",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "media",
+        "slug": "compress-video",
+        "name": "Compress Video",
+        "description": "Reduce MP4, WebM, and MOV video file sizes with quality presets, optional width resizing, and audio removal locally in your browser.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "media.compress-video",
+          "app": "media",
+          "slug": "compress-video",
+          "category": "video-tools",
+          "keywords": [
+            "compress video",
+            "video compressor",
+            "reduce video size",
+            "shrink mp4",
+            "compress mov",
+            "compress webm",
+            "h264 video",
+            "smaller video",
+            "local video compression",
+            "mute video"
+          ],
+          "name": "Compress Video",
+          "description": "Reduce MP4, WebM, and MOV video file sizes with quality presets, optional width resizing, and audio removal locally in your browser.",
+          "input": {
+            "kind": "files",
+            "label": "Add a video to compress",
+            "dropzoneDescription": "MP4, WebM, or MOV · 1 file · 100 MiB max · compressed locally on your device",
+            "accept": "video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov",
+            "multiple": false,
+            "engine": "video",
+            "maxFiles": 1,
+            "maxBytes": 104857600,
+            "maxTotalBytes": 104857600
+          },
+          "settings": {
+            "fields": {
+              "quality": {
+                "kind": "select",
+                "label": "Compression quality",
+                "help": "Balanced delivers strong file-size savings with crisp playback. Choose High for archival quality or Small for email and chat limits.",
+                "default": "balanced",
+                "choices": [
+                  { "label": "High quality (larger file)", "value": "high" },
+                  { "label": "Balanced (Recommended)", "value": "balanced" },
+                  { "label": "Small file (maximum savings)", "value": "small" }
+                ]
+              },
+              "maxWidth": {
+                "kind": "select",
+                "label": "Maximum width",
+                "help": "Downscale wide footage while preserving aspect ratio. Smaller videos are never upscaled.",
+                "default": "original",
+                "choices": [
+                  { "label": "Keep original width", "value": "original" },
+                  { "label": "1920 px (Full HD)", "value": "1920" },
+                  { "label": "1280 px (HD 720p)", "value": "1280" },
+                  { "label": "854 px (480p)", "value": "854" },
+                  { "label": "640 px (Compact)", "value": "640" }
+                ]
+              },
+              "removeAudio": {
+                "kind": "toggle",
+                "label": "Remove audio track",
+                "help": "Strip sound completely to save extra space for silent clips or UI recordings.",
+                "default": false
+              }
+            }
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Compress Video"
+          },
+          "capabilities": {
+            "cancel": true,
+            "download": true,
+            "progress": true
+          },
+          "optionsPanel": {
+            "defaultCollapsed": false,
+            "layout": "stack"
+          },
+          "workbenchMark": {
+            "text": "MP4"
+          },
+          "labels": {
+            "empty": "Drop one video (.mp4, .webm, or .mov, up to 100 MiB) to compress it locally.",
+            "ready": "Your compressed MP4 video is ready to download.",
+            "running": "Compressing video…"
+          },
+          "messages": {
+            "errors.no-files": "Choose a video file to compress.",
+            "recovery.processing-failed": "Try a different video file or choose another quality preset."
+          },
+          "content": {
+            "seoTitle": "Compress Video — Free Local MP4, WebM & MOV Video Compressor",
+            "howToUse": [
+              "Drop or select an MP4, WebM, or MOV video up to 100 MiB. Compression runs entirely locally in your browser so your footage never leaves your device.",
+              "Pick a Compression quality preset — Balanced works well for most clips, High preserves finer detail, and Small prioritizes the tightest file size.",
+              "Optionally cap the Maximum width to downscale 4K or 1080p footage without stretching, or toggle Remove audio track for silent screen recordings.",
+              "Click Compress Video and download your web-ready MP4 copy. Your original video file is never modified."
+            ],
+            "limitations": [
+              "Supports single video files up to 100 MiB processed directly on your device.",
+              "Output is saved as a widely compatible MP4 (H.264 video with AAC audio unless muted).",
+              "Already heavily compressed videos may see smaller savings or slightly larger output at High quality.",
+              "Processing speed depends on clip duration, resolution, and your device CPU."
+            ],
+            "faq": [
+              {
+                "q": "Is my video uploaded to a server?",
+                "a": "No. Compression happens locally in your browser on your device. Zero bytes of your video are sent to any server."
+              },
+              {
+                "q": "Which quality preset should I choose?",
+                "a": "Balanced is ideal for sharing online, messaging apps, and presentations. Choose High quality when visual detail matters most, or Small file when you need to fit strict upload limits."
+              },
+              {
+                "q": "Will choosing a Maximum width distort my video?",
+                "a": "No. Aspect ratio is always preserved and height is automatically rounded to an even pixel size. Videos narrower than the selected width stay at their original resolution."
+              },
+              {
+                "q": "Why is the output always MP4?",
+                "a": "MP4 with H.264 video and fast-start metadata plays reliably across modern browsers, phones, and desktop media players without extra codecs."
+              }
+            ],
+            "relatedToolIds": ["media.trim-video", "media.video-to-gif", "media.extract-audio"]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -13,6 +13,7 @@ import { log, logError } from "./lib/observability/logger.ts";
 import createIntlMiddleware from "next-intl/middleware";
 import { routing } from "./lib/i18n/routing";
 import { isPublicPagePath } from "./lib/i18n/config";
+import { resolveMovedToolRedirect } from "./lib/routing/toolRedirects";
 
 const localizePublicRequest = createIntlMiddleware(routing);
 
@@ -123,6 +124,21 @@ export async function proxy(request: NextRequest) {
     const destination = request.nextUrl.clone();
     destination.pathname = internalSubdomainPath(subdomain.name, pathname);
     return finish(NextResponse.rewrite(destination), "rewrite");
+  }
+  if (!subdomain && reading) {
+    const movedRedirect = resolveMovedToolRedirect(pathname, request.nextUrl.search);
+    if (movedRedirect) {
+      const destination = new URL(movedRedirect, request.url);
+      destination.port = "";
+      destination.host = host;
+      return finish(
+        NextResponse.redirect(destination, {
+          status: 301,
+          headers: { "Cache-Control": "public, max-age=3600" },
+        }),
+        "redirect",
+      );
+    }
   }
   if (!subdomain && isPublicPagePath(pathname)) {
     const response = localizePublicRequest(request);

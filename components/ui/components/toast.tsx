@@ -210,13 +210,11 @@ function ToastList({ top, closeButton, dismissible }: { top: boolean; closeButto
         top && "top-0 bottom-auto origin-top [--direction:1] after:top-auto after:bottom-full",
       )}
     >
-      <ToastContent className="items-start">
-        <span className="flex h-5 items-center">
-          <ToastIcon type={toastItem.type} />
-        </span>
+      <ToastContent>
+        <ToastIcon type={toastItem.type} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <ToastTitle />
-          <ToastDescription />
+          {toastItem.description ? <ToastDescription /> : null}
           {toastItem.actionProps || toastItem.data?.cancel ? (
             <div className="mt-1.5 flex items-center gap-1">
               <ToastAction render={<Button variant="outline" size="xs" />} />
@@ -235,7 +233,9 @@ function ToastList({ top, closeButton, dismissible }: { top: boolean; closeButto
             </div>
           ) : null}
         </div>
-        {dismissible && (toastItem.data?.closeButton ?? closeButton) ? <ToastClose className="-mt-1 -mr-1.5" /> : null}
+        {dismissible && (toastItem.data?.closeButton ?? closeButton) ? (
+          <ToastClose className="-my-1.5 -mr-1.5" />
+        ) : null}
       </ToastContent>
     </Toast>
   ));

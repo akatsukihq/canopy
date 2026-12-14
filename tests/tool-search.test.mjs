@@ -129,9 +129,20 @@ test("global search suggestions fall back to one public tool per available famil
 });
 
 test.each([
-  [undefined, ["devtools.json-formatter", "media.merge-pdf", "paperwork.invoice-generator"]],
+  [
+    undefined,
+    [
+      "devtools.json-formatter",
+      "pdf.merge-pdf",
+      "media.compress-image",
+      "design.color-picker",
+      "paperwork.invoice-generator",
+    ],
+  ],
   ["devtools", ["devtools.json-formatter", "devtools.qr-code-generator", "devtools.json-editor"]],
-  ["media", ["media.merge-pdf", "media.resize-image", "media.compress-image"]],
+  ["pdf", ["pdf.merge-pdf", "pdf.compress-pdf", "pdf.split-pdf"]],
+  ["media", ["media.compress-image", "media.resize-image", "media.crop-image"]],
+  ["design", ["design.color-picker", "design.gradient-generator", "design.svg-optimizer"]],
   ["paperwork", ["paperwork.invoice-generator", "paperwork.receipt-generator", "paperwork.expense-report"]],
 ])("search suggestions prefer curated tools for %s while keeping live catalog URLs", async (family, preferredIds) => {
   state.tools = [
@@ -174,10 +185,10 @@ test("global suggestions include each available family once and skip missing fam
   }
 });
 
-test.each(["paperwork", "devtools", "media"])(
+test.each(["paperwork", "devtools", "media", "pdf", "design"])(
   "search suggestions are limited to three tools within the %s family",
   async (family) => {
-    state.tools = ["paperwork", "devtools", "media"].flatMap((app) =>
+    state.tools = ["paperwork", "devtools", "media", "pdf", "design"].flatMap((app) =>
       Array.from({ length: 4 }, (_, index) =>
         tool(`Tool ${index}`, { app, toolId: `${app}.tool-${index}`, href: `/${app}/tool-${index}` }),
       ),
@@ -212,10 +223,10 @@ test("suggestion requests preserve catalog errors", async () => {
   }
 });
 
-test.each(["paperwork", "devtools", "media"])(
+test.each(["paperwork", "devtools", "media", "pdf", "design"])(
   "search limits results to the %s family while preserving ranking",
   async (family) => {
-    state.tools = ["paperwork", "devtools", "media"].flatMap((app) => [
+    state.tools = ["paperwork", "devtools", "media", "pdf", "design"].flatMap((app) => [
       tool("Format Text", { app, toolId: `${app}.format-text`, href: `/${app}/format-text` }),
       tool("Format", { app, toolId: `${app}.format`, href: `/${app}/format` }),
     ]);

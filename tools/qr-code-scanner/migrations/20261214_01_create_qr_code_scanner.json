@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "tool_id": "media.qr-code-scanner",
+  "summary": "Create QR Code Scanner tool supporting image upload, clipboard screenshot paste, and live webcam scanning",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "media",
+        "slug": "qr-code-scanner",
+        "name": "QR Code Scanner",
+        "description": "Scan QR codes from uploaded images, pasted screenshots, or your live webcam locally in your browser with automatic URL, Wi-Fi, and email detection.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "media.qr-code-scanner",
+          "app": "media",
+          "slug": "qr-code-scanner",
+          "category": "image-assets",
+          "keywords": [
+            "qr code scanner",
+            "scan qr code",
+            "qr reader",
+            "decode qr code",
+            "qr code from image",
+            "webcam qr scanner",
+            "paste qr screenshot",
+            "wifi qr reader"
+          ],
+          "name": "QR Code Scanner",
+          "description": "Scan QR codes from uploaded images, pasted screenshots, or your live webcam locally in your browser with automatic URL, Wi-Fi, and email detection.",
+          "input": {
+            "kind": "files",
+            "label": "Drop a QR code image or paste a screenshot",
+            "dropzoneDescription": "PNG, JPG, or WebP · 1 file · 25 MiB max · press Ctrl+V to paste a screenshot",
+            "accept": "image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp",
+            "multiple": false,
+            "engine": "image",
+            "maxFiles": 1,
+            "maxBytes": 26214400,
+            "maxTotalBytes": 26214400
+          },
+          "settings": {
+            "fields": {}
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 50
+          },
+          "capabilities": {
+            "copy": true
+          },
+          "workbenchMark": {
+            "text": "SCAN"
+          },
+          "labels": {
+            "empty": "Drop a QR image, paste a screenshot (Ctrl+V), or start your webcam.",
+            "ready": "QR code decoded.",
+            "running": "Scanning QR code…"
+          },
+          "content": {
+            "seoTitle": "QR Code Scanner — Scan QR Codes from Images, Screenshots & Webcam",
+            "howToUse": [
+              "Drop or choose a PNG, JPG, or WebP image containing a QR code, or press Ctrl+V (Cmd+V on macOS) anywhere in the workspace to paste a screenshot.",
+              "Alternatively, switch to Live Webcam and click Start camera to scan a printed or on-screen QR code in real time.",
+              "Review the decoded payload — URLs, Wi-Fi network credentials, and email links are detected automatically — then copy the payload or open verified HTTP/HTTPS links with one click."
+            ],
+            "limitations": [
+              "Live webcam scanning requires browser camera permission and a secure HTTPS context (or localhost).",
+              "Severely blurred, skewed, or low-contrast QR codes may fail to decode; cropping closer to the QR code or increasing lighting improves accuracy.",
+              "All image and video frames are processed locally inside your browser and are never sent to a server."
+            ],
+            "faq": [
+              {
+                "q": "Can I scan a QR code from a screenshot without saving a file?",
+                "a": "Yes. Copy a screenshot to your clipboard and press Ctrl+V (or Cmd+V on macOS), or click Paste screenshot to decode it immediately."
+              },
+              {
+                "q": "Is my webcam feed recorded or uploaded?",
+                "a": "No. Camera frames are read locally in memory only while scanning is active, and the camera stream stops automatically as soon as a QR code is detected, when you click Stop camera, or when you leave the page."
+              },
+              {
+                "q": "What types of QR payloads are recognized automatically?",
+                "a": "The scanner identifies HTTP/HTTPS URLs (offering a safe Open link action), Wi-Fi credentials (displaying network name, security type, and copyable password), email addresses and mailto links, and plain text."
+              }
+            ],
+            "relatedToolIds": ["devtools.qr-code-generator", "media.barcode-generator", "media.image-to-base64"]
+          }
+        }
+      }
+    }
+  ]
+}

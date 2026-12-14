@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "tool_id": "pdf.sign-pdf",
+  "summary": "Create Sign PDF tool with interactive draw, type, and upload signatures plus text, date, and checkmark stamps",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "pdf",
+        "slug": "sign-pdf",
+        "name": "Sign PDF",
+        "description": "Draw, type, or upload a signature and place text, dates, or checkmarks onto any PDF page locally in your browser.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "pdf.sign-pdf",
+          "app": "pdf",
+          "slug": "sign-pdf",
+          "category": "pdf-signing",
+          "keywords": [
+            "sign pdf",
+            "pdf signature",
+            "electronic signature",
+            "esign pdf",
+            "draw signature",
+            "type signature",
+            "fill and sign",
+            "add date to pdf",
+            "checkmark pdf",
+            "free pdf signer"
+          ],
+          "name": "Sign PDF",
+          "description": "Draw, type, or upload a signature and place text, dates, or checkmarks onto any PDF page locally in your browser.",
+          "layout": "stacked",
+          "input": {
+            "kind": "files",
+            "label": "Add a PDF to sign",
+            "dropzoneDescription": "PDF · 1 file · 100 MiB max · signed locally on your device",
+            "accept": "application/pdf,.pdf",
+            "multiple": false,
+            "engine": "pdf",
+            "inspect": true,
+            "maxFiles": 1,
+            "maxBytes": 104857600,
+            "maxTotalBytes": 104857600
+          },
+          "settings": {
+            "fields": {
+              "placementsJson": {
+                "kind": "text",
+                "label": "Placements",
+                "default": "[]"
+              }
+            }
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Sign & Download PDF"
+          },
+          "capabilities": {
+            "cancel": true,
+            "download": true,
+            "progress": true
+          },
+          "workbenchMark": {
+            "text": "SIGN"
+          },
+          "labels": {
+            "empty": "Drop a PDF (.pdf, up to 100 MiB) to place your signature and stamps.",
+            "ready": "Your signed PDF is ready to download.",
+            "running": "Signing PDF…"
+          },
+          "messages": {
+            "workspace.signingStudio": "Signature studio",
+            "workspace.signAndDownload": "Sign & Download PDF",
+            "workspace.editSignatures": "Edit signatures",
+            "workspace.signAnotherPdf": "Sign another PDF",
+            "workspace.createSignature": "Create signature",
+            "workspace.signatureMode": "Signature creation mode",
+            "workspace.tabDraw": "Draw",
+            "workspace.tabType": "Type",
+            "workspace.tabUpload": "Upload",
+            "workspace.inkColor": "Ink color",
+            "workspace.drawCanvasLabel": "Draw your signature",
+            "workspace.drawHint": "Draw your signature here",
+            "workspace.clearPad": "Clear",
+            "workspace.useSignature": "Use signature",
+            "workspace.drawnSignature": "Drawn signature",
+            "workspace.typeNameLabel": "Full name or initials",
+            "workspace.typeNamePlaceholder": "Type your full name",
+            "workspace.fontScript": "Script",
+            "workspace.fontSerif": "Serif",
+            "workspace.fontCursive": "Cursive",
+            "workspace.fontClean": "Clean",
+            "workspace.uploadSignatureLabel": "Upload signature image",
+            "workspace.uploadSignatureButton": "Choose PNG or JPG image",
+            "workspace.uploadHint": "Transparent PNG images blend cleanly onto white or tinted pages.",
+            "workspace.uploadTypeError": "Choose a PNG or JPG signature image.",
+            "workspace.uploadSizeError": "Signature images must be 10 MiB or smaller.",
+            "workspace.uploadReadError": "Could not read that signature image. Try another PNG or JPG file.",
+            "workspace.uploadedSignature": "Uploaded signature",
+            "workspace.signatureReady": "Signature ready",
+            "workspace.placeOnPage": "Place on page",
+            "workspace.addStamps": "Add stamps",
+            "workspace.clickPageToPlace": "Click page to place",
+            "workspace.kindSignature": "Signature",
+            "workspace.kindText": "Text",
+            "workspace.kindDate": "Date",
+            "workspace.kindCheckmark": "Checkmark",
+            "workspace.defaultTextLabel": "Text stamp",
+            "workspace.defaultTextPlaceholder": "e.g. Approved, Initials, Title",
+            "workspace.defaultStampValue": "Approved",
+            "workspace.activePlacementHint": "Click anywhere on the page to place {item}.",
+            "workspace.donePlacing": "Done",
+            "workspace.selectedItem": "Selected item",
+            "workspace.editTextLabel": "Text content",
+            "workspace.placedItems": "Placed items",
+            "workspace.placedSummary": "{items, plural, one {# item} other {# items}} · {pages, plural, one {# page} other {# pages}}",
+            "workspace.clearAll": "Clear all",
+            "workspace.emptyPlacementsHint": "Create a signature above or add a Text, Date, or Checkmark stamp, then drag or resize it on the page.",
+            "workspace.pageBadge": "P{page}",
+            "workspace.repeatAllPages": "Repeat on all pages",
+            "workspace.removePlacement": "Remove item",
+            "workspace.noPlacementsTitle": "No signatures or stamps placed yet",
+            "workspace.noPlacementsDetail": "Create a signature or add a stamp, then position it on any page.",
+            "workspace.planTitle": "{items, plural, one {# item} other {# items}} placed across {pages} of {count, plural, one {# page} other {# pages}}",
+            "workspace.planDetail": "Signatures and stamps will be embedded directly onto the selected pages without uploading your file.",
+            "workspace.localPrivacyNote": "Signed locally on your device. Neither your PDF nor your signature image is ever uploaded.",
+            "progress.loadingPdf": "Loading PDF",
+            "progress.applyingPlacements": "Applying signatures and stamps",
+            "progress.savingPdf": "Saving signed PDF",
+            "stats.signatures": "Signatures",
+            "stats.stamps": "Stamps",
+            "stats.pagesSigned": "Pages signed",
+            "errors.noFiles": "Choose a PDF to sign.",
+            "errors.noPlacements": "Place at least one signature or stamp on the PDF before signing.",
+            "errors.invalidPage": "A signature or stamp references a page outside this PDF.",
+            "errors.invalidSignature": "A signature image could not be decoded.",
+            "media.validateMediaSignature.invalidSignature": "The file does not have a supported signature.",
+            "media.validateMediaSignature.unsupportedType": "This file type is not supported by this tool.",
+            "media.validateMediaSignature.mimeMismatch": "The file contents do not match its reported type.",
+            "media.validatePdfSelection.noFiles": "Choose at least one PDF.",
+            "media.validatePdfSelection.invalidSize": "A selected file has an invalid size.",
+            "media.validatePdfSelection.fileTooLarge": "Each PDF must be 100 MiB or smaller.",
+            "media.validatePdfSelection.invalidPageCount": "The PDF page count is invalid.",
+            "media.validatePdfSelection.tooManyPages": "This operation supports at most {limit, number} pages.",
+            "media.pdf.encryptedPdf": "Encrypted or password-protected PDFs are not supported. Unlock the PDF first before signing.",
+            "media.pdf.malformedPdf": "The PDF is malformed or unsupported.",
+            "media.pdf.fileReadFailed": "The PDF could not be read from this device.",
+            "media.recovery.pdf.fileReadFailed": "Choose the file again and keep it available until signing finishes."
+          },
+          "content": {
+            "seoTitle": "Sign PDF Online Free — Draw, Type or Upload Signatures Locally",
+            "howToUse": [
+              "Drop or select a PDF up to 100 MiB. Every page renders locally in your browser so your document never leaves your device.",
+              "Create a signature by drawing on the pad, typing your name in a handwritten style, or uploading a PNG or JPG signature image.",
+              "Click Place on page or add Text, Date, and Checkmark stamps. Drag any item to reposition it, use corner handles to resize, or repeat it across every page.",
+              "Click Sign & Download PDF to embed your signatures and stamps directly onto the pages and download your signed document."
+            ],
+            "limitations": [
+              "Adds visual electronic signatures, dates, text, and checkmarks directly onto PDF pages rather than cryptographic X.509 digital certificates.",
+              "Password-protected or encrypted PDFs must be unlocked before signing.",
+              "Modifying a PDF that already carries a cryptographic digital signature will invalidate the prior certificate.",
+              "Supports single PDF files up to 100 MiB and 500 pages."
+            ],
+            "faq": [
+              {
+                "q": "Is my PDF or signature uploaded to a server?",
+                "a": "No. Page rendering, signature creation, and PDF embedding all happen locally in your browser. Zero bytes leave your device."
+              },
+              {
+                "q": "Can I sign multiple pages with the same signature or initials?",
+                "a": "Yes. Navigate to any page and place your signature again, or click the Repeat on all pages action on a selected signature to copy it onto every page in the same position."
+              },
+              {
+                "q": "What signature image formats can I upload?",
+                "a": "You can upload PNG or JPG signature images up to 10 MiB. Transparent PNG signatures blend best over existing document lines and forms."
+              },
+              {
+                "q": "Does signing flatten or reduce the quality of my PDF text?",
+                "a": "No. Your existing text, vector graphics, and layout remain sharp and selectable — only your signatures and stamps are added on top."
+              }
+            ],
+            "relatedToolIds": ["pdf.protect-pdf", "pdf.redact-pdf", "pdf.watermark-pdf", "pdf.pdf-metadata-editor"]
+          }
+        }
+      }
+    }
+  ]
+}

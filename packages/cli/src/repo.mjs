@@ -5,7 +5,7 @@ import { parseEnv } from "node:util";
 import pg from "pg";
 
 export const TOOL_KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-export const TOOL_APPS = ["devtools", "media"];
+export const TOOL_APPS = ["devtools", "media", "pdf", "design"];
 
 /** The Canopy checkout the command runs in: the nearest parent with `tools/` and `db/schema.ts`. */
 export function findRepoRoot(start = process.cwd()) {

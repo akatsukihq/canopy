@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "tool_id": "media.trim-video",
+  "summary": "Create Trim Video tool for local browser video trimming with fast lossless stream copy and frame-accurate re-encode modes",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "media",
+        "slug": "trim-video",
+        "name": "Trim Video",
+        "description": "Cut MP4, WebM, and MOV videos to an exact start and end time using fast lossless stream copy or frame-accurate re-encoding locally in your browser.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "media.trim-video",
+          "app": "media",
+          "slug": "trim-video",
+          "category": "video-tools",
+          "keywords": [
+            "trim video",
+            "cut video",
+            "video trimmer",
+            "video cutter",
+            "clip mp4",
+            "crop video length",
+            "split video",
+            "shorten video",
+            "local video trimmer"
+          ],
+          "name": "Trim Video",
+          "description": "Cut MP4, WebM, and MOV videos to an exact start and end time using fast lossless stream copy or frame-accurate re-encoding locally in your browser.",
+          "input": {
+            "kind": "files",
+            "label": "Add a video to trim",
+            "dropzoneDescription": "MP4, WebM, or MOV · 1 file · 100 MiB max · trimmed locally on your device",
+            "accept": "video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov",
+            "multiple": false,
+            "engine": "video",
+            "maxFiles": 1,
+            "maxBytes": 104857600,
+            "maxTotalBytes": 104857600
+          },
+          "settings": {
+            "fields": {
+              "startTime": {
+                "kind": "text",
+                "label": "Start time",
+                "help": "Accepted formats: SS (e.g. 5), MM:SS (e.g. 00:05), or HH:MM:SS (e.g. 01:02:15).",
+                "default": "00:00",
+                "placeholder": "00:00",
+                "maxLength": 20
+              },
+              "endTime": {
+                "kind": "text",
+                "label": "End time",
+                "help": "Must be later than the start time. Fractional seconds like 00:10.5 are also supported.",
+                "default": "00:10",
+                "placeholder": "00:10",
+                "maxLength": 20
+              },
+              "mode": {
+                "kind": "select",
+                "label": "Trim mode",
+                "help": "Fast mode copies streams losslessly near keyframes in seconds. Frame-accurate mode re-encodes to cut at the exact frame (recommended for WebM inputs).",
+                "default": "fast",
+                "choices": [
+                  { "label": "Fast (lossless stream copy)", "value": "fast" },
+                  { "label": "Frame-accurate (re-encode)", "value": "accurate" }
+                ]
+              }
+            }
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Trim Video"
+          },
+          "capabilities": {
+            "cancel": true,
+            "download": true,
+            "progress": true
+          },
+          "optionsPanel": {
+            "defaultCollapsed": false,
+            "layout": "stack"
+          },
+          "workbenchMark": {
+            "text": "TRIM"
+          },
+          "labels": {
+            "empty": "Drop one video (.mp4, .webm, or .mov, up to 100 MiB) to cut a clip.",
+            "ready": "Your trimmed MP4 clip is ready to download.",
+            "running": "Trimming video…"
+          },
+          "messages": {
+            "readiness.invalidStartTime": "Enter a valid start time in SS, MM:SS, or HH:MM:SS format.",
+            "readiness.invalidEndTime": "Enter a valid end time in SS, MM:SS, or HH:MM:SS format.",
+            "readiness.endBeforeStart": "End time must be after start time.",
+            "errors.no-files": "Choose a video file to trim.",
+            "errors.invalid-start-time": "Enter a valid start time in SS, MM:SS, or HH:MM:SS format.",
+            "errors.invalid-end-time": "Enter a valid end time in SS, MM:SS, or HH:MM:SS format.",
+            "errors.invalid-range": "End time must be after start time.",
+            "recovery.invalid-timestamp": "Use SS (for example 15), MM:SS (for example 00:15), or HH:MM:SS format.",
+            "recovery.invalid-range": "Increase the end time or lower the start time so the clip has a positive duration.",
+            "recovery.fast-mode-failed": "Verify the timestamps are within the video length, or switch Trim mode to Frame-accurate (re-encode) for WebM or non-standard clips.",
+            "recovery.processing-failed": "Verify that your start and end timestamps fall within the video length and try again."
+          },
+          "content": {
+            "seoTitle": "Trim Video — Free Local MP4, WebM & MOV Video Trimmer",
+            "howToUse": [
+              "Drop or select an MP4, WebM, or MOV video up to 100 MiB. Trimming runs locally in your browser without uploading your video.",
+              "Enter the Start time and End time using SS, MM:SS, or HH:MM:SS format (making sure the end time is later than the start time).",
+              "Leave Trim mode on Fast for near-instant lossless cuts on MP4 and MOV files, or choose Frame-accurate when you need exact frame cuts or are trimming a WebM file.",
+              "Click Trim Video and download your cut MP4 clip. Your original video remains untouched."
+            ],
+            "limitations": [
+              "Supports single video files up to 100 MiB processed directly on your device.",
+              "Fast stream copy aligns cuts to the nearest keyframe; switch to Frame-accurate mode when exact second-by-second boundaries matter.",
+              "WebM videos use codecs that may not stream-copy into an MP4 container — use Frame-accurate mode for WebM inputs.",
+              "Start time must fall before the end of your source video."
+            ],
+            "faq": [
+              {
+                "q": "Does trimming a video upload my file to a server?",
+                "a": "No. Everything runs locally in your browser on your device so private footage never leaves your computer."
+              },
+              {
+                "q": "What is the difference between Fast and Frame-accurate mode?",
+                "a": "Fast mode copies the existing video and audio streams without re-encoding, preserving 100% original quality in seconds, though cuts snap to nearby keyframes. Frame-accurate mode re-encodes the clip so the cut lands on the exact timestamp you entered."
+              },
+              {
+                "q": "What timestamp formats can I type?",
+                "a": "You can enter plain seconds (like 12 or 12.5), minutes and seconds (like 01:30), or hours, minutes, and seconds (like 00:01:30)."
+              },
+              {
+                "q": "Why did Fast mode fail on my WebM video?",
+                "a": "Output is saved as MP4 for broad compatibility, and some WebM codecs cannot be copied raw into MP4. Switch Trim mode to Frame-accurate (re-encode) to convert and trim cleanly."
+              }
+            ],
+            "relatedToolIds": ["media.compress-video", "media.video-to-gif", "media.extract-audio"]
+          }
+        }
+      }
+    }
+  ]
+}

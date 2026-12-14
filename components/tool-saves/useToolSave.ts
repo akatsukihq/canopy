@@ -82,16 +82,17 @@ export function useToolSave({
   const tRef = useRef(t);
   tRef.current = t;
 
-  function buildShareUrl(saveSlug: string, overrideToolSlug?: string | null) {
+  function buildShareUrl(saveSlug: string, overrideToolSlug?: string | null, overrideToolApp?: string | null) {
     const slugSegment = overrideToolSlug ?? toolSlug ?? spec.toolId.split(".")[1] ?? "";
-    const localizedPath = localizeHref(`/devtools/${slugSegment}/${saveSlug}`, locale);
+    const appSegment = overrideToolApp ?? spec.app;
+    const localizedPath = localizeHref(`/${appSegment}/${slugSegment}/${saveSlug}`, locale);
     if (typeof window === "undefined") return localizedPath;
     return `${window.location.origin}${localizedPath}`;
   }
 
   function replaceBrowserPath(saveSlug: string | null) {
     if (typeof window === "undefined" || !toolSlug) return;
-    const basePath = saveSlug ? `/devtools/${toolSlug}/${saveSlug}` : `/devtools/${toolSlug}`;
+    const basePath = saveSlug ? `/${spec.app}/${toolSlug}/${saveSlug}` : `/${spec.app}/${toolSlug}`;
     const localized = localizeHref(basePath, locale);
     try {
       if (window.location.pathname !== localized) {

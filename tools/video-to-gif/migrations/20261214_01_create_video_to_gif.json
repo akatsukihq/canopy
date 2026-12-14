@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "tool_id": "media.video-to-gif",
+  "summary": "Create Video to GIF tool for local browser GIF conversion with custom palette optimization, start offset, duration, FPS, and width controls",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "media",
+        "slug": "video-to-gif",
+        "name": "Video to GIF",
+        "description": "Convert MP4, WebM, and MOV video clips into smooth, palette-optimized animated GIFs locally in your browser.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "media.video-to-gif",
+          "app": "media",
+          "slug": "video-to-gif",
+          "category": "video-tools",
+          "keywords": [
+            "video to gif",
+            "mp4 to gif",
+            "mov to gif",
+            "webm to gif",
+            "gif maker",
+            "animated gif",
+            "convert video to gif",
+            "create gif",
+            "local gif converter"
+          ],
+          "name": "Video to GIF",
+          "description": "Convert MP4, WebM, and MOV video clips into smooth, palette-optimized animated GIFs locally in your browser.",
+          "input": {
+            "kind": "files",
+            "label": "Add a video to convert to GIF",
+            "dropzoneDescription": "MP4, WebM, or MOV · 1 file · 100 MiB max · converted locally on your device",
+            "accept": "video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov",
+            "multiple": false,
+            "engine": "video",
+            "maxFiles": 1,
+            "maxBytes": 104857600,
+            "maxTotalBytes": 104857600
+          },
+          "settings": {
+            "fields": {
+              "startTime": {
+                "kind": "text",
+                "label": "Start time",
+                "help": "Where the GIF starts, in seconds (e.g. 2.5) or MM:SS format (e.g. 00:05).",
+                "default": "0",
+                "placeholder": "0 or 00:05",
+                "maxLength": 20
+              },
+              "duration": {
+                "kind": "number",
+                "label": "Duration",
+                "help": "Length of the looping GIF between 1 and 30 seconds.",
+                "default": 5,
+                "min": 1,
+                "max": 30,
+                "step": 1,
+                "suffix": "s"
+              },
+              "fps": {
+                "kind": "select",
+                "label": "Frame rate",
+                "help": "Higher frame rates look smoother but increase GIF file size.",
+                "default": "12",
+                "choices": [
+                  { "label": "10 fps (Smaller file)", "value": "10" },
+                  { "label": "12 fps (Balanced)", "value": "12" },
+                  { "label": "15 fps (Smooth)", "value": "15" },
+                  { "label": "20 fps (Very smooth)", "value": "20" }
+                ]
+              },
+              "width": {
+                "kind": "select",
+                "label": "Output width",
+                "help": "Height scales automatically to preserve your video's aspect ratio.",
+                "default": "480",
+                "choices": [
+                  { "label": "320 px (Compact)", "value": "320" },
+                  { "label": "480 px (Standard)", "value": "480" },
+                  { "label": "640 px (Wide)", "value": "640" },
+                  { "label": "800 px (Large)", "value": "800" }
+                ]
+              }
+            }
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Create GIF"
+          },
+          "capabilities": {
+            "cancel": true,
+            "download": true,
+            "progress": true
+          },
+          "optionsPanel": {
+            "defaultCollapsed": false,
+            "layout": "stack"
+          },
+          "workbenchMark": {
+            "text": "GIF"
+          },
+          "labels": {
+            "empty": "Drop one video (.mp4, .webm, or .mov, up to 100 MiB) to create an animated GIF.",
+            "ready": "Your animated GIF is ready to preview and download.",
+            "running": "Creating animated GIF…"
+          },
+          "messages": {
+            "readiness.invalidStartTime": "Enter a valid start time such as 0, 2.5, or 00:05.",
+            "readiness.invalidDuration": "Duration must be between 1 and 30 seconds.",
+            "errors.no-files": "Choose a video file to convert.",
+            "errors.invalid-start-time": "Enter a valid start time such as 0, 2.5, or 00:05.",
+            "errors.invalid-duration": "Duration must be between 1 and 30 seconds.",
+            "recovery.invalid-start-time": "Use seconds (for example 5) or MM:SS format (for example 00:05).",
+            "recovery.invalid-duration": "Choose a clip duration between 1 and 30 seconds.",
+            "recovery.processing-failed": "Check that your start time falls within the video length and try again."
+          },
+          "content": {
+            "seoTitle": "Video to GIF — Free Local MP4, WebM & MOV to GIF Converter",
+            "howToUse": [
+              "Drop or select an MP4, WebM, or MOV video up to 100 MiB. Conversion happens locally in your browser so your clip stays private on your device.",
+              "Set the Start time (in seconds or MM:SS) and Duration (1–30 seconds) for the exact moment you want to loop.",
+              "Choose your Frame rate and Output width to balance motion smoothness against GIF file size.",
+              "Click Create GIF to generate a custom-palette looping GIF, preview it right in the workspace, and download."
+            ],
+            "limitations": [
+              "Supports single video files up to 100 MiB processed directly on your device.",
+              "Clip length is capped at 30 seconds to keep animated GIF file sizes practical for sharing.",
+              "GIF files do not carry audio and are limited to 256 colors per frame, though custom palette generation minimizes color banding.",
+              "If the start time is past the end of the video, conversion will fail until you enter an earlier timestamp."
+            ],
+            "faq": [
+              {
+                "q": "Is my video uploaded anywhere when making a GIF?",
+                "a": "No. Your video is decoded and converted to GIF locally in your browser on your device without uploading any files."
+              },
+              {
+                "q": "Why do GIFs from this tool look sharper than typical online converters?",
+                "a": "Instead of using a generic fixed color table, the converter analyzes your specific clip to build a dedicated 256-color palette and scales frames with Lanczos resampling."
+              },
+              {
+                "q": "How do I keep my GIF file size small for Slack, Discord, or GitHub?",
+                "a": "Keep clips short (3–8 seconds), set Frame rate to 10 or 12 fps, and choose 320 px or 480 px width."
+              },
+              {
+                "q": "Does the exported GIF loop automatically?",
+                "a": "Yes. Every GIF is encoded to loop continuously across browsers, chat apps, and documents."
+              }
+            ],
+            "relatedToolIds": ["media.trim-video", "media.compress-video", "media.extract-audio"]
+          }
+        }
+      }
+    }
+  ]
+}

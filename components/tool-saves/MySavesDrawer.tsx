@@ -15,7 +15,7 @@ type MySavesDrawerProps = {
   loading: boolean;
   quota: ToolSaveQuota;
   signInHref: string;
-  buildShareUrl: (saveSlug: string, toolSlug?: string | null) => string;
+  buildShareUrl: (saveSlug: string, toolSlug?: string | null, toolApp?: string | null) => string;
   onDelete: (slug: string) => Promise<boolean>;
 };
 
@@ -47,7 +47,8 @@ export function MySavesDrawer({
   };
 
   const handleCopy = async (save: OwnedToolSaveSummary) => {
-    const url = buildShareUrl(save.slug, save.toolSlug);
+    const toolApp = save.toolId.split(".")[0] || "devtools";
+    const url = buildShareUrl(save.slug, save.toolSlug, toolApp);
     try {
       await navigator.clipboard.writeText(url);
       toast.success(t("saveLinkCopied"));
@@ -100,7 +101,8 @@ export function MySavesDrawer({
             ) : (
               <ul className="space-y-2.5">
                 {saves.map((save) => {
-                  const url = buildShareUrl(save.slug, save.toolSlug);
+                  const toolApp = save.toolId.split(".")[0] || "devtools";
+                  const url = buildShareUrl(save.slug, save.toolSlug, toolApp);
                   const days = daysRemaining(save.expiresAt);
                   const isConfirming = confirmingSlug === save.slug;
                   const isDeleting = deletingSlug === save.slug;

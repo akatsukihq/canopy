@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "tool_id": "devtools.env-to-json",
+  "summary": "Create Env to JSON Converter tool with bidirectional .env/JSON conversion, secret redaction, key sorting, export prefixing, and type inference",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "env-to-json",
+        "name": ".env ↔ JSON Converter",
+        "description": "Convert .env files to JSON and JSON objects back to .env format with full quote/multiline support, optional secret redaction for safe sharing, key sorting, export prefixes, and type inference.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "devtools.env-to-json",
+          "app": "devtools",
+          "slug": "env-to-json",
+          "category": "infra-devops-tools",
+          "keywords": [
+            "env to json",
+            "json to env",
+            "dotenv converter",
+            "dotenv parser",
+            "redact secrets",
+            "environment variables",
+            "env file to json"
+          ],
+          "name": ".env ↔ JSON Converter",
+          "description": "Convert .env files to JSON and JSON objects back to .env format with full quote/multiline support, optional secret redaction for safe sharing, key sorting, export prefixes, and type inference.",
+          "input": {
+            "kind": "text",
+            "label": ".env or JSON input",
+            "maxLength": 262144,
+            "placeholder": "NODE_ENV=production\nPORT=3000\nDATABASE_URL=\"postgres://user:pass@localhost:5432/app\""
+          },
+          "outputShowLineNumbers": true,
+          "settings": {
+            "fields": {
+              "direction": {
+                "kind": "select",
+                "label": "Conversion direction",
+                "help": "Auto-detect checks whether your input starts with a JSON object or .env lines.",
+                "default": "auto",
+                "choices": [
+                  { "label": "Auto-detect", "value": "auto" },
+                  { "label": ".env → JSON", "value": "env-to-json" },
+                  { "label": "JSON → .env", "value": "json-to-env" }
+                ]
+              },
+              "redactSecrets": {
+                "kind": "toggle",
+                "label": "Redact secrets",
+                "help": "Masks values whose keys match SECRET, KEY, TOKEN, PASSWORD, PASS, AUTH, PRIVATE, CREDENTIAL, DATABASE_URL, or DSN as <REDACTED> for safe sharing.",
+                "default": false
+              },
+              "sortKeys": {
+                "kind": "toggle",
+                "label": "Sort keys alphabetically",
+                "help": "Orders output keys A–Z for cleaner diffs.",
+                "default": false
+              },
+              "includeExport": {
+                "kind": "toggle",
+                "label": "Prefix lines with export",
+                "help": "Applies to JSON → .env output so files can be sourced directly in bash/zsh.",
+                "default": false
+              },
+              "inferTypes": {
+                "kind": "toggle",
+                "label": "Infer booleans & numbers",
+                "help": "Applies to .env → JSON output: parses true/false, null, and numbers while keeping leading-zero IDs as strings.",
+                "default": false
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 120
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "optionsPanel": {
+            "defaultCollapsed": false
+          },
+          "workbenchMark": {
+            "text": "ENV"
+          },
+          "labels": {
+            "empty": "Paste a .env file or JSON object to convert it locally in your browser.",
+            "ready": "Environment configuration converted.",
+            "running": "Converting environment variables…"
+          },
+          "content": {
+            "seoTitle": ".env to JSON Converter — Bidirectional Dotenv & JSON Tool with Secret Redaction",
+            "howToUse": [
+              "Paste a `.env` file (supporting `export`, single/double quotes, escaped `\\n`, inline comments, and multiline values) or a JSON object.",
+              "Keep Conversion direction on Auto-detect or manually force `.env → JSON` or `JSON → .env`.",
+              "Enable Redact secrets before pasting configs into bug reports, Slack threads, or AI prompts to mask sensitive values as `<REDACTED>`.",
+              "Toggle Sort keys, Infer booleans & numbers, or Prefix lines with export, then copy or download the output."
+            ],
+            "limitations": [
+              "Secret redaction matches common sensitive key names (SECRET, KEY, TOKEN, PASSWORD, PASS, AUTH, PRIVATE, CREDENTIAL, DATABASE_URL, DSN); review output before sharing non-standard secret variable names.",
+              "Variable interpolation such as `${HOST}` is preserved literally rather than expanded."
+            ],
+            "faq": [
+              {
+                "q": "Does it support multiline private keys and escaped newlines?",
+                "a": "Yes. Double-quoted values decode `\\n`, `\\r`, `\\t`, `\\\"`, and `\\\\`, and single-quoted, double-quoted, or backtick-quoted values can span multiple lines."
+              },
+              {
+                "q": "Will `#` inside URLs or hex colors be treated as a comment?",
+                "a": "No. Inline comments in unquoted values are only stripped when `#` is preceded by whitespace (such as `PORT=3000 # web`), so values like `ACCENT_COLOR=#0066ff` stay intact."
+              },
+              {
+                "q": "Are my .env secrets uploaded anywhere?",
+                "a": "Never. All parsing, conversion, and redaction runs 100% locally in your browser."
+              }
+            ],
+            "examples": [
+              {
+                "label": "App .env (with secrets & multiline)",
+                "text": "# Application configuration\nexport NODE_ENV=production\nPORT=3000 # HTTP port\nENABLE_CACHE=true\nACCENT_COLOR=#0066ff\nDATABASE_URL=\"postgres://app:s3cr3t@db.internal:5432/prod\"\nJWT_SECRET='super-secret-signing-key'\nWELCOME_MSG=\"Hello\\nWelcome to Canopy!\"\nPRIVATE_CERT=\"-----BEGIN KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEF\n-----END KEY-----\"",
+                "settings": {
+                  "direction": "auto",
+                  "redactSecrets": false,
+                  "inferTypes": true
+                }
+              },
+              {
+                "label": "Safe Ticket Share (Redacted)",
+                "text": "APP_NAME=billing-api\nPORT=8080\nSTRIPE_SECRET_KEY=sk_live_51Nexample\nAPI_TOKEN=tok_98234123\nDATABASE_URL=postgres://admin:pass@prod:5432/billing",
+                "settings": {
+                  "direction": "env-to-json",
+                  "redactSecrets": true,
+                  "sortKeys": true
+                }
+              },
+              {
+                "label": "JSON → .env with export",
+                "text": "{\n  \"NODE_ENV\": \"production\",\n  \"PORT\": 4000,\n  \"LOG_LEVEL\": \"info\",\n  \"CORS_ORIGIN\": \"https://app.example.com\",\n  \"WELCOME_BANNER\": \"Line 1\\nLine 2\"\n}",
+                "settings": {
+                  "direction": "auto",
+                  "includeExport": true
+                }
+              }
+            ],
+            "relatedToolIds": [
+              "devtools.docker-compose-converter",
+              "devtools.yaml-to-json",
+              "devtools.gitignore-generator"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

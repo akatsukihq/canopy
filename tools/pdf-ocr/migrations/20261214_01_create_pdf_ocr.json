@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "tool_id": "pdf.pdf-ocr",
+  "summary": "Create PDF OCR tool for recognizing text from scanned PDFs and images locally in the browser",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "pdf",
+        "slug": "pdf-ocr",
+        "name": "PDF OCR",
+        "description": "Recognize and extract text from scanned PDFs and images (PNG, JPG, WebP) locally in your browser.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "pdf.pdf-ocr",
+          "app": "pdf",
+          "slug": "pdf-ocr",
+          "category": "pdf-ocr-extract",
+          "keywords": [
+            "pdf ocr",
+            "ocr",
+            "scanned pdf to text",
+            "image to text",
+            "extract text from image",
+            "optical character recognition",
+            "png to text",
+            "jpg to text",
+            "pdf text recognition",
+            "local ocr"
+          ],
+          "name": "PDF OCR",
+          "description": "Recognize and extract text from scanned PDFs and images (PNG, JPG, WebP) locally in your browser.",
+          "input": {
+            "kind": "files",
+            "label": "Add a scanned PDF or image",
+            "dropzoneDescription": "PDF, PNG, JPG, or WebP · 1 file · 100 MiB max · recognized locally on your device",
+            "accept": "application/pdf,image/png,image/jpeg,image/webp,.pdf,.png,.jpg,.jpeg,.webp",
+            "multiple": false,
+            "engine": "document-image",
+            "maxFiles": 1,
+            "maxBytes": 104857600,
+            "maxTotalBytes": 104857600
+          },
+          "settings": {
+            "fields": {
+              "language": {
+                "kind": "select",
+                "label": "Recognition language",
+                "help": "Choose the primary language printed in your document or image.",
+                "default": "eng",
+                "choices": [
+                  { "label": "English", "value": "eng" },
+                  { "label": "Hindi", "value": "hin" },
+                  { "label": "Spanish", "value": "spa" },
+                  { "label": "French", "value": "fra" },
+                  { "label": "German", "value": "deu" },
+                  { "label": "Portuguese", "value": "por" },
+                  { "label": "Arabic", "value": "ara" },
+                  { "label": "Chinese (Simplified)", "value": "chi_sim" },
+                  { "label": "Japanese", "value": "jpn" },
+                  { "label": "Russian", "value": "rus" }
+                ]
+              },
+              "outputFormat": {
+                "kind": "select",
+                "label": "Output format",
+                "help": "Export recognized text as plain text or structured Markdown with page headings.",
+                "default": "text",
+                "choices": [
+                  { "label": "Plain text (.txt)", "value": "text" },
+                  { "label": "Markdown (.md)", "value": "markdown" }
+                ]
+              },
+              "maxPages": {
+                "kind": "number",
+                "label": "Max PDF pages",
+                "help": "Maximum number of PDF pages to process in one run (1–50). Ignored for single images.",
+                "default": 10,
+                "min": 1,
+                "max": 50,
+                "step": 1
+              }
+            }
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Run OCR"
+          },
+          "capabilities": {
+            "cancel": true,
+            "copy": true,
+            "download": true,
+            "progress": true
+          },
+          "workbenchMark": {
+            "text": "OCR"
+          },
+          "labels": {
+            "empty": "Drop a scanned PDF or image (PNG, JPG, WebP) to recognize text locally on your device.",
+            "ready": "Text recognition complete. Copy or download the result.",
+            "result": "Recognized text",
+            "running": "Recognizing text…"
+          },
+          "messages": {
+            "workspace.sourceTitle": "Source document",
+            "workspace.sourcePreview": "Source preview",
+            "workspace.options": "OCR settings",
+            "workspace.previewLabel": "Preview",
+            "workspace.readyForOcr": "Ready for local OCR",
+            "workspace.pdfMaxPagesHint": "Up to {count, plural, one {# page} other {# pages}} will be recognized",
+            "workspace.runningDetail": "Rendering pages and recognizing characters locally in your browser…",
+            "workspace.localPrivacyNote": "Recognition runs locally in your browser — your files never leave your device. Non-English language packs are cached on first use.",
+            "progress.recognizingImage": "Recognizing text",
+            "progress.recognizingPage": "Recognizing page {page} of {total}",
+            "progress.complete": "Recognition complete",
+            "stats.pagesProcessed": "Pages processed",
+            "stats.words": "Words",
+            "stats.characters": "Characters",
+            "stats.confidence": "Confidence",
+            "issues.noTextDetected": "No readable text was detected in this image. Try a clearer image or a different language.",
+            "issues.noPdfTextDetected": "No readable text was detected in the processed pages. Check the selected language and scan quality.",
+            "issues.pageLimitReached": "Processed the first {processed} of {total} pages. Increase Max PDF pages to recognize more.",
+            "errors.noFiles": "Choose a PDF or image to recognize text from.",
+            "errors.canvasUnavailable": "Could not prepare a drawing surface for text recognition.",
+            "errors.ocrInitFailed": "Could not load the selected language data for text recognition.",
+            "recovery.ocrInitFailed": "Check your connection if you chose a non-English language, or switch back to English and try again.",
+            "media.pdf.encryptedPdf": "Encrypted or password-protected PDFs are not supported. Unlock the PDF first.",
+            "media.pdf.malformedPdf": "The PDF is malformed or unsupported.",
+            "media.pdf.fileReadFailed": "The PDF could not be read from this device.",
+            "media.recovery.pdf.fileReadFailed": "Choose the file again and keep it available until recognition finishes."
+          },
+          "content": {
+            "seoTitle": "PDF OCR — Extract Text from Scanned PDFs & Images Locally",
+            "howToUse": [
+              "Drop or select a scanned PDF or image (PNG, JPG, or WebP) up to 100 MiB. Text recognition runs locally in your browser without uploading your file.",
+              "Select the primary Recognition language printed in the document, and choose Plain text or Markdown output.",
+              "For multi-page PDFs, adjust Max PDF pages (1–50) to control how many pages are recognized in one run.",
+              "Click Run OCR, review the recognized text and confidence score, then copy or download the result."
+            ],
+            "limitations": [
+              "OCR accuracy depends on scan resolution, lighting, skew, and legibility. High-contrast, upright scans produce the cleanest results.",
+              "Very long PDFs are capped at 50 pages per run to keep browser memory usage responsive; split larger scans into smaller batches if needed.",
+              "For digital PDFs that already contain selectable text, use PDF to Text instead for instant, exact extraction.",
+              "Password-protected PDFs must be unlocked before running OCR."
+            ],
+            "faq": [
+              {
+                "q": "Are my scanned PDFs or images uploaded to a server?",
+                "a": "No. Text recognition runs locally on your device inside your browser. Your documents and recognized text never leave your computer."
+              },
+              {
+                "q": "Which languages are supported?",
+                "a": "PDF OCR supports English, Hindi, Spanish, French, German, Portuguese, Arabic, Simplified Chinese, Japanese, and Russian."
+              },
+              {
+                "q": "When should I use PDF OCR instead of PDF to Text?",
+                "a": "Use PDF OCR when your file is an image (PNG, JPG, WebP) or a scanned PDF where you cannot highlight text. Use PDF to Text for digitally generated PDFs with selectable text."
+              },
+              {
+                "q": "Can I export multi-page OCR output as Markdown?",
+                "a": "Yes. Set Output format to Markdown (.md) to get clean page headings and separators ready for notes, documentation, or AI prompts."
+              }
+            ],
+            "relatedToolIds": ["pdf.pdf-to-text", "pdf.compare-pdf", "pdf.unlock-pdf"]
+          }
+        }
+      }
+    }
+  ]
+}

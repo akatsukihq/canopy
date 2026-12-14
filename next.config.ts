@@ -12,13 +12,27 @@ const appRoot = fileURLToPath(new URL(".", import.meta.url));
 const browserEmptyModule = fileURLToPath(new URL("./lib/paperwork/browserEmptyModule.ts", import.meta.url));
 const development = config.environment !== "production";
 const sentryOrigin = publicConfig.sentryDsn ? new URL(publicConfig.sentryDsn).origin : "";
+const rawMediaVendorOrigin = (process.env.NEXT_PUBLIC_MEDIA_VENDOR_ORIGIN ?? "").trim();
+let mediaVendorOrigin = "";
+if (rawMediaVendorOrigin) {
+  try {
+    mediaVendorOrigin = new URL(rawMediaVendorOrigin).origin;
+  } catch {
+    mediaVendorOrigin = "";
+  }
+}
+const extraMediaConnectOrigins = mediaVendorOrigin
+  ? ` ${mediaVendorOrigin}`
+  : " https://staticimgly.com https://cdn.jsdelivr.net";
+const extraMediaScriptOrigins = mediaVendorOrigin ? ` ${mediaVendorOrigin}` : "";
 const contentSecurityPolicy = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.googletagmanager.com https://static.cloudflareinsights.com${development ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://www.googletagmanager.com https://static.cloudflareinsights.com${extraMediaScriptOrigins}${development ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data: https://res.cloudinary.com https://*.google-analytics.com https://*.googletagmanager.com",
+  "media-src 'self' blob: data:",
   "font-src 'self'",
-  `connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com${sentryOrigin ? ` ${sentryOrigin}` : ""}${development ? " ws: http:" : ""}`,
+  `connect-src 'self' blob: data: https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com${extraMediaConnectOrigins}${sentryOrigin ? ` ${sentryOrigin}` : ""}${development ? " ws: http:" : ""}`,
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -126,6 +140,7 @@ const nextConfig: NextConfig = {
     return config;
   },
   transpilePackages: [
+    "@jsquash/avif",
     "@jsquash/jpeg",
     "@jsquash/oxipng",
     "@jsquash/png",
@@ -143,6 +158,35 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: siteSecurityHeaders },
       { source: "/media/:path*", headers: mediaSecurityHeaders },
       { source: `/:locale(${locales.join("|")})/media/:path*`, headers: mediaSecurityHeaders },
+      { source: "/pdf/:path*", headers: mediaSecurityHeaders },
+      { source: `/:locale(${locales.join("|")})/pdf/:path*`, headers: mediaSecurityHeaders },
+      {
+        // QR Code Scanner supports optional local webcam scanning; allow camera only on its route.
+        source: "/media/qr-code-scanner",
+        headers: [
+          {
+            key: "Permissions-Policy",
+            value: "camera=(self), display-capture=(), geolocation=(), microphone=(), payment=(), usb=()",
+          },
+        ],
+      },
+      {
+        source: `/:locale(${locales.join("|")})/media/qr-code-scanner`,
+        headers: [
+          {
+            key: "Permissions-Policy",
+            value: "camera=(self), display-capture=(), geolocation=(), microphone=(), payment=(), usb=()",
+          },
+        ],
+      },
+      {
+        // Version-named vendor files never change in place, so they cache for a year.
+        source: "/media/vendor/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+          { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+        ],
+      },
       {
         // Version-named vendor files never change in place, so they cache for a year.
         source: "/code/vendor/:path*",

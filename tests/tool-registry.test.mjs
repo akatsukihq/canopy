@@ -77,7 +77,7 @@ async function sharedSourceFiles() {
 }
 
 const toolFolders = (await readdir(TOOLS_DIR, { withFileTypes: true }))
-  .filter((entry) => entry.isDirectory())
+  .filter((entry) => entry.isDirectory() && !entry.name.startsWith("_"))
   .map((entry) => entry.name)
   .sort();
 

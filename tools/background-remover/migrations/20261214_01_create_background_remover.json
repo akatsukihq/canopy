@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "tool_id": "media.background-remover",
+  "summary": "Create Background Remover tool for local browser subject cutout with transparent or solid backgrounds",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "media",
+        "slug": "background-remover",
+        "name": "Background Remover",
+        "description": "Remove image backgrounds locally in your browser at full resolution and export transparent PNG, WebP, or solid-color cutouts.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "media.background-remover",
+          "app": "media",
+          "slug": "background-remover",
+          "category": "image-ai",
+          "keywords": [
+            "remove background",
+            "background remover",
+            "transparent png",
+            "cutout",
+            "erase background",
+            "product photo",
+            "portrait cutout",
+            "local ai",
+            "image background"
+          ],
+          "name": "Background Remover",
+          "description": "Remove image backgrounds locally in your browser at full resolution and export transparent PNG, WebP, or solid-color cutouts.",
+          "input": {
+            "kind": "files",
+            "label": "Add an image to remove its background",
+            "dropzoneDescription": "PNG, JPG, or WebP · 1 file · 25 MiB max · processed locally on your device",
+            "accept": "image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp",
+            "multiple": false,
+            "engine": "image",
+            "maxFiles": 1,
+            "maxBytes": 26214400,
+            "maxTotalBytes": 26214400
+          },
+          "settings": {
+            "fields": {
+              "background": {
+                "kind": "select",
+                "label": "Background fill",
+                "help": "Keep a transparent cutout or place the subject on a solid color.",
+                "default": "transparent",
+                "choices": [
+                  { "label": "Transparent", "value": "transparent" },
+                  { "label": "White", "value": "white" },
+                  { "label": "Black", "value": "black" },
+                  { "label": "Custom color", "value": "custom" }
+                ]
+              },
+              "backgroundColor": {
+                "kind": "color",
+                "label": "Custom background color",
+                "help": "Choose any hex color for the replacement background.",
+                "default": "#ffffff",
+                "visibleWhen": { "key": "background", "equals": "custom" }
+              },
+              "outputFormat": {
+                "kind": "select",
+                "label": "Output format",
+                "help": "Use PNG or WebP to preserve transparency. JPEG uses a solid background.",
+                "default": "png",
+                "choices": [
+                  { "label": "PNG (Lossless, transparent)", "value": "png" },
+                  { "label": "WebP (Smaller, transparent)", "value": "webp" },
+                  { "label": "JPEG (Solid background)", "value": "jpeg" }
+                ]
+              }
+            }
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Remove background"
+          },
+          "capabilities": {
+            "cancel": true,
+            "download": true,
+            "progress": true
+          },
+          "workbenchMark": {
+            "text": "BGRM"
+          },
+          "labels": {
+            "empty": "Drop one PNG, JPG, or WebP image (up to 25 MiB) to remove its background.",
+            "ready": "Your cutout image is ready to download.",
+            "running": "Removing background…"
+          },
+          "messages": {
+            "progress.preparing": "Preparing background removal",
+            "progress.loadingModel": "Loading model on this device",
+            "progress.removingBackground": "Removing background",
+            "progress.finalizing": "Finalizing output image",
+            "progress.complete": "Background removed",
+            "errors.noFiles": "Choose an image to remove its background.",
+            "errors.removalFailed": "Could not remove the background from this image. Try another image or reload the page.",
+            "errors.decodeFailed": "Could not read the processed image.",
+            "errors.encodeFailed": "Could not export the cutout image.",
+            "media.image.canvasUnavailable": "This browser cannot create an image canvas.",
+            "media.validateMediaSignature.invalidSignature": "The file does not have a supported signature.",
+            "media.validateMediaSignature.unsupportedType": "This file type is not supported by this tool.",
+            "media.validateMediaSignature.mimeMismatch": "The file contents do not match its reported type.",
+            "media.validateMediaSignature.animatedImage": "Animated WebP files are not supported. Choose a static image.",
+            "media.validateMediaSignature.imageSequence": "Multi-image HEIC sequences are not supported. Choose a single image.",
+            "media.validateImageSelection.noFiles": "Choose at least one image.",
+            "media.validateImageSelection.tooManyFiles": "Choose no more than {limit, number} images.",
+            "media.validateImageSelection.invalidSize": "A selected file has an invalid size.",
+            "media.validateImageSelection.fileTooLarge": "Each image must be 25 MiB or smaller.",
+            "media.validateImageSelection.totalTooLarge": "The selected images must total 100 MiB or less.",
+            "media.validateDecodedImageDimensions.invalidDimensions": "The image dimensions are invalid.",
+            "media.validateDecodedImageDimensions.tooManyPixels": "The decoded image must be 100 megapixels or less."
+          },
+          "content": {
+            "seoTitle": "Background Remover — Free Local Image Cutout Tool",
+            "howToUse": [
+              "Drop, browse, or paste a PNG, JPG, or WebP image up to 25 MiB. Everything runs locally in your browser so your image never leaves your device.",
+              "Choose Transparent for a clean alpha cutout, or pick White, Black, or a Custom color background.",
+              "Select PNG, WebP, or JPEG output format and click Remove background.",
+              "Preview the cutout result and download the full-resolution image."
+            ],
+            "limitations": [
+              "The first run downloads the segmentation model to your browser cache on your device; subsequent runs reuse the cached model.",
+              "Very fine hair, semi-transparent glass, or low-contrast edges against busy backgrounds can show soft haloing.",
+              "JPEG does not support transparency, so transparent selections automatically composite onto a white background when exporting as JPEG.",
+              "Images must be 25 MiB or smaller and 100 megapixels or less."
+            ],
+            "faq": [
+              {
+                "q": "Are my photos uploaded to a server?",
+                "a": "No. Background removal runs locally in your browser on your device. Your image pixels are never sent to a remote server."
+              },
+              {
+                "q": "Why does the first run take a few extra seconds?",
+                "a": "The first time you run the tool, your browser downloads and caches the compact cutout model locally. Once cached, later images process much faster."
+              },
+              {
+                "q": "Which output format should I choose for a transparent background?",
+                "a": "Choose PNG for lossless quality and universal transparency support, or WebP for a smaller transparent file suitable for the web. Choose JPEG only when you want a solid background color."
+              },
+              {
+                "q": "Does it shrink my image resolution?",
+                "a": "No. The cutout mask is applied back to your image at its original full pixel dimensions."
+              }
+            ],
+            "relatedToolIds": ["media.crop-image", "media.resize-image", "media.compress-image"]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "tool_id": "design.code-screenshot",
+  "summary": "Create Code Screenshot studio tool with multi-language syntax highlighting, gradient themes, window chrome styles, and crisp SVG/PNG export",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "design",
+        "slug": "code-screenshot",
+        "name": "Code Screenshot",
+        "description": "Turn code snippets into crisp, shareable visual cards with syntax highlighting, gradient backdrops, dark or light editor frames, and high-DPI PNG or SVG export.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "design.code-screenshot",
+          "app": "design",
+          "slug": "code-screenshot",
+          "category": "diagram-tools",
+          "keywords": [
+            "code screenshot",
+            "code image generator",
+            "code snippet image",
+            "share code screenshot",
+            "syntax highlighted image",
+            "code card studio",
+            "export code png",
+            "code to svg"
+          ],
+          "name": "Code Screenshot",
+          "description": "Turn code snippets into crisp, shareable visual cards with syntax highlighting, gradient backdrops, dark or light editor frames, and high-DPI PNG or SVG export.",
+          "input": {
+            "kind": "text",
+            "label": "Code snippet",
+            "maxLength": 65536,
+            "placeholder": "Paste your code snippet here…"
+          },
+          "settings": {
+            "fields": {
+              "language": {
+                "kind": "select",
+                "label": "Language",
+                "help": "Choose a programming language or auto-detect syntax.",
+                "default": "auto",
+                "choices": [
+                  { "label": "Auto-detect", "value": "auto" },
+                  { "label": "TypeScript", "value": "typescript" },
+                  { "label": "JavaScript", "value": "javascript" },
+                  { "label": "Python", "value": "python" },
+                  { "label": "Go", "value": "go" },
+                  { "label": "Rust", "value": "rust" },
+                  { "label": "HTML", "value": "html" },
+                  { "label": "CSS", "value": "css" },
+                  { "label": "SQL", "value": "sql" },
+                  { "label": "JSON", "value": "json" },
+                  { "label": "Bash", "value": "bash" }
+                ]
+              },
+              "theme": {
+                "kind": "select",
+                "label": "Backdrop theme",
+                "help": "Select a gradient backdrop or minimal solid background.",
+                "default": "aurora",
+                "choices": [
+                  { "label": "Aurora", "value": "aurora" },
+                  { "label": "Sunset", "value": "sunset" },
+                  { "label": "Ocean", "value": "ocean" },
+                  { "label": "Emerald", "value": "emerald" },
+                  { "label": "Midnight", "value": "midnight" },
+                  { "label": "Warm Gold", "value": "amber" },
+                  { "label": "Minimal Solid", "value": "minimal" }
+                ]
+              },
+              "surface": {
+                "kind": "select",
+                "label": "Editor surface",
+                "help": "Switch the rendered code card between dark and light syntax palettes.",
+                "default": "dark",
+                "choices": [
+                  { "label": "Dark", "value": "dark" },
+                  { "label": "Light", "value": "light" }
+                ]
+              },
+              "chrome": {
+                "kind": "select",
+                "label": "Window chrome",
+                "help": "Choose macOS window controls, a minimal title bar, or a frameless card.",
+                "default": "macos",
+                "choices": [
+                  { "label": "macOS", "value": "macos" },
+                  { "label": "Minimal", "value": "minimal" },
+                  { "label": "None", "value": "none" }
+                ]
+              },
+              "title": {
+                "kind": "text",
+                "label": "File title",
+                "help": "Optional filename displayed in the window title bar.",
+                "default": "App.tsx",
+                "placeholder": "App.tsx",
+                "maxLength": 80
+              },
+              "padding": {
+                "kind": "select",
+                "label": "Padding",
+                "help": "Outer frame spacing around the editor card.",
+                "default": "64",
+                "choices": [
+                  { "label": "32 px", "value": "32" },
+                  { "label": "48 px", "value": "48" },
+                  { "label": "64 px", "value": "64" },
+                  { "label": "80 px", "value": "80" }
+                ]
+              },
+              "fontSize": {
+                "kind": "slider",
+                "label": "Font size",
+                "help": "Code text size inside the exported card.",
+                "default": 15,
+                "min": 13,
+                "max": 18,
+                "step": 1,
+                "suffix": "px"
+              },
+              "lineNumbers": {
+                "kind": "toggle",
+                "label": "Line numbers",
+                "help": "Show line numbers in the left gutter.",
+                "default": true
+              },
+              "borderRadius": {
+                "kind": "slider",
+                "label": "Corner radius",
+                "help": "Roundness of the inner editor window corners.",
+                "default": 14,
+                "min": 0,
+                "max": 28,
+                "step": 2,
+                "suffix": "px"
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 120
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "CODE"
+          },
+          "labels": {
+            "result": "Code card",
+            "empty": "Paste a code snippet to render a styled screenshot.",
+            "ready": "Your code screenshot is ready to copy or export.",
+            "running": "Rendering code card…"
+          },
+          "content": {
+            "seoTitle": "Code Screenshot Generator — Create Styled Code Images in PNG & SVG",
+            "howToUse": [
+              "Paste any code snippet into the editor or choose one of the TypeScript, Python, or Rust starter snippets.",
+              "Pick a gradient or solid backdrop theme, choose Dark or Light editor surface, and select macOS, Minimal, or frameless window chrome.",
+              "Customize the optional file title, outer padding, font size, corner radius, and line numbers while watching the live card update.",
+              "Click Copy PNG to paste directly into slides or chats, or export a 2x/3x PNG or scalable vector SVG."
+            ],
+            "limitations": [
+              "Very long lines are clipped at 1,280 px card width; wrapping lines around 70–90 characters produces the most readable visuals.",
+              "All syntax highlighting and image rendering run locally in your browser. Your code is never uploaded to a server."
+            ],
+            "faq": [
+              {
+                "q": "Which programming languages are supported for syntax highlighting?",
+                "a": "Auto-detection and manual selection support TypeScript, JavaScript, Python, Go, Rust, HTML, CSS, SQL, JSON, and Bash."
+              },
+              {
+                "q": "Why export at 2x or 3x PNG?",
+                "a": "2x and 3x exports render at high pixel density so monospace text stays razor-sharp on Retina displays, slide decks, documentation, and social posts."
+              },
+              {
+                "q": "Can I edit the exported SVG in design software?",
+                "a": "Yes. The SVG export uses pure vector shapes, native gradients, and clean text spans so it opens cleanly in vector editors and browsers."
+              }
+            ],
+            "examples": [
+              {
+                "label": "TypeScript Hook",
+                "text": "import { useEffect, useState } from \"react\";\n\nexport function useDebounce<T>(value: T, delayMs = 200): T {\n  const [debounced, setDebounced] = useState(value);\n\n  useEffect(() => {\n    const timer = window.setTimeout(() => setDebounced(value), delayMs);\n    return () => window.clearTimeout(timer);\n  }, [value, delayMs]);\n\n  return debounced;\n}",
+                "settings": {
+                  "language": "typescript",
+                  "title": "useDebounce.ts"
+                }
+              },
+              {
+                "label": "Python Dataclass",
+                "text": "from dataclasses import dataclass\n\n@dataclass(frozen=True)\nclass LatencySummary:\n    p50_ms: float\n    p95_ms: float\n\ndef summarize(samples: list[float]) -> LatencySummary:\n    ordered = sorted(samples)\n    mid = len(ordered) // 2\n    p95_idx = min(len(ordered) - 1, int(len(ordered) * 0.95))\n    return LatencySummary(p50_ms=ordered[mid], p95_ms=ordered[p95_idx])",
+                "settings": {
+                  "language": "python",
+                  "title": "metrics.py"
+                }
+              }
+            ],
+            "relatedToolIds": ["design.diagram-generator", "design.svg-optimizer", "design.latex-editor"]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img">
+  <title>compare-pdf</title>
+  <rect x="3" y="4" width="8.5" height="16" rx="1.5" stroke="#0066FF" stroke-width="1.9" stroke-linejoin="round" />
+  <rect x="12.5" y="4" width="8.5" height="16" rx="1.5" stroke="#1A1A1A" stroke-width="1.9" stroke-linejoin="round" />
+  <path d="M5.5 10h3.5" stroke="#0066FF" stroke-width="1.8" stroke-linecap="round" />
+  <path d="M15 10h3.5M16.75 8.25v3.5" stroke="#1A1A1A" stroke-width="1.8" stroke-linecap="round" />
+  <path d="M5.5 14.5h3.5M15 14.5h3.5" stroke="#0066FF" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.65" />
+</svg>

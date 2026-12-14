@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "tool_id": "media.extract-audio",
+  "summary": "Create Extract Audio tool to pull MP3, WAV, OGG, or M4A audio tracks from video files locally in the browser",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "media",
+        "slug": "extract-audio",
+        "name": "Extract Audio",
+        "description": "Extract MP3, WAV, OGG, or M4A audio tracks from MP4, WebM, and MOV videos with selectable bitrate locally in your browser.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "media.extract-audio",
+          "app": "media",
+          "slug": "extract-audio",
+          "category": "audio-tools",
+          "keywords": [
+            "extract audio",
+            "video to mp3",
+            "mp4 to mp3",
+            "mp4 to wav",
+            "mov to mp3",
+            "rip audio from video",
+            "separate audio",
+            "video audio extractor",
+            "local audio extractor"
+          ],
+          "name": "Extract Audio",
+          "description": "Extract MP3, WAV, OGG, or M4A audio tracks from MP4, WebM, and MOV videos with selectable bitrate locally in your browser.",
+          "input": {
+            "kind": "files",
+            "label": "Add a video to extract audio from",
+            "dropzoneDescription": "MP4, WebM, or MOV · 1 file · 100 MiB max · extracted locally on your device",
+            "accept": "video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov",
+            "multiple": false,
+            "engine": "audio",
+            "maxFiles": 1,
+            "maxBytes": 104857600,
+            "maxTotalBytes": 104857600
+          },
+          "settings": {
+            "fields": {
+              "format": {
+                "kind": "select",
+                "label": "Output format",
+                "help": "Choose MP3 for universal playback, WAV for uncompressed editing, OGG for open web audio, or M4A for Apple and modern devices.",
+                "default": "mp3",
+                "choices": [
+                  { "label": "MP3 (Universal compatibility)", "value": "mp3" },
+                  { "label": "WAV (Uncompressed PCM)", "value": "wav" },
+                  { "label": "OGG (Vorbis)", "value": "ogg" },
+                  { "label": "M4A (AAC)", "value": "m4a" }
+                ]
+              },
+              "bitrate": {
+                "kind": "select",
+                "label": "Audio bitrate",
+                "help": "Applies to MP3, OGG, and M4A outputs. WAV is always uncompressed 16-bit PCM.",
+                "default": "192k",
+                "choices": [
+                  { "label": "128 kbps (Compact)", "value": "128k" },
+                  { "label": "192 kbps (Recommended)", "value": "192k" },
+                  { "label": "256 kbps (High quality)", "value": "256k" },
+                  { "label": "320 kbps (Maximum)", "value": "320k" }
+                ]
+              }
+            }
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Extract Audio"
+          },
+          "capabilities": {
+            "cancel": true,
+            "download": true,
+            "progress": true
+          },
+          "optionsPanel": {
+            "defaultCollapsed": false,
+            "layout": "stack"
+          },
+          "workbenchMark": {
+            "text": "AUDIO"
+          },
+          "labels": {
+            "empty": "Drop one video (.mp4, .webm, or .mov, up to 100 MiB) to extract its audio track.",
+            "ready": "Your extracted audio file is ready to download.",
+            "running": "Extracting audio…"
+          },
+          "messages": {
+            "errors.no-files": "Choose a video file to extract audio from.",
+            "recovery.processing-failed": "Make sure the selected video contains an audio track, or try another output format."
+          },
+          "content": {
+            "seoTitle": "Extract Audio from Video — Free Local MP4 to MP3, WAV, OGG & M4A",
+            "howToUse": [
+              "Drop or select an MP4, WebM, or MOV video up to 100 MiB. Extraction runs locally in your browser so your recordings stay private on your device.",
+              "Select your desired Output format (MP3, WAV, OGG, or M4A).",
+              "Choose an Audio bitrate for compressed formats — 192 kbps is great for speech and music, while 320 kbps preserves maximum detail.",
+              "Click Extract Audio and download your standalone audio file. Your original video file is unchanged."
+            ],
+            "limitations": [
+              "Supports single video files up to 100 MiB processed directly on your device.",
+              "Videos without an audio stream (silent clips or muted screen captures) cannot produce an audio file.",
+              "WAV output is uncompressed and can be significantly larger than MP3, OGG, or M4A."
+            ],
+            "faq": [
+              {
+                "q": "Is my video uploaded to extract the audio?",
+                "a": "No. Audio extraction runs locally in your browser on your device — neither your video nor the extracted sound leaves your computer."
+              },
+              {
+                "q": "Which audio format should I pick?",
+                "a": "Pick MP3 for sharing and universal playback, M4A for smaller high-quality files on phones and Apple devices, OGG for open web projects, or WAV if you plan to edit the audio in a DAW."
+              },
+              {
+                "q": "Does bitrate affect WAV files?",
+                "a": "No. WAV uses uncompressed 16-bit PCM audio regardless of the selected bitrate setting."
+              },
+              {
+                "q": "Can I convert an existing audio file instead of a video?",
+                "a": "Yes — use the Audio Converter tool to convert between MP3, WAV, OGG, FLAC, and M4A or switch between mono and stereo."
+              }
+            ],
+            "relatedToolIds": ["media.audio-converter", "media.trim-video", "media.compress-video"]
+          }
+        }
+      }
+    }
+  ]
+}

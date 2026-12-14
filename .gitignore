@@ -39,6 +39,9 @@ public/swe-worker-*.js
 
 # Copied from node_modules by scripts/copy-media-vendor.mjs (dev and build run it); ~16 MB of binaries.
 /public/code/vendor/
+/public/media/vendor/ffmpeg/
+/public/media/vendor/tesseract/
+/.r2-vendor/
 /public/tool-icons/
 /lib/tool-framework/toolIconKeys.generated.ts
 

@@ -24,11 +24,18 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode, Ref
 import { createPortal } from "react-dom";
 import { Dialog, Slot } from "radix-ui";
 import { cn } from "../lib/utils.ts";
+import {
+  OPEN_GLOBAL_SEARCH_EVENT,
+  dispatchOpenGlobalSearch,
+  type OpenGlobalSearchDetail,
+} from "../lib/global-search-event.ts";
 import { ContentState } from "./ContentState.tsx";
+
+export { OPEN_GLOBAL_SEARCH_EVENT, dispatchOpenGlobalSearch, type OpenGlobalSearchDetail };
 import { Button } from "./button.tsx";
 import { Input } from "./input.tsx";
 
-type SearchFamily = "paperwork" | "devtools" | "media";
+type SearchFamily = "paperwork" | "devtools" | "media" | "pdf" | "design";
 type SearchRequest = { family?: SearchFamily; initialQuery?: string; publicSiteUrl?: string };
 type SearchSession = { family?: SearchFamily; query: string; publicSiteUrl?: string };
 type SearchResult = {
@@ -137,9 +144,21 @@ export function GlobalToolSearchProvider({ children, publicSiteUrl }: { children
       setSession((current) => (current ? { ...current, family: undefined } : { query: "", publicSiteUrl }));
       requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
     }
+    function handleOpenEvent(event: Event) {
+      const detail = event instanceof CustomEvent ? (event.detail as OpenGlobalSearchDetail | undefined) : undefined;
+      if (isOpenRef.current) {
+        closeSearch();
+        return;
+      }
+      openSearch(detail, detail?.trigger);
+    }
     document.addEventListener("keydown", handleShortcut);
-    return () => document.removeEventListener("keydown", handleShortcut);
-  }, [publicSiteUrl]);
+    window.addEventListener(OPEN_GLOBAL_SEARCH_EVENT, handleOpenEvent);
+    return () => {
+      document.removeEventListener("keydown", handleShortcut);
+      window.removeEventListener(OPEN_GLOBAL_SEARCH_EVENT, handleOpenEvent);
+    };
+  }, [closeSearch, openSearch, publicSiteUrl]);
 
   return (
     <SearchContext.Provider value={value}>
@@ -308,7 +327,11 @@ function ToolSearchWindow({
   const familyLabel = family
     ? family === "devtools"
       ? catalog("developerOverline")
-      : common(family === "paperwork" ? "documents" : "media")
+      : family === "pdf"
+        ? common("pdf")
+        : family === "design"
+          ? common("design")
+          : common(family === "paperwork" ? "documents" : "media")
     : undefined;
   const optionId = (index: number) => `${resultsId}-${index}`;
   const hasQuery = Boolean(query.trim());

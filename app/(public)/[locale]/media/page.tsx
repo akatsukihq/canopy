@@ -11,7 +11,14 @@ import { CanopyFooter } from "@/components/canopy/CanopyFooter";
 import { ToolIcon } from "@/components/ToolIcon";
 import { getToolListings, type CatalogToolListing } from "@/lib/tool-framework/catalog";
 import { searchTools } from "@/lib/tool-catalog/index";
-import { categoriesForApp, resolveCategoryKey, TOOL_CATEGORIES } from "@/lib/tool-framework/categories";
+import {
+  categoriesForApp,
+  categoriesForGroup,
+  groupsForApp,
+  resolveCategoryGroupKey,
+  resolveCategoryKey,
+  TOOL_CATEGORY_GROUPS,
+} from "@/lib/tool-framework/categories";
 import { getOptionalSession } from "@/lib/auth/session.ts";
 import {
   Caption,
@@ -135,15 +142,23 @@ export default async function HomePage({
   const params = await searchParams;
   const query = first(params.q).trim().slice(0, 80);
   const requestedCategory = first(params.category).slice(0, 80);
+  const requestedGroup = first(params.group).slice(0, 80);
   const category = resolveCategoryKey(requestedCategory, "media");
+  const group = category ? "" : resolveCategoryGroupKey(requestedGroup, "media");
+  const groupCategories = group ? new Set(categoriesForGroup(group)) : null;
   const [tools, session] = await Promise.all([getToolListings("media", locale), getOptionalSession(requestHeaders)]);
-  const categoryLabel = category ? categories(category) : "";
+  const categoryLabel = category ? categories(category) : group ? TOOL_CATEGORY_GROUPS[group].label : "";
   const filteredTools = searchTools(
-    tools.filter((tool) => !category || tool.category === category),
+    tools.filter((tool) => {
+      if (category) return tool.category === category;
+      if (groupCategories) return groupCategories.has(tool.category);
+      return true;
+    }),
     query,
   );
-  const hasFilter = Boolean(query || category);
+  const hasFilter = Boolean(query || category || group);
   const structuredTools = hasFilter ? filteredTools : tools;
+  const appGroups = groupsForApp("media");
   return (
     <div className="min-h-screen bg-background text-foreground">
       <ProductHeader
@@ -193,6 +208,28 @@ export default async function HomePage({
                 </Button>
               </form>
             </FamilyToolSearch>
+            <div className="mx-auto mt-4 flex max-w-4xl flex-wrap items-center justify-center gap-2">
+              <a
+                className={buttonVariants({ size: "sm", variant: !category && !group ? "default" : "outline" })}
+                href={localizeHref("/media", locale)}
+              >
+                {t("allCategories")} ({tools.length})
+              </a>
+              {appGroups.map((groupKey) => {
+                const cats = categoriesForGroup(groupKey);
+                const count = tools.filter((tool) => cats.includes(tool.category)).length;
+                if (count === 0) return null;
+                return (
+                  <a
+                    className={buttonVariants({ size: "sm", variant: group === groupKey ? "default" : "outline" })}
+                    href={localizeHref(`/media?group=${encodeURIComponent(groupKey)}`, locale)}
+                    key={groupKey}
+                  >
+                    {TOOL_CATEGORY_GROUPS[groupKey].label} ({count})
+                  </a>
+                );
+              })}
+            </div>
           </AppContainer>
         </section>
 
@@ -212,11 +249,11 @@ export default async function HomePage({
           </AppContainer>
         </section>
 
-        <CatalogListing category={category} className="pt-6 pb-14 sm:pb-16" query={query}>
+        <CatalogListing category={category || group} className="pt-6 pb-14 sm:pb-16" query={query}>
           <AppContainer>
             <SectionHeading
               action={
-                query || category ? (
+                hasFilter ? (
                   <a
                     className={buttonVariants({ size: "sm", variant: "outline" })}
                     href={localizeHref("/media", locale)}
@@ -228,11 +265,11 @@ export default async function HomePage({
               description={
                 query
                   ? t(categoryLabel ? "matchingCategory" : "matching", { query, category: categoryLabel })
-                  : category
+                  : categoryLabel
                     ? t("categoryTools", { category: categoryLabel })
                     : t("mediaDescription")
               }
-              title={t(query || category ? "searchResults" : "allMedia")}
+              title={t(hasFilter ? "searchResults" : "allMedia")}
             />
             {filteredTools.length ? (
               <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -260,6 +297,7 @@ export default async function HomePage({
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {categoriesForApp("media").map((key) => {
                 const count = tools.filter((tool) => tool.category === key).length;
+                if (count === 0) return null;
                 return (
                   <TextLink
                     className="no-underline text-foreground group flex items-start gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm outline-none transition-colors hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"

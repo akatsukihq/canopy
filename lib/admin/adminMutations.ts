@@ -497,11 +497,11 @@ export interface ManagedToolDraft {
 }
 
 /** Paperwork is a separate product surface and is not scaffolded this way. */
-type CreatableToolApp = "devtools" | "media";
+type CreatableToolApp = "devtools" | "media" | "pdf" | "design";
 
 function creatableApp(value: unknown): CreatableToolApp {
-  if (value !== "devtools" && value !== "media") {
-    throw new Error('Tool app must be "devtools" or "media".');
+  if (value !== "devtools" && value !== "media" && value !== "pdf" && value !== "design") {
+    throw new Error('Tool app must be "devtools", "media", "pdf", or "design".');
   }
   return value;
 }

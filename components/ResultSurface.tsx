@@ -24,6 +24,7 @@ export interface ResultSurfaceProps {
   renderPreview?: (result: ToolResult) => ReactNode;
   renderResult?: (result: ToolResult) => ReactNode;
   renderResultActions?: (result: ToolResult) => ReactNode;
+  resultStatusBadge?: ReactNode;
   running?: boolean;
   spec: ToolSpec;
   title?: string;
@@ -41,6 +42,7 @@ export function ResultSurface({
   renderPreview,
   renderResult,
   renderResultActions,
+  resultStatusBadge,
   running = false,
   spec,
   title,
@@ -199,7 +201,9 @@ export function ResultSurface({
         stateIcon={running ? <Upload aria-hidden="true" className="animate-pulse" /> : undefined}
         stateTitle={error ? t("resultFailed") : running ? spec.labels.running : t("resultEmpty")}
         status={
-          updateStatus ? undefined : state === "ready" ? (
+          updateStatus ? undefined : resultStatusBadge && state === "ready" ? (
+            resultStatusBadge
+          ) : state === "ready" ? (
             variant === "card" || (hasPreview && resultCount === null) ? undefined : (
               <span className="text-foreground">{resultStatus}</span>
             )

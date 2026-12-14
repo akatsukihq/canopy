@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "tool_id": "design.svg-optimizer",
+  "summary": "Create SVG Optimizer tool with live vector preview, React JSX/TSX conversion, CSS Data URI output, and high-DPI PNG export",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "design",
+        "slug": "svg-optimizer",
+        "name": "SVG Optimizer",
+        "description": "Minify and clean SVG files locally in your browser with live visual comparison, React JSX/TSX component conversion, CSS Data URI encoding, and high-DPI PNG export.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "design.svg-optimizer",
+          "app": "design",
+          "slug": "svg-optimizer",
+          "category": "svg-vector-tools",
+          "keywords": [
+            "svg optimizer",
+            "minify svg",
+            "compress svg",
+            "svg to jsx",
+            "svg to react component",
+            "svg to tsx",
+            "svg to png",
+            "svg data uri",
+            "clean svg"
+          ],
+          "name": "SVG Optimizer",
+          "description": "Minify and clean SVG files locally in your browser with live visual comparison, React JSX/TSX component conversion, CSS Data URI encoding, and high-DPI PNG export.",
+          "input": {
+            "kind": "text",
+            "language": "xml",
+            "label": "SVG markup",
+            "maxLength": 524288,
+            "placeholder": "Paste <svg> markup or upload a .svg file",
+            "acceptFiles": {
+              "accept": "image/svg+xml,.svg",
+              "maxBytes": 524288
+            }
+          },
+          "outputLanguage": "xml",
+          "settings": {
+            "fields": {
+              "multipass": {
+                "kind": "toggle",
+                "label": "Multi-pass optimization",
+                "help": "Run multiple cleanup passes until no further size reduction is found.",
+                "default": true
+              },
+              "removeDimensions": {
+                "kind": "toggle",
+                "label": "Remove width & height",
+                "help": "Strip fixed width and height attributes so the vector scales via its viewBox.",
+                "default": false
+              },
+              "pretty": {
+                "kind": "toggle",
+                "label": "Pretty-print markup",
+                "help": "Format optimized markup with indentation for readability.",
+                "default": true
+              },
+              "floatPrecision": {
+                "kind": "slider",
+                "label": "Coordinate precision",
+                "help": "Decimal places kept for path coordinates and numeric attributes.",
+                "default": 2,
+                "min": 0,
+                "max": 5,
+                "step": 1
+              },
+              "outputMode": {
+                "kind": "select",
+                "label": "Output format",
+                "help": "Choose raw SVG markup, a React JSX or TSX component, or a CSS Data URI.",
+                "default": "svg",
+                "choices": [
+                  { "label": "Optimized SVG", "value": "svg" },
+                  { "label": "React JSX", "value": "jsx" },
+                  { "label": "React TSX Component", "value": "tsx" },
+                  { "label": "CSS Data URI", "value": "data-uri" }
+                ]
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 180
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "SVG"
+          },
+          "labels": {
+            "result": "Optimized output",
+            "empty": "Paste SVG markup or upload a .svg file to optimize it.",
+            "ready": "Your SVG has been optimized.",
+            "running": "Optimizing SVG…"
+          },
+          "content": {
+            "seoTitle": "SVG Optimizer — Minify SVG, Convert to React JSX/TSX & Export PNG",
+            "howToUse": [
+              "Paste SVG markup into the editor, drop a .svg file onto the workspace, or load one of the built-in samples.",
+              "Adjust coordinate precision, multi-pass cleanup, responsive viewBox sizing, and pretty-printing while watching the live visual preview and byte savings badge.",
+              "Switch the Output format between Optimized SVG, React JSX, React TSX Component, or CSS Data URI.",
+              "Copy the generated code in one click, download the cleaned .svg file, or export a transparent 1x, 2x, or 4x PNG."
+            ],
+            "limitations": [
+              "Maximum SVG input size is 512 KiB per file.",
+              "Scripts and inline event handlers are stripped from the live preview and PNG rasterization for safety.",
+              "All optimization, React component conversion, and PNG rendering happen locally in your browser with no file uploads."
+            ],
+            "faq": [
+              {
+                "q": "Will optimizing my SVG change how it looks?",
+                "a": "At the default coordinate precision of 2 decimals, redundant metadata, editor comments, empty groups, and unused definitions are removed while preserving visual fidelity. Toggle between Optimized and Original in the preview to verify side by side."
+              },
+              {
+                "q": "What does Remove width & height do?",
+                "a": "It strips fixed pixel width and height attributes from the root <svg> element while preserving viewBox, making icons and illustrations scale cleanly with CSS."
+              },
+              {
+                "q": "How are attributes converted for React JSX and TSX?",
+                "a": "Hyphenated SVG attributes like stroke-width and fill-rule become camelCase (strokeWidth, fillRule), class becomes className, inline style strings convert to JavaScript objects, and {...props} is spread onto the root <svg> tag."
+              },
+              {
+                "q": "Can I export transparent high-resolution PNGs from an SVG?",
+                "a": "Yes. Open the PNG menu in the output toolbar to render crisp 1x, 2x, or 4x transparent PNG images directly in your browser."
+              }
+            ],
+            "examples": [
+              {
+                "label": "Geometric Badge",
+                "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- Exported vector badge -->\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"240\" height=\"240\" viewBox=\"0 0 240.000 240.000\">\n  <defs>\n    <linearGradient id=\"badge-bg\" x1=\"0.000%\" y1=\"0.000%\" x2=\"100.000%\" y2=\"100.000%\">\n      <stop offset=\"0%\" style=\"stop-color:#0066ff;stop-opacity:1.000\" />\n      <stop offset=\"100%\" style=\"stop-color:#4f46e5;stop-opacity:1.000\" />\n    </linearGradient>\n  </defs>\n  <g id=\"Layer_1\" opacity=\"1.000\">\n    <rect x=\"16.0000\" y=\"16.0000\" width=\"208.0000\" height=\"208.0000\" rx=\"44.0000\" fill=\"url(#badge-bg)\" />\n    <circle cx=\"120.0000\" cy=\"120.0000\" r=\"64.0000\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"10.0000\" stroke-opacity=\"0.2800\" />\n    <path d=\"M 86.2500 124.5000 L 109.7500 148.0000 L 156.5000 94.2500\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"16.0000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\n  </g>\n</svg>"
+              }
+            ],
+            "relatedToolIds": ["design.diagram-generator", "design.code-screenshot", "design.gradient-generator"]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -4,10 +4,10 @@ import { locales, type Locale } from "../i18n/config.ts";
 import { mediaRef } from "../media/index.ts";
 import { TOOL_SLUG_PATTERN } from "../tool-catalog/index.ts";
 
-export const TOOL_APPS = ["paperwork", "devtools", "media"] as const;
+export const TOOL_APPS = ["paperwork", "devtools", "media", "pdf", "design"] as const;
 export type ToolMigrationApp = (typeof TOOL_APPS)[number];
 
-const TOOL_ID_PATTERN = /^(paperwork|devtools|media)\.[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const TOOL_ID_PATTERN = /^(paperwork|devtools|media|pdf|design)\.[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const localeEnum = z.enum(locales);
 const translationStatusEnum = z.enum(["draft", "published"]);
 const slugSchema = z.string().regex(TOOL_SLUG_PATTERN, "Slug must be lowercase kebab-case.");
@@ -38,24 +38,22 @@ const localePatchSchema = z
   });
 
 function localeRecordSchema<T extends z.ZodTypeAny>(entrySchema: T) {
-  return z
-    .record(z.string(), entrySchema)
-    .superRefine((record, ctx) => {
-      const keys = Object.keys(record);
-      if (keys.length === 0) {
-        ctx.addIssue({ code: "custom", message: "At least one locale entry is required." });
-        return;
+  return z.record(z.string(), entrySchema).superRefine((record, ctx) => {
+    const keys = Object.keys(record);
+    if (keys.length === 0) {
+      ctx.addIssue({ code: "custom", message: "At least one locale entry is required." });
+      return;
+    }
+    for (const key of keys) {
+      if (!locales.includes(key as Locale)) {
+        ctx.addIssue({
+          code: "custom",
+          path: [key],
+          message: `Unsupported locale "${key}". Supported locales: ${locales.join(", ")}.`,
+        });
       }
-      for (const key of keys) {
-        if (!locales.includes(key as Locale)) {
-          ctx.addIssue({
-            code: "custom",
-            path: [key],
-            message: `Unsupported locale "${key}". Supported locales: ${locales.join(", ")}.`,
-          });
-        }
-      }
-    }) as z.ZodType<Partial<Record<Locale, z.infer<T>>>>;
+    }
+  }) as z.ZodType<Partial<Record<Locale, z.infer<T>>>>;
 }
 
 const initialTranslationsSchema = localeRecordSchema(localeEntrySchema);
@@ -292,9 +290,7 @@ export type ToolJsonMigration = {
   operations: ToolMigrationOperation[];
 };
 
-export type JsonMigrationParseResult =
-  | { ok: true; migration: ToolJsonMigration }
-  | { ok: false; issues: string[] };
+export type JsonMigrationParseResult = { ok: true; migration: ToolJsonMigration } | { ok: false; issues: string[] };
 
 function formatZodIssues(issues: readonly z.ZodIssue[], prefix = ""): string[] {
   return issues.map((issue) => {
@@ -332,9 +328,7 @@ export function parseToolJsonMigration(raw: unknown): JsonMigrationParseResult {
     const pairKey = `${op}:${on}` as keyof typeof OPERATION_SCHEMAS;
     const schema = OPERATION_SCHEMAS[pairKey];
     if (!schema) {
-      issues.push(
-        `${pathPrefix}: Unsupported operation { op: "${op}", on: "${on}" }. Allowed pairs: ${allowedPairs}.`,
-      );
+      issues.push(`${pathPrefix}: Unsupported operation { op: "${op}", on: "${on}" }. Allowed pairs: ${allowedPairs}.`);
       return;
     }
     const parsed = schema.safeParse(entry);

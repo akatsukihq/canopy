@@ -1,4 +1,5 @@
 import { ProductFooter, SmartToolsLogoMark } from "@/components/ui/index.tsx";
+import { ShieldCheck } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { localizeHref, type Locale } from "@/lib/i18n/config";
 
@@ -27,9 +28,11 @@ export function CanopyFooter({ publicOrigin }: { publicOrigin?: string } = {}) {
       title: t("toolSuites"),
       links: [
         { href: "/", label: t("allTools") },
-        { href: "/paperwork", label: t("documents") },
+        { href: "/pdf", label: t("pdf") },
         { href: "/devtools", label: t("developer") },
         { href: "/media", label: t("media") },
+        { href: "/design", label: t("design") },
+        { href: "/paperwork", label: t("documents") },
       ],
     },
     {
@@ -62,10 +65,10 @@ export function CanopyFooter({ publicOrigin }: { publicOrigin?: string } = {}) {
   return (
     <ProductFooter
       badge={
-        <span className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-on-ink-muted ring-1 ring-white/10">
-          <span aria-hidden="true" className="size-1.5 rounded-full bg-[#12A150]" />
-          {catalog("mediaPrivacy")}
-        </span>
+        <p className="inline-flex items-center gap-2 text-xs font-medium text-on-ink/80">
+          <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0 text-emerald-400" />
+          <span>{catalog("mediaPrivacy")}</span>
+        </p>
       }
       brand="SmartTools"
       brandMark={<SmartToolsLogoMark aria-hidden="true" mode="dark" />}

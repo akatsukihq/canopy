@@ -230,7 +230,7 @@ export const managedToolsTable = pgTable(
   "managed_tools",
   {
     toolId: text("tool_id").primaryKey(),
-    app: text("app").$type<"paperwork" | "devtools" | "media">().notNull(),
+    app: text("app").$type<"paperwork" | "devtools" | "media" | "pdf" | "design">().notNull(),
     slug: text("slug"),
     /** Uploaded icon as a `MediaRef` (lib/media); untrusted JSON, validated where it is loaded. */
     icon: jsonb("icon").$type<unknown>(),

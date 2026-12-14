@@ -30,7 +30,12 @@ export default async function BlogEditorPage({
     loadBlogTaxonomyOptions(session.user.id, "tag"),
     listBlogAuthors(session.user.id),
     getUserAuthorization(session.user.id),
-    Promise.all([getToolListings("devtools"), getToolListings("media")]).then((groups) => groups.flat()),
+    Promise.all([
+      getToolListings("devtools"),
+      getToolListings("media"),
+      getToolListings("pdf"),
+      getToolListings("design"),
+    ]).then((groups) => groups.flat()),
     listSectionAgents("blog-editor"),
   ]);
   if (!post) notFound();

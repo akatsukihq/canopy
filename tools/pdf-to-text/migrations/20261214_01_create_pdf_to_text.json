@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "tool_id": "pdf.pdf-to-text",
+  "summary": "Create PDF to Text tool for extracting structured plain text and Markdown from PDFs locally in the browser",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "pdf",
+        "slug": "pdf-to-text",
+        "name": "PDF to Text",
+        "description": "Extract clean, structured text or Markdown with inferred headings from any PDF locally in your browser.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "pdf.pdf-to-text",
+          "app": "pdf",
+          "slug": "pdf-to-text",
+          "category": "pdf-ocr-extract",
+          "keywords": [
+            "pdf to text",
+            "pdf to markdown",
+            "extract text from pdf",
+            "pdf text extractor",
+            "copy pdf text",
+            "pdf to md",
+            "pdf for llm",
+            "convert pdf to text",
+            "pdf parser"
+          ],
+          "name": "PDF to Text",
+          "description": "Extract clean, structured text or Markdown with inferred headings from any PDF locally in your browser.",
+          "input": {
+            "kind": "files",
+            "label": "Add a PDF to extract text from",
+            "dropzoneDescription": "PDF · 1 file · 100 MiB max · extracted locally on your device",
+            "accept": "application/pdf,.pdf",
+            "multiple": false,
+            "engine": "pdf",
+            "maxFiles": 1,
+            "maxBytes": 104857600,
+            "maxTotalBytes": 104857600
+          },
+          "outputLanguage": "markdown",
+          "settings": {
+            "fields": {
+              "outputFormat": {
+                "kind": "select",
+                "label": "Output format",
+                "help": "Markdown infers headings from relative font sizes and formats bullet lists cleanly.",
+                "default": "markdown",
+                "choices": [
+                  { "label": "Markdown (.md)", "value": "markdown" },
+                  { "label": "Plain text (.txt)", "value": "text" }
+                ]
+              },
+              "includePageHeaders": {
+                "kind": "toggle",
+                "label": "Include page headers",
+                "help": "Insert a page heading before each page to keep multi-page documents organized.",
+                "default": true
+              },
+              "pageRange": {
+                "kind": "text",
+                "label": "Page range (optional)",
+                "help": "Leave blank to extract every page, or specify pages such as 1-5, 8.",
+                "default": "",
+                "placeholder": "e.g. 1-5, 8"
+              }
+            }
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Extract text"
+          },
+          "capabilities": {
+            "cancel": true,
+            "copy": true,
+            "download": true,
+            "progress": true
+          },
+          "workbenchMark": {
+            "text": "TXT"
+          },
+          "labels": {
+            "empty": "Drop a PDF (.pdf, up to 100 MiB) to extract clean text or Markdown locally on your device.",
+            "ready": "Text extraction complete. Copy or download the output.",
+            "result": "Extracted text",
+            "running": "Extracting text…"
+          },
+          "messages": {
+            "workspace.sourceTitle": "Source PDF",
+            "workspace.sourceSummary": "Selected PDF summary",
+            "workspace.options": "Extraction settings",
+            "workspace.previewLabel": "Preview",
+            "workspace.allPages": "All pages",
+            "workspace.selectedRange": "Pages {range}",
+            "workspace.formatMarkdown": "Markdown output",
+            "workspace.formatPlainText": "Plain text output",
+            "workspace.runningDetail": "Reading PDF text layers and reconstructing paragraphs locally…",
+            "workspace.localPrivacyNote": "Extraction happens locally on your device. Your PDF and its contents are never uploaded.",
+            "progress.openingPdf": "Opening PDF",
+            "progress.extractingPage": "Extracting page {page} of {total}",
+            "progress.complete": "Extraction complete",
+            "stats.pagesExtracted": "Pages extracted",
+            "stats.words": "Words",
+            "stats.characters": "Characters",
+            "issues.noSelectableText": "No selectable text was found in the selected pages. If this is a scanned PDF, try PDF OCR instead.",
+            "readiness.invalidPageRange": "Use page numbers such as 1-5, 8.",
+            "readiness.pageNumberMin": "Page numbers must start at 1 or higher.",
+            "readiness.reversedPageRange": "Page ranges must run from lower to higher pages.",
+            "errors.noFiles": "Choose a PDF to extract text from.",
+            "media.parsePageRange.emptyRange": "Enter one or more page numbers.",
+            "media.parsePageRange.invalidRange": "Use page numbers such as 1-5, 8.",
+            "media.parsePageRange.reversedRange": "Page ranges must run from lower to higher pages.",
+            "media.parsePageRange.pageOutOfRange": "Choose pages between 1 and {count}.",
+            "media.parsePageRange.duplicatePage": "Page {page} is selected more than once.",
+            "media.pdf.encryptedPdf": "Encrypted or password-protected PDFs are not supported. Unlock the PDF first.",
+            "media.pdf.malformedPdf": "The PDF is malformed or unsupported.",
+            "media.pdf.fileReadFailed": "The PDF could not be read from this device.",
+            "media.recovery.pdf.fileReadFailed": "Choose the file again and keep it available until extraction finishes."
+          },
+          "content": {
+            "seoTitle": "PDF to Text & Markdown — Free Local PDF Text Extractor",
+            "howToUse": [
+              "Drop or select a PDF up to 100 MiB. Extraction runs completely locally in your browser without uploading your file.",
+              "Choose Markdown (.md) to infer headings from font sizes and normalize lists, or Plain text (.txt) for raw copyable paragraphs.",
+              "Optionally toggle Include page headers or enter a Page range such as 1-5, 8 to extract only the sections you need.",
+              "Click Extract text, inspect the raw or rendered Markdown output, and copy or download the result."
+            ],
+            "limitations": [
+              "Extracts embedded selectable text layers only. For scanned or image-only PDFs, use PDF OCR instead.",
+              "Complex multi-column tables and decorative layouts may require light manual formatting after extraction.",
+              "Password-protected PDFs must be unlocked before extracting text."
+            ],
+            "faq": [
+              {
+                "q": "Is my PDF sent to a server during extraction?",
+                "a": "No. All text parsing and Markdown formatting happens locally on your device inside your browser."
+              },
+              {
+                "q": "How does Markdown heading detection work?",
+                "a": "The extractor estimates the document's baseline body font size across all selected pages and promotes noticeably larger standalone lines into Markdown heading levels (#, ##, ###)."
+              },
+              {
+                "q": "Why did my PDF return no text?",
+                "a": "Some PDFs are scans or exported images with no embedded text layer. Switch to PDF OCR to recognize text from scanned pages."
+              },
+              {
+                "q": "Is the output suitable for pasting into AI tools or docs?",
+                "a": "Yes. Markdown output preserves paragraphs, headings, lists, and optional page boundaries cleanly so it pastes directly into notes, wikis, and AI prompts."
+              }
+            ],
+            "relatedToolIds": ["pdf.pdf-ocr", "pdf.compare-pdf", "pdf.extract-pdf-pages"]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "tool_id": "devtools.docker-compose-converter",
+  "summary": "Create Docker Compose Converter tool for bidirectional conversion between docker run commands and docker-compose.yml",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "docker-compose-converter",
+        "name": "Docker Compose Converter",
+        "description": "Convert docker run commands to clean docker-compose.yml files and translate multi-service docker-compose.yml configs back into runnable docker run commands.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "devtools.docker-compose-converter",
+          "app": "devtools",
+          "slug": "docker-compose-converter",
+          "category": "infra-devops-tools",
+          "keywords": [
+            "docker run to compose",
+            "docker compose converter",
+            "composerize",
+            "decomposerize",
+            "docker-compose.yml generator",
+            "compose to docker run",
+            "docker cli"
+          ],
+          "name": "Docker Compose Converter",
+          "description": "Convert docker run commands to clean docker-compose.yml files and translate multi-service docker-compose.yml configs back into runnable docker run commands.",
+          "input": {
+            "kind": "text",
+            "language": "bash",
+            "label": "docker run command or docker-compose.yml",
+            "maxLength": 131072,
+            "placeholder": "docker run -d --name postgres -p 5432:5432 -e POSTGRES_PASSWORD=secret postgres:16-alpine"
+          },
+          "outputShowLineNumbers": true,
+          "settings": {
+            "fields": {
+              "direction": {
+                "kind": "select",
+                "label": "Conversion direction",
+                "help": "Auto-detect inspects your input and switches between docker run and docker-compose.yml automatically.",
+                "default": "auto",
+                "choices": [
+                  { "label": "Auto-detect", "value": "auto" },
+                  { "label": "docker run → docker-compose.yml", "value": "run-to-compose" },
+                  { "label": "docker-compose.yml → docker run", "value": "compose-to-run" }
+                ]
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 150
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "optionsPanel": {
+            "defaultCollapsed": false
+          },
+          "workbenchMark": {
+            "text": "DCK"
+          },
+          "labels": {
+            "empty": "Paste a docker run command or docker-compose.yml to convert it immediately.",
+            "ready": "Docker configuration converted.",
+            "running": "Converting Docker config…"
+          },
+          "content": {
+            "seoTitle": "Docker Run to Docker Compose Converter — Bidirectional Composerize & Decomposerize",
+            "howToUse": [
+              "Paste a single or multi-line `docker run` command (with backslash continuations) or a full `docker-compose.yml` file.",
+              "Leave Conversion direction on Auto-detect or explicitly choose `docker run → docker-compose.yml` or `docker-compose.yml → docker run`.",
+              "Review mapped ports, volumes, mounts, environment variables, capabilities, resource limits, and any non-translatable notes.",
+              "Copy the result or download it directly as `docker-compose.yml` or `docker-run.sh`."
+            ],
+            "limitations": [
+              "Compose-only orchestration directives such as `depends_on` and `healthcheck` have no direct `docker run` CLI flag and are surfaced as notes during compose-to-run conversion.",
+              "Shell variable expansions inside quoted values are preserved verbatim rather than evaluated."
+            ],
+            "faq": [
+              {
+                "q": "Does it support multi-service docker-compose.yml files?",
+                "a": "Yes. Every service under `services:` is converted into its own commented `docker run` command block, and pasting multiple `docker run` commands generates a multi-service Compose file."
+              },
+              {
+                "q": "How are named volumes and custom networks handled?",
+                "a": "Named volumes (such as `pgdata:/var/lib/postgresql/data`) are automatically declared under the top-level `volumes:` block, and custom `--network` names are declared under top-level `networks:`."
+              },
+              {
+                "q": "Are `--mount`, `--cap-drop`, `--memory`, and `--cpus` supported?",
+                "a": "Yes. `--mount` specs (bind, volume, tmpfs, readonly), capability flags, `--read-only`, `--privileged`, `--entrypoint`, trailing commands, and resource limits (`deploy.resources.limits`) convert in both directions."
+              }
+            ],
+            "examples": [
+              {
+                "label": "PostgreSQL 16 (docker run)",
+                "text": "docker run -d \\\n  --name postgres-db \\\n  --restart unless-stopped \\\n  -p 5432:5432 \\\n  -e POSTGRES_USER=app \\\n  -e POSTGRES_PASSWORD=changeme \\\n  -e POSTGRES_DB=production \\\n  -v pgdata:/var/lib/postgresql/data \\\n  --network app-net \\\n  --memory 1g \\\n  --cpus 1.5 \\\n  postgres:16-alpine -c max_connections=200",
+                "settings": { "direction": "auto" }
+              },
+              {
+                "label": "Nginx Hardened (docker run)",
+                "text": "docker run -d \\\n  --name nginx-proxy \\\n  --hostname edge-proxy \\\n  --restart always \\\n  -p 80:80 \\\n  -p 443:443 \\\n  --mount type=bind,source=./nginx.conf,target=/etc/nginx/nginx.conf,readonly \\\n  --mount type=tmpfs,target=/var/cache/nginx \\\n  --read-only \\\n  --cap-drop ALL \\\n  --cap-add NET_BIND_SERVICE \\\n  -l traefik.enable=true \\\n  nginx:1.27-alpine",
+                "settings": { "direction": "auto" }
+              },
+              {
+                "label": "Nginx + Postgres (Compose)",
+                "text": "services:\n  proxy:\n    image: nginx:1.27-alpine\n    container_name: edge-nginx\n    restart: unless-stopped\n    ports:\n      - \"8080:80\"\n    volumes:\n      - ./nginx.conf:/etc/nginx/nginx.conf:ro\n    read_only: true\n    networks:\n      - backend\n  db:\n    image: postgres:16-alpine\n    container_name: app-postgres\n    restart: unless-stopped\n    ports:\n      - \"5432:5432\"\n    environment:\n      POSTGRES_USER: app\n      POSTGRES_PASSWORD: changeme\n      POSTGRES_DB: appdb\n    volumes:\n      - pgdata:/var/lib/postgresql/data\n    deploy:\n      resources:\n        limits:\n          cpus: \"1.0\"\n          memory: 512M\n    networks:\n      - backend\n\nvolumes:\n  pgdata:\n\nnetworks:\n  backend:",
+                "settings": { "direction": "auto" }
+              }
+            ],
+            "relatedToolIds": ["devtools.env-to-json", "devtools.yaml-to-json", "devtools.gitignore-generator"]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -32,7 +32,7 @@ async function seedMissingToolStubs(dbClient) {
   const { rows: maxRows } = await dbClient.query(
     "SELECT app, COALESCE(MAX(sort_order), -1)::integer AS max_order FROM managed_tools GROUP BY app",
   );
-  const nextOrder = { devtools: 0, media: 0, paperwork: 0 };
+  const nextOrder = { devtools: 0, media: 0, paperwork: 0, pdf: 0, design: 0 };
   for (const row of maxRows) {
     nextOrder[row.app] = Number(row.max_order) + 1;
   }
@@ -82,9 +82,7 @@ try {
 
   const {
     rows: [{ total, with_spec }],
-  } = await client.query(
-    "SELECT COUNT(*)::integer AS total, COUNT(spec)::integer AS with_spec FROM managed_tools",
-  );
+  } = await client.query("SELECT COUNT(*)::integer AS total, COUNT(spec)::integer AS with_spec FROM managed_tools");
   console.log(`CI database ready: ${total} managed_tools (${with_spec} with specs).`);
 } finally {
   await client.end();

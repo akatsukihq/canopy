@@ -11,9 +11,11 @@ import { CanopyFooter } from "@/components/canopy/CanopyFooter";
 import { ToolIcon } from "@/components/ToolIcon";
 import {
   categoriesForApp,
+  categoriesForGroup,
   FEATURED_TOOL_IDS,
+  resolveCategoryGroupKey,
   resolveCategoryKey,
-  TOOL_CATEGORIES,
+  TOOL_CATEGORY_GROUPS,
 } from "@/lib/tool-framework/categories";
 import { getToolListings, type CatalogToolListing } from "@/lib/tool-framework/catalog";
 import { searchTools } from "@/lib/tool-catalog/index";
@@ -149,10 +151,17 @@ export default async function HomePage({
   const params = await searchParams;
   const query = first(params.q).trim().slice(0, 80);
   const requestedCategory = first(params.category).slice(0, 80);
+  const requestedGroup = first(params.group).slice(0, 80);
   const [tools, session] = await Promise.all([getToolListings("devtools", locale), getOptionalSession(requestHeaders)]);
   const category = resolveCategoryKey(requestedCategory, "devtools");
+  const group = category ? "" : resolveCategoryGroupKey(requestedGroup, "devtools");
+  const groupCategories = group ? new Set(categoriesForGroup(group)) : null;
   const filteredTools = searchTools(
-    tools.filter((tool) => !category || tool.category === category),
+    tools.filter((tool) => {
+      if (category) return tool.category === category;
+      if (groupCategories) return groupCategories.has(tool.category);
+      return true;
+    }),
     query,
   );
   // Featured ordering is per-deployment data, not code. Until it has a home
@@ -167,10 +176,10 @@ export default async function HomePage({
       label: categories(key),
     }))
     .filter(({ count }) => count > 0);
-  const hasFilter = Boolean(query || category);
+  const hasFilter = Boolean(query || category || group);
   const showAllTools = !hasFilter && (first(params.view) === "all" || featuredTools.length === 0);
   const structuredTools = hasFilter ? filteredTools : tools;
-  const categoryLabel = category ? categories(category) : "";
+  const categoryLabel = category ? categories(category) : group ? TOOL_CATEGORY_GROUPS[group].label : "";
   const searchForm = (
     <FamilyToolSearch family="devtools" initialQuery={query}>
       <form

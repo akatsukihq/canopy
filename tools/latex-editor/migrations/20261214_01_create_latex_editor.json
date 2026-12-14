@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "tool_id": "design.latex-editor",
+  "summary": "Create LaTeX Math Editor tool with live equation typesetting, quick-insert math palette, starter formulas, MathML copy, and SVG/PNG export",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "design",
+        "slug": "latex-editor",
+        "name": "LaTeX Math Editor",
+        "description": "Write and preview LaTeX mathematical equations live with a quick-insert symbol palette, MathML copy, and clean SVG or high-resolution PNG export.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "design.latex-editor",
+          "app": "design",
+          "slug": "latex-editor",
+          "category": "diagram-tools",
+          "keywords": [
+            "latex editor",
+            "latex math editor",
+            "math equation editor",
+            "latex to png",
+            "latex to svg",
+            "latex to mathml",
+            "online equation renderer",
+            "formula generator"
+          ],
+          "name": "LaTeX Math Editor",
+          "description": "Write and preview LaTeX mathematical equations live with a quick-insert symbol palette, MathML copy, and clean SVG or high-resolution PNG export.",
+          "input": {
+            "kind": "text",
+            "label": "LaTeX expression",
+            "maxLength": 32768,
+            "placeholder": "Type LaTeX math here, e.g. x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"
+          },
+          "settings": {
+            "fields": {
+              "displayMode": {
+                "kind": "toggle",
+                "label": "Display mode",
+                "help": "Center the equation in full block style with full-height fractions and integrals.",
+                "default": true
+              },
+              "fontSize": {
+                "kind": "slider",
+                "label": "Font size",
+                "help": "Base equation size for the live preview and exported images.",
+                "default": 28,
+                "min": 16,
+                "max": 48,
+                "step": 1,
+                "suffix": "px"
+              },
+              "textColor": {
+                "kind": "color",
+                "label": "Equation color",
+                "help": "Foreground color for mathematical symbols and operators.",
+                "default": "#0f172a"
+              },
+              "backgroundColor": {
+                "kind": "select",
+                "label": "Background",
+                "help": "Backdrop color for the preview stage and exported SVG/PNG images.",
+                "default": "white",
+                "choices": [
+                  { "label": "Transparent", "value": "transparent" },
+                  { "label": "White", "value": "white" },
+                  { "label": "Warm Cream", "value": "cream" }
+                ]
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 120
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "TEX"
+          },
+          "labels": {
+            "result": "Rendered equation",
+            "empty": "Type a LaTeX math expression or choose a starter formula.",
+            "ready": "Your equation is rendered and ready to copy or export.",
+            "running": "Typesetting equation…"
+          },
+          "content": {
+            "seoTitle": "LaTeX Math Editor — Live Equation Preview, MathML, SVG & PNG Export",
+            "howToUse": [
+              "Type any LaTeX math expression in the editor, pick a starter formula like the quadratic formula or Maxwell's equations, or click symbols in the quick-insert math palette.",
+              "Toggle Display mode between full block equations and compact inline math, then adjust font size, equation color, and background style.",
+              "Use the top action bar to copy raw LaTeX, copy accessible MathML markup, or download a clean SVG or high-resolution PNG image."
+            ],
+            "limitations": [
+              "Supports standard mathematical LaTeX commands, fractions, radicals, integrals, sums, Greek symbols, matrices, piecewise cases, and aligned equations; full document preamble packages are not supported.",
+              "All typesetting and image exports run locally in your browser without sending formulas to a server."
+            ],
+            "faq": [
+              {
+                "q": "Can I export equations with a transparent background?",
+                "a": "Yes. Set Background to Transparent in the Equation Style panel, then download either SVG or PNG to place cleanly over slides, documents, or web pages."
+              },
+              {
+                "q": "What is Copy MathML useful for?",
+                "a": "MathML is the standard web and accessibility format for mathematical notation. Pasting MathML works directly in modern browsers, HTML documents, Microsoft Word, and e-book editors."
+              },
+              {
+                "q": "How do I write multi-line aligned equations?",
+                "a": "Wrap lines in \\begin{aligned} ... \\end{aligned}, separate lines with \\\\, and place & before each alignment point such as the equals sign."
+              }
+            ],
+            "examples": [
+              {
+                "label": "Quadratic formula",
+                "text": "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"
+              },
+              {
+                "label": "Euler's identity",
+                "text": "e^{i\\pi} + 1 = 0"
+              },
+              {
+                "label": "Maxwell's equations",
+                "text": "\\begin{aligned}\n\\nabla \\cdot \\mathbf{E} &= \\frac{\\rho}{\\varepsilon_0} \\\\\n\\nabla \\cdot \\mathbf{B} &= 0 \\\\\n\\nabla \\times \\mathbf{E} &= -\\frac{\\partial \\mathbf{B}}{\\partial t} \\\\\n\\nabla \\times \\mathbf{B} &= \\mu_0 \\mathbf{J} + \\mu_0 \\varepsilon_0 \\frac{\\partial \\mathbf{E}}{\\partial t}\n\\end{aligned}"
+              },
+              {
+                "label": "Matrix determinant",
+                "text": "\\det(A) = \\begin{vmatrix} a & b & c \\\\ d & e & f \\\\ g & h & i \\end{vmatrix} = a(ei - fh) - b(di - fg) + c(dh - eg)"
+              }
+            ],
+            "relatedToolIds": ["design.diagram-generator", "design.code-screenshot", "design.svg-optimizer"]
+          }
+        }
+      }
+    }
+  ]
+}

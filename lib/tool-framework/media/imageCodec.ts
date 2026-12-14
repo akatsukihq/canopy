@@ -276,7 +276,7 @@ export function resolveOutputFormat(
 }
 
 export function originalOutputFormat(kind: DecodableImageKind): OutputImageFormat {
-  return kind === "heic" ? "jpeg" : kind;
+  return kind === "png" || kind === "webp" || kind === "jpeg" ? kind : "jpeg";
 }
 
 export function extensionFor(format: OutputImageFormat): "jpg" | "png" | "webp" {

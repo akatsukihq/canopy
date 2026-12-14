@@ -53,7 +53,7 @@ test("auth navigation on the admin host sends home and suite links to the public
   expect(destinations).toEqual([
     "https://example.test/",
     "https://example.test/",
-    "https://example.test/paperwork",
+    "https://example.test/pdf",
     "https://example.test/devtools",
     "https://example.test/media",
     "https://example.test/blog",

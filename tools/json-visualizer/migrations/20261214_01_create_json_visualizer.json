@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "tool_id": "devtools.json-visualizer",
+  "summary": "Create JSON Visualizer tool with interactive node-graph viewer, zoom and pan, search, JSONPath inspector, subtree folding, and SVG/PNG export",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "json-visualizer",
+        "name": "JSON Visualizer",
+        "description": "Turn any JSON document into an interactive node graph with zoom, pan, key-value search, subtree folding, JSONPath inspection, and SVG or PNG export.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "devtools.json-visualizer",
+          "app": "devtools",
+          "slug": "json-visualizer",
+          "category": "json-tools",
+          "keywords": [
+            "json visualizer",
+            "json graph",
+            "json crack alternative",
+            "json tree diagram",
+            "visualize json online",
+            "json node graph",
+            "json to svg",
+            "json to png",
+            "interactive json viewer"
+          ],
+          "name": "JSON Visualizer",
+          "description": "Turn any JSON document into an interactive node graph with zoom, pan, key-value search, subtree folding, JSONPath inspection, and SVG or PNG export.",
+          "input": {
+            "kind": "text",
+            "language": "json",
+            "label": "JSON input",
+            "showLineNumbers": true,
+            "maxLength": 524288,
+            "acceptFiles": {
+              "accept": "application/json,.json",
+              "maxBytes": 524288
+            }
+          },
+          "settings": {
+            "fields": {}
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 250
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "JSON",
+            "tone": "accent"
+          },
+          "labels": {
+            "result": "JSON Graph",
+            "empty": "Paste or upload JSON to render its interactive node graph.",
+            "ready": "JSON graph rendered.",
+            "running": "Building JSON graph…"
+          },
+          "content": {
+            "seoTitle": "JSON Visualizer — Interactive JSON Node Graph & Tree Viewer",
+            "relatedToolIds": ["devtools.json-formatter", "devtools.json-diff", "devtools.json-path-evaluator"],
+            "howToUse": [
+              "Paste or drop any JSON document into the left editor — the left-to-right node graph updates automatically as you edit.",
+              "Scroll with your mouse wheel to zoom around the cursor, click and drag to pan, or click Fit to frame the entire diagram.",
+              "Use the search bar to highlight matching keys or values and step between matches, and click the −/+ button on any card to collapse or expand subtrees.",
+              "Click any node card to inspect its exact JSONPath (such as $.routes[0].cache), copy the path or value in one click, or export the graph as SVG or PNG."
+            ],
+            "limitations": [
+              "All parsing, layout, and image export happen locally inside your browser tab with no data uploaded to a server.",
+              "Very large documents display up to 600 expanded nodes at once to keep zoom and pan responsive; collapse branches to explore deeper subtrees.",
+              "JSON documents up to 512 KiB are supported."
+            ],
+            "faq": [
+              {
+                "q": "How does it handle invalid JSON?",
+                "a": "Syntax errors are flagged immediately with the exact line and column number plus a one-click Jump button that moves directly to the error line."
+              },
+              {
+                "q": "Can I export the JSON diagram as an image?",
+                "a": "Yes. Click SVG for a crisp vector diagram or PNG for a high-resolution raster image ready for docs, slides, or pull requests."
+              },
+              {
+                "q": "Can I share my visualized JSON with teammates?",
+                "a": "Yes. Save and share your workspace link directly from the top toolbar to preserve your JSON input."
+              },
+              {
+                "q": "Is my JSON data sent to a server?",
+                "a": "No. Your JSON is parsed and rendered entirely in your browser."
+              }
+            ],
+            "examples": [
+              {
+                "label": "API Service Config",
+                "text": "{\n  \"service\": \"canopy-api\",\n  \"version\": \"2.4.0\",\n  \"healthy\": true,\n  \"region\": \"us-east-1\",\n  \"rateLimits\": {\n    \"requestsPerMinute\": 1200,\n    \"burst\": 180,\n    \"enforceAuth\": true\n  },\n  \"routes\": [\n    {\n      \"path\": \"/v2/projects\",\n      \"methods\": [\"GET\", \"POST\"],\n      \"cache\": {\n        \"enabled\": true,\n        \"ttlSeconds\": 60\n      }\n    },\n    {\n      \"path\": \"/v2/exports\",\n      \"methods\": [\"POST\"],\n      \"cache\": {\n        \"enabled\": false,\n        \"ttlSeconds\": 0\n      },\n      \"limits\": {\n        \"maxPayloadMb\": 50,\n        \"timeoutMs\": 15000\n      }\n    }\n  ],\n  \"maintainers\": [\n    {\n      \"name\": \"Maya Lin\",\n      \"role\": \"Platform Lead\",\n      \"onCall\": true\n    },\n    {\n      \"name\": \"Devon Patel\",\n      \"role\": \"API Engineer\",\n      \"onCall\": false\n    }\n  ]\n}"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

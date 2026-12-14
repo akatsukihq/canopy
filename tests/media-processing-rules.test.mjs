@@ -85,7 +85,7 @@ import {
 } from "../lib/tool-framework/workerProtocol.ts";
 
 const EXPECTED_TOOLS_BY_CATEGORY = {
-  "PDF Conversion": ["image-to-pdf", "pdf-to-jpg", "pdf-to-png"],
+  "PDF Conversion": ["image-to-pdf", "markdown-to-pdf", "pdf-to-jpg", "pdf-to-png"],
   "PDF Organization": [
     "merge-pdf",
     "split-pdf",
@@ -96,8 +96,20 @@ const EXPECTED_TOOLS_BY_CATEGORY = {
     "crop-pdf",
     "resize-pdf-pages",
   ],
-  "PDF Optimization": ["compress-pdf", "watermark-pdf", "add-page-numbers", "redact-pdf", "protect-pdf", "unlock-pdf"],
+  "Sign & Fill": ["sign-pdf"],
+  "OCR & Extract": ["compare-pdf", "pdf-ocr", "pdf-to-text"],
+  "PDF Optimization & Security": [
+    "compress-pdf",
+    "watermark-pdf",
+    "add-page-numbers",
+    "pdf-metadata-editor",
+    "redact-pdf",
+    "protect-pdf",
+    "unlock-pdf",
+  ],
   "Image Conversion": [
+    "avif-converter",
+    "image-to-base64",
     "jpg-to-png",
     "png-to-jpg",
     "jpg-to-webp",
@@ -108,6 +120,7 @@ const EXPECTED_TOOLS_BY_CATEGORY = {
     "heic-to-png",
   ],
   "Image Editing": [
+    "blur-image",
     "compress-image",
     "resize-image",
     "crop-image",
@@ -117,6 +130,10 @@ const EXPECTED_TOOLS_BY_CATEGORY = {
     "remove-image-metadata",
     "social-media-image-resizer",
   ],
+  "AI Image Tools": ["background-remover"],
+  "Icons, QR & Barcodes": ["barcode-generator", "favicon-generator", "qr-code-scanner"],
+  "Video Tools": ["compress-video", "trim-video", "video-to-gif"],
+  "Audio Tools": ["audio-converter", "extract-audio"],
 };
 
 const requireFromMedia = createRequire(new URL("../package.json", import.meta.url));
@@ -129,7 +146,7 @@ const TOOLS_URL = new URL("../tools/", import.meta.url);
  * catalogue to compare against.
  */
 const mediaTools = (await allToolSpecs())
-  .filter((spec) => spec.app === "media")
+  .filter((spec) => spec.app === "media" || spec.app === "pdf")
   .map((spec) => ({ folder: spec.toolId.split(".")[1], spec }));
 
 const mediaToolByFolder = new Map(mediaTools.map((tool) => [tool.folder, tool.spec]));
@@ -155,14 +172,16 @@ test("the Media runtime defines exactly the public tool routes, one per folder",
   }
 
   for (const { folder, spec } of mediaTools) {
-    expect(spec.toolId, folder).toBe(`media.${folder}`);
-    expect(TOOL_CATEGORIES[spec.category].app, folder).toBe("media");
+    expect(spec.toolId, folder).toBe(`${spec.app}.${folder}`);
+    expect(TOOL_CATEGORIES[spec.category].app, folder).toBe(spec.app);
     expect(spec.name, folder).toMatch(/\S/);
     expect(spec.description, folder).toMatch(/\S/);
-    expect(spec.input.kind, folder).toBe("files");
-    expect(spec.input.accept, folder).toMatch(/^(application|image)\//);
-    expect(spec.input.engine === "image" || spec.input.engine === "pdf", folder).toBeTruthy();
-    expect(typeof (spec.input.multiple ?? false), folder).toBe("boolean");
+    expect(["files", "text"].includes(spec.input.kind), folder).toBeTruthy();
+    if (spec.input.kind === "files") {
+      expect(spec.input.accept, folder).toMatch(/^(application|image|video|audio)\//);
+      expect(["image", "pdf", "document-image", "video", "audio"].includes(spec.input.engine), folder).toBeTruthy();
+      expect(typeof (spec.input.multiple ?? false), folder).toBe("boolean");
+    }
   }
   expect(mediaToolByFolder.get("not-a-tool")).toBe(undefined);
 });
@@ -185,15 +204,17 @@ test("every Media catalog entry resolves to exactly one runtime implementation",
     }),
   );
   for (const [folder, files] of runFiles) {
-    expect(files, folder).toEqual(["run.worker.ts"]);
+    expect(files.length, folder).toBe(1);
+    expect(["run.ts", "run.worker.ts"].includes(files[0]), folder).toBeTruthy();
   }
 
-  // The image/pdf engine split is total and disjoint, which is what the old
-  // IMAGE_WORKER_OPERATIONS / PDF_WORKER_OPERATIONS partition guaranteed.
-  const byEngine = { image: [], pdf: [] };
-  for (const { folder, spec } of mediaTools) byEngine[spec.input.engine].push(folder);
-  expect(byEngine.image.filter((folder) => byEngine.pdf.includes(folder))).toEqual([]);
-  expect(byEngine.image.length + byEngine.pdf.length).toBe(mediaTools.length);
+  // Every file-backed media/PDF tool declares a recognized local file engine.
+  const validEngines = new Set(["image", "pdf", "document-image", "video", "audio"]);
+  for (const { folder, spec } of mediaTools) {
+    if (spec.input.kind === "files") {
+      expect(validEngines.has(spec.input.engine), folder).toBe(true);
+    }
+  }
 });
 
 test("crop rejects HEIC at the public input boundary", () => {

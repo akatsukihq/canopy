@@ -17,7 +17,7 @@ const buttonVariants = cva(
         secondary: "border border-input bg-card text-foreground",
         ghost: "bg-transparent text-foreground",
         "card-action":
-          "bg-transparent text-foreground hover:bg-muted focus-visible:ring-inset focus-visible:ring-offset-0 aria-pressed:hover:bg-transparent",
+          "bg-transparent text-foreground hover:bg-accent hover:text-accent-foreground hover:[&_svg]:text-current active:bg-accent active:text-accent-foreground active:[&_svg]:text-current aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-pressed:[&_svg]:text-current focus-visible:ring-inset focus-visible:ring-offset-0",
         "input-icon":
           "bg-transparent text-muted-foreground focus-visible:ring-inset focus-visible:ring-primary/30 focus-visible:ring-offset-0 disabled:bg-transparent",
         "danger-subtle": "border border-destructive/30 bg-destructive/5 text-destructive hover:bg-destructive/10",
@@ -42,9 +42,14 @@ const buttonVariants = cva(
         className: "active:scale-[0.97] motion-reduce:active:scale-100",
       },
       {
+        variant: ["outline", "secondary"],
+        className:
+          "hover:border-primary/35 active:border-primary/35 aria-pressed:border-primary/35 data-[state=on]:border-primary/35 data-[state=open]:border-primary/35",
+      },
+      {
         variant: ["outline", "secondary", "ghost", "input-icon"],
         className:
-          "hover:bg-accent hover:text-accent-foreground hover:[&_svg]:text-current active:bg-accent active:text-accent-foreground active:[&_svg]:text-current",
+          "hover:bg-accent hover:text-accent-foreground hover:[&_svg]:text-current active:bg-accent active:text-accent-foreground active:[&_svg]:text-current aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-pressed:[&_svg]:text-current data-[state=on]:bg-accent data-[state=on]:text-accent-foreground data-[state=on]:[&_svg]:text-current data-[state=open]:bg-accent data-[state=open]:text-accent-foreground data-[state=open]:[&_svg]:text-current",
       },
       { variant: "card-action", className: "rounded-none" },
       {

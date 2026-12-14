@@ -31,7 +31,7 @@ const keys = Object.keys(CODE_LANGUAGES).sort();
 
 describe("compiler tool folders", () => {
   test("the Compilers category exists in devtools and holds the SQL page", () => {
-    assert.equal(TOOL_CATEGORIES.compilers.label, "Compilers");
+    assert.equal(TOOL_CATEGORIES.compilers.label, "Compilers & Playgrounds");
     assert.equal(TOOL_CATEGORIES.compilers.app, "devtools");
     assert.equal(sqlDefinition.category, "compilers");
   });

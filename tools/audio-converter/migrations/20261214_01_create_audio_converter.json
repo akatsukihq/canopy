@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "tool_id": "media.audio-converter",
+  "summary": "Create Audio Converter tool to convert between MP3, WAV, OGG, FLAC, and M4A with bitrate and mono/stereo channel controls locally in the browser",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "media",
+        "slug": "audio-converter",
+        "name": "Audio Converter",
+        "description": "Convert MP3, WAV, OGG, FLAC, and M4A audio files with configurable bitrate and mono or stereo channel output locally in your browser.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "media.audio-converter",
+          "app": "media",
+          "slug": "audio-converter",
+          "category": "audio-tools",
+          "keywords": [
+            "audio converter",
+            "convert audio",
+            "wav to mp3",
+            "flac to mp3",
+            "m4a to mp3",
+            "mp3 to wav",
+            "ogg converter",
+            "flac converter",
+            "mono to stereo",
+            "local audio converter"
+          ],
+          "name": "Audio Converter",
+          "description": "Convert MP3, WAV, OGG, FLAC, and M4A audio files with configurable bitrate and mono or stereo channel output locally in your browser.",
+          "input": {
+            "kind": "files",
+            "label": "Add an audio file to convert",
+            "dropzoneDescription": "MP3, WAV, OGG, FLAC, or M4A · 1 file · 100 MiB max · converted locally on your device",
+            "accept": "audio/mpeg,audio/wav,audio/ogg,audio/flac,audio/mp4,.mp3,.wav,.ogg,.flac,.m4a",
+            "multiple": false,
+            "engine": "audio",
+            "maxFiles": 1,
+            "maxBytes": 104857600,
+            "maxTotalBytes": 104857600
+          },
+          "settings": {
+            "fields": {
+              "format": {
+                "kind": "select",
+                "label": "Output format",
+                "help": "Pick MP3 or M4A for compact sharing, OGG for web audio, or WAV and FLAC for lossless quality.",
+                "default": "mp3",
+                "choices": [
+                  { "label": "MP3 (Universal compatibility)", "value": "mp3" },
+                  { "label": "WAV (Uncompressed PCM)", "value": "wav" },
+                  { "label": "OGG (Vorbis)", "value": "ogg" },
+                  { "label": "FLAC (Lossless)", "value": "flac" },
+                  { "label": "M4A (AAC)", "value": "m4a" }
+                ]
+              },
+              "bitrate": {
+                "kind": "select",
+                "label": "Audio bitrate",
+                "help": "Applies to MP3, OGG, and M4A outputs. WAV and FLAC are lossless.",
+                "default": "192k",
+                "choices": [
+                  { "label": "128 kbps (Compact)", "value": "128k" },
+                  { "label": "192 kbps (Recommended)", "value": "192k" },
+                  { "label": "256 kbps (High quality)", "value": "256k" },
+                  { "label": "320 kbps (Maximum)", "value": "320k" }
+                ]
+              },
+              "channels": {
+                "kind": "select",
+                "label": "Audio channels",
+                "help": "Keep the original layout, downmix to Mono for smaller voice recordings, or output Stereo.",
+                "default": "original",
+                "choices": [
+                  { "label": "Keep original channels", "value": "original" },
+                  { "label": "Mono (1 channel)", "value": "mono" },
+                  { "label": "Stereo (2 channels)", "value": "stereo" }
+                ]
+              }
+            }
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Convert Audio"
+          },
+          "capabilities": {
+            "cancel": true,
+            "download": true,
+            "progress": true
+          },
+          "optionsPanel": {
+            "defaultCollapsed": false,
+            "layout": "stack"
+          },
+          "workbenchMark": {
+            "text": "CONV"
+          },
+          "labels": {
+            "empty": "Drop one audio file (.mp3, .wav, .ogg, .flac, or .m4a, up to 100 MiB) to convert it.",
+            "ready": "Your converted audio file is ready to download.",
+            "running": "Converting audio…"
+          },
+          "messages": {
+            "errors.no-files": "Choose an audio file to convert.",
+            "recovery.processing-failed": "Check that the file is a valid MP3, WAV, OGG, FLAC, or M4A recording and try again."
+          },
+          "content": {
+            "seoTitle": "Audio Converter — Free Local MP3, WAV, OGG, FLAC & M4A Converter",
+            "howToUse": [
+              "Drop or select an MP3, WAV, OGG, FLAC, or M4A audio file up to 100 MiB. Conversion runs locally in your browser on your device.",
+              "Select the Output format you need — compressed (MP3, OGG, M4A) or lossless (WAV, FLAC).",
+              "Adjust Audio bitrate for compressed formats and optionally switch Audio channels to Mono (ideal for podcasts and voice notes) or Stereo.",
+              "Click Convert Audio and download the result. Your source recording is never uploaded or altered."
+            ],
+            "limitations": [
+              "Supports single audio files up to 100 MiB processed directly on your device.",
+              "Converting a lossy format (such as MP3) into WAV or FLAC preserves its current quality but cannot restore detail already discarded.",
+              "Embedded cover art is stripped during conversion to keep audio streams clean and compact."
+            ],
+            "faq": [
+              {
+                "q": "Are my audio recordings uploaded to any server?",
+                "a": "No. Audio Converter processes files locally in your browser on your device — your recordings stay completely private."
+              },
+              {
+                "q": "Should I choose FLAC or WAV for lossless audio?",
+                "a": "Both preserve lossless audio quality. Choose FLAC for roughly half the file size with identical sound, or WAV when a legacy editor or hardware device expects uncompressed PCM."
+              },
+              {
+                "q": "When should I downmix to Mono?",
+                "a": "Mono is great for voice memos, interviews, and podcasts where stereo separation is unnecessary and smaller files or even left/right playback is preferred."
+              },
+              {
+                "q": "What if I want to pull audio out of a video instead?",
+                "a": "Use the Extract Audio tool to pull MP3, WAV, OGG, or M4A tracks directly from MP4, WebM, and MOV videos."
+              }
+            ],
+            "relatedToolIds": ["media.extract-audio", "media.compress-video", "media.trim-video"]
+          }
+        }
+      }
+    }
+  ]
+}

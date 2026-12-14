@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img">
+  <title>Favicon Generator</title>
+  <rect x="2.5" y="3.5" width="19" height="17" rx="2.5" stroke="#0066FF" stroke-width="1.8" />
+  <path d="M2.5 8.5h19" stroke="#0066FF" stroke-width="1.6" />
+  <rect x="5" y="5.2" width="2.6" height="2.1" rx="0.6" fill="#0066FF" />
+  <rect x="9" y="5.7" width="6" height="1.1" rx="0.55" fill="#1A1A1A" opacity="0.55" />
+  <rect x="6" y="11" width="5.5" height="5.5" rx="1.2" stroke="#1A1A1A" stroke-width="1.6" />
+  <rect x="13.5" y="11" width="4.5" height="4.5" rx="1" stroke="#0066FF" stroke-width="1.5" />
+  <rect x="13.5" y="16.8" width="2.4" height="2.4" rx="0.6" fill="#1A1A1A" />
+</svg>

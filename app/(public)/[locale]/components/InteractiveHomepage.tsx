@@ -120,6 +120,8 @@ const GROUP_LABELS: Readonly<Record<MatchedTool["group"], string>> = {
 const SUITE_BADGE: Readonly<Record<MatchableTool["app"], string>> = {
   devtools: "Devtools",
   media: "Media",
+  pdf: "PDF",
+  design: "Design",
   paperwork: "Paperwork",
 };
 

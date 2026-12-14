@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "tool_id": "media.barcode-generator",
+  "summary": "Create Barcode Generator tool supporting CODE128, EAN13, UPC, CODE39, ITF14, MSI, and Pharmacode with live SVG preview and SVG/PNG export",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "media",
+        "slug": "barcode-generator",
+        "name": "Barcode Generator",
+        "description": "Generate crisp vector barcodes in CODE 128, EAN-13, UPC-A, CODE 39, ITF-14, MSI, and Pharmacode formats with live preview and instant SVG or 2x PNG export.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "media.barcode-generator",
+          "app": "media",
+          "slug": "barcode-generator",
+          "category": "image-assets",
+          "keywords": [
+            "barcode generator",
+            "code 128 generator",
+            "ean-13 barcode",
+            "upc barcode generator",
+            "code 39 barcode",
+            "itf-14 barcode",
+            "svg barcode",
+            "png barcode",
+            "pharmacode generator"
+          ],
+          "name": "Barcode Generator",
+          "description": "Generate crisp vector barcodes in CODE 128, EAN-13, UPC-A, CODE 39, ITF-14, MSI, and Pharmacode formats with live preview and instant SVG or 2x PNG export.",
+          "input": {
+            "kind": "text",
+            "label": "Barcode value",
+            "maxLength": 128,
+            "placeholder": "Enter text or digits (e.g. SMARTTOOLS-2026)"
+          },
+          "settings": {
+            "fields": {
+              "format": {
+                "kind": "select",
+                "label": "Barcode format",
+                "help": "Choose the symbology required by your scanner, packaging, or inventory system.",
+                "default": "CODE128",
+                "choices": [
+                  { "label": "CODE 128 (Alphanumeric)", "value": "CODE128" },
+                  { "label": "EAN-13 (12–13 digits)", "value": "EAN13" },
+                  { "label": "UPC-A (11–12 digits)", "value": "UPC" },
+                  { "label": "CODE 39 (Uppercase & digits)", "value": "CODE39" },
+                  { "label": "ITF-14 (13–14 digits)", "value": "ITF14" },
+                  { "label": "MSI (Digits only)", "value": "MSI" },
+                  { "label": "Pharmacode (3–131070)", "value": "pharmacode" }
+                ]
+              },
+              "width": {
+                "kind": "slider",
+                "label": "Bar width",
+                "help": "Controls the width of the narrowest bar module.",
+                "default": 2,
+                "min": 1,
+                "max": 4,
+                "step": 0.5,
+                "suffix": "px"
+              },
+              "height": {
+                "kind": "slider",
+                "label": "Bar height",
+                "default": 80,
+                "min": 30,
+                "max": 180,
+                "step": 5,
+                "suffix": "px"
+              },
+              "displayValue": {
+                "kind": "toggle",
+                "label": "Display text below bars",
+                "help": "Shows the human-readable value underneath the barcode.",
+                "default": true
+              },
+              "lineColor": {
+                "kind": "color",
+                "label": "Bar color",
+                "default": "#0f172a"
+              },
+              "background": {
+                "kind": "color",
+                "label": "Background color",
+                "default": "#ffffff"
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 120
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "optionsPanel": {
+            "defaultCollapsed": false
+          },
+          "workbenchMark": {
+            "text": "BAR"
+          },
+          "labels": {
+            "empty": "Enter text or digits to preview a live barcode.",
+            "ready": "Barcode ready to copy or download.",
+            "running": "Rendering barcode…"
+          },
+          "content": {
+            "seoTitle": "Barcode Generator — Free CODE 128, EAN-13, UPC & SVG/PNG Barcodes",
+            "howToUse": [
+              "Enter the text or digits you want to encode in Barcode value, or choose one of the starter examples from the toolbar.",
+              "Select a Barcode format (CODE 128, EAN-13, UPC-A, CODE 39, ITF-14, MSI, or Pharmacode) and adjust bar width, height, text display, and colors.",
+              "Verify the live SVG preview — check-digit and character-set errors are highlighted immediately.",
+              "Click Copy SVG, Download SVG for infinite-resolution print output, or Download PNG (2x) for retina-sharp raster images."
+            ],
+            "limitations": [
+              "Retail formats like EAN-13, UPC-A, and ITF-14 enforce strict digit counts and check digits; enter one fewer digit (12, 11, or 13) to calculate the check digit automatically.",
+              "For reliable physical scanning, keep high contrast between the bar color and background color (dark bars on a light background)."
+            ],
+            "faq": [
+              {
+                "q": "Which barcode format should I choose?",
+                "a": "Use CODE 128 for general SKUs, asset tags, shipping labels, and alphanumeric IDs. Use EAN-13 or UPC-A for retail products, ITF-14 for outer shipping cartons, CODE 39 for legacy industrial systems, MSI for warehouse shelves, and Pharmacode for pharmaceutical packaging."
+              },
+              {
+                "q": "Should I download SVG or PNG (2x)?",
+                "a": "Choose SVG for vector design tools, PDFs, and print labels so the bars remain razor-sharp at any DPI. Choose PNG (2x) for spreadsheets, documents, and web pages that expect a standard raster image."
+              },
+              {
+                "q": "Is the check digit validated for EAN-13, UPC-A, and ITF-14?",
+                "a": "Yes. If you enter a full 13-digit EAN-13, 12-digit UPC-A, or 14-digit ITF-14 number with an incorrect final digit, the tool reports the expected check digit. You can also omit the final digit to compute it automatically."
+              }
+            ],
+            "examples": [
+              {
+                "label": "CODE 128",
+                "text": "SMARTTOOLS-2026",
+                "settings": { "format": "CODE128" }
+              },
+              {
+                "label": "EAN-13",
+                "text": "5901234123457",
+                "settings": { "format": "EAN13" }
+              },
+              {
+                "label": "UPC-A",
+                "text": "036000291452",
+                "settings": { "format": "UPC" }
+              },
+              {
+                "label": "CODE 39",
+                "text": "INV-2026-042",
+                "settings": { "format": "CODE39" }
+              },
+              {
+                "label": "ITF-14",
+                "text": "10012345678902",
+                "settings": { "format": "ITF14" }
+              }
+            ],
+            "relatedToolIds": ["devtools.qr-code-generator", "media.qr-code-scanner", "media.favicon-generator"]
+          }
+        }
+      }
+    }
+  ]
+}
