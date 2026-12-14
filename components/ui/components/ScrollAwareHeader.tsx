@@ -3,7 +3,13 @@
 import { useEffect, useRef, type ComponentProps } from "react";
 import { cn } from "../lib/utils.ts";
 
-export function ScrollAwareHeader({ className, ...props }: ComponentProps<"header">) {
+const DEFAULT_IDLE_HIDE_DELAY_MS = 2500;
+
+export function ScrollAwareHeader({
+  className,
+  idleHideDelayMs = DEFAULT_IDLE_HIDE_DELAY_MS,
+  ...props
+}: ComponentProps<"header"> & { idleHideDelayMs?: number }) {
   const ref = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -15,21 +21,79 @@ export function ScrollAwareHeader({ className, ...props }: ComponentProps<"heade
       return Math.max(0, Math.min(max, window.scrollY));
     }
 
+    function topRevealThreshold() {
+      return Math.min(24, header!.offsetHeight);
+    }
+
     let previous = position();
     let distance = 0;
     let frame = 0;
+    let idleTimer = 0;
     let hidden = false;
+    let hovered = false;
+    let disposed = false;
+
+    function isInteracting() {
+      return (
+        hovered || header!.contains(document.activeElement) || Boolean(header!.querySelector('[aria-expanded="true"]'))
+      );
+    }
+
+    function clearIdleTimer() {
+      if (idleTimer) {
+        window.clearTimeout(idleTimer);
+        idleTimer = 0;
+      }
+    }
 
     // Scroll changes only this DOM attribute, never React state or children.
     function setHidden(next: boolean) {
+      if (next) clearIdleTimer();
       if (hidden === next) return;
       hidden = next;
       header!.dataset.scrollHidden = String(next);
     }
 
-    function onFocus() {
+    function scheduleIdleHide(reset = false) {
+      if (disposed || hidden || idleHideDelayMs <= 0 || position() <= topRevealThreshold() || isInteracting()) {
+        clearIdleTimer();
+        return;
+      }
+      if (idleTimer && !reset) return;
+      clearIdleTimer();
+      idleTimer = window.setTimeout(() => {
+        idleTimer = 0;
+        if (!disposed && !hidden && position() > topRevealThreshold() && !isInteracting()) {
+          distance = 0;
+          setHidden(true);
+        }
+      }, idleHideDelayMs);
+    }
+
+    function onFocusIn() {
       distance = 0;
+      clearIdleTimer();
       setHidden(false);
+    }
+
+    function onFocusOut(event: FocusEvent) {
+      const nextTarget = event.relatedTarget as Node | null;
+      if (nextTarget && header!.contains(nextTarget)) return;
+      queueMicrotask(() => {
+        scheduleIdleHide(true);
+      });
+    }
+
+    function onPointerEnter(event: PointerEvent) {
+      if (event.pointerType === "touch") return;
+      hovered = true;
+      clearIdleTimer();
+    }
+
+    function onPointerLeave(event: PointerEvent) {
+      if (event.pointerType === "touch") return;
+      hovered = false;
+      scheduleIdleHide(true);
     }
 
     function update() {
@@ -40,17 +104,19 @@ export function ScrollAwareHeader({ className, ...props }: ComponentProps<"heade
       if (!delta) return;
       distance = Math.sign(delta) === Math.sign(distance) ? distance + delta : delta;
 
-      const interacting = header!.contains(document.activeElement) || header!.querySelector('[aria-expanded="true"]');
-      const topRevealThreshold = Math.min(24, header!.offsetHeight);
-      if (current <= topRevealThreshold || interacting) {
+      if (current <= topRevealThreshold() || isInteracting()) {
         distance = 0;
         setHidden(false);
+        clearIdleTimer();
       } else if (distance >= 12) {
         setHidden(true);
         distance = 0;
       } else if (distance <= -10) {
         setHidden(false);
         distance = 0;
+        scheduleIdleHide(true);
+      } else if (!hidden) {
+        scheduleIdleHide(delta < 0);
       }
     }
 
@@ -58,15 +124,39 @@ export function ScrollAwareHeader({ className, ...props }: ComponentProps<"heade
       if (!frame) frame = requestAnimationFrame(update);
     }
 
+    const observer = new MutationObserver(() => {
+      if (isInteracting()) {
+        clearIdleTimer();
+      } else {
+        scheduleIdleHide(true);
+      }
+    });
+    observer.observe(header, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ["aria-expanded"],
+    });
+
+    scheduleIdleHide();
+
     window.addEventListener("scroll", onScroll, { passive: true });
-    header.addEventListener("focusin", onFocus);
+    header.addEventListener("focusin", onFocusIn);
+    header.addEventListener("focusout", onFocusOut);
+    header.addEventListener("pointerenter", onPointerEnter);
+    header.addEventListener("pointerleave", onPointerLeave);
     return () => {
+      disposed = true;
       window.removeEventListener("scroll", onScroll);
-      header.removeEventListener("focusin", onFocus);
+      header.removeEventListener("focusin", onFocusIn);
+      header.removeEventListener("focusout", onFocusOut);
+      header.removeEventListener("pointerenter", onPointerEnter);
+      header.removeEventListener("pointerleave", onPointerLeave);
+      observer.disconnect();
       cancelAnimationFrame(frame);
+      clearIdleTimer();
       delete header.dataset.scrollHidden;
     };
-  }, []);
+  }, [idleHideDelayMs]);
 
   return (
     <header

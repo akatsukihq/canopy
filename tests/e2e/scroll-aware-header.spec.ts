@@ -194,3 +194,12 @@ test("reduced motion keeps directional navigation without animation", async ({ p
   await scrollTo(page, 400);
   await expectHeader(page, true);
 });
+
+test("auto-hides after idle delay when scrolled down and upward scrolling stops", async ({ page }) => {
+  await scrollTo(page, 500);
+  await expectHeader(page, false);
+  await scrollTo(page, 440);
+  await expectHeader(page, true);
+  await page.waitForTimeout(2600);
+  await expectHeader(page, false);
+});
