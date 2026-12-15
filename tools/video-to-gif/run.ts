@@ -113,7 +113,7 @@ export const run: ToolRun<Settings> = async (ctx): Promise<ToolResult> => {
         "-i",
         inputPath,
         "-vf",
-        `fps=${fps},scale=${width}:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse`,
+        `fps=${fps},scale=${width}:-2:flags=lanczos,format=rgba,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5`,
         "-loop",
         "0",
         outputPath,

@@ -93,10 +93,22 @@ export const run: ToolRun<Settings> = async (ctx): Promise<ToolResult> => {
       inputExt: resolveInputExt(file.name, file.mime),
       outputExt: "mp4",
       args: (inputPath, outputPath) => {
-        const args = ["-i", inputPath, "-c:v", "libx264", "-preset", "veryfast", "-crf", preset.crf];
-        if (resizeWidth !== null) {
-          args.push("-vf", `scale='min(${resizeWidth},iw)':-2`);
-        }
+        const scaleFilter =
+          resizeWidth !== null ? `scale='trunc(min(${resizeWidth},iw)/2)*2':-2` : "scale=trunc(iw/2)*2:trunc(ih/2)*2";
+        const args = [
+          "-i",
+          inputPath,
+          "-vf",
+          scaleFilter,
+          "-c:v",
+          "libx264",
+          "-preset",
+          "veryfast",
+          "-crf",
+          preset.crf,
+          "-pix_fmt",
+          "yuv420p",
+        ];
         if (removeAudio) {
           args.push("-an");
         } else {
