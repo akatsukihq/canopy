@@ -1,0 +1,227 @@
+{
+  "version": 1,
+  "tool_id": "design.screenshot-studio",
+  "summary": "Create Screenshot Mockup & Annotation Studio tool with curated backdrops, device/window frames, pixel-destructive redaction, spotlighting, step callouts, undo/redo, and HiDPI PNG/WebP/JPEG export",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "design",
+        "slug": "screenshot-studio",
+        "name": "Screenshot Mockup & Annotation Studio",
+        "description": "Turn raw screenshots into polished product mockups with gradient backdrops, macOS/browser/phone frames, pixel-destructive redaction, spotlight focus, numbered steps, arrows, and Retina PNG/WebP export.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "design.screenshot-studio",
+          "app": "design",
+          "slug": "screenshot-studio",
+          "category": "diagram-tools",
+          "keywords": [
+            "screenshot mockup generator",
+            "screenshot annotation tool",
+            "redact screenshot online",
+            "pixelate screenshot",
+            "macos window mockup",
+            "browser screenshot frame",
+            "spotlight screenshot callout",
+            "beautify screenshot"
+          ],
+          "name": "Screenshot Mockup & Annotation Studio",
+          "description": "Turn raw screenshots into polished product mockups with gradient backdrops, macOS/browser/phone frames, pixel-destructive redaction, spotlight focus, numbered steps, arrows, and Retina PNG/WebP export.",
+          "input": {
+            "kind": "none"
+          },
+          "settings": {
+            "fields": {
+              "backdropPreset": {
+                "kind": "select",
+                "label": "Backdrop",
+                "help": "Choose a curated gradient backdrop, solid fill, or transparent canvas.",
+                "default": "aurora",
+                "choices": [
+                  { "label": "Aurora Mesh", "value": "aurora" },
+                  { "label": "Ocean Breeze", "value": "ocean" },
+                  { "label": "Sunset Glow", "value": "sunset" },
+                  { "label": "Midnight Indigo", "value": "midnight" },
+                  { "label": "Emerald Mist", "value": "emerald" },
+                  { "label": "Soft Lavender", "value": "lavender" },
+                  { "label": "Warm Peach", "value": "peach" },
+                  { "label": "Studio Slate", "value": "slate" },
+                  { "label": "Solid Color", "value": "solid" },
+                  { "label": "Transparent", "value": "transparent" }
+                ]
+              },
+              "frame": {
+                "kind": "select",
+                "label": "Window frame",
+                "help": "Wrap your screenshot in a clean macOS window, browser bar, or phone bezel.",
+                "default": "macos-light",
+                "choices": [
+                  { "label": "None", "value": "none" },
+                  { "label": "macOS Light", "value": "macos-light" },
+                  { "label": "macOS Dark", "value": "macos-dark" },
+                  { "label": "Browser Window", "value": "browser" },
+                  { "label": "Phone Bezel", "value": "phone" }
+                ]
+              },
+              "aspectRatio": {
+                "kind": "select",
+                "label": "Aspect ratio",
+                "help": "Fit canvas automatically to the screenshot or lock to presentation and social dimensions.",
+                "default": "auto",
+                "choices": [
+                  { "label": "Auto (fit image)", "value": "auto" },
+                  { "label": "16:9 Widescreen", "value": "16:9" },
+                  { "label": "4:3 Presentation", "value": "4:3" },
+                  { "label": "1:1 Square", "value": "1:1" },
+                  { "label": "Social Card (1200×630)", "value": "social" },
+                  { "label": "Mobile Story (9:16)", "value": "mobile" }
+                ]
+              },
+              "padding": {
+                "kind": "slider",
+                "label": "Canvas padding",
+                "help": "Space around the framed screenshot inside the backdrop.",
+                "default": 64,
+                "min": 0,
+                "max": 160,
+                "step": 4,
+                "suffix": "px"
+              },
+              "borderRadius": {
+                "kind": "slider",
+                "label": "Corner radius",
+                "help": "Rounded corners applied to the screenshot and window frame.",
+                "default": 14,
+                "min": 0,
+                "max": 32,
+                "step": 1,
+                "suffix": "px"
+              },
+              "shadow": {
+                "kind": "select",
+                "label": "Drop shadow",
+                "help": "Elevation shadow cast behind the framed screenshot.",
+                "default": "deep",
+                "choices": [
+                  { "label": "None", "value": "none" },
+                  { "label": "Soft", "value": "soft" },
+                  { "label": "Deep", "value": "deep" }
+                ]
+              },
+              "tilt": {
+                "kind": "select",
+                "label": "Card tilt",
+                "help": "Optional subtle angle for marketing and release-note screenshots.",
+                "default": "none",
+                "choices": [
+                  { "label": "None", "value": "none" },
+                  { "label": "Tilt Left", "value": "left" },
+                  { "label": "Tilt Right", "value": "right" }
+                ]
+              },
+              "browserUrl": {
+                "kind": "text",
+                "label": "Browser URL",
+                "help": "Address displayed inside the Browser Window frame bar.",
+                "default": "https://app.example.com/dashboard",
+                "placeholder": "https://app.example.com/dashboard",
+                "maxLength": 180
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 120
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "SHOT"
+          },
+          "labels": {
+            "result": "Mockup summary",
+            "empty": "Drop an image, press ⌘V to paste a screenshot, or load the sample dashboard.",
+            "ready": "Your screenshot mockup is ready to copy or export.",
+            "running": "Preparing screenshot mockup…"
+          },
+          "content": {
+            "seoTitle": "Screenshot Mockup & Annotation Studio — Frame, Redact & Export Screenshots",
+            "howToUse": [
+              "Drop a screenshot onto the canvas, press ⌘V (Ctrl+V) to paste directly from your clipboard, or click Load Sample to try the studio immediately.",
+              "Pick a tool from the top toolbar: Redact sensitive keys or emails (pixelate, blur, or solid fill), Spotlight a key UI region, place auto-numbered Steps (1, 2, 3), or draw Arrows, Boxes, and Text callouts.",
+              "Customize the backdrop gradient, window frame (macOS, Browser, or Phone), aspect ratio, padding, corner radius, and shadow in the right inspector.",
+              "Click Copy PNG to paste directly into Slack, GitHub, Linear, or Notion, or Download a crisp 1x/2x/3x PNG, WebP, or JPEG."
+            ],
+            "limitations": [
+              "All image rendering, redaction, and HiDPI export happen entirely in your browser; screenshots are never uploaded to a server.",
+              "Clipboard image copy requires a modern browser with ClipboardItem support over HTTPS or localhost; Download always works as a fallback."
+            ],
+            "faq": [
+              {
+                "q": "Is redacted text truly removed from exported images?",
+                "a": "Yes. Redactions (Pixelate, Blur, and Solid) permanently overwrite the underlying screenshot pixels before compositing the export, so hidden secrets, API keys, and emails cannot be recovered from the exported PNG, WebP, or JPEG."
+              },
+              {
+                "q": "Do annotations stay aligned if I change padding, frame, or aspect ratio?",
+                "a": "Yes. Every annotation is stored in normalized coordinates relative to the screenshot itself, so switching frames, changing canvas padding, or locking to 16:9 or Social Card never causes callouts or redactions to drift."
+              },
+              {
+                "q": "What export resolution should I use for documentation and social posts?",
+                "a": "PNG 2x (Retina) is the recommended default for crisp text on HiDPI displays. Use WebP 2x for smaller web documentation assets or PNG 3x for print and high-zoom slides."
+              }
+            ],
+            "examples": [
+              {
+                "label": "macOS Release Note (16:9)",
+                "text": "",
+                "settings": {
+                  "backdropPreset": "aurora",
+                  "frame": "macos-light",
+                  "aspectRatio": "16:9",
+                  "padding": 72,
+                  "borderRadius": 14,
+                  "shadow": "deep",
+                  "tilt": "none"
+                }
+              },
+              {
+                "label": "Dark Browser Demo",
+                "text": "",
+                "settings": {
+                  "backdropPreset": "midnight",
+                  "frame": "browser",
+                  "aspectRatio": "social",
+                  "padding": 64,
+                  "borderRadius": 12,
+                  "shadow": "deep",
+                  "tilt": "none",
+                  "browserUrl": "https://app.northstar.io/overview"
+                }
+              },
+              {
+                "label": "Minimal Transparent Docs",
+                "text": "",
+                "settings": {
+                  "backdropPreset": "transparent",
+                  "frame": "macos-dark",
+                  "aspectRatio": "auto",
+                  "padding": 32,
+                  "borderRadius": 12,
+                  "shadow": "soft",
+                  "tilt": "none"
+                }
+              }
+            ],
+            "relatedToolIds": ["design.code-screenshot", "media.blur-image", "media.crop-image"]
+          }
+        }
+      }
+    }
+  ]
+}

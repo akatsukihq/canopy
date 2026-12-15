@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "tool_id": "devtools.erd-studio",
+  "summary": "Create Database Schema & ERD Studio tool with SQL DDL/DBML/Prisma parsing, interactive ReactFlow ERD canvas, schema linting, 8 code/SVG exporters, and in-browser PostgreSQL (PGlite) sandbox",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "erd-studio",
+        "name": "Database Schema & ERD Studio",
+        "description": "Design, visualize, lint, and test relational database schemas from SQL DDL, DBML, or Prisma with an interactive ERD canvas, multi-target ORM/SQL exporters, and an in-browser PostgreSQL sandbox.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "devtools.erd-studio",
+          "app": "devtools",
+          "slug": "erd-studio",
+          "category": "database-tools",
+          "keywords": [
+            "erd studio",
+            "database schema designer",
+            "entity relationship diagram",
+            "sql to erd",
+            "dbml to sql",
+            "prisma to erd",
+            "drizzle schema generator",
+            "postgres schema tester",
+            "pglite sandbox"
+          ],
+          "name": "Database Schema & ERD Studio",
+          "description": "Design, visualize, lint, and test relational database schemas from SQL DDL, DBML, or Prisma with an interactive ERD canvas, multi-target ORM/SQL exporters, and an in-browser PostgreSQL sandbox.",
+          "input": {
+            "kind": "text",
+            "label": "Schema source (SQL DDL, DBML, or Prisma)",
+            "language": "sql",
+            "showLineNumbers": true,
+            "maxLength": 262144,
+            "placeholder": "Paste PostgreSQL / MySQL / SQLite DDL, DBML, or a Prisma schema here…"
+          },
+          "outputLanguage": "sql",
+          "outputShowLineNumbers": true,
+          "settings": {
+            "fields": {
+              "inputFormat": {
+                "kind": "select",
+                "label": "Input format",
+                "help": "Auto-detect SQL DDL, DBML, or Prisma schema, or force a specific parser.",
+                "default": "auto",
+                "choices": [
+                  { "label": "Auto-detect", "value": "auto" },
+                  { "label": "SQL DDL", "value": "sql" },
+                  { "label": "DBML", "value": "dbml" },
+                  { "label": "Prisma", "value": "prisma" }
+                ]
+              },
+              "exportTarget": {
+                "kind": "select",
+                "label": "Default export target",
+                "help": "Target dialect or ORM output generated from the canonical schema graph.",
+                "default": "postgresql",
+                "choices": [
+                  { "label": "PostgreSQL DDL", "value": "postgresql" },
+                  { "label": "MySQL DDL", "value": "mysql" },
+                  { "label": "SQLite DDL", "value": "sqlite" },
+                  { "label": "DBML", "value": "dbml" },
+                  { "label": "Prisma Schema", "value": "prisma" },
+                  { "label": "Drizzle ORM (TS)", "value": "drizzle" },
+                  { "label": "TypeScript Interfaces", "value": "typescript" },
+                  { "label": "SVG Diagram", "value": "svg" }
+                ]
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 180
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "ERD"
+          },
+          "labels": {
+            "result": "Generated schema & lint report",
+            "empty": "Paste SQL DDL, DBML, or Prisma schema, or choose a starter template to build an ERD.",
+            "ready": "Schema parsed, linted, and ready to explore, export, or test in PostgreSQL.",
+            "running": "Parsing and linting schema…"
+          },
+          "content": {
+            "seoTitle": "Database Schema & ERD Studio — SQL, DBML & Prisma Visualizer + Live PostgreSQL Sandbox",
+            "howToUse": [
+              "Paste PostgreSQL, MySQL, or SQLite CREATE TABLE DDL, DBML, or a Prisma schema in the editor, or pick a realistic starter template like SaaS Multi-Tenant, E-Commerce Orders, or Auth & RBAC.",
+              "Inspect and edit tables directly on the interactive ERD canvas: drag from any column handle to another table's column to create a foreign-key relationship, add tables or columns in the inspector, and check the Schema Lint pill for missing primary keys, broken references, or unindexed foreign keys.",
+              "Switch to the Export tab to copy or download PostgreSQL, MySQL, SQLite, DBML, Prisma, Drizzle ORM TypeScript, TypeScript interfaces, or standalone SVG/PNG diagrams, or open Live SQL Sandbox to boot the DDL in an in-browser PostgreSQL 18 (PGlite) database, seed FK-valid sample rows, and run live JOIN queries."
+            ],
+            "limitations": [
+              "The SQL parser focuses on relational DDL (CREATE TABLE, CREATE TYPE AS ENUM, inline and table-level PRIMARY KEY / UNIQUE / FOREIGN KEY constraints, ALTER TABLE ADD FOREIGN KEY, and CREATE INDEX); procedural triggers, stored functions, and vendor-specific partitioning clauses are ignored.",
+              "All schema parsing, diagram rendering, code generation, and PostgreSQL (PGlite) execution run locally inside your browser with no data sent to a server."
+            ],
+            "faq": [
+              {
+                "q": "Which schema formats can I paste into ERD Studio?",
+                "a": "You can paste PostgreSQL, MySQL, or SQLite SQL DDL, DBML (Table / Enum / Ref blocks), or Prisma schema models. Format auto-detection identifies the syntax automatically and converts it into a unified interactive diagram."
+              },
+              {
+                "q": "How does the Live SQL Sandbox test my schema?",
+                "a": "It boots an in-memory PostgreSQL 18 engine (PGlite) directly in your browser, compiles your generated PostgreSQL DDL, can generate and insert deterministic sample rows in foreign-key topological order, and lets you execute arbitrary SELECT or JOIN queries against the live database."
+              },
+              {
+                "q": "What happens when I add a table, column, or foreign-key link on the canvas?",
+                "a": "Visual edits update the canonical schema graph immediately and sync cleanly back to readable DBML source in the editor so your diagram and code stay in lockstep."
+              },
+              {
+                "q": "What schema lint checks are included?",
+                "a": "The built-in linter flags tables missing a primary key, foreign-key columns without a supporting index, broken foreign-key references pointing to missing tables or columns, and duplicate column definitions."
+              }
+            ],
+            "examples": [
+              {
+                "label": "SaaS Multi-Tenant (SQL)",
+                "text": "CREATE TABLE organizations (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  name varchar(120) NOT NULL,\n  slug varchar(80) NOT NULL UNIQUE\n);\n\nCREATE TABLE projects (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,\n  name varchar(140) NOT NULL\n);\n\nCREATE INDEX idx_projects_org ON projects (organization_id);"
+              },
+              {
+                "label": "E-Commerce Orders (DBML)",
+                "text": "Table customers {\n  id uuid [pk]\n  email varchar(255) [not null, unique]\n  full_name varchar(120) [not null]\n}\n\nTable orders {\n  id uuid [pk]\n  customer_id uuid [not null, ref: > customers.id]\n  total_cents integer [not null]\n\n  indexes {\n    customer_id\n  }\n}"
+              },
+              {
+                "label": "Auth & RBAC (Prisma)",
+                "text": "model Account {\n  id       String    @id @default(uuid())\n  email    String    @unique\n  sessions Session[]\n\n  @@map(\"accounts\")\n}\n\nmodel Session {\n  id        String   @id @default(uuid())\n  accountId String   @map(\"account_id\")\n  expiresAt DateTime @map(\"expires_at\")\n  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)\n\n  @@index([accountId])\n  @@map(\"sessions\")\n}"
+              }
+            ],
+            "relatedToolIds": ["devtools.sqlite-explorer", "devtools.sql-compiler", "design.diagram-generator"]
+          }
+        }
+      }
+    }
+  ]
+}

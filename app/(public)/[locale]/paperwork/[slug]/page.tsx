@@ -15,7 +15,7 @@ import { getPaperworkTools } from "@/lib/tool-framework/catalog";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { toolStructuredData } from "@/lib/seo/structuredData";
 
-const DOCUMENT_TYPE_BY_COMPONENT_KEY: Record<string, DocumentType> = {
+const DOCUMENT_TYPE_BY_COMPONENT_KEY: Record<string, DocumentType | null> = {
   "invoice-generator": "invoice",
   "receipt-generator": "receipt",
   "expense-report": "expense-report",
@@ -23,6 +23,7 @@ const DOCUMENT_TYPE_BY_COMPONENT_KEY: Record<string, DocumentType> = {
   "quarterly-tax-estimator": "quarterly-tax-estimator",
   "w9-request": "w9-request",
   "1099-nec-tracker": "1099-nec-tracker",
+  "resume-builder": null,
 };
 
 const getPaperworkTool = cache(async (slug: string, locale: Locale) =>
@@ -67,6 +68,11 @@ const DEFAULT_ENGLISH_SEARCH_COPY: Record<string, { title: string; description: 
     description:
       "Track nonemployee compensation by vendor, monitor the annual reporting threshold, and export clean year-end 1099-NEC summaries in your browser.",
   },
+  "resume-builder": {
+    title: "Free ATS Resume & CV Builder (Selectable PDF Export)",
+    description:
+      "Create ATS-friendly single-column resumes with live structural checks, offline job-description keyword matching, local PDF import, and free watermark-free PDF export.",
+  },
 };
 
 /** Search copy written for the tool, falling back to descriptive English SEO copy or short UI copy. */
@@ -75,7 +81,9 @@ function searchCopy(tool: PaperworkTool, locale: Locale) {
   const fallback = locale === "en" ? DEFAULT_ENGLISH_SEARCH_COPY[tool.componentKey] : undefined;
   return {
     title: seoTitle ? formatToolMessage(locale, seoTitle) : (fallback?.title ?? tool.name),
-    description: seoDescription ? formatToolMessage(locale, seoDescription) : (fallback?.description ?? tool.description),
+    description: seoDescription
+      ? formatToolMessage(locale, seoDescription)
+      : (fallback?.description ?? tool.description),
   };
 }
 
@@ -91,7 +99,7 @@ export async function generateMetadata(
   if (!isLocale(locale)) notFound();
   const tool = await getPaperworkTool(slug, locale);
 
-  if (!tool || !DOCUMENT_TYPE_BY_COMPONENT_KEY[tool.componentKey]) notFound();
+  if (!tool || !(tool.componentKey in DOCUMENT_TYPE_BY_COMPONENT_KEY)) notFound();
   const { title, description } = searchCopy(tool, locale);
 
   return {
@@ -127,10 +135,9 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
     getTranslations("Common"),
   ]);
 
-  if (!tool) notFound();
+  if (!tool || !(tool.componentKey in DOCUMENT_TYPE_BY_COMPONENT_KEY)) notFound();
   const documentType = DOCUMENT_TYPE_BY_COMPONENT_KEY[tool.componentKey];
-  if (!documentType) notFound();
-  const templates = await getPublishedTemplates(documentType);
+  const templates = documentType ? await getPublishedTemplates(documentType) : [];
 
   return (
     <>

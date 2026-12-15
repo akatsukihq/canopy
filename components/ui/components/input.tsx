@@ -68,7 +68,7 @@ function Input({
       {leadingIcon && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground [&>svg]:size-4"
+          className="pointer-events-none absolute inset-y-0 left-3 z-10 flex items-center text-muted-foreground [&>svg]:size-4"
         >
           {leadingIcon}
         </span>
@@ -77,7 +77,7 @@ function Input({
       {suffix && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground"
+          className="pointer-events-none absolute inset-y-0 right-3 z-10 flex items-center text-xs text-muted-foreground"
         >
           {suffix}
         </span>

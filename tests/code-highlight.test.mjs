@@ -273,3 +273,23 @@ test("known-language coloring includes the size boundary and falls back immediat
   expect(html).not.toMatch(/<span\b/);
   expect(textContent(html)).toBe(oversized);
 });
+
+test("Prisma and DBML highlight keywords, types, attributes, strings, and comments cleanly", () => {
+  expect(codeLowlight.registered("prisma")).toBe(true);
+  expect(codeLowlight.registered("dbml")).toBe(true);
+
+  const prisma = '/// comment\nmodel User {\n  id String @id @default(uuid())\n  @@map("users")\n}';
+  const prismaHtml = highlightCode(prisma, "prisma");
+  expect(textContent(prismaHtml)).toBe(prisma);
+  expect(prismaHtml).toContain('<span class="hljs-keyword">model</span>');
+  expect(prismaHtml).toContain('<span class="hljs-meta">@id</span>');
+  expect(prismaHtml).toContain('<span class="hljs-string">&quot;users&quot;</span>');
+  expect(highlightCode("CREATE TABLE PRIMARY KEY", "prisma")).not.toContain("hljs-type");
+
+  const dbml = "// note\nTable users {\n  id uuid [pk, not null]\n  email varchar(255) [default: 'a@b.com']\n}";
+  const dbmlHtml = highlightCode(dbml, "dbml");
+  expect(textContent(dbmlHtml)).toBe(dbml);
+  expect(dbmlHtml).toContain('<span class="hljs-keyword">Table</span>');
+  expect(dbmlHtml).toContain('<span class="hljs-type">uuid</span>');
+  expect(dbmlHtml).toContain('<span class="hljs-string">&#39;a@b.com&#39;</span>');
+});

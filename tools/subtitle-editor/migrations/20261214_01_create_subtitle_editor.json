@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "tool_id": "media.subtitle-editor",
+  "summary": "Create Subtitle & Caption Studio tool for local SRT/WebVTT editing, QA checks, timeline syncing, soft-subtitled MP4 muxing, and WYSIWYG hardcoded caption burn-in",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "media",
+        "slug": "subtitle-editor",
+        "name": "Subtitle & Caption Studio",
+        "description": "Edit, sync, and validate SRT and WebVTT subtitles with a live video timeline, then export clean caption files, toggleable soft-subtitled MP4s, or hardcoded burned-in MP4 videos locally in your browser.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "media.subtitle-editor",
+          "app": "media",
+          "slug": "subtitle-editor",
+          "category": "video-tools",
+          "keywords": [
+            "subtitle editor",
+            "srt editor",
+            "vtt editor",
+            "webvtt editor",
+            "burn subtitles into video",
+            "hardcode subtitles mp4",
+            "add subtitles to mp4",
+            "subtitle resync",
+            "fix subtitle timing",
+            "srt to vtt converter",
+            "caption studio"
+          ],
+          "name": "Subtitle & Caption Studio",
+          "description": "Edit, sync, and validate SRT and WebVTT subtitles with a live video timeline, then export clean caption files, toggleable soft-subtitled MP4s, or hardcoded burned-in MP4 videos locally in your browser.",
+          "input": {
+            "kind": "files",
+            "label": "Add a video or subtitle file",
+            "dropzoneDescription": "MP4, WebM, MOV, SRT, or VTT · up to 2 files · 100 MiB max · edited & burned locally on your device",
+            "accept": "video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.srt,.vtt",
+            "multiple": true,
+            "engine": "video",
+            "maxFiles": 2,
+            "maxBytes": 104857600,
+            "maxTotalBytes": 104857600
+          },
+          "settings": {
+            "fields": {
+              "exportMode": {
+                "kind": "select",
+                "label": "Export format",
+                "help": "Choose a standalone caption file (.SRT, .VTT, .TXT), lossless toggleable MP4 captions, or permanently burned-in styled MP4 captions.",
+                "default": "srt",
+                "choices": [
+                  { "label": "SubRip (.srt)", "value": "srt" },
+                  { "label": "WebVTT (.vtt)", "value": "vtt" },
+                  { "label": "Plain Transcript (.txt)", "value": "txt" },
+                  { "label": "Soft-Subtitled MP4 (lossless)", "value": "soft-mp4" },
+                  { "label": "Burn-In Hardcoded MP4", "value": "burn-mp4" }
+                ]
+              },
+              "position": {
+                "kind": "select",
+                "label": "Vertical position",
+                "help": "Where captions sit on the video monitor and burned-in MP4.",
+                "default": "bottom",
+                "choices": [
+                  { "label": "Bottom", "value": "bottom" },
+                  { "label": "Top", "value": "top" },
+                  { "label": "Center", "value": "center" }
+                ]
+              },
+              "fontSize": {
+                "kind": "slider",
+                "label": "Font size",
+                "help": "Base caption size at 720p, scaled proportionally for higher or lower resolutions.",
+                "default": 28,
+                "min": 16,
+                "max": 56,
+                "step": 1,
+                "suffix": " px"
+              },
+              "marginPx": {
+                "kind": "slider",
+                "label": "Edge margin",
+                "help": "Safe spacing from the bottom or top edge of the video frame.",
+                "default": 44,
+                "min": 12,
+                "max": 140,
+                "step": 2,
+                "suffix": " px"
+              },
+              "textColor": {
+                "kind": "color",
+                "label": "Text color",
+                "default": "#FFFFFF"
+              },
+              "backgroundColor": {
+                "kind": "color",
+                "label": "Pill backdrop color",
+                "default": "#000000"
+              },
+              "backgroundOpacity": {
+                "kind": "slider",
+                "label": "Pill backdrop opacity",
+                "default": 72,
+                "min": 0,
+                "max": 100,
+                "step": 1,
+                "suffix": "%"
+              },
+              "outline": {
+                "kind": "toggle",
+                "label": "Text outline",
+                "help": "Adds a crisp dark stroke around letters for readability over bright footage.",
+                "default": true
+              },
+              "shadow": {
+                "kind": "toggle",
+                "label": "Drop shadow",
+                "help": "Adds subtle depth behind caption text.",
+                "default": true
+              }
+            }
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Export Subtitles"
+          },
+          "capabilities": {
+            "cancel": true,
+            "download": true,
+            "progress": true
+          },
+          "optionsPanel": {
+            "defaultCollapsed": false,
+            "layout": "stack",
+            "title": "Studio Controls"
+          },
+          "workbenchMark": {
+            "text": "SUB"
+          },
+          "labels": {
+            "empty": "Drop a video (.mp4, .webm, .mov) and/or a subtitle file (.srt, .vtt), or load sample cues to begin.",
+            "ready": "Your edited captions are ready to export.",
+            "running": "Exporting subtitled media…"
+          },
+          "messages": {
+            "errors.no-cues": "Add or import at least one subtitle cue before exporting.",
+            "errors.no-video": "Add a video file (.mp4, .webm, or .mov) to export a subtitled MP4.",
+            "recovery.no-cues": "Import an .srt or .vtt file, load the sample captions, or add a cue at the playhead.",
+            "recovery.no-video": "Upload a video file or download a standalone .SRT, .VTT, or .TXT file instead."
+          },
+          "content": {
+            "seoTitle": "Subtitle & Caption Studio — Edit SRT/VTT & Burn Subtitles into MP4 Locally",
+            "howToUse": [
+              "Drop an MP4, WebM, or MOV video alongside an .SRT or .VTT file — or open a standalone subtitle file or click Load Sample Cues to get started immediately.",
+              "Click any cue to jump the video playhead, edit start/end timecodes and text inline, or drag and resize caption blocks directly on the bottom timeline.",
+              "Check live QA chips for fast reading speed (> 20 CPS), long lines (> 42 characters), > 2 lines, or overlapping timestamps, and repair them with Auto-Wrap, Fix Overlaps, Global Shift, or Two-Point Resync.",
+              "Customize caption styling (size, colors, pill backdrop, outline, shadow, and vertical placement) with real-time preview, then export .SRT, .VTT, .TXT, a fast toggleable Soft-Sub MP4, or a hardcoded Burn-In MP4 locally on your device."
+            ],
+            "limitations": [
+              "All subtitle parsing, video playback, soft-subtitle muxing, and caption burn-in run 100% locally in your browser without uploading files to any server.",
+              "Supports video files up to 100 MiB and standalone .SRT or .VTT subtitle tracks.",
+              "Soft-Subtitled MP4 uses lossless stream copy for MP4/MOV clips (completing in seconds) and embeds a toggleable mov_text track supported by VLC, QuickTime, and desktop players.",
+              "Hardcoded Burn-In MP4 renders pixel-exact styled caption overlays (including Unicode and emoji) and re-encodes video frames with H.264, which takes longer on long or high-resolution clips."
+            ],
+            "faq": [
+              {
+                "q": "Do my video or subtitle files get uploaded to a server?",
+                "a": "No. Editing, timing synchronization, soft-subtitle muxing, and hardcoded caption burn-in all execute locally inside your browser tab."
+              },
+              {
+                "q": "What is the difference between Soft-Sub MP4 and Burn-In Hardcoded MP4?",
+                "a": "Soft-Sub MP4 embeds a separate toggleable mov_text caption track inside the MP4 without re-encoding video quality — ideal for VLC, QuickTime, and archival copies. Burn-In MP4 permanently renders your styled captions (font size, pill backdrop, colors, outline, and emoji) onto every video frame so they appear identically on Instagram, TikTok, LinkedIn, and every player."
+              },
+              {
+                "q": "How does Two-Point Resync fix frame-rate drift?",
+                "a": "When subtitles gradually drift out of sync (for example between 23.976 fps and 25 fps transfers), enter the true timestamp of the first spoken cue and the last spoken cue. Studio stretches and shifts every cue linearly across the timeline in one click."
+              },
+              {
+                "q": "What do the CPS and line-length QA badges check?",
+                "a": "Broadcast caption guidelines recommend 20 characters per second (CPS) or less, up to 42 characters per line, at most 2 lines per cue, durations between 0.5 and 7 seconds, and zero overlapping timestamps. Studio highlights any cue that exceeds these thresholds so you can fix it before publishing."
+              }
+            ],
+            "examples": [
+              {
+                "label": "Demo Product Captions (SRT)",
+                "text": "1\n00:00:00,500 --> 00:00:03,400\nWelcome to Subtitle & Caption Studio.\nEverything runs locally in your browser.\n\n2\n00:00:03,600 --> 00:00:07,100\nDrop any MP4, WebM, or MOV video alongside an SRT or WebVTT track.\n\n3\n00:00:07,300 --> 00:00:11,200\nEdit cue text inline, drag blocks on the timeline,\nand spot fast reading speeds immediately.\n",
+                "settings": {
+                  "exportMode": "srt",
+                  "position": "bottom",
+                  "fontSize": 28,
+                  "backgroundOpacity": 72
+                }
+              }
+            ],
+            "relatedToolIds": ["media.trim-video", "media.compress-video", "media.extract-audio"]
+          }
+        }
+      }
+    }
+  ]
+}

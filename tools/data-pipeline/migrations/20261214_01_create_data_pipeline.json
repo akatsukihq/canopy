@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "tool_id": "devtools.data-pipeline",
+  "summary": "Create Data Transformation Pipeline (Recipe Workbench) tool with 46 binary-safe operations, drag-and-drop recipes, per-step inspection and diffs, breakpoints, and smart next-step recommendations",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "data-pipeline",
+        "name": "Data Transformation Pipeline",
+        "description": "Chain 45+ binary-safe decoding, decompression, JSON/YAML/CSV, regex, and hashing operations into reusable recipes with live step inspection, diffs, and smart next-step suggestions.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "devtools.data-pipeline",
+          "app": "devtools",
+          "slug": "data-pipeline",
+          "category": "encoding-decoding",
+          "keywords": [
+            "data pipeline",
+            "data transformation pipeline",
+            "recipe workbench",
+            "cyberchef alternative",
+            "base64 gunzip decoder",
+            "chained encoding decoding",
+            "jwt json pipeline",
+            "hex dump inspector",
+            "regex extract dedupe"
+          ],
+          "name": "Data Transformation Pipeline",
+          "description": "Chain 45+ binary-safe decoding, decompression, JSON/YAML/CSV, regex, and hashing operations into reusable recipes with live step inspection, diffs, and smart next-step suggestions.",
+          "input": {
+            "kind": "text",
+            "label": "Pipeline input",
+            "maxLength": 2000000,
+            "placeholder": "Paste text, encoded payloads, JSON, CSV, JWTs, or drop a binary file…"
+          },
+          "settings": {
+            "fields": {
+              "recipeJson": {
+                "kind": "text",
+                "label": "Pipeline recipe (JSON)",
+                "help": "Serialized list of transformation steps automatically saved with this workspace.",
+                "default": "[]"
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 120
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "PIPE"
+          },
+          "labels": {
+            "result": "Pipeline output",
+            "empty": "Paste input data, drop a file, or pick a starter recipe to build a transformation pipeline.",
+            "ready": "Pipeline output is ready to inspect, diff, copy, or download.",
+            "running": "Running transformation pipeline…"
+          },
+          "content": {
+            "seoTitle": "Data Transformation Pipeline — Chained Decode, Gunzip, JSON, Regex & Crypto Workbench",
+            "howToUse": [
+              "Paste any text payload (such as a URL-encoded Base64 webhook, JWT, CSV, or log snippet) into the Input pane, drop a binary file, or select one of the built-in Starter Recipes.",
+              "Add operations from the searchable catalog or click a Smart Next-Step chip to chain steps together, then drag steps to reorder, toggle individual steps on or off, or set a breakpoint to pause midway.",
+              "Inspect the Final Output with automatic syntax highlighting or Hex Dump view, click any step to inspect its exact intermediate output, or switch to Step Diff to see line-by-line changes.",
+              "Export your recipe as JSON to share or reuse later, and copy or download the final text or binary output."
+            ],
+            "limitations": [
+              "All transformations run locally in your browser using Web Crypto and in-memory processing; inputs are never sent to a server.",
+              "Text inputs support up to 5 MB and binary Hex Dump previews show the first 4 KB while full downloads preserve every byte.",
+              "Very large line diffs (exceeding 4 million line-pair alignment cells) fall back to direct output inspection to keep the browser responsive."
+            ],
+            "faq": [
+              {
+                "q": "How do I decode a Base64-encoded Gzip payload without corrupting binary bytes?",
+                "a": "Add Base64 Decode and set Output as to Raw bytes (so compressed binary bytes are not decoded as UTF-8), then add Gunzip Decompress followed by UTF-8 Decode and JSON Format."
+              },
+              {
+                "q": "What does a breakpoint do on a pipeline step?",
+                "a": "Toggling a breakpoint stops execution immediately after that step completes. Subsequent steps are marked skipped while earlier steps keep their valid snapshots, making it easy to debug multi-stage payloads."
+              },
+              {
+                "q": "Are my input and recipe saved together?",
+                "a": "Yes. Your recipe is stored in the tool's recipeJson setting so Canopy saves preserve both your input data and every step and parameter in your pipeline. You can also export and import recipes as JSON files."
+              }
+            ],
+            "examples": [
+              {
+                "label": "URL-Encoded JSON Assertion",
+                "text": "eyJpc3N1ZXIiOiJodHRwczovL2lkcC5leGFtcGxlIiwicm9sZSI6ImFkbWluIiwibWZhIjp0cnVlfQ%3D%3D",
+                "settings": {
+                  "recipeJson": "[{\"id\":\"ex-1\",\"opId\":\"url-decode\",\"params\":{\"plusAsSpace\":false}},{\"id\":\"ex-2\",\"opId\":\"base64-decode\",\"params\":{\"outputAs\":\"text\",\"stripDataUri\":true}},{\"id\":\"ex-3\",\"opId\":\"json-format\",\"params\":{\"indent\":\"2\"}}]"
+                }
+              },
+              {
+                "label": "CSV to YAML Config",
+                "text": "service,region,replicas\napi,us-east-1,4\nworker,eu-west-1,2",
+                "settings": {
+                  "recipeJson": "[{\"id\":\"ex-csv-1\",\"opId\":\"csv-to-json\",\"params\":{\"delimiter\":\",\"}},{\"id\":\"ex-csv-2\",\"opId\":\"json-to-yaml\",\"params\":{\"indent\":\"2\"}}]"
+                }
+              }
+            ],
+            "relatedToolIds": ["devtools.base64-decoder", "devtools.json-formatter", "devtools.jwt-decoder"]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import type { ResolvedTool } from "@/lib/tool-catalog/index.ts";
 import { Caption, H2, List, Muted, P, Text, Button, CatalogCard, StatusBadge } from "@/components/ui/index.tsx";
 import {
+  Briefcase,
   CheckCircle2,
   ClipboardCheck,
   Compass,
@@ -26,6 +27,7 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
   "quarterly-tax-estimator": DollarSign,
   "w9-request": Layers,
   "1099-nec-tracker": Sparkles,
+  "resume-builder": Briefcase,
 };
 
 export default function RelatedTools({

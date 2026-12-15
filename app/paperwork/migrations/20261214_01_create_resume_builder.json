@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "tool_id": "paperwork.resume-builder",
+  "summary": "Create ATS Resume & CV Builder Paperwork tool with selectable vector PDF export, local PDF import, ATS audit, and offline JD keyword matcher",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "paperwork",
+        "slug": "resume-builder",
+        "name": "ATS Resume & CV Builder",
+        "description": "Build ATS-friendly single-column resumes with live structural checks, offline job-description keyword matching, local PDF import, and free selectable-text PDF export.",
+        "enabled": true,
+        "archived": false
+      }
+    }
+  ]
+}

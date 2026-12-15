@@ -53,6 +53,7 @@ import MileageLogPage from "./mileage/MileageLogPage";
 import NecTrackerPage from "./nec1099/NecTrackerPage";
 import QuarterlyTaxEstimatorPage from "./tax/QuarterlyTaxEstimatorPage";
 import ReceiptGeneratorPage from "./receipt/ReceiptGeneratorPage";
+import ResumeBuilderPage from "./resume/ResumeBuilderPage";
 import TemplateSelector from "./TemplateSelector";
 import W9RequestPage from "./w9/W9RequestPage";
 import { invoiceAdapter } from "@/lib/paperwork/documentAdapters";
@@ -79,6 +80,7 @@ const TOOL_COMPONENTS: Record<
   "quarterly-tax-estimator": QuarterlyTaxEstimatorPage,
   "w9-request": W9RequestPage,
   "1099-nec-tracker": NecTrackerPage,
+  "resume-builder": ResumeBuilderPage,
 };
 
 type DialogName = "clear" | "sample" | "upgrade";
@@ -539,6 +541,17 @@ function AppContent({ availableLocales = ["en"], account, componentKey, template
             t("nec.warnings.corporationExcluded"),
           ],
           faq: [],
+        };
+      case "resume-builder":
+        return {
+          howToUse: [t("resume.howTo1"), t("resume.howTo2"), t("resume.howTo3")],
+          advice: [t("resume.advice"), terms("controlBody")],
+          faq: [
+            { q: t("resume.faq.freeQ"), a: t("resume.faq.freeA") },
+            { q: t("resume.faq.atsQ"), a: t("resume.faq.atsA") },
+            { q: t("resume.faq.importQ"), a: t("resume.faq.importA") },
+            { q: t("resume.faq.lengthQ"), a: t("resume.faq.lengthA") },
+          ],
         };
       default:
         return {

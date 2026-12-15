@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "tool_id": "devtools.har-analyzer",
+  "summary": "Create HAR Network Analyzer & Secret Sanitizer tool with timing waterfall, faceted filtering, diagnostic flags, cURL/fetch export, and local credential redaction",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "har-analyzer",
+        "name": "HAR Network Analyzer & Secret Sanitizer",
+        "description": "Inspect browser HAR 1.2 network captures with an interactive timing waterfall, error and slow-TTFB diagnostics, cURL/fetch replay snippets, and auditable secret redaction — 100% locally in your browser.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "devtools.har-analyzer",
+          "app": "devtools",
+          "slug": "har-analyzer",
+          "category": "jwt-api-tools",
+          "keywords": [
+            "har analyzer",
+            "har viewer",
+            "har sanitizer",
+            "har redactor",
+            "network waterfall viewer",
+            "sanitize har file",
+            "remove secrets from har",
+            "har to curl",
+            "har to fetch",
+            "devtools network analyzer"
+          ],
+          "name": "HAR Network Analyzer & Secret Sanitizer",
+          "description": "Inspect browser HAR 1.2 network captures with an interactive timing waterfall, error and slow-TTFB diagnostics, cURL/fetch replay snippets, and auditable secret redaction — 100% locally in your browser.",
+          "input": {
+            "kind": "text",
+            "label": "HAR JSON",
+            "language": "json",
+            "maxLength": 2000000,
+            "placeholder": "Drop a .har or .har.gz file, paste HAR 1.2 JSON, or load the built-in sample capture…",
+            "acceptFiles": {
+              "accept": ".har,.har.gz,.json,.gz,application/json,application/gzip",
+              "maxBytes": 20971520
+            }
+          },
+          "outputLanguage": "json",
+          "settings": {
+            "fields": {}
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 250
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "HAR"
+          },
+          "labels": {
+            "empty": "Drop a .har or .har.gz file, paste HAR JSON, or load the sample capture to inspect timings and redact secrets.",
+            "ready": "HAR capture analyzed locally.",
+            "result": "Sanitized HAR Output",
+            "running": "Analyzing HAR capture and scanning for secrets…"
+          },
+          "content": {
+            "seoTitle": "HAR Network Analyzer & Secret Sanitizer — Inspect Waterfall & Redact Tokens Locally",
+            "howToUse": [
+              "Drag and drop a .har or gzipped .har.gz export from Chrome, Firefox, Safari, or Edge DevTools, paste raw HAR JSON, or click Load Sample HAR to explore an example capture immediately.",
+              "Filter requests by URL or body text, HTTP method, status class (2xx, 3xx, 4xx/5xx errors), resource type, host, or diagnostic flags like Slow TTFB (>800 ms) and Has Secrets.",
+              "Click any row in the timing waterfall to inspect its phase breakdown, request/response headers, formatted payload and response body, or copy a secret-masked cURL or fetch() command.",
+              "Open the Sanitizer & Audit tab to review every detected Bearer token, JWT, API key, cookie, and query secret with masked previews, customize redaction rules, and download a clean sanitized .har file safe to share."
+            ],
+            "limitations": [
+              "All HAR parsing, decompression (.har.gz), and secret redaction happen entirely in your browser tab — captures are never uploaded to a server.",
+              "Automated secret detection catches standard auth headers, cookies, query secrets, JSON credential keys, JWTs, Bearer tokens, and common API key prefixes, but you should always review custom proprietary tokens or add their header names in Custom Headers before sharing."
+            ],
+            "faq": [
+              {
+                "q": "Is my HAR file uploaded to a server?",
+                "a": "No. HAR files often contain live session cookies, JWTs, and API keys. This tool parses .har and .har.gz files, renders the waterfall, and redacts secrets completely inside your browser memory with zero network uploads."
+              },
+              {
+                "q": "How do I export a HAR file from my browser?",
+                "a": "Open DevTools (F12), go to the Network tab, check Preserve log, reproduce the issue, then right-click any request (or click the export icon) and choose Save all as HAR with content."
+              },
+              {
+                "q": "What secrets does the sanitizer automatically redact?",
+                "a": "By default it strips Authorization and API key headers, removes Cookie and Set-Cookie headers plus HAR cookie arrays, masks sensitive query parameters (like api_key, token, secret, code, sig), and scrubs JWTs, Bearer tokens, AWS/GitHub/OpenAI/Stripe keys, and password/secret JSON fields inside request and response bodies."
+              },
+              {
+                "q": "Why do some HAR timing values show 0 ms when the raw file has -1?",
+                "a": "Browsers write -1 for phases that did not apply to a request, such as DNS or TLS handshake on a reused HTTP/2 connection. The analyzer normalizes -1 values to 0 ms and separates SSL time from HAR 1.2 combined connect time so the waterfall accurately reflects real latency."
+              }
+            ],
+            "examples": [
+              {
+                "label": "API Auth & Slow Endpoint Capture",
+                "text": "{\n  \"log\": {\n    \"version\": \"1.2\",\n    \"creator\": { \"name\": \"Chrome DevTools\", \"version\": \"131.0\" },\n    \"entries\": [\n      {\n        \"startedDateTime\": \"2026-12-14T10:00:00.000Z\",\n        \"time\": 165,\n        \"_resourceType\": \"fetch\",\n        \"request\": {\n          \"method\": \"GET\",\n          \"url\": \"https://api.northstar.example/v1/profile?api_key=ns_live_49a8c7e6f5b4a3d2\",\n          \"httpVersion\": \"h2\",\n          \"cookies\": [{ \"name\": \"sid\", \"value\": \"sess_9f8a7c6b5d4e\" }],\n          \"headers\": [\n            { \"name\": \"Authorization\", \"value\": \"Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c3JfMSJ9.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c\" },\n            { \"name\": \"Cookie\", \"value\": \"sid=sess_9f8a7c6b5d4e\" }\n          ],\n          \"queryString\": [{ \"name\": \"api_key\", \"value\": \"ns_live_49a8c7e6f5b4a3d2\" }]\n        },\n        \"response\": {\n          \"status\": 200,\n          \"statusText\": \"OK\",\n          \"headers\": [{ \"name\": \"Content-Type\", \"value\": \"application/json\" }],\n          \"content\": { \"size\": 92, \"mimeType\": \"application/json\", \"text\": \"{\\\"id\\\":\\\"usr_1\\\",\\\"email\\\":\\\"alice@northstar.example\\\"}\" },\n          \"bodySize\": 92\n        },\n        \"timings\": { \"blocked\": 5, \"dns\": 12, \"connect\": 28, \"ssl\": 18, \"send\": 2, \"wait\": 105, \"receive\": 13 }\n      },\n      {\n        \"startedDateTime\": \"2026-12-14T10:00:00.220Z\",\n        \"time\": 1180,\n        \"_resourceType\": \"fetch\",\n        \"request\": {\n          \"method\": \"POST\",\n          \"url\": \"https://api.northstar.example/v1/checkout\",\n          \"httpVersion\": \"h2\",\n          \"headers\": [{ \"name\": \"Content-Type\", \"value\": \"application/json\" }],\n          \"postData\": { \"mimeType\": \"application/json\", \"text\": \"{\\\"orderId\\\":\\\"ord_77\\\",\\\"password\\\":\\\"DemoPass!2026\\\"}\" }\n        },\n        \"response\": {\n          \"status\": 500,\n          \"statusText\": \"Internal Server Error\",\n          \"headers\": [{ \"name\": \"Content-Type\", \"value\": \"application/json\" }],\n          \"content\": { \"size\": 64, \"mimeType\": \"application/json\", \"text\": \"{\\\"error\\\":\\\"GATEWAY_TIMEOUT\\\"}\" },\n          \"bodySize\": 64\n        },\n        \"timings\": { \"blocked\": 6, \"dns\": -1, \"connect\": -1, \"ssl\": -1, \"send\": 4, \"wait\": 1140, \"receive\": 30 }\n      }\n    ]\n  }\n}"
+              }
+            ],
+            "relatedToolIds": ["devtools.jwt-decoder", "devtools.curl-to-fetch", "devtools.openapi-viewer"]
+          }
+        }
+      }
+    }
+  ]
+}

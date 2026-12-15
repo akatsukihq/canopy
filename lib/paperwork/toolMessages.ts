@@ -858,6 +858,28 @@ const toolMessages: Record<string, Record<string, string>> = {
     "runtime.invoice.validation.itemQuantity": "Quantity must be 0 or greater.",
     "runtime.invoice.validation.itemRate": "Rate must be 0 or greater.",
   },
+  "resume-builder": {
+    "runtime.resume.howTo1":
+      "Edit your contact header, drag sections into your preferred order, and write concise impact bullets quantified with %, $, or scale metrics.",
+    "runtime.resume.howTo2":
+      "Import an existing PDF resume locally in your browser or paste a target job description in the ATS & JD Match tab to spot missing keywords.",
+    "runtime.resume.howTo3":
+      "Switch between Visual Preview and ATS Plain-Text View to verify reading order before exporting a selectable-text PDF with zero watermarks.",
+    "runtime.resume.advice":
+      "ATS scores and keyword matches are heuristic writing aids computed locally in your browser — tailor claims strictly to skills and outcomes you genuinely own.",
+    "runtime.resume.faq.freeQ": "Is the exported resume PDF completely free and watermark-free?",
+    "runtime.resume.faq.freeA":
+      "Yes. Your resume exports as a selectable-text vector PDF in US Letter or A4 directly in your browser with no paywall, account requirement, or watermark.",
+    "runtime.resume.faq.atsQ": "Why are the templates single-column?",
+    "runtime.resume.faq.atsA":
+      "Many applicant tracking systems scramble text across multi-column tables or rasterized graphics. Every template here outputs linear single-column vector text so parsers read sections in exact top-to-bottom order.",
+    "runtime.resume.faq.importQ": "Does importing my PDF resume upload it to a server?",
+    "runtime.resume.faq.importA":
+      "No. PDF text extraction and job-description keyword matching run 100% locally inside your browser; you can also export and re-import portable JSON backups anytime.",
+    "runtime.resume.faq.lengthQ": "Should my resume fit on one page?",
+    "runtime.resume.faq.lengthA":
+      "Early- and mid-career candidates usually benefit from a crisp one-page resume, while senior and staff roles often span two pages. Use the live page-fit meter to avoid a sparse trailing second page.",
+  },
 };
 
 export function getPaperworkToolMessages(componentKey: string): Record<string, string> {

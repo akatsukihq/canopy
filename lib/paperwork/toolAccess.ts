@@ -16,6 +16,7 @@ const STORAGE_TOOL_SLUGS: Readonly<Record<string, string>> = {
   "paperworkkit.w9Request.draft": "w9-request",
   "paperworkkit.1099Tracker.draft": "1099-nec-tracker",
   "paperworkkit.1099Tracker.summary": "1099-nec-tracker",
+  "paperworkkit.resumeBuilder.draft": "resume-builder",
 };
 
 export class PaperworkToolAccessError extends Error {

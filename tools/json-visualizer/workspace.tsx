@@ -7,20 +7,17 @@ import {
   Copy,
   Download,
   Image as ImageIcon,
-  Maximize,
   Minimize2,
   Minus,
   Plus,
   Search,
   UnfoldHorizontal,
-  Upload,
   WandSparkles,
   X,
-  ZoomIn,
-  ZoomOut,
 } from "lucide-react";
 import { type MouseEvent, type WheelEvent, useEffect, useRef, useState } from "react";
 
+import { CanvasBottomHud, CanvasTopBar, LIGHT_CANVAS_DOT_GRID } from "@/components/CanvasHud";
 import { CodeEditor, type CodeEditorHandle } from "@/components/content/CodeEditor";
 import { downloadResultContent } from "@/components/ResultView";
 import { SplitStack } from "@/components/Stacks";
@@ -104,6 +101,7 @@ export default function JsonVisualizerWorkspace(props: WorkspaceProps) {
   const [matchCursor, setMatchCursor] = useState(0);
   const [camera, setCamera] = useState<Camera>({ x: 24, y: 24, scale: 1 });
   const [panning, setPanning] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const panOriginRef = useRef<{ startX: number; startY: number; camX: number; camY: number } | null>(null);
   const didDragRef = useRef(false);
 
@@ -595,125 +593,13 @@ export default function JsonVisualizerWorkspace(props: WorkspaceProps) {
           purpose="preview"
           title="Graph View"
         >
-          <div className="flex min-h-0 flex-1 flex-col">
-            {/* Search & Zoom Controls Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/20 px-3 py-1.5">
-              <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                <div className="relative w-full max-w-xs">
-                  <Input
-                    aria-label="Search keys and values in graph"
-                    className={searchQuery ? "h-7 pr-7 text-xs" : "h-7 text-xs"}
-                    data-suffix={searchQuery ? "true" : undefined}
-                    disabled={!layout}
-                    leadingIcon={<Search className="size-3.5" />}
-                    onChange={(event) => setSearchQuery(event.currentTarget.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        stepMatch(event.shiftKey ? -1 : 1);
-                      }
-                    }}
-                    placeholder="Search keys or values…"
-                    value={searchQuery}
-                  />
-                  {searchQuery ? (
-                    <button
-                      aria-label="Clear graph search"
-                      className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                      onClick={() => setSearchQuery("")}
-                      type="button"
-                    >
-                      <X aria-hidden="true" className="size-3.5" />
-                    </button>
-                  ) : null}
-                </div>
-
-                {normalizedQuery ? (
-                  <div className="flex items-center gap-1">
-                    <Caption className="font-mono tabular-nums text-muted-foreground">
-                      {matchedNodes.length > 0
-                        ? `${(matchCursor % matchedNodes.length) + 1} / ${matchedNodes.length}`
-                        : "0 matches"}
-                    </Caption>
-                    <Button
-                      aria-label="Previous match"
-                      disabled={matchedNodes.length === 0}
-                      onClick={() => stepMatch(-1)}
-                      size="icon-xs"
-                      type="button"
-                      variant="ghost"
-                    >
-                      <ChevronUp aria-hidden="true" className="size-3.5" />
-                    </Button>
-                    <Button
-                      aria-label="Next match"
-                      disabled={matchedNodes.length === 0}
-                      onClick={() => stepMatch(1)}
-                      size="icon-xs"
-                      type="button"
-                      variant="ghost"
-                    >
-                      <ChevronDown aria-hidden="true" className="size-3.5" />
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-
-              <TooltipProvider>
-                <div className="flex items-center gap-1">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        aria-label="Zoom out"
-                        disabled={!layout}
-                        onClick={() => zoomBy(1 / 1.2)}
-                        size="icon-xs"
-                        type="button"
-                        variant="outline"
-                      >
-                        <ZoomOut aria-hidden="true" className="size-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Zoom out</TooltipContent>
-                  </Tooltip>
-                  <span className="w-11 text-center font-mono text-[11px] tabular-nums text-muted-foreground">
-                    {`${Math.round(camera.scale * 100)}%`}
-                  </span>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        aria-label="Zoom in"
-                        disabled={!layout}
-                        onClick={() => zoomBy(1.2)}
-                        size="icon-xs"
-                        type="button"
-                        variant="outline"
-                      >
-                        <ZoomIn aria-hidden="true" className="size-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Zoom in</TooltipContent>
-                  </Tooltip>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        aria-label="Fit graph to screen"
-                        disabled={!layout}
-                        onClick={() => fitToScreen()}
-                        size="xs"
-                        type="button"
-                        variant="outline"
-                      >
-                        <Maximize aria-hidden="true" className="size-3.5" />
-                        Fit
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Fit entire graph to viewport</TooltipContent>
-                  </Tooltip>
-                </div>
-              </TooltipProvider>
-            </div>
-
+          <div
+            className={
+              fullscreen
+                ? "fixed inset-0 z-50 flex min-h-0 flex-1 flex-col bg-[#fcfcfd]"
+                : "flex min-h-0 flex-1 flex-col"
+            }
+          >
             {layout?.truncated ? (
               <div className="border-b border-border bg-muted/40 px-3 py-1 text-xs text-muted-foreground">
                 Showing the first {layout.totalNodes} nodes for smooth performance. Collapse branches to inspect deeper
@@ -722,220 +608,323 @@ export default function JsonVisualizerWorkspace(props: WorkspaceProps) {
             ) : null}
 
             {/* Interactive SVG Canvas */}
-            <div
-              className={`relative min-h-0 flex-1 overflow-hidden bg-muted/25 select-none ${
-                panning ? "cursor-grabbing" : "cursor-grab"
-              }`}
-              onMouseDown={handleMouseDown}
-              onMouseLeave={handleMouseUp}
-              onMouseMove={handleMouseMove}
-              onMouseUp={handleMouseUp}
-              onWheel={handleWheel}
-              ref={viewportRef}
-            >
-              {!trimmed ? (
-                <div className="flex h-full items-center justify-center p-6 text-center">
-                  <Muted>Paste or upload JSON on the left to visualize its interactive node graph.</Muted>
-                </div>
-              ) : parseError ? (
-                <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
-                  <Strong className="text-destructive">
-                    {`Invalid JSON (line ${parseError.line}, column ${parseError.column})`}
-                  </Strong>
-                  <Muted className="max-w-md font-mono text-xs">{parseError.message}</Muted>
-                </div>
-              ) : layout ? (
-                <svg aria-label="Interactive JSON node graph" className="h-full w-full" role="img">
-                  <defs>
-                    <pattern
-                      height={24 * camera.scale}
-                      id="json-visualizer-grid"
-                      patternUnits="userSpaceOnUse"
-                      width={24 * camera.scale}
-                      x={camera.x % (24 * camera.scale)}
-                      y={camera.y % (24 * camera.scale)}
-                    >
-                      <circle className="fill-border" cx={1} cy={1} r={1} />
-                    </pattern>
-                  </defs>
-                  <rect fill="url(#json-visualizer-grid)" height="100%" width="100%" />
+            <div className="relative min-h-0 flex-1 overflow-hidden bg-[#fcfcfd]">
+              <div
+                className={`h-full w-full select-none ${panning ? "cursor-grabbing" : "cursor-grab"}`}
+                onMouseDown={handleMouseDown}
+                onMouseLeave={handleMouseUp}
+                onMouseMove={handleMouseMove}
+                onMouseUp={handleMouseUp}
+                onWheel={handleWheel}
+                ref={viewportRef}
+              >
+                {!trimmed ? (
+                  <div className="flex h-full items-center justify-center p-6 text-center">
+                    <Muted>Paste or upload JSON on the left to visualize its interactive node graph.</Muted>
+                  </div>
+                ) : parseError ? (
+                  <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
+                    <Strong className="text-destructive">
+                      {`Invalid JSON (line ${parseError.line}, column ${parseError.column})`}
+                    </Strong>
+                    <Muted className="max-w-md font-mono text-xs">{parseError.message}</Muted>
+                  </div>
+                ) : layout ? (
+                  <svg aria-label="Interactive JSON node graph" className="h-full w-full" role="img">
+                    <defs>
+                      <filter height="130%" id="json-node-shadow" width="130%" x="-15%" y="-10%">
+                        <feDropShadow dx="0" dy="1.5" floodColor="#0f172a" floodOpacity="0.07" stdDeviation="2.5" />
+                      </filter>
+                      <pattern
+                        height={LIGHT_CANVAS_DOT_GRID.gap * camera.scale}
+                        id="json-visualizer-grid"
+                        patternUnits="userSpaceOnUse"
+                        width={LIGHT_CANVAS_DOT_GRID.gap * camera.scale}
+                        x={camera.x % (LIGHT_CANVAS_DOT_GRID.gap * camera.scale)}
+                        y={camera.y % (LIGHT_CANVAS_DOT_GRID.gap * camera.scale)}
+                      >
+                        <circle
+                          cx={(LIGHT_CANVAS_DOT_GRID.gap * camera.scale) / 2}
+                          cy={(LIGHT_CANVAS_DOT_GRID.gap * camera.scale) / 2}
+                          fill={LIGHT_CANVAS_DOT_GRID.color}
+                          r={Math.max(0.55, (LIGHT_CANVAS_DOT_GRID.size / 2) * camera.scale)}
+                        />
+                      </pattern>
+                    </defs>
+                    <rect fill="url(#json-visualizer-grid)" height="100%" width="100%" />
 
-                  <g transform={`translate(${camera.x}, ${camera.y}) scale(${camera.scale})`}>
-                    {/* Smooth Bézier connectors */}
-                    {layout.edges.map((edge) => {
-                      const midX = (edge.x1 + edge.x2) / 2;
-                      const midY = (edge.y1 + edge.y2) / 2;
-                      const highlighted = selectedNodeId === edge.fromId || selectedNodeId === edge.toId;
-                      const pillWidth = Math.max(28, Math.min(120, edge.label.length * 7 + 14));
-                      const clipped = edge.label.length > 15 ? `${edge.label.slice(0, 14)}…` : edge.label;
-                      return (
-                        <g key={edge.id}>
-                          <path
-                            className={highlighted ? "stroke-primary" : "stroke-border"}
-                            d={bezierEdgePath(edge)}
-                            fill="none"
-                            strokeWidth={highlighted ? 2.2 : 1.6}
-                          />
-                          <rect
-                            className={highlighted ? "fill-accent stroke-primary" : "fill-card stroke-border"}
-                            height={20}
-                            rx={10}
-                            strokeWidth={1}
-                            width={pillWidth}
-                            x={midX - pillWidth / 2}
-                            y={midY - 10}
-                          />
-                          <text
-                            className={
-                              highlighted
-                                ? "fill-primary font-mono text-[10px] font-medium"
-                                : "fill-muted-foreground font-mono text-[10px]"
-                            }
-                            textAnchor="middle"
-                            x={midX}
-                            y={midY + 3.5}
-                          >
-                            {clipped}
-                          </text>
-                        </g>
-                      );
-                    })}
-
-                    {/* Node cards */}
-                    {layout.nodes.map((node) => {
-                      const isSelected = selectedNodeId === node.id;
-                      const isActiveMatch = activeMatchNode?.id === node.id;
-                      const isMatched = matchedIdSet.has(node.id);
-                      const titleClip = node.label.length > 24 ? `${node.label.slice(0, 23)}…` : node.label;
-                      const hasChildren = node.totalChildEdges > 0;
-
-                      return (
-                        <g
-                          className="cursor-pointer"
-                          key={node.id}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            if (didDragRef.current) return;
-                            setSelectedNodeId(node.id);
-                          }}
-                          transform={`translate(${node.x}, ${node.y})`}
-                        >
-                          <rect
-                            className={
-                              isSelected || isActiveMatch
-                                ? "fill-card stroke-primary"
-                                : isMatched
-                                  ? "fill-card stroke-warning"
-                                  : "fill-card stroke-border"
-                            }
-                            height={node.height}
-                            rx={10}
-                            strokeWidth={isSelected || isActiveMatch ? 2.2 : isMatched ? 1.8 : 1.2}
-                            width={node.width}
-                          />
-                          <path
-                            className={
-                              isSelected || isActiveMatch
-                                ? "fill-accent"
-                                : isMatched
-                                  ? "fill-warning-soft"
-                                  : "fill-muted/60"
-                            }
-                            d={`M 10 0 H ${node.width - 10} Q ${node.width} 0 ${node.width} 10 V ${CARD_HEADER_HEIGHT} H 0 V 10 Q 0 0 10 0 Z`}
-                          />
-                          {node.entries.length > 0 ? (
-                            <line
-                              className="stroke-border"
-                              x1={0}
-                              x2={node.width}
-                              y1={CARD_HEADER_HEIGHT}
-                              y2={CARD_HEADER_HEIGHT}
+                    <g transform={`translate(${camera.x}, ${camera.y}) scale(${camera.scale})`}>
+                      {/* Smooth Bézier connectors */}
+                      {layout.edges.map((edge) => {
+                        const midX = (edge.x1 + edge.x2) / 2;
+                        const midY = (edge.y1 + edge.y2) / 2;
+                        const highlighted = selectedNodeId === edge.fromId || selectedNodeId === edge.toId;
+                        const pillWidth = Math.max(28, Math.min(120, edge.label.length * 7 + 14));
+                        const clipped = edge.label.length > 15 ? `${edge.label.slice(0, 14)}…` : edge.label;
+                        return (
+                          <g key={edge.id}>
+                            <path
+                              className={highlighted ? "stroke-primary" : "stroke-slate-400/75"}
+                              d={bezierEdgePath(edge)}
+                              fill="none"
+                              strokeWidth={highlighted ? 2.2 : 1.75}
                             />
-                          ) : null}
-
-                          <text className="fill-foreground font-mono text-[12px] font-semibold" x={12} y={21}>
-                            {titleClip}
-                          </text>
-
-                          <text
-                            className="fill-primary font-mono text-[11px] font-medium"
-                            textAnchor="end"
-                            x={hasChildren ? node.width - 30 : node.width - 12}
-                            y={21}
-                          >
-                            {node.badge}
-                          </text>
-
-                          {hasChildren ? (
-                            <g
-                              className="cursor-pointer"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                toggleCollapse(node.id);
-                              }}
-                              transform={`translate(${node.width - 24}, 8)`}
+                            <rect
+                              className={highlighted ? "fill-accent stroke-primary" : "fill-card stroke-slate-300"}
+                              height={20}
+                              rx={10}
+                              strokeWidth={1}
+                              width={pillWidth}
+                              x={midX - pillWidth / 2}
+                              y={midY - 10}
+                            />
+                            <text
+                              className={
+                                highlighted
+                                  ? "fill-primary font-mono text-[10px] font-medium"
+                                  : "fill-slate-600 font-mono text-[10px] font-medium"
+                              }
+                              textAnchor="middle"
+                              x={midX}
+                              y={midY + 3.5}
                             >
-                              <rect
-                                className={node.collapsed ? "fill-primary stroke-primary" : "fill-card stroke-border"}
-                                height={18}
-                                rx={5}
-                                width={18}
-                              />
-                              <text
-                                className={
-                                  node.collapsed
-                                    ? "fill-primary-foreground font-mono text-[12px] font-bold"
-                                    : "fill-foreground font-mono text-[12px] font-bold"
-                                }
-                                textAnchor="middle"
-                                x={9}
-                                y={13}
-                              >
-                                {node.collapsed ? "+" : "−"}
-                              </text>
-                            </g>
-                          ) : null}
+                              {clipped}
+                            </text>
+                          </g>
+                        );
+                      })}
 
-                          {node.entries.map((entry, idx) => {
-                            const rowY = CARD_HEADER_HEIGHT + CARD_PADDING_Y + idx * CARD_ROW_HEIGHT + 16;
-                            const keyClip = entry.key.length > 18 ? `${entry.key.slice(0, 17)}…` : entry.key;
-                            const valClip =
-                              entry.valueText.length > 26 ? `${entry.valueText.slice(0, 25)}…` : entry.valueText;
-                            const entryMatched =
-                              normalizedQuery.length > 0 &&
-                              (entry.key.toLowerCase().includes(normalizedQuery) ||
-                                entry.valueText.toLowerCase().includes(normalizedQuery));
-                            return (
-                              <g key={`${entry.key}-${idx}`}>
-                                {entryMatched ? (
-                                  <rect
-                                    className="fill-warning-soft"
-                                    height={CARD_ROW_HEIGHT - 2}
-                                    rx={4}
-                                    width={node.width - 12}
-                                    x={6}
-                                    y={rowY - 14}
-                                  />
-                                ) : null}
-                                <text className="fill-muted-foreground font-mono text-[11px]" x={12} y={rowY}>
-                                  {`${keyClip}:`}
-                                </text>
+                      {/* Node cards */}
+                      {layout.nodes.map((node) => {
+                        const isSelected = selectedNodeId === node.id;
+                        const isActiveMatch = activeMatchNode?.id === node.id;
+                        const isMatched = matchedIdSet.has(node.id);
+                        const titleClip = node.label.length > 24 ? `${node.label.slice(0, 23)}…` : node.label;
+                        const hasChildren = node.totalChildEdges > 0;
+
+                        return (
+                          <g
+                            className="cursor-pointer"
+                            key={node.id}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              if (didDragRef.current) return;
+                              setSelectedNodeId(node.id);
+                            }}
+                            transform={`translate(${node.x}, ${node.y})`}
+                          >
+                            <rect
+                              className={
+                                isSelected || isActiveMatch
+                                  ? "fill-card stroke-primary"
+                                  : isMatched
+                                    ? "fill-card stroke-warning"
+                                    : "fill-card stroke-slate-300"
+                              }
+                              filter="url(#json-node-shadow)"
+                              height={node.height}
+                              rx={10}
+                              strokeWidth={isSelected || isActiveMatch ? 2.2 : isMatched ? 1.8 : 1.3}
+                              width={node.width}
+                            />
+                            <path
+                              className={
+                                isSelected || isActiveMatch
+                                  ? "fill-accent"
+                                  : isMatched
+                                    ? "fill-warning-soft"
+                                    : "fill-slate-100/90"
+                              }
+                              d={`M 10 0 H ${node.width - 10} Q ${node.width} 0 ${node.width} 10 V ${CARD_HEADER_HEIGHT} H 0 V 10 Q 0 0 10 0 Z`}
+                            />
+                            {node.entries.length > 0 ? (
+                              <line
+                                className="stroke-slate-200"
+                                x1={0}
+                                x2={node.width}
+                                y1={CARD_HEADER_HEIGHT}
+                                y2={CARD_HEADER_HEIGHT}
+                              />
+                            ) : null}
+
+                            <text className="fill-foreground font-mono text-[12px] font-semibold" x={12} y={21}>
+                              {titleClip}
+                            </text>
+
+                            <text
+                              className="fill-primary font-mono text-[11px] font-medium"
+                              textAnchor="end"
+                              x={hasChildren ? node.width - 30 : node.width - 12}
+                              y={21}
+                            >
+                              {node.badge}
+                            </text>
+
+                            {hasChildren ? (
+                              <g
+                                className="cursor-pointer"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  toggleCollapse(node.id);
+                                }}
+                                transform={`translate(${node.width - 24}, 8)`}
+                              >
+                                <rect
+                                  className={
+                                    node.collapsed ? "fill-primary stroke-primary" : "fill-card stroke-slate-300"
+                                  }
+                                  height={18}
+                                  rx={5}
+                                  width={18}
+                                />
                                 <text
-                                  className={`font-mono text-[11px] ${valueClassName(entry.valueType)}`}
-                                  textAnchor="end"
-                                  x={node.width - 12}
-                                  y={rowY}
+                                  className={
+                                    node.collapsed
+                                      ? "fill-primary-foreground font-mono text-[12px] font-bold"
+                                      : "fill-foreground font-mono text-[12px] font-bold"
+                                  }
+                                  textAnchor="middle"
+                                  x={9}
+                                  y={13}
                                 >
-                                  {valClip}
+                                  {node.collapsed ? "+" : "−"}
                                 </text>
                               </g>
-                            );
-                          })}
-                        </g>
-                      );
-                    })}
-                  </g>
-                </svg>
+                            ) : null}
+
+                            {node.entries.map((entry, idx) => {
+                              const rowY = CARD_HEADER_HEIGHT + CARD_PADDING_Y + idx * CARD_ROW_HEIGHT + 16;
+                              const keyClip = entry.key.length > 18 ? `${entry.key.slice(0, 17)}…` : entry.key;
+                              const valClip =
+                                entry.valueText.length > 26 ? `${entry.valueText.slice(0, 25)}…` : entry.valueText;
+                              const entryMatched =
+                                normalizedQuery.length > 0 &&
+                                (entry.key.toLowerCase().includes(normalizedQuery) ||
+                                  entry.valueText.toLowerCase().includes(normalizedQuery));
+                              return (
+                                <g key={`${entry.key}-${idx}`}>
+                                  {entryMatched ? (
+                                    <rect
+                                      className="fill-warning-soft"
+                                      height={CARD_ROW_HEIGHT - 2}
+                                      rx={4}
+                                      width={node.width - 12}
+                                      x={6}
+                                      y={rowY - 14}
+                                    />
+                                  ) : null}
+                                  <text className="fill-muted-foreground font-mono text-[11px]" x={12} y={rowY}>
+                                    {`${keyClip}:`}
+                                  </text>
+                                  <text
+                                    className={`font-mono text-[11px] ${valueClassName(entry.valueType)}`}
+                                    textAnchor="end"
+                                    x={node.width - 12}
+                                    y={rowY}
+                                  >
+                                    {valClip}
+                                  </text>
+                                </g>
+                              );
+                            })}
+                          </g>
+                        );
+                      })}
+                    </g>
+                  </svg>
+                ) : null}
+              </div>
+
+              {layout ? (
+                <>
+                  <CanvasTopBar
+                    fullscreen={fullscreen}
+                    fullscreenLabel="Fullscreen graph"
+                    leftSlot={
+                      <div className="pointer-events-auto flex min-w-0 items-center gap-1.5">
+                        <div className="relative w-44 sm:w-52">
+                          <Input
+                            aria-label="Search keys and values in graph"
+                            className={
+                              searchQuery ? "h-8 bg-card/95 pr-7 text-xs shadow-xs" : "h-8 bg-card/95 text-xs shadow-xs"
+                            }
+                            data-suffix={searchQuery ? "true" : undefined}
+                            leadingIcon={<Search className="size-3.5" />}
+                            onChange={(event) => setSearchQuery(event.currentTarget.value)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                stepMatch(event.shiftKey ? -1 : 1);
+                              }
+                            }}
+                            placeholder="Search keys or values…"
+                            value={searchQuery}
+                          />
+                          {searchQuery ? (
+                            <button
+                              aria-label="Clear graph search"
+                              className="absolute top-1/2 right-2 z-10 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                              onClick={() => setSearchQuery("")}
+                              type="button"
+                            >
+                              <X aria-hidden="true" className="size-3.5" />
+                            </button>
+                          ) : null}
+                        </div>
+
+                        {normalizedQuery ? (
+                          <div className="flex h-8 shrink-0 items-center gap-1 rounded-md border border-border bg-card/95 px-2 whitespace-nowrap shadow-xs backdrop-blur-xs">
+                            <Caption className="font-mono whitespace-nowrap text-muted-foreground tabular-nums">
+                              {matchedNodes.length > 0
+                                ? `${(matchCursor % matchedNodes.length) + 1} / ${matchedNodes.length}`
+                                : "0 matches"}
+                            </Caption>
+                            <Button
+                              aria-label="Previous match"
+                              disabled={matchedNodes.length === 0}
+                              onClick={() => stepMatch(-1)}
+                              size="icon-xs"
+                              type="button"
+                              variant="ghost"
+                            >
+                              <ChevronUp aria-hidden="true" className="size-3.5" />
+                            </Button>
+                            <Button
+                              aria-label="Next match"
+                              disabled={matchedNodes.length === 0}
+                              onClick={() => stepMatch(1)}
+                              size="icon-xs"
+                              type="button"
+                              variant="ghost"
+                            >
+                              <ChevronDown aria-hidden="true" className="size-3.5" />
+                            </Button>
+                          </div>
+                        ) : null}
+                      </div>
+                    }
+                    onFullscreenChange={setFullscreen}
+                    summary={
+                      !normalizedQuery ? (
+                        <>
+                          <span className="font-medium text-foreground tabular-nums">
+                            {`${layout.totalNodes} ${layout.totalNodes === 1 ? "node" : "nodes"}`}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">{`depth ${layout.maxDepth}`}</span>
+                        </>
+                      ) : undefined
+                    }
+                  />
+
+                  <CanvasBottomHud
+                    fitViewTooltip="Fit entire graph to viewport"
+                    onFitView={() => fitToScreen()}
+                    onZoomIn={() => zoomBy(1.2)}
+                    onZoomOut={() => zoomBy(1 / 1.2)}
+                    zoom={camera.scale}
+                  />
+                </>
               ) : null}
             </div>
 

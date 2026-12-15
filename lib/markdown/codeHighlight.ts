@@ -61,6 +61,41 @@ codeLowlight.register({
       },
     ],
   }),
+  prisma: (hljs) => ({
+    disableAutodetect: true,
+    keywords: {
+      keyword: "model enum datasource generator type view",
+      literal: "true false null",
+      type: "String Int BigInt Float Decimal Boolean DateTime Json Bytes Unsupported",
+    },
+    contains: [
+      hljs.C_LINE_COMMENT_MODE,
+      hljs.C_BLOCK_COMMENT_MODE,
+      hljs.QUOTE_STRING_MODE,
+      { scope: "meta", match: /@@?[A-Za-z_][\w.]*/, relevance: 0 },
+      { scope: "number", match: /\b-?\d+(?:\.\d+)?\b/, relevance: 0 },
+      { scope: "type", match: /\b[A-Z][A-Za-z0-9_]*[a-z][A-Za-z0-9_]*\b/, relevance: 0 },
+    ],
+  }),
+  dbml: (hljs) => ({
+    disableAutodetect: true,
+    case_insensitive: true,
+    keywords: {
+      keyword:
+        "table enum ref tablegroup note indexes project as pk primary key not null unique increment default delete update cascade restrict set",
+      literal: "true false",
+      type: "uuid int int2 int4 int8 integer bigint smallint tinyint varchar nvarchar char text boolean bool timestamp timestamptz datetime date time json jsonb numeric decimal float double real serial bigserial bytea blob binary",
+    },
+    contains: [
+      hljs.C_LINE_COMMENT_MODE,
+      hljs.C_BLOCK_COMMENT_MODE,
+      { scope: "string", begin: /'''/, end: /'''/, relevance: 0 },
+      hljs.APOS_STRING_MODE,
+      hljs.QUOTE_STRING_MODE,
+      { scope: "string", begin: /`/, end: /`/, relevance: 0 },
+      { scope: "number", match: /\b-?\d+(?:\.\d+)?\b/, relevance: 0 },
+    ],
+  }),
 });
 
 export type CodeHighlightBudget = { remainingChars: number };

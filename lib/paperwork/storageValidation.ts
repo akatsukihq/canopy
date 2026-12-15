@@ -14,23 +14,42 @@ const COLLECTIONS: Readonly<Record<string, readonly string[]>> = {
   "paperworkkit.taxEstimator.draft": [],
   "paperworkkit.taxEstimator.summary": ["assumptions", "paymentSchedule"],
   "paperworkkit.1099Tracker.summary": ["issues"],
+  "paperworkkit.resumeBuilder.draft": [
+    "experience",
+    "projects",
+    "education",
+    "skillGroups",
+    "certifications",
+    "sectionOrder",
+    "hiddenSections",
+    "bullets",
+    "items",
+  ],
 };
 const NUMBER_FIELDS = new Set(
-  "quantity unitPrice discountValue taxRate shippingFee amountPaid amountReceived salesTaxRate tip additionalFee amountRefunded advanceReceived amount tax miles rate parking tolls startOdometer endOdometer odometer customRate grossRevenue businessExpenses w2Wages otherIncome aboveLineDeductions itemizedDeductions taxCredits federalWithholding estimatedPaymentsMade priorYearTaxLiability priorYearAdjustedGrossIncome stateTaxRate cashTips qualifiedOvertime federalWithholding stateIncome stateWithholding total balanceDue totalPaid totalAmount reimbursableAmount totalMiles estimatedTotalTax suggestedQuarterly totalPayments contractorsCount aboveThresholdCount".split(
+  "quantity unitPrice discountValue taxRate shippingFee amountPaid amountReceived salesTaxRate tip additionalFee amountRefunded advanceReceived amount tax miles rate parking tolls startOdometer endOdometer odometer customRate grossRevenue businessExpenses w2Wages otherIncome aboveLineDeductions itemizedDeductions taxCredits federalWithholding estimatedPaymentsMade priorYearTaxLiability priorYearAdjustedGrossIncome stateTaxRate cashTips qualifiedOvertime federalWithholding stateIncome stateWithholding total balanceDue totalPaid totalAmount reimbursableAmount totalMiles estimatedTotalTax suggestedQuarterly totalPayments contractorsCount aboveThresholdCount fontSize lineHeight margin".split(
     " ",
   ),
 );
 const BOOLEAN_FIELDS = new Set(
-  "taxable reimbursable billable receiptAttached certification roundTrip includeIn1099 priorYearTaxKnown priorYearCoveredFullYear priorYearResidentAllYear".split(
+  "taxable reimbursable billable receiptAttached certification roundTrip includeIn1099 priorYearTaxKnown priorYearCoveredFullYear priorYearResidentAllYear current".split(
     " ",
   ),
 );
 const STRING_FIELDS = new Set(
-  "id name contactName company email phone website addressLine1 addressLine2 city state zipCode country logo taxId invoiceNumber paymentTerms currency poNumber projectName description taxLabel instructions lateFeeNote thankYouNote terms template receiptNumber receiptTime relatedInvoiceNumber transactionId salesTaxLabel paymentMethod paymentNote receivedBy thankYouMessage reportNumber title purpose department address category receiptName merchant evidenceSummary approverName vehicleModel startLocation destination assumptions requesterName requesterEmail requesterAddress message secureSubmissionInstructions supportContact requestStatus legalName businessName vendorId invoiceReference occupationCodes maskedTinReference clientName customerName dateRange filingStatus".split(
+  "id name contactName company email phone website addressLine1 addressLine2 city state zipCode country logo taxId invoiceNumber paymentTerms currency poNumber projectName description taxLabel instructions lateFeeNote thankYouNote terms template receiptNumber receiptTime relatedInvoiceNumber transactionId salesTaxLabel paymentMethod paymentNote receivedBy thankYouMessage reportNumber title purpose department address category receiptName merchant evidenceSummary approverName vehicleModel startLocation destination assumptions requesterName requesterEmail requesterAddress message secureSubmissionInstructions supportContact requestStatus legalName businessName vendorId invoiceReference occupationCodes maskedTinReference clientName customerName dateRange filingStatus fullName headline location linkedin github summary role link dates school degree field gpa label issuer accentColor pageSize fontFamily".split(
     " ",
   ),
 );
-const TEXT_ARRAY_FIELDS = new Set(["methods", "assumptions", "issues"]);
+const TEXT_ARRAY_FIELDS = new Set([
+  "methods",
+  "assumptions",
+  "issues",
+  "sectionOrder",
+  "hiddenSections",
+  "bullets",
+  "items",
+]);
 const OBJECT_FIELDS = new Set([
   "business",
   "client",
@@ -40,6 +59,8 @@ const OBJECT_FIELDS = new Set([
   "payment",
   "notes",
   "submitter",
+  "basics",
+  "style",
 ]);
 const DATE_FIELDS = new Set([
   "date",
@@ -59,6 +80,8 @@ const ENUMS: Readonly<Record<string, readonly string[]>> = {
   filingStatus: ["single", "married_joint", "married_separate", "head_household"],
   paymentStatus: ["Unpaid", "Paid", "Partially Paid", "Refunded"],
   receiptType: ["Service", "Product", "Rent", "Contractor", "Deposit", "Refund"],
+  pageSize: ["LETTER", "A4"],
+  fontFamily: ["Helvetica", "Times-Roman", "Courier"],
 };
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -101,7 +124,17 @@ export function validatePaperworkStorageValue(key: string, value: unknown): void
         (typeof item !== "string" || !ENUMS[field].includes(item))
       )
         invalid(field);
-      if (DATE_FIELDS.has(field) && (typeof item !== "string" || (item !== "" && !isCalendarDate(item))))
+      if (
+        field === "template" &&
+        key === "paperworkkit.resumeBuilder.draft" &&
+        (typeof item !== "string" || !["classic", "modern", "compact", "executive"].includes(item))
+      )
+        invalid(field);
+      if (
+        DATE_FIELDS.has(field) &&
+        (typeof item !== "string" ||
+          (key !== "paperworkkit.resumeBuilder.draft" && item !== "" && !isCalendarDate(item)))
+      )
         invalid(field);
       if (OBJECT_FIELDS.has(field) && !(field === "notes" && typeof item === "string") && !isRecord(item))
         invalid(field);

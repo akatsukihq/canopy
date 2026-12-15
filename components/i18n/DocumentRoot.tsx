@@ -134,7 +134,11 @@ export function DocumentRoot({
       <head>
         {publicTracking ? (
           <>
-            <script type="speculationrules" dangerouslySetInnerHTML={{ __html: SPECULATION_RULES }} />
+            <script
+              suppressHydrationWarning
+              type="speculationrules"
+              dangerouslySetInnerHTML={{ __html: SPECULATION_RULES }}
+            />
             <script
               async
               src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5442003096820885"

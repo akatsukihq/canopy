@@ -254,3 +254,60 @@ test("YAML scalar highlighting reads only short values in the requested viewport
   expect(reads.length <= 2).toBeTruthy();
   expect(reads.every(({ start, end }) => start >= from && end - start <= 128)).toBeTruthy();
 });
+
+test("Prisma highlights keywords, scalar types, attributes, strings, comments, numbers, and booleans", async () => {
+  const code = [
+    "/// Doc comment",
+    "/* block",
+    "   comment */",
+    "model Account {",
+    "  id     String   @id @default(uuid())",
+    "  active Boolean  @default(true)",
+    "  retries Int     @default(3)",
+    '  @@map("accounts")',
+    "}",
+  ].join("\n");
+  const classesAt = await highlightsFor(code, "prisma");
+  expect(classesAt(code.indexOf("/// Doc"))).toMatch(/tok-comment/);
+  expect(classesAt(code.indexOf("comment */"))).toMatch(/tok-comment/);
+  expect(classesAt(code.indexOf("model"))).toMatch(/tok-keyword/);
+  expect(classesAt(code.indexOf("Account"))).toMatch(/tok-typeName/);
+  expect(classesAt(code.indexOf("String"))).toMatch(/tok-typeName/);
+  expect(classesAt(code.indexOf("@id"))).toMatch(/tok-macroName/);
+  expect(classesAt(code.indexOf("@@map"))).toMatch(/tok-macroName/);
+  expect(classesAt(code.indexOf('"accounts"'))).toMatch(/tok-string/);
+  expect(classesAt(code.indexOf("true"))).toMatch(/tok-bool/);
+  expect(classesAt(code.indexOf("3"))).toMatch(/tok-number/);
+
+  const sqlLike = "CREATE TABLE PRIMARY KEY NOT NULL REFERENCES";
+  const sqlClassesAt = await highlightsFor(sqlLike, "prisma");
+  for (const word of ["CREATE", "TABLE", "PRIMARY", "KEY", "NOT", "NULL", "REFERENCES"]) {
+    expect(sqlClassesAt(sqlLike.indexOf(word))).not.toMatch(/tok-typeName|tok-atom/);
+  }
+});
+
+test("DBML highlights block keywords, types, attributes, strings, comments, numbers, and relation operators", async () => {
+  const code = [
+    "// Storefront schema",
+    "/* multi",
+    "   line */",
+    "Table orders {",
+    "  id uuid [pk]",
+    "  total_cents integer [not null, default: 0]",
+    "  customer_id uuid [ref: > customers.id]",
+    "  note_text varchar(120) [default: 'pending']",
+    "}",
+    "Ref: orders.customer_id - customers.id",
+  ].join("\n");
+  const classesAt = await highlightsFor(code, "dbml");
+  expect(classesAt(code.indexOf("// Storefront"))).toMatch(/tok-comment/);
+  expect(classesAt(code.indexOf("line */"))).toMatch(/tok-comment/);
+  expect(classesAt(code.indexOf("Table"))).toMatch(/tok-keyword/);
+  expect(classesAt(code.indexOf("orders"))).toMatch(/tok-typeName/);
+  expect(classesAt(code.indexOf("uuid"))).toMatch(/tok-typeName/);
+  expect(classesAt(code.indexOf("not null"))).toMatch(/tok-keyword/);
+  expect(classesAt(code.indexOf("0"))).toMatch(/tok-number/);
+  expect(classesAt(code.indexOf(">"))).toMatch(/tok-operator/);
+  expect(classesAt(code.indexOf(" - ") + 1)).toMatch(/tok-operator/);
+  expect(classesAt(code.indexOf("'pending'"))).toMatch(/tok-string/);
+});

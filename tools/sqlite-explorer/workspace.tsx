@@ -49,6 +49,9 @@ import {
   Input,
   Muted,
   Overline,
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
   Select,
   Strong,
   Table,
@@ -383,6 +386,12 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
     } finally {
       setQueryRunning(false);
     }
+  }
+
+  function runPresetQuery(nextSql: string) {
+    sqlTextRef.current = nextSql;
+    setSqlText(nextSql);
+    void runCustomQuery(nextSql);
   }
 
   function exportQueryResult(format: "csv" | "json") {
@@ -893,26 +902,95 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                         </DropdownMenuContent>
                       </DropdownMenu>
                     ) : null}
-                    {activeTab === "query" && activeQuerySet ? (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button size="xs" type="button" variant="outline">
-                            <Download aria-hidden="true" className="size-3.5" />
-                            Export
-                            <ChevronDown aria-hidden="true" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => exportQueryResult("csv")}>
-                            <FileSpreadsheet aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                            Export CSV
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => exportQueryResult("json")}>
-                            <Download aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                            Export JSON
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                    {activeTab === "query" ? (
+                      <>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button disabled={queryRunning} size="xs" type="button" variant="outline">
+                              <Code2 aria-hidden="true" className="size-3.5" />
+                              Queries
+                              <ChevronDown aria-hidden="true" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {selectedObject && selectedObject.kind !== "index" ? (
+                              <DropdownMenuItem
+                                onSelect={() =>
+                                  runPresetQuery(`SELECT *\nFROM ${quoteIdent(selectedObject.name)}\nLIMIT 50;`)
+                                }
+                              >
+                                <Table2 aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                                {`Preview ${selectedObject.name}`}
+                              </DropdownMenuItem>
+                            ) : null}
+                            <DropdownMenuItem
+                              onSelect={() =>
+                                runPresetQuery(
+                                  "SELECT type, name, tbl_name\nFROM sqlite_master\nWHERE name NOT LIKE 'sqlite_%'\nORDER BY type, name;",
+                                )
+                              }
+                            >
+                              <Database aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                              List schema
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onSelect={() =>
+                                runPresetQuery(
+                                  "SELECT name, tbl_name, sql\nFROM sqlite_master\nWHERE type = 'index' AND sql IS NOT NULL\nORDER BY tbl_name, name;",
+                                )
+                              }
+                            >
+                              <Layers aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                              List indexes
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => runPresetQuery("PRAGMA page_count;\nPRAGMA page_size;")}>
+                              <Terminal aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                              Database stats
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                        {activeQuerySet ? (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button size="xs" type="button" variant="outline">
+                                <Download aria-hidden="true" className="size-3.5" />
+                                Export
+                                <ChevronDown aria-hidden="true" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onSelect={() => exportQueryResult("csv")}>
+                                <FileSpreadsheet aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                                Export CSV
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => exportQueryResult("json")}>
+                                <Download aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                                Export JSON
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        ) : null}
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                disabled={queryRunning || !sqlText.trim()}
+                                onClick={() => void runCustomQuery()}
+                                size="xs"
+                                type="button"
+                              >
+                                {queryRunning ? (
+                                  <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
+                                ) : (
+                                  <Play aria-hidden="true" className="size-3.5" />
+                                )}
+                                Run SQL
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Run SQL (Ctrl/⌘ + Enter)</TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </>
                     ) : null}
                     {activeTab === "er" && schema.tables.length > 0 ? (
                       <DropdownMenu>
@@ -1185,61 +1263,10 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                       void runCustomQuery();
                     }}
                   >
-                    <SplitStack className="min-h-0 flex-1" defaultSize={42} minSize={24} orientation="vertical">
+                    <ResizablePanelGroup className="min-h-0 flex-1" orientation="vertical">
                       {/* Editor Pane */}
-                      <div className="flex h-full min-h-0 flex-col">
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/20 px-4 py-1.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Button
-                              disabled={queryRunning || !sqlText.trim()}
-                              onClick={() => void runCustomQuery()}
-                              size="xs"
-                              type="button"
-                            >
-                              {queryRunning ? (
-                                <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
-                              ) : (
-                                <Play aria-hidden="true" className="size-3.5" />
-                              )}
-                              Run SQL
-                            </Button>
-                            <Caption className="text-muted-foreground">Ctrl/⌘ + Enter</Caption>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-1">
-                            {selectedObject && selectedObject.kind !== "index" ? (
-                              <Button
-                                className="h-6 px-2 text-[11px]"
-                                onClick={() => {
-                                  const next = `SELECT *\nFROM ${quoteIdent(selectedObject.name)}\nLIMIT 50;`;
-                                  setSqlText(next);
-                                  void runCustomQuery(next);
-                                }}
-                                size="xs"
-                                type="button"
-                                variant="ghost"
-                              >
-                                {`Preview ${selectedObject.name}`}
-                              </Button>
-                            ) : null}
-                            <Button
-                              className="h-6 px-2 text-[11px]"
-                              onClick={() => {
-                                const next =
-                                  "SELECT type, name, tbl_name\nFROM sqlite_master\nWHERE name NOT LIKE 'sqlite_%'\nORDER BY type, name;";
-                                setSqlText(next);
-                                void runCustomQuery(next);
-                              }}
-                              size="xs"
-                              type="button"
-                              variant="ghost"
-                            >
-                              List schema
-                            </Button>
-                          </div>
-                        </div>
-
-                        <div className="min-h-0 flex-1">
+                      <ResizablePanel className="min-h-0 min-w-0 overflow-hidden" defaultSize="35%" minSize="18%">
+                        <div className="h-full min-h-0">
                           <CodeEditor
                             aria-label="SQL query editor"
                             className="h-full"
@@ -1283,123 +1310,137 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                             value={sqlText}
                           />
                         </div>
-                      </div>
+                      </ResizablePanel>
+
+                      <ResizableHandle
+                        aria-label="Resize SQL editor and query output"
+                        className="z-20 !h-2 !w-full cursor-row-resize border-y border-border/70 bg-muted/25 transition-colors hover:bg-accent/50 [&>div]:!h-8 [&>div]:!w-[3px] [&>div]:!bg-muted-foreground/40"
+                        withHandle
+                      />
 
                       {/* Query Results Pane */}
-                      <div className="flex h-full min-h-0 flex-col">
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/20 px-4 py-1.5 text-xs">
-                          <div className="flex items-center gap-2">
-                            {querySets.length > 1 ? (
-                              <Tabs onValueChange={setResultSetTab} value={String(activeSetIndex)}>
-                                <TabsList className="h-7">
-                                  {querySets.map((set, idx) => (
-                                    <TabsTrigger className="h-6 px-2 text-xs" key={idx} value={String(idx)}>
-                                      {`Result ${idx + 1} (${set.totalRows.toLocaleString()})`}
-                                    </TabsTrigger>
-                                  ))}
-                                </TabsList>
-                              </Tabs>
-                            ) : (
-                              <Strong className="text-xs">Query Output</Strong>
-                            )}
-                          </div>
-                          {queryOutcome ? (
-                            <div className="flex items-center gap-3 font-mono text-[11px] tabular-nums text-muted-foreground">
-                              <span>{`${queryOutcome.durationMs} ms`}</span>
-                              {activeQuerySet ? (
-                                <span>{`${activeQuerySet.totalRows.toLocaleString()} ${activeQuerySet.totalRows === 1 ? "row" : "rows"}`}</span>
-                              ) : null}
-                              {queryOutcome.writes > 0 ? (
-                                <span className="text-success">{`${queryOutcome.writes.toLocaleString()} modified`}</span>
-                              ) : null}
-                            </div>
-                          ) : null}
-                        </div>
-
-                        {queryError ? (
-                          <div
-                            className="border-b border-destructive/30 bg-destructive-soft px-4 py-2 font-mono text-xs text-destructive"
-                            role="alert"
-                          >
-                            {queryError}
-                          </div>
-                        ) : null}
-
-                        <div
-                          aria-label="SQL query results"
-                          className="min-h-0 flex-1 overflow-auto overscroll-contain [&_[data-slot=table-container]]:overflow-visible"
-                          role="region"
-                          tabIndex={0}
-                        >
-                          {!queryOutcome && !queryError ? (
-                            <div className="flex h-full items-center justify-center p-6 text-center">
-                              <Muted>Write a SQL query above and click Run SQL to see results here.</Muted>
-                            </div>
-                          ) : activeQuerySet ? (
-                            <>
-                              {activeQuerySet.truncated ? (
-                                <Muted className="block border-b border-border bg-muted/20 px-4 py-1.5 text-xs">
-                                  Showing first {activeQuerySet.rows.length.toLocaleString()} of{" "}
-                                  {activeQuerySet.totalRows.toLocaleString()} rows.
-                                </Muted>
-                              ) : null}
-                              <Table className="min-w-full text-xs">
-                                <TableHeader>
-                                  <TableRow>
-                                    {activeQuerySet.columns.map((col, idx) => (
-                                      <TableHead
-                                        className="sticky top-0 z-10 bg-card font-mono whitespace-nowrap"
-                                        key={`${col}-${idx}`}
-                                      >
-                                        {col}
-                                      </TableHead>
+                      <ResizablePanel className="min-h-0 min-w-0 overflow-hidden" defaultSize="65%" minSize="25%">
+                        <div className="flex h-full min-h-0 flex-col">
+                          <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/20 px-3 py-1.5 text-xs">
+                            <div className="flex min-w-0 items-center gap-2">
+                              {querySets.length > 1 ? (
+                                <Tabs onValueChange={setResultSetTab} value={String(activeSetIndex)}>
+                                  <TabsList className="h-6">
+                                    {querySets.map((set, idx) => (
+                                      <TabsTrigger className="h-6 px-2 py-0 text-xs" key={idx} value={String(idx)}>
+                                        {`Result ${idx + 1} (${set.totalRows.toLocaleString()})`}
+                                      </TabsTrigger>
                                     ))}
-                                  </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                  {activeQuerySet.rows.length === 0 ? (
-                                    <TableRow>
-                                      <TableCell
-                                        className="py-8 text-center text-muted-foreground"
-                                        colSpan={Math.max(1, activeQuerySet.columns.length)}
-                                      >
-                                        Query returned 0 rows.
-                                      </TableCell>
-                                    </TableRow>
-                                  ) : (
-                                    activeQuerySet.rows.map((row, rIdx) => (
-                                      <TableRow key={rIdx}>
-                                        {row.map((cell, cIdx) => (
-                                          <TableCell
-                                            className="max-w-xs cursor-pointer truncate font-mono text-xs hover:bg-muted/40"
-                                            key={cIdx}
-                                            onClick={() => {
-                                              if (cell !== null) void copyText(cell, "cell value");
-                                            }}
-                                          >
-                                            {cell === null ? (
-                                              <span className="italic text-muted-foreground">NULL</span>
-                                            ) : (
-                                              cell
-                                            )}
-                                          </TableCell>
-                                        ))}
-                                      </TableRow>
-                                    ))
-                                  )}
-                                </TableBody>
-                              </Table>
-                            </>
-                          ) : queryOutcome && !queryOutcome.error ? (
-                            <div className="p-4 text-xs text-muted-foreground">
-                              {queryOutcome.writes > 0
-                                ? `Executed ${queryOutcome.statements} ${queryOutcome.statements === 1 ? "statement" : "statements"} in ${queryOutcome.durationMs} ms (${queryOutcome.writes.toLocaleString()} ${queryOutcome.writes === 1 ? "row" : "rows"} affected).`
-                                : `Executed ${queryOutcome.statements} ${queryOutcome.statements === 1 ? "statement" : "statements"} in ${queryOutcome.durationMs} ms with no result rows.`}
+                                  </TabsList>
+                                </Tabs>
+                              ) : (
+                                <Strong className="text-xs">Query Output</Strong>
+                              )}
+                            </div>
+                            {queryOutcome ? (
+                              <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+                                <span>{`${queryOutcome.durationMs} ms`}</span>
+                                {activeQuerySet ? (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span>{`${activeQuerySet.totalRows.toLocaleString()} ${activeQuerySet.totalRows === 1 ? "row" : "rows"}`}</span>
+                                  </>
+                                ) : null}
+                                {queryOutcome.writes > 0 ? (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="text-success">{`${queryOutcome.writes.toLocaleString()} modified`}</span>
+                                  </>
+                                ) : null}
+                              </div>
+                            ) : null}
+                          </div>
+
+                          {queryError ? (
+                            <div
+                              className="border-b border-destructive/30 bg-destructive-soft px-3 py-2 font-mono text-xs text-destructive"
+                              role="alert"
+                            >
+                              {queryError}
                             </div>
                           ) : null}
+
+                          <div
+                            aria-label="SQL query results"
+                            className="min-h-0 flex-1 overflow-auto overscroll-contain [&_[data-slot=table-container]]:overflow-visible"
+                            role="region"
+                            tabIndex={0}
+                          >
+                            {!queryOutcome && !queryError ? (
+                              <div className="flex h-full items-center justify-center p-6 text-center">
+                                <Muted>Write a SQL query above and click Run SQL to see results here.</Muted>
+                              </div>
+                            ) : activeQuerySet ? (
+                              <>
+                                {activeQuerySet.truncated ? (
+                                  <Muted className="block border-b border-border bg-muted/20 px-3 py-1.5 text-xs">
+                                    Showing first {activeQuerySet.rows.length.toLocaleString()} of{" "}
+                                    {activeQuerySet.totalRows.toLocaleString()} rows.
+                                  </Muted>
+                                ) : null}
+                                <Table className="min-w-full text-xs">
+                                  <TableHeader>
+                                    <TableRow>
+                                      {activeQuerySet.columns.map((col, idx) => (
+                                        <TableHead
+                                          className="sticky top-0 z-10 bg-card font-mono whitespace-nowrap"
+                                          key={`${col}-${idx}`}
+                                        >
+                                          {col}
+                                        </TableHead>
+                                      ))}
+                                    </TableRow>
+                                  </TableHeader>
+                                  <TableBody>
+                                    {activeQuerySet.rows.length === 0 ? (
+                                      <TableRow>
+                                        <TableCell
+                                          className="py-8 text-center text-muted-foreground"
+                                          colSpan={Math.max(1, activeQuerySet.columns.length)}
+                                        >
+                                          Query returned 0 rows.
+                                        </TableCell>
+                                      </TableRow>
+                                    ) : (
+                                      activeQuerySet.rows.map((row, rIdx) => (
+                                        <TableRow key={rIdx}>
+                                          {row.map((cell, cIdx) => (
+                                            <TableCell
+                                              className="max-w-xs cursor-pointer truncate font-mono text-xs hover:bg-muted/40"
+                                              key={cIdx}
+                                              onClick={() => {
+                                                if (cell !== null) void copyText(cell, "cell value");
+                                              }}
+                                            >
+                                              {cell === null ? (
+                                                <span className="italic text-muted-foreground">NULL</span>
+                                              ) : (
+                                                cell
+                                              )}
+                                            </TableCell>
+                                          ))}
+                                        </TableRow>
+                                      ))
+                                    )}
+                                  </TableBody>
+                                </Table>
+                              </>
+                            ) : queryOutcome && !queryOutcome.error ? (
+                              <div className="p-4 text-xs text-muted-foreground">
+                                {queryOutcome.writes > 0
+                                  ? `Executed ${queryOutcome.statements} ${queryOutcome.statements === 1 ? "statement" : "statements"} in ${queryOutcome.durationMs} ms (${queryOutcome.writes.toLocaleString()} ${queryOutcome.writes === 1 ? "row" : "rows"} affected).`
+                                  : `Executed ${queryOutcome.statements} ${queryOutcome.statements === 1 ? "statement" : "statements"} in ${queryOutcome.durationMs} ms with no result rows.`}
+                              </div>
+                            ) : null}
+                          </div>
                         </div>
-                      </div>
-                    </SplitStack>
+                      </ResizablePanel>
+                    </ResizablePanelGroup>
                   </div>
                 ) : (
                   /* ER Diagram Tab */

@@ -21,19 +21,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import {
-  Focus,
-  KeyRound,
-  LayoutGrid,
-  Link2,
-  Map as MapIcon,
-  Maximize2,
-  Minimize2,
-  Minus,
-  Plus,
-  Sparkles,
-  Table2,
-} from "lucide-react";
+import { KeyRound, Link2, Sparkles, Table2 } from "lucide-react";
 import {
   createContext,
   useCallback,
@@ -42,19 +30,18 @@ import {
   useImperativeHandle,
   useMemo,
   useState,
-  type CSSProperties,
   type Ref,
 } from "react";
 
 import {
-  Button,
-  Caption,
-  Muted,
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/index.tsx";
+  CanvasBottomHud,
+  CanvasHudButton,
+  CanvasTopBar,
+  LIGHT_CANVAS_DOT_GRID,
+  LIGHT_CANVAS_STYLE,
+  LIGHT_MINIMAP_PROPS,
+} from "@/components/CanvasHud";
+import { Caption, Muted } from "@/components/ui/index.tsx";
 import {
   extractDeclaredRelations,
   inferForeignKeyRelations,
@@ -250,11 +237,11 @@ function ErTableNode({ data }: NodeProps<ErTableNodeType>) {
     ? "border-primary ring-2 ring-primary/25 shadow-md"
     : isNeighbor
       ? "border-primary/60 shadow-sm"
-      : "border-border shadow-xs hover:border-primary/40";
+      : "border-slate-300 shadow-sm hover:border-primary/50";
 
   return (
     <div
-      className={`overflow-hidden rounded-xl border bg-card text-foreground transition-all duration-150 ${cardBorder} ${
+      className={`rounded-xl border bg-card text-foreground transition-all duration-150 ${cardBorder} ${
         isDimmed ? "opacity-40" : "opacity-100"
       }`}
       onDoubleClick={(event) => {
@@ -265,8 +252,8 @@ function ErTableNode({ data }: NodeProps<ErTableNodeType>) {
     >
       {/* Table Header */}
       <div
-        className={`flex items-center justify-between gap-2 border-b border-border px-3 ${
-          isSelected ? "bg-accent" : "bg-muted/55"
+        className={`flex items-center justify-between gap-2 rounded-t-[11px] border-b px-3 ${
+          isSelected ? "border-primary/25 bg-accent" : "border-slate-200 bg-slate-100/90"
         }`}
         style={{ height: HEADER_HEIGHT }}
       >
@@ -296,7 +283,7 @@ function ErTableNode({ data }: NodeProps<ErTableNodeType>) {
             const isFk = fkSet.has(col.name.toLowerCase());
             return (
               <div
-                className={`relative flex items-center justify-between gap-2 px-3 text-[11px] ${
+                className={`relative flex items-center justify-between gap-2 px-3 text-[11px] last:rounded-b-[11px] ${
                   isPk || isFk ? "bg-muted/20" : ""
                 }`}
                 key={col.name}
@@ -668,15 +655,6 @@ function ErDiagramInner({
   const [fullscreen, setFullscreen] = useState(false);
   const [selectedTable, setSelectedTable] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!fullscreen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setFullscreen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [fullscreen]);
-
   // Reset focus and inferred toggle when switching databases.
   useEffect(() => {
     setSelectedTable(null);
@@ -853,8 +831,8 @@ function ErDiagramInner({
       <div
         className={
           fullscreen
-            ? "light fixed inset-0 z-50 flex flex-col bg-background"
-            : "light relative h-full min-h-0 w-full bg-white"
+            ? "light fixed inset-0 z-50 flex flex-col bg-[#fcfcfd]"
+            : "light relative h-full min-h-0 w-full bg-[#fcfcfd]"
         }
         data-theme="light"
         style={{ colorScheme: "light" }}
@@ -928,7 +906,7 @@ function ErDiagramInner({
         </svg>
 
         <ReactFlow
-          className="light bg-white"
+          className="light bg-[#fcfcfd]"
           edges={edges}
           edgeTypes={EDGE_TYPES}
           fitView
@@ -945,191 +923,77 @@ function ErDiagramInner({
           onNodesChange={onNodesChange}
           onPaneClick={() => setSelectedTable(null)}
           proOptions={{ hideAttribution: true }}
-          style={
-            {
-              colorScheme: "light",
-              backgroundColor: "#ffffff",
-              "--xy-background-color": "#ffffff",
-            } as CSSProperties
-          }
+          style={LIGHT_CANVAS_STYLE}
         >
-          <Background bgColor="#ffffff" color="#cbd5e1" gap={20} size={1.25} variant={BackgroundVariant.Dots} />
+          <Background
+            bgColor={LIGHT_CANVAS_DOT_GRID.bgColor}
+            color={LIGHT_CANVAS_DOT_GRID.color}
+            gap={LIGHT_CANVAS_DOT_GRID.gap}
+            size={LIGHT_CANVAS_DOT_GRID.size}
+            variant={BackgroundVariant.Dots}
+          />
           {showMiniMap ? (
             <MiniMap
-              bgColor="rgba(241, 245, 249, 0.88)"
-              className="!rounded-lg !border !border-slate-300/80 !shadow-none backdrop-blur-xs"
-              maskColor="rgba(15, 23, 42, 0.12)"
-              maskStrokeColor="#2563eb"
-              maskStrokeWidth={1.5}
+              {...LIGHT_MINIMAP_PROPS}
               nodeColor={(n) => (n.id === selectedTable ? "#2563eb" : "#94a3b8")}
               pannable
-              style={{ width: 140, height: 92 }}
               zoomable
             />
           ) : null}
         </ReactFlow>
 
         {/* Top toolbar: summary chip (left) + fullscreen expand (right) */}
-        <div className="pointer-events-none absolute top-3 right-3 left-3 z-10 flex items-center justify-between gap-2">
-          <div className="pointer-events-auto flex items-center gap-2 rounded-md border border-border bg-card/95 px-2.5 py-1 text-[11px] text-muted-foreground shadow-xs backdrop-blur-xs">
-            <span className="font-medium text-foreground tabular-nums">
-              {`${schema.tables.length} ${schema.tables.length === 1 ? "table" : "tables"}`}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="tabular-nums">
-              {activeRelations.length === 0
-                ? "0 declared FKs"
-                : `${activeRelations.length} ${activeRelations.length === 1 ? "relation" : "relations"}`}
-            </span>
-            <span aria-hidden="true" className="hidden sm:inline">
-              ·
-            </span>
-            <Caption className="hidden text-muted-foreground sm:inline">
-              Click to focus · Double-click to browse
-            </Caption>
-          </div>
-
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen diagram"}
-                  aria-pressed={fullscreen}
-                  className="pointer-events-auto size-8 rounded-md border-border bg-card/95 text-muted-foreground shadow-xs backdrop-blur-xs hover:text-foreground"
-                  onClick={() => setFullscreen((current) => !current)}
-                  size="icon-sm"
-                  type="button"
-                  variant="outline"
-                >
-                  {fullscreen ? (
-                    <Minimize2 aria-hidden="true" className="size-3.5" />
-                  ) : (
-                    <Maximize2 aria-hidden="true" className="size-3.5" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{fullscreen ? "Exit fullscreen (Esc)" : "Fullscreen diagram"}</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        </div>
+        <CanvasTopBar
+          fullscreen={fullscreen}
+          onFullscreenChange={setFullscreen}
+          summary={
+            <>
+              <span className="font-medium text-foreground tabular-nums">
+                {`${schema.tables.length} ${schema.tables.length === 1 ? "table" : "tables"}`}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">
+                {activeRelations.length === 0
+                  ? "0 declared FKs"
+                  : `${activeRelations.length} ${activeRelations.length === 1 ? "relation" : "relations"}`}
+              </span>
+              <span aria-hidden="true" className="hidden sm:inline">
+                ·
+              </span>
+              <Caption className="hidden text-muted-foreground sm:inline">
+                Click to focus · Double-click to browse
+              </Caption>
+            </>
+          }
+        />
 
         {/* Floating Bottom HUD Toolbar */}
-        <TooltipProvider>
-          <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-border bg-card/95 p-1 shadow-md backdrop-blur-xs">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  aria-label="Zoom out"
-                  className="size-7 rounded-md"
-                  onClick={() => void reactFlow.zoomOut({ duration: 150 })}
-                  size="icon-xs"
-                  type="button"
-                  variant="ghost"
-                >
-                  <Minus aria-hidden="true" className="size-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Zoom out</TooltipContent>
-            </Tooltip>
-
-            <span className="min-w-11 text-center font-mono text-[11px] tabular-nums text-foreground">
-              {`${Math.round(zoom * 100)}%`}
-            </span>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  aria-label="Zoom in"
-                  className="size-7 rounded-md"
-                  onClick={() => void reactFlow.zoomIn({ duration: 150 })}
-                  size="icon-xs"
-                  type="button"
-                  variant="ghost"
-                >
-                  <Plus aria-hidden="true" className="size-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Zoom in</TooltipContent>
-            </Tooltip>
-
-            <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-border" />
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  className="h-7 rounded-md px-2.5 text-[11px]"
-                  onClick={() => void reactFlow.fitView({ padding: 0.16, duration: 200 })}
-                  size="xs"
-                  type="button"
-                  variant="ghost"
-                >
-                  <Focus aria-hidden="true" className="size-3" />
-                  Fit View
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Fit all tables into view</TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  className="h-7 rounded-md px-2.5 text-[11px]"
-                  onClick={handleAutoLayout}
-                  size="xs"
-                  type="button"
-                  variant="ghost"
-                >
-                  <LayoutGrid aria-hidden="true" className="size-3" />
-                  Auto-layout
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Reset to clean layered layout</TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  aria-pressed={showMiniMap}
-                  className={`h-7 rounded-md px-2.5 text-[11px] ${showMiniMap ? "bg-accent text-primary" : ""}`}
-                  onClick={() => setShowMiniMap((current) => !current)}
-                  size="xs"
-                  type="button"
-                  variant="ghost"
-                >
-                  <MapIcon aria-hidden="true" className="size-3" />
-                  Minimap
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{showMiniMap ? "Hide minimap" : "Show minimap"}</TooltipContent>
-            </Tooltip>
-
-            {inferredCandidates.length > 0 ? (
-              <>
-                <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-border" />
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      aria-pressed={showInferred}
-                      className={`h-7 rounded-md px-2.5 text-[11px] ${showInferred ? "bg-accent text-primary" : ""}`}
-                      onClick={() => setShowInferred((current) => !current)}
-                      size="xs"
-                      type="button"
-                      variant="ghost"
-                    >
-                      <Sparkles aria-hidden="true" className="size-3" />
-                      {`Infer *_id (${inferredCandidates.length})`}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {showInferred
-                      ? "Hide inferred *_id dashed relations"
-                      : "Show inferred *_id relations as dashed edges"}
-                  </TooltipContent>
-                </Tooltip>
-              </>
-            ) : null}
-          </div>
-        </TooltipProvider>
+        <CanvasBottomHud
+          extraActions={
+            inferredCandidates.length > 0 ? (
+              <CanvasHudButton
+                active={showInferred}
+                onClick={() => setShowInferred((current) => !current)}
+                tooltip={
+                  showInferred ? "Hide inferred *_id dashed relations" : "Show inferred *_id relations as dashed edges"
+                }
+              >
+                <Sparkles aria-hidden="true" className="size-3" />
+                {`Infer *_id (${inferredCandidates.length})`}
+              </CanvasHudButton>
+            ) : undefined
+          }
+          fitViewTooltip="Fit all tables into view"
+          minimap={{
+            active: showMiniMap,
+            onToggle: () => setShowMiniMap((current) => !current),
+          }}
+          onAutoLayout={handleAutoLayout}
+          onFitView={() => void reactFlow.fitView({ padding: 0.16, duration: 200 })}
+          onZoomIn={() => void reactFlow.zoomIn({ duration: 150 })}
+          onZoomOut={() => void reactFlow.zoomOut({ duration: 150 })}
+          zoom={zoom}
+        />
       </div>
     </ErInteractionContext.Provider>
   );

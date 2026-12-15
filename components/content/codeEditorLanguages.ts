@@ -318,6 +318,248 @@ function createQrLanguage(): Extension {
   });
 }
 
+const PRISMA_KEYWORDS = new Set(["model", "enum", "datasource", "generator", "type", "view"]);
+const PRISMA_SCALAR_TYPES = new Set([
+  "String",
+  "Int",
+  "BigInt",
+  "Float",
+  "Decimal",
+  "Boolean",
+  "DateTime",
+  "Json",
+  "Bytes",
+  "Unsupported",
+]);
+
+function createPrismaLanguage(): Extension {
+  return [
+    StreamLanguage.define({
+      name: "prisma",
+      startState: () => ({ inBlockComment: false, afterBlockKeyword: false }),
+      token(stream, state) {
+        if (state.inBlockComment) {
+          if (stream.skipTo("*/")) {
+            stream.match("*/");
+            state.inBlockComment = false;
+          } else {
+            stream.skipToEnd();
+          }
+          return "comment";
+        }
+        if (stream.eatSpace()) return null;
+        if (stream.match("/*")) {
+          state.inBlockComment = true;
+          return "comment";
+        }
+        if (stream.match("//")) {
+          stream.skipToEnd();
+          return "comment";
+        }
+        if (stream.peek() === '"') {
+          stream.next();
+          while (!stream.eol()) {
+            const ch = stream.next();
+            if (ch === "\\") {
+              stream.next();
+            } else if (ch === '"') {
+              break;
+            }
+          }
+          state.afterBlockKeyword = false;
+          return "string";
+        }
+        if (stream.match(/^@@?[A-Za-z_][\w.]*/)) {
+          state.afterBlockKeyword = false;
+          return "macroName";
+        }
+        if (stream.match(/^-?\d+(?:\.\d+)?\b/)) {
+          state.afterBlockKeyword = false;
+          return "number";
+        }
+        if (stream.match(/^[A-Za-z_]\w*/)) {
+          const word = stream.current();
+          if (PRISMA_KEYWORDS.has(word)) {
+            state.afterBlockKeyword = true;
+            return "keyword";
+          }
+          const wasBlockDecl = state.afterBlockKeyword;
+          state.afterBlockKeyword = false;
+          if (word === "true" || word === "false") return "bool";
+          if (word === "null") return "null";
+          if (PRISMA_SCALAR_TYPES.has(word) || wasBlockDecl) return "typeName";
+          if (/^[A-Z][A-Za-z0-9_]*[a-z][A-Za-z0-9_]*$/.test(word)) return "typeName";
+          if (/^\s*:/.test(stream.string.slice(stream.pos))) return "propertyName";
+          return "variableName";
+        }
+        state.afterBlockKeyword = false;
+        if (stream.match("=")) return "operator";
+        if (stream.match(/^[{}\[\]():,?]/)) return "punctuation";
+        stream.next();
+        return null;
+      },
+    }),
+    callHighlighting,
+  ];
+}
+
+const DBML_BLOCK_KEYWORDS = new Set(["table", "enum", "ref", "tablegroup", "note", "indexes", "project", "as"]);
+const DBML_ATTR_KEYWORDS = new Set([
+  "pk",
+  "null",
+  "unique",
+  "increment",
+  "default",
+  "delete",
+  "update",
+  "cascade",
+  "restrict",
+  "ref",
+  "note",
+]);
+const DBML_BRACKET_ONLY_KEYWORDS = new Set(["name", "type", "headercolor"]);
+const DBML_TYPES = new Set([
+  "uuid",
+  "int",
+  "int2",
+  "int4",
+  "int8",
+  "integer",
+  "bigint",
+  "smallint",
+  "tinyint",
+  "varchar",
+  "nvarchar",
+  "char",
+  "text",
+  "boolean",
+  "bool",
+  "timestamp",
+  "timestamptz",
+  "datetime",
+  "date",
+  "time",
+  "json",
+  "jsonb",
+  "numeric",
+  "decimal",
+  "float",
+  "double",
+  "real",
+  "serial",
+  "bigserial",
+  "bytea",
+  "blob",
+  "binary",
+]);
+
+function createDbmlLanguage(): Extension {
+  return [
+    StreamLanguage.define({
+      name: "dbml",
+      startState: () => ({
+        inBlockComment: false,
+        inTripleString: false,
+        bracketDepth: 0,
+        afterEntityKeyword: false,
+      }),
+      token(stream, state) {
+        if (state.inBlockComment) {
+          if (stream.skipTo("*/")) {
+            stream.match("*/");
+            state.inBlockComment = false;
+          } else {
+            stream.skipToEnd();
+          }
+          return "comment";
+        }
+        if (state.inTripleString) {
+          if (stream.skipTo("'''")) {
+            stream.match("'''");
+            state.inTripleString = false;
+          } else {
+            stream.skipToEnd();
+          }
+          return "string";
+        }
+        if (stream.eatSpace()) return null;
+        if (stream.match("/*")) {
+          state.inBlockComment = true;
+          return "comment";
+        }
+        if (stream.match("//")) {
+          stream.skipToEnd();
+          return "comment";
+        }
+        if (stream.match("'''")) {
+          state.inTripleString = true;
+          state.afterEntityKeyword = false;
+          return "string";
+        }
+        const peek = stream.peek();
+        if (peek === "'" || peek === '"' || peek === "`") {
+          const quote = stream.next();
+          while (!stream.eol()) {
+            const ch = stream.next();
+            if (ch === "\\" && quote !== "`") {
+              stream.next();
+            } else if (ch === quote) {
+              break;
+            }
+          }
+          state.afterEntityKeyword = false;
+          return "string";
+        }
+        if (stream.match(/^(?:primary\s+key|not\s+null|set\s+null|set\s+default|no\s+action)\b/i)) {
+          state.afterEntityKeyword = false;
+          return "keyword";
+        }
+        if (stream.match(/^-?\d+(?:\.\d+)?\b/)) {
+          state.afterEntityKeyword = false;
+          return "number";
+        }
+        if (stream.match("<>") || stream.match(/^[<>-]/)) {
+          state.afterEntityKeyword = false;
+          return "operator";
+        }
+        if (stream.match(/^[A-Za-z_]\w*/)) {
+          const word = stream.current();
+          const lower = word.toLowerCase();
+          if (state.afterEntityKeyword) {
+            state.afterEntityKeyword = false;
+            return "typeName";
+          }
+          if (DBML_BLOCK_KEYWORDS.has(lower)) {
+            if (lower === "table" || lower === "enum" || lower === "tablegroup" || lower === "project") {
+              state.afterEntityKeyword = true;
+            }
+            return "keyword";
+          }
+          if (lower === "true" || lower === "false") return "bool";
+          if (DBML_ATTR_KEYWORDS.has(lower) || (state.bracketDepth > 0 && DBML_BRACKET_ONLY_KEYWORDS.has(lower))) {
+            return "keyword";
+          }
+          if (DBML_TYPES.has(lower)) return "typeName";
+          return "variableName";
+        }
+        state.afterEntityKeyword = false;
+        if (stream.eat("[")) {
+          state.bracketDepth++;
+          return "punctuation";
+        }
+        if (stream.eat("]")) {
+          state.bracketDepth = Math.max(0, state.bracketDepth - 1);
+          return "punctuation";
+        }
+        if (stream.match(/^[{}():,.]/)) return "punctuation";
+        stream.next();
+        return null;
+      },
+    }),
+    callHighlighting,
+  ];
+}
+
 async function importLanguage(language: string): Promise<Extension> {
   switch (language) {
     case "url":
@@ -382,6 +624,10 @@ async function importLanguage(language: string): Promise<Extension> {
       return (await import("@codemirror/lang-markdown")).markdown();
     case "sql":
       return (await import("@codemirror/lang-sql")).sql();
+    case "prisma":
+      return createPrismaLanguage();
+    case "dbml":
+      return createDbmlLanguage();
     case "mermaid": {
       // Reuse the community grammar also used by Mermaid's own documentation editor.
       const { mermaid, foldByIndent, mindmapTags, flowchartTags, sequenceTags } =
