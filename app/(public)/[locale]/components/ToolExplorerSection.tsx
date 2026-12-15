@@ -397,7 +397,7 @@ export function ToolExplorerSection({
         {/* Precision Orbital Cobalt Arcs + Sweeping Topographic Wave (Dribbble horizon craft) */}
         <svg
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 mx-auto h-[340px] w-full max-w-[1440px] opacity-60"
+          className="pointer-events-none absolute inset-x-0 bottom-0 mx-auto h-[340px] w-full max-w-[1560px] opacity-60"
           fill="none"
           preserveAspectRatio="xMidYMax slice"
           viewBox="0 0 1440 340"

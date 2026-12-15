@@ -653,7 +653,7 @@ function ProductFooter({
       className={cn("@container/footer min-w-0 border-t border-white/[0.08] bg-surface-ink text-on-ink", className)}
       {...props}
     >
-      <div className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-col gap-10 px-6 pt-14 pb-8 @min-[1024px]/footer:px-[150px]">
+      <div className="mx-auto flex w-full min-w-0 max-w-[1560px] flex-col gap-10 px-5 pt-14 pb-8">
         <div className="grid min-w-0 gap-10 @min-[768px]/footer:grid-cols-[minmax(240px,340px)_minmax(0,1fr)] @min-[768px]/footer:items-start @min-[1024px]/footer:gap-16">
           <div className="flex min-w-0 flex-col items-start gap-3.5 break-words">
             <div className="flex items-center gap-2.5">

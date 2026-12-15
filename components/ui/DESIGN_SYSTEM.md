@@ -235,7 +235,7 @@ So headings and focus rings are correct without any class. Do not re-declare the
 
 ### 3.7 Layout
 
-- `AppContainer` is the page gutter: `max-w-[1328px]` (1200px content + 64px desktop edge).
+- `AppContainer` is the page gutter: `max-w-[1560px]` with `20px` (`px-5`) horizontal padding.
 - Card collections: 1 column small / 2 medium / 3 large, `gap-6` rhythm.
 - **There are no spacing tokens.** Use Tailwind's default 4px-based scale.
 

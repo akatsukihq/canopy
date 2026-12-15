@@ -216,7 +216,7 @@ export { Textarea } from "./components/textarea.tsx";
 export { OverflowTooltip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./components/tooltip.tsx";
 
 export function AppContainer({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("mx-auto w-full max-w-[1328px] px-4 lg:px-16", className)} {...props} />;
+  return <div className={cn("mx-auto w-full max-w-[1560px] px-5", className)} {...props} />;
 }
 
 export { AccountNavigation } from "./components/AccountNavigation.tsx";
@@ -291,7 +291,7 @@ export function ProductHeader({
     >
       <AppContainer
         className={cn(
-          "flex max-w-[1440px] flex-nowrap items-center justify-between gap-3 px-4 sm:px-6 lg:px-10",
+          "flex flex-nowrap items-center justify-between gap-3",
           !minimal &&
             "compact:max-navigation:grid compact:max-navigation:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] compact:max-navigation:gap-2",
           compact ? "min-h-[72px]" : "min-h-[72px] xl:min-h-[88px]",
@@ -412,7 +412,7 @@ export function ToolPageShell({
 
       <main className="flex-1 bg-card">
         <section className="bg-card">
-          <AppContainer className="max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-10">
+          <AppContainer className="pt-4">
             <nav aria-label={t("breadcrumb")} className="flex min-h-8 items-center justify-between gap-3">
               <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 font-caption text-xs font-normal text-muted-foreground">
                 <li>
@@ -467,17 +467,13 @@ export function ToolPageShell({
         {!showIntro ? <H1 className="sr-only">{title}</H1> : null}
         {showIntro ? (
           <section className="bg-card">
-            <AppContainer className="max-w-[1440px] px-4 pt-[18px] sm:px-6 lg:px-10">
+            <AppContainer className="pt-[18px]">
               <ToolPageIntro badge={badge} category={eyebrow ?? category} description={description} title={title} />
             </AppContainer>
           </section>
         ) : null}
 
-        <AppContainer
-          className={cn("max-w-[1440px] px-4 pt-[18px] pb-8 outline-none sm:px-6 lg:px-10", workspaceClassName)}
-          id={workspaceId}
-          tabIndex={-1}
-        >
+        <AppContainer className={cn("pt-[18px] pb-8 outline-none", workspaceClassName)} id={workspaceId} tabIndex={-1}>
           {systemControls ? <div className="mb-8">{systemControls}</div> : null}
           {children}
         </AppContainer>
