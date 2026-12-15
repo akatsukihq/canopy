@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import type { StoredToolArtifact } from "@/lib/tool-framework/artifacts";
 import type { ToolApp } from "@/lib/tool-framework/categories";
+import type { ToolRunProgress } from "@/lib/tool-framework/run";
 
 export type ToolLifecycle = "empty" | "ready" | "invalid" | "running" | "failed" | "completed";
 
@@ -66,6 +67,7 @@ export type ToolRuntimeSpec<Input, Settings extends ToolSettings, Result> = {
     input: Input,
     settings: Settings,
     signal: AbortSignal,
+    onProgress?: (progress: ToolRunProgress) => void,
   ) => Promise<ToolExecutionOutcome<Result>> | ToolExecutionOutcome<Result>;
   initialInput: Input;
   initialSettings: Settings;
@@ -94,6 +96,7 @@ export type ToolRuntimeController<Input, Settings extends ToolSettings, Result> 
   lifecycle: ToolLifecycle;
   notice: string;
   pendingConfirmation: ToolCommandOutcome<Input>["confirmation"] | null;
+  progress: ToolRunProgress | null;
   result: Result | null;
   run: () => void;
   runCommand: (command: string) => Promise<void>;

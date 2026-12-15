@@ -215,27 +215,47 @@ function ProcessingStatus({
   progress?: number;
   title: ReactNode;
 }) {
+  const clampedProgress =
+    progress !== undefined && Number.isFinite(progress) ? Math.max(0, Math.min(100, Math.round(progress))) : undefined;
+  const isDeterminate = clampedProgress !== undefined && clampedProgress > 0;
+
   return (
     <div
       aria-live="polite"
       data-slot="processing-status"
-      className={cn("flex items-center gap-4 rounded-xl bg-surface-ink px-[18px] py-4 text-on-ink", className)}
+      className={cn(
+        "flex flex-col rounded-2xl bg-surface-ink px-5 py-4 text-on-ink shadow-xl ring-1 ring-white/10",
+        className,
+      )}
       {...props}
     >
-      <LoaderCircle aria-hidden="true" className="size-5 shrink-0 animate-spin" />
-      <div className="min-w-0 flex-1">
-        <P className="">{title}</P>
-        <P className="mt-1 text-on-ink-muted">{detail}</P>
-        {progress !== undefined ? (
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#2C313A]">
-            <div
-              className="h-full rounded-full bg-primary"
-              style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}
-            />
+      <div className="flex items-center gap-3.5">
+        <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/8 text-blue-400">
+          <LoaderCircle aria-hidden="true" className="size-4.5 animate-spin" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="truncate text-sm font-semibold text-on-ink">{title}</p>
+            {isDeterminate ? (
+              <span className="shrink-0 font-mono text-xs font-medium text-blue-300 tabular-nums">
+                {clampedProgress}%
+              </span>
+            ) : null}
           </div>
-        ) : null}
+          <p className="mt-0.5 text-xs leading-snug text-on-ink-muted">{detail}</p>
+        </div>
+        {action ? <div className="shrink-0">{action}</div> : null}
       </div>
-      {action}
+      <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/12">
+        {isDeterminate ? (
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-400 transition-[width] duration-300 ease-out"
+            style={{ width: `${clampedProgress}%` }}
+          />
+        ) : (
+          <div className="animate-processing-indeterminate h-full w-2/5 rounded-full bg-gradient-to-r from-blue-500/80 via-blue-400 to-indigo-400/80" />
+        )}
+      </div>
     </div>
   );
 }
@@ -281,6 +301,7 @@ function ToolOptionsPanel({
   bodyClassName,
   children,
   className,
+  headerAction,
   stickyAction = false,
   title = "Tool options",
   variant = "card",
@@ -288,10 +309,19 @@ function ToolOptionsPanel({
 }: HTMLAttributes<HTMLElement> & {
   action?: ReactNode;
   bodyClassName?: string;
+  headerAction?: ReactNode;
   stickyAction?: boolean;
   title?: ReactNode;
   variant?: "card" | "plain";
 }) {
+  const header = headerAction ? (
+    <div className="flex items-center justify-between gap-2">
+      <H2 className="text-heading-3 text-muted-foreground">{title}</H2>
+      <div className="shrink-0">{headerAction}</div>
+    </div>
+  ) : (
+    <H2 className="text-heading-3 text-muted-foreground">{title}</H2>
+  );
   if (stickyAction && action) {
     return (
       <section
@@ -305,7 +335,7 @@ function ToolOptionsPanel({
         {...props}
       >
         <div className={cn("flex flex-1 flex-col gap-4 p-5", bodyClassName)}>
-          <H2 className="text-heading-3 text-muted-foreground">{title}</H2>
+          {header}
           {children}
         </div>
         <div
@@ -328,7 +358,7 @@ function ToolOptionsPanel({
       )}
       {...props}
     >
-      <H2 className="text-heading-3 text-muted-foreground">{title}</H2>
+      {header}
       {children}
       {action}
     </section>

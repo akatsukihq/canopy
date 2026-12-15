@@ -21,14 +21,12 @@ import type { ToolSpec } from "./spec";
 
 export type ToolExecute = ToolRuntimeSpec<ToolRunInput, ToolSettings, ToolResult>["execute"];
 
-/** ponytail: main-thread runs report no progress; the worker host carries it. */
-const NO_PROGRESS = (_progress: ToolRunProgress): void => {};
-
 export function createExecute<S extends SettingsSpec>(spec: ToolSpec<S>, run: ToolRun<SettingsOf<S>>): ToolExecute {
   return async (
     input: ToolRunInput,
     settings: ToolSettings,
     signal: AbortSignal,
+    onProgress?: (progress: ToolRunProgress) => void,
   ): Promise<ToolExecutionOutcome<ToolResult>> => {
     signal.throwIfAborted();
     if (spec.input.kind === "files") {
@@ -38,12 +36,15 @@ export function createExecute<S extends SettingsSpec>(spec: ToolSpec<S>, run: To
     }
     const jobId = crypto.randomUUID();
     const writer = createArtifactWriter(jobId, { signal });
+    const reportProgress = (progress: ToolRunProgress): void => {
+      if (!signal.aborted) onProgress?.(progress);
+    };
     try {
       const result = await run({
         input,
         settings: parseSettings(spec.settings, settings),
         signal,
-        progress: NO_PROGRESS,
+        progress: reportProgress,
         writeArtifact: writer.write,
       });
       signal.throwIfAborted();

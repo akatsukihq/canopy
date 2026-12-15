@@ -49,6 +49,19 @@ body {
   background-size: 2rem 2rem;
 }
 
+@keyframes processing-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+.animate-processing-indeterminate {
+  animation: processing-indeterminate 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 /* Paperwork is a desktop-first editing workspace. Keep mobile controls roomy,
    then use the compact document-tool density from the original UI on desktop. */
 @media (min-width: 640px) {

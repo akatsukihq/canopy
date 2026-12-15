@@ -23,18 +23,7 @@ import {
   WorkspacePanelHeader,
 } from "@/components/ui/index.tsx";
 import { cn } from "@/components/ui/lib/utils.ts";
-import {
-  AudioLines,
-  CheckCircle2,
-  Pause,
-  Play,
-  Repeat,
-  SkipBack,
-  SkipForward,
-  Upload,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
+import { AudioLines, Pause, Play, Repeat, SkipBack, SkipForward, Upload, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
 import { ArtifactDownloadButton } from "@/components/ArtifactDownloadButton";
@@ -558,7 +547,6 @@ export function MediaTimelineWorkspace(props: WorkspaceProps) {
   const fields = Object.values(props.spec.settings.fields);
   const hasSideSettings = fields.some((field) => field.pane !== "main");
   const removeAudioActive = !showingOutput && props.settings.removeAudio === true;
-  const outputStats = props.result?.stats ?? [];
 
   const fileActions = (
     <>
@@ -579,48 +567,40 @@ export function MediaTimelineWorkspace(props: WorkspaceProps) {
       <ToolActionButton action="upload" disabled={props.disabled} onClick={() => fileInputRef.current?.click()}>
         {t("upload")}
       </ToolActionButton>
-      {primaryOutput ? (
-        <ArtifactDownloadButton
-          key={primaryOutput.id}
-          file={primaryOutput}
-          disabled={props.running}
-          label={primaryOutput.mime === "application/zip" ? t("mediaDownloadZip") : t("download")}
-          variant="toolbar"
-        />
-      ) : null}
     </>
   );
 
   const processingOverlay = props.running ? (
-    <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]">
-      <div className="w-full max-w-sm rounded-xl border border-border bg-card p-4 shadow-lg">
-        <ProcessingStatus
-          aria-label={
-            progress
-              ? t("mediaProcessingProgress", {
-                  percent: progressPercent ?? 0,
-                  item: 1,
-                  count: 1,
-                  stage: progress.stage,
-                })
-              : t("mediaProgressUnavailable", { action: props.spec.labels.running })
-          }
-          action={
-            cancelRun ? (
-              <Button onClick={cancel} type="button" variant="secondary">
-                {t("cancel")}
-              </Button>
-            ) : undefined
-          }
-          detail={progress?.stage || t("mediaPreparingFirst")}
-          progress={progressPercent}
-          title={
-            progressPercent === undefined
-              ? props.spec.labels.running
-              : t("mediaProcessingPercent", { percent: progressPercent })
-          }
-        />
-      </div>
+    <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+      <ProcessingStatus
+        aria-label={
+          progress
+            ? t("mediaProcessingProgress", {
+                percent: progressPercent ?? 0,
+                item: 1,
+                count: 1,
+                stage: progress.stage,
+              })
+            : t("mediaProgressUnavailable", { action: props.spec.labels.running })
+        }
+        action={
+          cancelRun ? (
+            <Button
+              className="border-white/15 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+              onClick={cancel}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              {t("cancel")}
+            </Button>
+          ) : undefined
+        }
+        className="w-full max-w-md border border-white/12 bg-surface-ink/95 shadow-2xl backdrop-blur-md"
+        detail={progress?.stage || "Preparing your media…"}
+        progress={progressPercent}
+        title={props.spec.labels.running}
+      />
     </div>
   ) : null;
 
@@ -682,7 +662,7 @@ export function MediaTimelineWorkspace(props: WorkspaceProps) {
         }}
         tabIndex={-1}
       >
-        {/* Top editor bar: Source chip, Source/Output toggle, Upload & Download */}
+        {/* Top editor bar: Source chip, output size badge, Source/Output toggle, Upload */}
         <WorkspacePanelHeader
           aria-label={activeKind === "audio" ? "Audio workspace" : "Video workspace"}
           actions={
@@ -726,7 +706,7 @@ export function MediaTimelineWorkspace(props: WorkspaceProps) {
                 {videoMeta.width} × {videoMeta.height}
               </Badge>
             ) : null}
-            {showingOutput && primaryOutput ? (
+            {primaryOutput && !props.running ? (
               <Badge className="shrink-0 text-[11px] font-medium" variant="secondary">
                 Output · {formatFileSize(primaryOutput.size)}
               </Badge>
@@ -869,44 +849,6 @@ export function MediaTimelineWorkspace(props: WorkspaceProps) {
 
           {processingOverlay}
         </div>
-
-        {/* Output Summary Strip once exported */}
-        {primaryOutput && !props.running ? (
-          <div
-            className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-success-soft/40 px-4 py-2"
-            data-slot="media-output-summary"
-            role="status"
-          >
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-success">
-                <CheckCircle2 aria-hidden="true" className="size-3.5" />
-                {primaryOutput.name}
-              </span>
-              {outputStats.length > 0 ? (
-                outputStats.slice(0, 4).map((stat) => (
-                  <span className="inline-flex items-baseline gap-1 text-muted-foreground" key={stat.label}>
-                    <span>{stat.label}:</span>
-                    <span className="font-semibold text-foreground tabular-nums">{stat.value}</span>
-                  </span>
-                ))
-              ) : (
-                <span className="font-semibold text-foreground tabular-nums">{formatFileSize(primaryOutput.size)}</span>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              {showingOutput ? (
-                <Button onClick={() => setViewMode("source")} size="sm" type="button" variant="outline">
-                  Edit source
-                </Button>
-              ) : (
-                <Button onClick={() => setViewMode("output")} size="sm" type="button" variant="outline">
-                  View output
-                </Button>
-              )}
-              <ArtifactDownloadButton file={primaryOutput} size="sm" />
-            </div>
-          </div>
-        ) : null}
 
         {/* Bottom Timeline Dock (hidden when inspecting static/GIF image output) */}
         {activeKind !== "image" ? (
@@ -1261,12 +1203,53 @@ export function MediaTimelineWorkspace(props: WorkspaceProps) {
       </div>
     );
 
-  if (!hasSideSettings) return editorStage;
+  const stickyFooterAction = props.running ? (
+    cancelRun ? (
+      <Button className="w-full" onClick={cancel} type="button" variant="outline">
+        {t("cancel")}
+      </Button>
+    ) : (
+      <Button className="w-full" disabled type="button">
+        {props.spec.labels.running}
+      </Button>
+    )
+  ) : primaryOutput ? (
+    <div className="flex flex-col gap-2">
+      <ArtifactDownloadButton
+        className="w-full"
+        file={primaryOutput}
+        key={primaryOutput.id}
+        label={primaryOutput.mime === "application/zip" ? t("mediaDownloadZip") : t("download")}
+      />
+      {props.primaryAction ? (
+        <Button
+          className="w-full"
+          disabled={props.disabled || props.primaryAction.disabled}
+          onClick={props.primaryAction.onRun}
+          type="button"
+          variant="outline"
+        >
+          {props.primaryAction.label ?? t("run")}
+        </Button>
+      ) : null}
+    </div>
+  ) : props.primaryAction ? (
+    <Button
+      className="w-full"
+      disabled={props.disabled || props.primaryAction.disabled}
+      onClick={props.primaryAction.onRun}
+      type="button"
+    >
+      {props.primaryAction.label ?? t("run")}
+    </Button>
+  ) : undefined;
+
+  if (!hasSideSettings && !stickyFooterAction) return editorStage;
 
   return (
     <SettingsStack
       className="h-full"
-      defaultCollapsed={props.spec.optionsPanel?.defaultCollapsed === false ? undefined : "secondary"}
+      defaultCollapsed={props.spec.optionsPanel?.defaultCollapsed === true ? "secondary" : undefined}
       defaultSize={75}
       minSize={75}
     >
@@ -1274,20 +1257,25 @@ export function MediaTimelineWorkspace(props: WorkspaceProps) {
       <Stack className="h-full">
         <Stack className="min-h-0 flex-1 [&>*]:h-full">
           <ToolOptionsPanel
+            action={stickyFooterAction}
             aria-label={t("options")}
-            className="h-full overflow-y-auto bg-card p-[22px] max-sm:[&_[data-slot=button]]:!min-h-11 [@media(pointer:coarse)]:[&_[data-slot=button]]:!min-h-11"
+            bodyClassName="p-[22px]"
+            className="h-full overflow-y-auto bg-card max-sm:[&_[data-slot=button]]:!min-h-11 [@media(pointer:coarse)]:[&_[data-slot=button]]:!min-h-11"
+            stickyAction
             title={t("options")}
             variant="plain"
           >
-            <SettingsPanel
-              className={props.spec.optionsPanel?.layout === "grid" ? "grid-cols-2" : undefined}
-              disabled={props.disabled}
-              layout={props.spec.optionsPanel?.layout}
-              onChange={props.onSettingChange}
-              pane="side"
-              spec={props.spec.settings}
-              values={props.settings}
-            />
+            {hasSideSettings ? (
+              <SettingsPanel
+                className={props.spec.optionsPanel?.layout === "grid" ? "grid-cols-2" : undefined}
+                disabled={props.disabled}
+                layout={props.spec.optionsPanel?.layout}
+                onChange={props.onSettingChange}
+                pane="side"
+                spec={props.spec.settings}
+                values={props.settings}
+              />
+            ) : null}
           </ToolOptionsPanel>
         </Stack>
       </Stack>

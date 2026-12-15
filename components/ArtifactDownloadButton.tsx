@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 
 import { useEffect, useState } from "react";
 import { Button, ToolActionButton, toast } from "@/components/ui/index.tsx";
+import { cn } from "@/components/ui/lib/utils.ts";
 import { Download } from "lucide-react";
 import { readArtifact, type StoredToolArtifact } from "@/lib/tool-framework/artifacts";
 
@@ -34,12 +35,14 @@ export function useFileDownload(file: StoredToolArtifact) {
 }
 
 export function ArtifactDownloadButton({
+  className,
   file,
   label: labelProp,
   size,
   variant = "button",
   disabled = false,
 }: {
+  className?: string;
   file: StoredToolArtifact;
   label?: string;
   size?: React.ComponentProps<typeof Button>["size"];
@@ -57,6 +60,7 @@ export function ArtifactDownloadButton({
       <ToolActionButton
         action="download"
         aria-label={t("mediaFileAction", { action: error ? t("mediaRetryDownloadAction") : label, name: file.name })}
+        className={className}
         disabled={disabled || downloading}
         loading={downloading}
         onClick={() => void download()}
@@ -65,9 +69,11 @@ export function ArtifactDownloadButton({
       </ToolActionButton>
     );
   }
+  const fullWidth = Boolean(className?.includes("w-full"));
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className={cn("flex flex-col gap-1", fullWidth ? "w-full items-stretch" : "items-end")}>
       <Button
+        className={className}
         size={size}
         aria-label={t("mediaFileAction", { action: error ? t("mediaRetryDownloadAction") : label, name: file.name })}
         disabled={disabled || downloading}
@@ -77,7 +83,7 @@ export function ArtifactDownloadButton({
         {downloading ? t("preparing") : error ? t("mediaRetryDownloadAction") : label}
       </Button>
       {error && (
-        <p className="max-w-48 text-sm text-destructive" role="alert">
+        <p className={cn("text-sm text-destructive", !fullWidth && "max-w-48")} role="alert">
           {error}
         </p>
       )}

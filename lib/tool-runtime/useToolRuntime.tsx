@@ -3,6 +3,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { trackToolEvent } from "@/lib/analytics/ga4";
+import type { ToolRunProgress } from "@/lib/tool-framework/run";
 
 import type {
   ToolCommandOutcome,
@@ -48,6 +49,7 @@ export function ToolRuntimeProvider<Input, Settings extends ToolSettings, Result
     spec.isEmpty(spec.initialInput) ? [] : [...spec.validate(spec.initialInput, spec.initialSettings)],
   );
   const [result, setResult] = useState<Result | null>(null);
+  const [progress, setProgress] = useState<ToolRunProgress | null>(null);
   const [artifacts, setArtifacts] = useState<ToolExecutionOutcome<Result>["artifacts"]>([]);
   const [facts, setFacts] = useState<ToolExecutionOutcome<Result>["facts"]>([]);
   const [error, setError] = useState("");
@@ -84,6 +86,7 @@ export function ToolRuntimeProvider<Input, Settings extends ToolSettings, Result
       const abortController = new AbortController();
       abortRef.current = abortController;
       setLifecycle("running");
+      setProgress(null);
       setError("");
       if (retainOutput) setNotice("");
       if (!retainOutput) {
@@ -92,22 +95,74 @@ export function ToolRuntimeProvider<Input, Settings extends ToolSettings, Result
         setFacts([]);
       }
 
+      let lastReportedAt = 0;
+      let lastStage = "";
+      let lastCompleted = -1;
+      let lastTotal = -1;
+      let progressTimer: number | null = null;
+      let pendingProgress: ToolRunProgress | null = null;
+
+      const clearProgressTimer = () => {
+        if (progressTimer !== null) {
+          window.clearTimeout(progressTimer);
+          progressTimer = null;
+        }
+        pendingProgress = null;
+      };
+
+      const commitProgress = (next: ToolRunProgress) => {
+        if (revision !== revisionRef.current || abortController.signal.aborted) return;
+        lastReportedAt = performance.now();
+        lastStage = next.stage;
+        lastCompleted = next.completed;
+        lastTotal = next.total;
+        setProgress(next);
+      };
+
+      const handleProgress = (next: ToolRunProgress) => {
+        if (revision !== revisionRef.current || abortController.signal.aborted) return;
+        if (next.stage === lastStage && next.completed === lastCompleted && next.total === lastTotal) return;
+        const now = performance.now();
+        const elapsed = now - lastReportedAt;
+        if (next.stage !== lastStage || next.completed >= next.total || elapsed >= 50) {
+          clearProgressTimer();
+          commitProgress(next);
+          return;
+        }
+        pendingProgress = next;
+        if (progressTimer === null) {
+          progressTimer = window.setTimeout(
+            () => {
+              progressTimer = null;
+              const queued = pendingProgress;
+              pendingProgress = null;
+              if (queued) commitProgress(queued);
+            },
+            Math.max(0, 50 - elapsed),
+          );
+        }
+      };
+
       if (manual) trackToolEvent("tool_start", analyticsToolKey);
       try {
-        const outcome = await specRef.current.execute(input, settings, abortController.signal);
+        const outcome = await specRef.current.execute(input, settings, abortController.signal, handleProgress);
+        clearProgressTimer();
         if (revision !== revisionRef.current || abortController.signal.aborted) {
           return;
         }
         completedInputRef.current = outcome.result === null ? null : { input };
+        setProgress(null);
         setResult(outcome.result);
         setArtifacts(outcome.artifacts ?? []);
         setFacts(outcome.facts ?? []);
         setLifecycle("completed");
         if (manual) trackToolEvent("tool_complete", analyticsToolKey);
       } catch (caught) {
+        clearProgressTimer();
         if (revision !== revisionRef.current || abortController.signal.aborted) {
           return;
         }
+        setProgress(null);
         if (!retainOutput) {
           setResult(null);
           setArtifacts([]);
@@ -158,8 +213,10 @@ export function ToolRuntimeProvider<Input, Settings extends ToolSettings, Result
     abortRef.current?.abort();
     if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
     timeoutRef.current = null;
+    setProgress(null);
     setError("");
     setIssues(nextIssues);
+    setProgress(null);
     if (!retainOutput) {
       setResult(null);
       setArtifacts([]);
@@ -240,6 +297,7 @@ export function ToolRuntimeProvider<Input, Settings extends ToolSettings, Result
     timeoutRef.current = null;
     const nextIssues = spec.isEmpty(input) ? [] : [...spec.validate(input, settings)];
     setIssues(nextIssues);
+    setProgress(null);
     if (!retainOutput) {
       setResult(null);
       setArtifacts([]);
@@ -328,6 +386,7 @@ export function ToolRuntimeProvider<Input, Settings extends ToolSettings, Result
     lifecycle,
     notice,
     pendingConfirmation: pendingCommand?.outcome.confirmation ?? null,
+    progress,
     result,
     run,
     runCommand,

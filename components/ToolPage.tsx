@@ -72,6 +72,7 @@ import {
   translateToolError,
   type ToolRun,
   type ToolRunInput,
+  type ToolRunProgress,
 } from "@/lib/tool-framework/run";
 import type { SettingsOf, SettingsSpec } from "@/lib/tool-framework/settings";
 import { setRuntimeLimits, type RuntimeLimits } from "@/lib/tool-framework/limits";
@@ -636,11 +637,21 @@ function ToolToolbar(): ReactElement {
 }
 
 function ToolWorkspaceSlot(): ReactElement {
+  const t = useTranslations("Tool.runtime");
   const chrome = useToolChrome();
   const runtime = useRuntime();
   const primaryAction = usePrimaryAction();
   const Workspace = chrome.Workspace;
   const running = runtime.lifecycle === "running";
+  const activeProgress = useMemo(() => {
+    if (!running) return null;
+    if (runtime.progress) {
+      return runtime.progress.stageMessage && t.has(runtime.progress.stageMessage.key)
+        ? { ...runtime.progress, stage: t(runtime.progress.stageMessage.key, runtime.progress.stageMessage.values) }
+        : runtime.progress;
+    }
+    return chrome.progress ?? null;
+  }, [chrome.progress, running, runtime.progress, t]);
   const previousResult = useRef(runtime.result);
   const notifiedResult = useRef<ToolResult | null>(null);
   const handoffApplied = useRef(false);
@@ -794,7 +805,7 @@ function ToolWorkspaceSlot(): ReactElement {
         onToolbarActionsChange={chrome.setToolbarActions}
         onValidationChange={chrome.onValidationChange}
         primaryAction={primaryAction}
-        progress={chrome.progress}
+        progress={activeProgress}
         result={runtime.result}
         running={running}
         settings={chrome.settings}
@@ -1023,6 +1034,7 @@ function ToolPageState({
       input: WorkspaceInputState,
       _runtimeSettings: ToolSettings,
       signal: AbortSignal,
+      onProgress?: (progress: ToolRunProgress) => void,
     ): Promise<ToolExecutionOutcome<ToolResult>> => {
       setErrorLocation(undefined);
       try {
@@ -1046,6 +1058,7 @@ function ToolPageState({
               await toRunInput(input),
               conversion.settings as ToolSettings,
               signal,
+              onProgress,
             ),
           );
         }
