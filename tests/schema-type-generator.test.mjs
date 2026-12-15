@@ -563,7 +563,11 @@ describe("Schema & Type Generator — Runtime Execution & Migration Validation",
     const workspaceSrc = readFileSync(workspacePath, "utf8");
     expect(workspaceSrc).not.toMatch(/<select[\s>]/);
     expect(workspaceSrc).not.toMatch(/\bdark:/);
-    expect(workspaceSrc).not.toMatch(/\btitle=/);
+    // Allow semantic `title` heading prop on ToolOptionsPanel while forbidding native HTML `title=` attributes
+    const srcWithoutPanelHeading = workspaceSrc.replace(/<ToolOptionsPanel\b[^>]*>/g, (tag) =>
+      tag.replace(/\btitle="[^"]*"/g, ""),
+    );
+    expect(srcWithoutPanelHeading).not.toMatch(/\btitle=/);
     expect(workspaceSrc.toLowerCase()).not.toContain("codemirror");
     expect(workspaceSrc.toLowerCase()).not.toContain("js-yaml");
   });

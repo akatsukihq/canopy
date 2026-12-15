@@ -3,13 +3,11 @@
 import {
   AlertTriangle,
   Check,
-  ChevronDown,
   ClipboardPaste,
   Copy,
   Download,
   FileCode2,
   RotateCcw,
-  SlidersHorizontal,
   Sparkles,
   Upload,
 } from "lucide-react";
@@ -17,17 +15,20 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 
 import { CodeEditor } from "@/components/content/CodeEditor";
 import { downloadResultContent } from "@/components/ResultView";
-import { SplitStack } from "@/components/Stacks";
+import { SettingsStack, SplitStack } from "@/components/Stacks";
 import type { WorkspaceProps } from "@/components/ToolWorkspace";
 import {
   Badge,
   Button,
   Caption,
+  FieldLabel,
+  FieldRoot as Field,
   Input,
   Muted,
   Popover,
   Select,
   Switch,
+  ToolOptionsPanel,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -102,7 +103,6 @@ export default function SchemaTypeGeneratorWorkspace(props: WorkspaceProps) {
   );
   const [target, setTarget] = useState<OutputTarget>(() => readTargetSetting(props.settings.target));
   const [options, setOptions] = useState<GeneratorOptions>(() => readOptionsFromSettings(props.settings));
-  const [optionsOpen, setOptionsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const copyTimeoutRef = useRef<number | null>(null);
 
@@ -167,7 +167,6 @@ export default function SchemaTypeGeneratorWorkspace(props: WorkspaceProps) {
   const resetHandlerRef = useRef<() => void>(() => {});
   resetHandlerRef.current = () => {
     hasSeededRef.current = true;
-    setOptionsOpen(false);
     setCopied(false);
     if (copyTimeoutRef.current !== null) {
       window.clearTimeout(copyTimeoutRef.current);
@@ -343,433 +342,386 @@ export default function SchemaTypeGeneratorWorkspace(props: WorkspaceProps) {
           type="file"
         />
 
-        {/* Edge-to-edge resizable 50/50 split workbench */}
+        {/* Edge-to-edge resizable 50/50 split workbench with collapsible Options drawer */}
         <div className="min-h-0 flex-1 overflow-hidden">
-          <SplitStack
+          <SettingsStack
             className="h-full"
-            defaultSize={50}
-            maxSize={75}
-            minSize={25}
-            orientation="horizontal"
-            presentation
-            storageKey="canopy:schema-type-split"
+            collapsible
+            defaultCollapsed="secondary"
+            defaultSize={76}
+            minSize={68}
+            storageKey="canopy:schema-type-settings"
           >
-            {/* LEFT PANE: Input Schema / Payload */}
-            <section aria-label="Schema input pane" className="flex h-full min-h-0 min-w-0 flex-col bg-card">
-              <WorkspacePanelHeader
-                actions={
-                  <>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          disabled={!sourceText.trim()}
-                          onClick={handleFormatInput}
-                          size="xs"
-                          type="button"
-                          variant="ghost"
-                        >
-                          <Sparkles aria-hidden="true" className="size-3.5" />
-                          <span className="hidden sm:inline">Format</span>
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Format input source</TooltipContent>
-                    </Tooltip>
+            <SplitStack
+              className="h-full"
+              defaultSize={50}
+              maxSize={75}
+              minSize={25}
+              orientation="horizontal"
+              presentation
+              storageKey="canopy:schema-type-split"
+            >
+              {/* LEFT PANE: Input Schema / Payload */}
+              <section aria-label="Schema input pane" className="flex h-full min-h-0 min-w-0 flex-col bg-card">
+                <WorkspacePanelHeader
+                  actions={
+                    <>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            disabled={!sourceText.trim()}
+                            onClick={handleFormatInput}
+                            size="xs"
+                            type="button"
+                            variant="ghost"
+                          >
+                            <Sparkles aria-hidden="true" className="size-3.5" />
+                            <span className="hidden sm:inline">Format</span>
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Format input source</TooltipContent>
+                      </Tooltip>
 
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          aria-label="Paste from clipboard"
-                          onClick={() => void handlePasteInput()}
-                          size="icon-xs"
-                          type="button"
-                          variant="ghost"
-                        >
-                          <ClipboardPaste aria-hidden="true" className="size-3.5" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Paste from clipboard</TooltipContent>
-                    </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            aria-label="Paste from clipboard"
+                            onClick={() => void handlePasteInput()}
+                            size="icon-xs"
+                            type="button"
+                            variant="ghost"
+                          >
+                            <ClipboardPaste aria-hidden="true" className="size-3.5" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Paste from clipboard</TooltipContent>
+                      </Tooltip>
 
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          aria-label="Upload schema file"
-                          onClick={handleUploadClick}
-                          size="icon-xs"
-                          type="button"
-                          variant="ghost"
-                        >
-                          <Upload aria-hidden="true" className="size-3.5" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Upload .json, .yaml, or .sql file</TooltipContent>
-                    </Tooltip>
-                  </>
-                }
-                aria-label="Input schema toolbar"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <div className="w-[120px] shrink-0">
-                    <Select
-                      aria-label="Input schema format"
-                      onChange={(event) => updateInputFormat(event.target.value as InputFormatOption)}
-                      size="xs"
-                      value={inputFormat}
-                    >
-                      <option value="auto">Auto</option>
-                      {INPUT_FORMATS.map((fmt) => (
-                        <option key={fmt.id} value={fmt.id}>
-                          {fmt.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                  {inputFormat === "auto" && sourceText.trim() ? (
-                    <Badge
-                      className="hidden max-w-[116px] min-w-0 rounded-md px-2 py-0.5 font-mono text-[11px] font-medium @[360px]:inline-flex"
-                      variant="tag"
-                    >
-                      <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary" />
-                      <span className="truncate">{activeFormatMeta.shortLabel}</span>
-                    </Badge>
-                  ) : null}
-                </div>
-              </WorkspacePanelHeader>
-
-              {/* Inline non-intrusive parse error banner */}
-              {parseResult && !parseResult.ok ? (
-                <div
-                  className="flex shrink-0 items-start gap-2 border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-xs text-destructive"
-                  role="alert"
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            aria-label="Upload schema file"
+                            onClick={handleUploadClick}
+                            size="icon-xs"
+                            type="button"
+                            variant="ghost"
+                          >
+                            <Upload aria-hidden="true" className="size-3.5" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Upload .json, .yaml, or .sql file</TooltipContent>
+                      </Tooltip>
+                    </>
+                  }
+                  aria-label="Input schema toolbar"
                 >
-                  <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-                  <div className="min-w-0 flex-1 leading-relaxed">
-                    {parseResult.error.line ? (
-                      <span className="mr-1.5 inline-flex items-center rounded-md border border-destructive/30 bg-card px-1.5 py-0.2 font-mono text-[11px] font-semibold">
-                        {parseResult.error.column
-                          ? `Line ${parseResult.error.line}, Col ${parseResult.error.column}`
-                          : `Line ${parseResult.error.line}`}
-                      </span>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <div className="w-[120px] shrink-0">
+                      <Select
+                        aria-label="Input schema format"
+                        onChange={(event) => updateInputFormat(event.target.value as InputFormatOption)}
+                        size="xs"
+                        value={inputFormat}
+                      >
+                        <option value="auto">Auto</option>
+                        {INPUT_FORMATS.map((fmt) => (
+                          <option key={fmt.id} value={fmt.id}>
+                            {fmt.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                    {inputFormat === "auto" && sourceText.trim() ? (
+                      <Badge
+                        className="hidden max-w-[116px] min-w-0 rounded-md px-2 py-0.5 font-mono text-[11px] font-medium @[360px]:inline-flex"
+                        variant="tag"
+                      >
+                        <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary" />
+                        <span className="truncate">{activeFormatMeta.shortLabel}</span>
+                      </Badge>
                     ) : null}
-                    <span className="break-words">{parseResult.error.message}</span>
                   </div>
-                </div>
-              ) : null}
+                </WorkspacePanelHeader>
 
-              {/* Source Editor */}
-              <div className="min-h-0 flex-1 overflow-hidden">
-                <CodeEditor
-                  aria-label="Input schema or sample payload"
-                  errorLine={parseResult && !parseResult.ok ? (parseResult.error.line ?? null) : null}
-                  fadeToolbar
-                  language={activeSyntaxLanguage}
-                  onChange={(nextText) => props.onInputChange({ ...props.input, text: nextText })}
-                  placeholder="Paste JSON, OpenAPI, or SQL DDL…"
-                  showLineNumbers
-                  value={sourceText}
-                />
-              </div>
-            </section>
-
-            {/* RIGHT PANE: Generated Output */}
-            <section aria-label="Generated types output pane" className="flex h-full min-h-0 min-w-0 flex-col bg-card">
-              <WorkspacePanelHeader
-                actions={
-                  <>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          disabled={!generatedOutput}
-                          onClick={() => void handleCopyOutput()}
-                          size="xs"
-                          type="button"
-                          variant="outline"
-                        >
-                          {copied ? (
-                            <Check aria-hidden="true" className="size-3.5 text-success" />
-                          ) : (
-                            <Copy aria-hidden="true" className="size-3.5" />
-                          )}
-                          <span>{copied ? "Copied" : "Copy"}</span>
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Copy generated {targetMeta.label} code</TooltipContent>
-                    </Tooltip>
-
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          disabled={!generatedOutput}
-                          onClick={handleDownloadOutput}
-                          size="xs"
-                          type="button"
-                          variant="outline"
-                        >
-                          <Download aria-hidden="true" className="size-3.5" />
-                          <span className="hidden sm:inline">Download</span>
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Download as {targetMeta.downloadName}</TooltipContent>
-                    </Tooltip>
-
-                    <Popover.Root onOpenChange={setOptionsOpen} open={optionsOpen}>
-                      <Popover.Trigger asChild>
-                        <Button size="xs" type="button" variant="outline">
-                          <SlidersHorizontal aria-hidden="true" className="size-3.5" />
-                          <span>Options</span>
-                          {modifiedOptionsCount > 0 ? (
-                            <span className="inline-flex size-4 items-center justify-center rounded-md bg-accent font-mono text-[10px] font-semibold text-primary">
-                              {modifiedOptionsCount}
-                            </span>
-                          ) : null}
-                          <ChevronDown aria-hidden="true" className="size-3 opacity-70" />
-                        </Button>
-                      </Popover.Trigger>
-                      <Popover.Portal>
-                        <Popover.Content
-                          align="end"
-                          className="z-50 w-72 overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-md outline-none"
-                          collisionPadding={16}
-                          sideOffset={6}
-                        >
-                          <div className="flex items-center justify-between border-b border-border bg-muted/30 px-3 py-2">
-                            <span className="text-xs font-semibold text-foreground">Codegen Options</span>
-                            <Button onClick={handleResetOptions} size="xs" type="button" variant="ghost">
-                              <RotateCcw aria-hidden="true" className="size-3" />
-                              <span>Reset</span>
-                            </Button>
-                          </div>
-
-                          <div className="space-y-2.5 p-3">
-                            {/* Root Type Name */}
-                            <div className="space-y-1">
-                              <label
-                                className="block text-[11px] font-medium text-muted-foreground"
-                                htmlFor="stg-root-name"
-                              >
-                                Root type name
-                              </label>
-                              <Input
-                                code
-                                id="stg-root-name"
-                                onChange={(e) => updateOption("rootName", e.target.value)}
-                                placeholder="Root"
-                                size="xs"
-                                value={options.rootName}
-                              />
-                            </div>
-
-                            {/* Naming Style & Optionality */}
-                            <div className="grid grid-cols-2 gap-2">
-                              <div className="space-y-1">
-                                <label
-                                  className="block text-[11px] font-medium text-muted-foreground"
-                                  htmlFor="stg-naming-style"
-                                >
-                                  Naming style
-                                </label>
-                                <Select
-                                  id="stg-naming-style"
-                                  onChange={(e) => updateOption("namingStyle", e.target.value as NamingStyle)}
-                                  size="xs"
-                                  value={options.namingStyle}
-                                >
-                                  <option value="preserve">Preserve</option>
-                                  <option value="camelCase">camelCase</option>
-                                  <option value="snake_case">snake_case</option>
-                                </Select>
-                              </div>
-
-                              <div className="space-y-1">
-                                <label
-                                  className="block text-[11px] font-medium text-muted-foreground"
-                                  htmlFor="stg-optionality"
-                                >
-                                  Optionality
-                                </label>
-                                <Select
-                                  id="stg-optionality"
-                                  onChange={(e) => updateOption("optionality", e.target.value as OptionalityMode)}
-                                  size="xs"
-                                  value={options.optionality}
-                                >
-                                  <option value="infer">Infer</option>
-                                  <option value="all-optional">All optional</option>
-                                  <option value="all-required">All required</option>
-                                </Select>
-                              </div>
-                            </div>
-
-                            {/* Target-specific option: TypeScript style */}
-                            {target === "typescript" ? (
-                              <div className="space-y-1">
-                                <label
-                                  className="block text-[11px] font-medium text-muted-foreground"
-                                  htmlFor="stg-ts-style"
-                                >
-                                  TypeScript style
-                                </label>
-                                <Select
-                                  id="stg-ts-style"
-                                  onChange={(e) => updateOption("tsStyle", e.target.value as TypeScriptStyle)}
-                                  size="xs"
-                                  value={options.tsStyle}
-                                >
-                                  <option value="interface">interface</option>
-                                  <option value="type">type</option>
-                                </Select>
-                              </div>
-                            ) : null}
-
-                            {/* Target-specific option: Drizzle dialect */}
-                            {target === "drizzle" ? (
-                              <div className="space-y-1">
-                                <label
-                                  className="block text-[11px] font-medium text-muted-foreground"
-                                  htmlFor="stg-drizzle-dialect"
-                                >
-                                  Drizzle dialect
-                                </label>
-                                <Select
-                                  id="stg-drizzle-dialect"
-                                  onChange={(e) => updateOption("drizzleDialect", e.target.value as DrizzleDialect)}
-                                  size="xs"
-                                  value={options.drizzleDialect}
-                                >
-                                  <option value="pg">PostgreSQL</option>
-                                  <option value="sqlite">SQLite</option>
-                                </Select>
-                              </div>
-                            ) : null}
-
-                            {/* Toggles */}
-                            <div className="space-y-2 border-t border-border pt-2">
-                              <div className="flex items-center justify-between gap-2.5">
-                                <div className="min-w-0">
-                                  <label
-                                    className="block text-xs font-medium text-foreground"
-                                    htmlFor="stg-readonly-toggle"
-                                  >
-                                    Readonly / Strict
-                                  </label>
-                                  <Caption className="block text-[11px] text-muted-foreground">
-                                    Immutable fields &amp; strict unknown-key checks
-                                  </Caption>
-                                </div>
-                                <Switch
-                                  checked={options.readonly}
-                                  id="stg-readonly-toggle"
-                                  onCheckedChange={(checked) => updateOption("readonly", checked)}
-                                  size="xs"
-                                />
-                              </div>
-
-                              <div className="flex items-center justify-between gap-2.5">
-                                <div className="min-w-0">
-                                  <label
-                                    className="block text-xs font-medium text-foreground"
-                                    htmlFor="stg-export-toggle"
-                                  >
-                                    Export keyword
-                                  </label>
-                                  <Caption className="block text-[11px] text-muted-foreground">
-                                    Prefix declarations with export / pub
-                                  </Caption>
-                                </div>
-                                <Switch
-                                  checked={options.exportKeyword}
-                                  id="stg-export-toggle"
-                                  onCheckedChange={(checked) => updateOption("exportKeyword", checked)}
-                                  size="xs"
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        </Popover.Content>
-                      </Popover.Portal>
-                    </Popover.Root>
-                  </>
-                }
-                aria-label="Output target toolbar"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <div className="w-[184px] shrink-0">
-                    <Select
-                      aria-label="Output target language"
-                      onChange={(event) => updateTarget(event.target.value as OutputTarget)}
-                      size="xs"
-                      value={target}
-                    >
-                      {OUTPUT_TARGETS.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.label}
-                        </option>
-                      ))}
-                    </Select>
+                {/* Inline non-intrusive parse error banner */}
+                {parseResult && !parseResult.ok ? (
+                  <div
+                    className="flex shrink-0 items-start gap-2 border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-xs text-destructive"
+                    role="alert"
+                  >
+                    <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                    <div className="min-w-0 flex-1 leading-relaxed">
+                      {parseResult.error.line ? (
+                        <span className="mr-1.5 inline-flex items-center rounded-md border border-destructive/30 bg-card px-1.5 py-0.2 font-mono text-[11px] font-semibold">
+                          {parseResult.error.column
+                            ? `Line ${parseResult.error.line}, Col ${parseResult.error.column}`
+                            : `Line ${parseResult.error.line}`}
+                        </span>
+                      ) : null}
+                      <span className="break-words">{parseResult.error.message}</span>
+                    </div>
                   </div>
-                  {warnings.length > 0 ? (
-                    <Popover.Root>
-                      <Popover.Trigger asChild>
-                        <Button
-                          aria-label={`${warnings.length} conversion ${warnings.length === 1 ? "warning" : "warnings"}`}
-                          className="border-warning/40 bg-warning/10 text-warning hover:bg-warning/15"
-                          size="xs"
-                          type="button"
-                          variant="outline"
-                        >
-                          <AlertTriangle aria-hidden="true" className="size-3" />
-                          <span className="font-mono tabular-nums">{warnings.length}</span>
-                        </Button>
-                      </Popover.Trigger>
-                      <Popover.Portal>
-                        <Popover.Content
-                          align="start"
-                          className="z-50 w-72 overflow-hidden rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-md outline-none"
-                          collisionPadding={16}
-                          sideOffset={6}
-                        >
-                          <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-warning">
-                            <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
-                            <span>
-                              {warnings.length} {warnings.length === 1 ? "Warning" : "Warnings"}
-                            </span>
-                          </div>
-                          <ul className="max-h-48 space-y-1.5 overflow-y-auto text-xs leading-relaxed text-muted-foreground">
-                            {warnings.map((warning, index) => (
-                              <li key={`${index}-${warning}`}>{warning}</li>
-                            ))}
-                          </ul>
-                        </Popover.Content>
-                      </Popover.Portal>
-                    </Popover.Root>
-                  ) : null}
-                </div>
-              </WorkspacePanelHeader>
+                ) : null}
 
-              {/* Output Code Viewer */}
-              <div className="min-h-0 flex-1 overflow-hidden">
-                {generatedOutput ? (
+                {/* Source Editor */}
+                <div className="min-h-0 flex-1 overflow-hidden">
                   <CodeEditor
-                    aria-label={`Generated ${targetMeta.label} output`}
+                    aria-label="Input schema or sample payload"
+                    errorLine={parseResult && !parseResult.ok ? (parseResult.error.line ?? null) : null}
                     fadeToolbar
-                    language={targetMeta.highlightLanguage}
-                    readOnly
+                    language={activeSyntaxLanguage}
+                    onChange={(nextText) => props.onInputChange({ ...props.input, text: nextText })}
+                    placeholder="Paste JSON, OpenAPI, or SQL DDL…"
                     showLineNumbers
-                    value={generatedOutput}
+                    value={sourceText}
                   />
-                ) : (
-                  <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
-                    <FileCode2 aria-hidden="true" className="size-7 text-muted-foreground/60" />
-                    <Muted className="max-w-sm text-xs">
-                      {!sourceText.trim()
-                        ? "Paste JSON, JSON Schema, OpenAPI, or SQL DDL—or choose an example—to generate types."
-                        : "Fix the syntax issue in the input pane to regenerate output."}
-                    </Muted>
+                </div>
+              </section>
+
+              {/* RIGHT PANE: Generated Output */}
+              <section
+                aria-label="Generated types output pane"
+                className="flex h-full min-h-0 min-w-0 flex-col bg-card"
+              >
+                <WorkspacePanelHeader
+                  actions={
+                    <>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            disabled={!generatedOutput}
+                            onClick={() => void handleCopyOutput()}
+                            size="xs"
+                            type="button"
+                            variant="outline"
+                          >
+                            {copied ? (
+                              <Check aria-hidden="true" className="size-3.5 text-success" />
+                            ) : (
+                              <Copy aria-hidden="true" className="size-3.5" />
+                            )}
+                            <span>{copied ? "Copied" : "Copy"}</span>
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Copy generated {targetMeta.label} code</TooltipContent>
+                      </Tooltip>
+
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            disabled={!generatedOutput}
+                            onClick={handleDownloadOutput}
+                            size="xs"
+                            type="button"
+                            variant="outline"
+                          >
+                            <Download aria-hidden="true" className="size-3.5" />
+                            <span className="hidden sm:inline">Download</span>
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Download as {targetMeta.downloadName}</TooltipContent>
+                      </Tooltip>
+                    </>
+                  }
+                  aria-label="Output target toolbar"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <div className="w-[184px] shrink-0">
+                      <Select
+                        aria-label="Output target language"
+                        onChange={(event) => updateTarget(event.target.value as OutputTarget)}
+                        size="xs"
+                        value={target}
+                      >
+                        {OUTPUT_TARGETS.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                    {warnings.length > 0 ? (
+                      <Popover.Root>
+                        <Popover.Trigger asChild>
+                          <Button
+                            aria-label={`${warnings.length} conversion ${warnings.length === 1 ? "warning" : "warnings"}`}
+                            className="border-warning/40 bg-warning/10 text-warning hover:bg-warning/15"
+                            size="xs"
+                            type="button"
+                            variant="outline"
+                          >
+                            <AlertTriangle aria-hidden="true" className="size-3" />
+                            <span className="font-mono tabular-nums">{warnings.length}</span>
+                          </Button>
+                        </Popover.Trigger>
+                        <Popover.Portal>
+                          <Popover.Content
+                            align="start"
+                            className="z-50 w-72 overflow-hidden rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-md outline-none"
+                            collisionPadding={16}
+                            sideOffset={6}
+                          >
+                            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-warning">
+                              <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
+                              <span>
+                                {warnings.length} {warnings.length === 1 ? "Warning" : "Warnings"}
+                              </span>
+                            </div>
+                            <ul className="max-h-48 space-y-1.5 overflow-y-auto text-xs leading-relaxed text-muted-foreground">
+                              {warnings.map((warning, index) => (
+                                <li key={`${index}-${warning}`}>{warning}</li>
+                              ))}
+                            </ul>
+                          </Popover.Content>
+                        </Popover.Portal>
+                      </Popover.Root>
+                    ) : null}
                   </div>
-                )}
+                </WorkspacePanelHeader>
+
+                {/* Output Code Viewer */}
+                <div className="min-h-0 flex-1 overflow-hidden">
+                  {generatedOutput ? (
+                    <CodeEditor
+                      aria-label={`Generated ${targetMeta.label} output`}
+                      fadeToolbar
+                      language={targetMeta.highlightLanguage}
+                      readOnly
+                      showLineNumbers
+                      value={generatedOutput}
+                    />
+                  ) : (
+                    <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
+                      <FileCode2 aria-hidden="true" className="size-7 text-muted-foreground/60" />
+                      <Muted className="max-w-sm text-xs">
+                        {!sourceText.trim()
+                          ? "Paste JSON, JSON Schema, OpenAPI, or SQL DDL—or choose an example—to generate types."
+                          : "Fix the syntax issue in the input pane to regenerate output."}
+                      </Muted>
+                    </div>
+                  )}
+                </div>
+              </section>
+            </SplitStack>
+
+            <ToolOptionsPanel
+              className="h-full min-h-0 min-w-0 overflow-y-auto bg-card p-4"
+              title="Options"
+              variant="plain"
+              action={
+                modifiedOptionsCount > 0 ? (
+                  <Button className="w-full" onClick={handleResetOptions} size="xs" type="button" variant="outline">
+                    <RotateCcw aria-hidden="true" className="size-3.5" />
+                    <span>Reset options</span>
+                  </Button>
+                ) : undefined
+              }
+            >
+              <div className="flex flex-col gap-3.5">
+                <Field>
+                  <FieldLabel htmlFor="stg-root-name">Root type name</FieldLabel>
+                  <Input
+                    code
+                    id="stg-root-name"
+                    onChange={(e) => updateOption("rootName", e.target.value)}
+                    placeholder="Root"
+                    size="xs"
+                    value={options.rootName}
+                  />
+                </Field>
+
+                <Field>
+                  <FieldLabel htmlFor="stg-naming-style">Naming style</FieldLabel>
+                  <Select
+                    id="stg-naming-style"
+                    onChange={(e) => updateOption("namingStyle", e.target.value as NamingStyle)}
+                    size="xs"
+                    value={options.namingStyle}
+                  >
+                    <option value="preserve">Preserve</option>
+                    <option value="camelCase">camelCase</option>
+                    <option value="snake_case">snake_case</option>
+                  </Select>
+                </Field>
+
+                <Field>
+                  <FieldLabel htmlFor="stg-optionality">Optionality</FieldLabel>
+                  <Select
+                    id="stg-optionality"
+                    onChange={(e) => updateOption("optionality", e.target.value as OptionalityMode)}
+                    size="xs"
+                    value={options.optionality}
+                  >
+                    <option value="infer">Infer</option>
+                    <option value="all-optional">All optional</option>
+                    <option value="all-required">All required</option>
+                  </Select>
+                </Field>
+
+                {target === "typescript" ? (
+                  <Field>
+                    <FieldLabel htmlFor="stg-ts-style">TypeScript style</FieldLabel>
+                    <Select
+                      id="stg-ts-style"
+                      onChange={(e) => updateOption("tsStyle", e.target.value as TypeScriptStyle)}
+                      size="xs"
+                      value={options.tsStyle}
+                    >
+                      <option value="interface">interface</option>
+                      <option value="type">type</option>
+                    </Select>
+                  </Field>
+                ) : null}
+
+                {target === "drizzle" ? (
+                  <Field>
+                    <FieldLabel htmlFor="stg-drizzle-dialect">Drizzle dialect</FieldLabel>
+                    <Select
+                      id="stg-drizzle-dialect"
+                      onChange={(e) => updateOption("drizzleDialect", e.target.value as DrizzleDialect)}
+                      size="xs"
+                      value={options.drizzleDialect}
+                    >
+                      <option value="pg">PostgreSQL</option>
+                      <option value="sqlite">SQLite</option>
+                    </Select>
+                  </Field>
+                ) : null}
+
+                <div className="flex flex-col gap-3 border-t border-border pt-3.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <FieldLabel htmlFor="stg-readonly-toggle">Readonly / Strict</FieldLabel>
+                      <Caption className="block text-[11px] text-muted-foreground">
+                        Immutable fields &amp; strict unknown-key checks
+                      </Caption>
+                    </div>
+                    <Switch
+                      checked={options.readonly}
+                      id="stg-readonly-toggle"
+                      onCheckedChange={(checked) => updateOption("readonly", checked)}
+                      size="xs"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <FieldLabel htmlFor="stg-export-toggle">Export keyword</FieldLabel>
+                      <Caption className="block text-[11px] text-muted-foreground">
+                        Prefix declarations with export / pub
+                      </Caption>
+                    </div>
+                    <Switch
+                      checked={options.exportKeyword}
+                      id="stg-export-toggle"
+                      onCheckedChange={(checked) => updateOption("exportKeyword", checked)}
+                      size="xs"
+                    />
+                  </div>
+                </div>
               </div>
-            </section>
-          </SplitStack>
+            </ToolOptionsPanel>
+          </SettingsStack>
         </div>
       </div>
     </TooltipProvider>
