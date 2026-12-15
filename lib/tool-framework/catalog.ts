@@ -51,13 +51,14 @@ import {
 import { getEnabledTools, isToolAvailable, isValidToolSlug, mergeToolManifest } from "../tool-catalog/index.ts";
 import type { ToolApp as PublicToolApp } from "../tool-catalog/index.ts";
 
-import { FRAMEWORK_TOOL_APPS, type CategoryKey, type ToolApp } from "./categories";
+import { FRAMEWORK_TOOL_APPS, isCategoryKey, type CategoryKey, type ToolApp } from "./categories";
 import { resolveContent } from "./content";
 import { resolveIcon, type ResolvedIcon } from "./icons";
+import { readList } from "./messageLists.ts";
 import type { ToolContent, ToolSpec } from "./spec";
 import type { MatchableTool, MatchableToolInput } from "./inputMatcher";
 import { parseToolSpec } from "./specSchema";
-import { clampSpecLimits, loadSystemLimits } from "./systemLimits.ts";
+import { clampSpecLimits, loadSystemLimits, type SystemLimits } from "./systemLimits.ts";
 
 /** How many tools `relatedTools` returns, matching the tool page's shelf. */
 const RELATED_LIMIT = 3;
@@ -129,14 +130,17 @@ export function definitionKeyOf(toolId: string): string | null {
  * Returns `null` rather than throwing: a row with a missing or malformed spec
  * must drop out of the catalogue, not break every page that lists it.
  */
-export async function specFromRow(row: Pick<ManagedToolRow, "toolId" | "app" | "spec">): Promise<ToolSpec | null> {
+export async function specFromRow(
+  row: Pick<ManagedToolRow, "toolId" | "app" | "spec">,
+  limits?: SystemLimits,
+): Promise<ToolSpec | null> {
   const parsed = parseToolSpec(row.spec);
   if (!parsed.ok) {
     if (row.spec != null) console.error(`Invalid stored spec for ${row.toolId}: ${parsed.issues.join("; ")}`);
     return null;
   }
   if (parsed.spec.toolId !== row.toolId || parsed.spec.app !== row.app) return null;
-  return clampSpecLimits(parsed.spec, await loadSystemLimits());
+  return clampSpecLimits(parsed.spec, limits ?? (await loadSystemLimits()));
 }
 
 /** Loads one tool's stored definition by stable tool ID. */
@@ -160,11 +164,15 @@ export async function loadSpecByDefinitionKey(definitionKey: string): Promise<To
   return null;
 }
 
-async function resolveToolSource(row: ManagedToolRow & { slug: string }, contentRow: ToolContentRow | null) {
+async function resolveToolSource(
+  row: ManagedToolRow & { slug: string },
+  contentRow: ToolContentRow | null,
+  limits?: SystemLimits,
+) {
   const definitionKey = definitionKeyOf(row.toolId);
   if (!definitionKey) return null;
 
-  const spec = await specFromRow(row);
+  const spec = await specFromRow(row, limits);
   if (!spec) return null;
 
   // The admin-authored name/description are the live ones, so they, not the
@@ -188,8 +196,9 @@ async function buildTool(
   row: ManagedToolRow & { slug: string },
   contentRow: ToolContentRow | null,
   requestedLocale: Locale,
+  limits?: SystemLimits,
 ): Promise<CatalogTool | null> {
-  const source = await resolveToolSource(row, contentRow);
+  const source = await resolveToolSource(row, contentRow, limits);
   if (!source) return null;
   const { definitionKey, spec, resolved, sourceSpec } = source;
   const required = extractToolMessages(sourceSpec, resolved);
@@ -250,6 +259,69 @@ const loadDiscoveryRows = cache(
   },
 );
 
+function listingLocaleTranslation(column: typeof managedToolsTable.translations, localeExpr: ReturnType<typeof sql>) {
+  const entry = sql`${column}->${localeExpr}`;
+  return sql`CASE
+    WHEN jsonb_typeof(${entry}) = 'object' THEN
+      jsonb_build_object(
+        'status', ${entry}->'status',
+        'messages', CASE
+          WHEN jsonb_typeof(${entry}->'messages') = 'object' THEN
+            COALESCE(
+              (
+                SELECT jsonb_object_agg(m.key, m.value)
+                FROM jsonb_each(${entry}->'messages') AS m(key, value)
+                WHERE m.key IN ('name', 'description', 'seoTitle') OR m.key LIKE 'keywords.%'
+              ),
+              '{}'::jsonb
+            )
+          ELSE NULL
+        END
+      )
+    ELSE NULL
+  END`;
+}
+
+/** Lightweight single-query projection for listings/search: never transfers spec, spec_draft, or content_doc. */
+const loadListingRows = cache(async (locale: Locale, app?: PublicToolApp) => {
+  if (!isDatabaseConfigured()) return [];
+  const englishTranslation = listingLocaleTranslation(managedToolsTable.translations, sql`${defaultLocale}::text`);
+  const translations =
+    locale === defaultLocale
+      ? sql<ToolTranslations>`jsonb_build_object('en', ${englishTranslation})`
+      : sql<ToolTranslations>`jsonb_build_object('en', ${englishTranslation}, ${locale}::text, ${listingLocaleTranslation(managedToolsTable.translations, sql`${locale}::text`)})`;
+
+  return db
+    .select({
+      toolId: managedToolsTable.toolId,
+      app: managedToolsTable.app,
+      slug: managedToolsTable.slug,
+      name: managedToolsTable.name,
+      description: managedToolsTable.description,
+      order: managedToolsTable.order,
+      icon: managedToolsTable.icon,
+      enabled: managedToolsTable.enabled,
+      archived: managedToolsTable.archived,
+      specToolId: sql<string | null>`${managedToolsTable.spec}->>'toolId'`,
+      specApp: sql<string | null>`${managedToolsTable.spec}->>'app'`,
+      specCategory: sql<string | null>`${managedToolsTable.spec}->>'category'`,
+      specKeywords: sql<unknown>`${managedToolsTable.spec}->'keywords'`,
+      contentCategory: toolContentTable.category,
+      translations,
+    })
+    .from(managedToolsTable)
+    .leftJoin(toolContentTable, eq(toolContentTable.toolId, managedToolsTable.toolId))
+    .where(
+      and(
+        eq(managedToolsTable.enabled, true),
+        eq(managedToolsTable.archived, false),
+        app ? eq(managedToolsTable.app, app) : undefined,
+      ),
+    );
+});
+
+type ListingRow = Awaited<ReturnType<typeof loadListingRows>>[number];
+
 /** Publishing validates the complete contract. Discovery only reads the visible card. */
 function resolveListingText(translations: ToolTranslations, locale: Locale, keywordCount = 0) {
   const format = (candidate: Locale) => {
@@ -277,42 +349,43 @@ function resolveListingText(translations: ToolTranslations, locale: Locale, keyw
   return format(locale) ?? english;
 }
 
-async function buildToolListing(
-  row: ManagedToolRow & { slug: string },
-  contentRow: ToolContentRow | null,
-  requestedLocale: Locale,
-): Promise<CatalogToolListing | null> {
-  // Cards use category/keywords, never the body or workspace contract.
-  const source = await resolveToolSource(row, contentRow ? { ...contentRow, contentDoc: null } : null);
-  if (!source) return null;
-  const text = resolveListingText(row.translations, requestedLocale, source.sourceSpec.keywords.length);
+function buildToolListing(row: ListingRow, requestedLocale: Locale): CatalogToolListing | null {
+  if (row.app === "paperwork" || !isToolAvailable(row) || !isValidToolSlug(row.app, row.slug)) return null;
+  const definitionKey = definitionKeyOf(row.toolId);
+  if (!definitionKey) return null;
+  if (row.specToolId !== row.toolId || row.specApp !== row.app || !isCategoryKey(row.specCategory)) return null;
+
+  const category: CategoryKey = isCategoryKey(row.contentCategory) ? row.contentCategory : row.specCategory;
+  const englishMessages = row.translations?.en?.messages;
+  const keywordCount =
+    englishMessages && Object.hasOwn(englishMessages, "seoTitle")
+      ? readList(englishMessages, "keywords").length
+      : Array.isArray(row.specKeywords)
+        ? row.specKeywords.length
+        : 0;
+  const text = resolveListingText(row.translations, requestedLocale, keywordCount);
   if (!text) return null;
+
   return {
     toolId: row.toolId,
-    app: source.spec.app,
+    app: row.app,
     slug: row.slug,
-    definitionKey: source.definitionKey,
+    definitionKey,
     order: row.order,
-    category: source.resolved.category,
+    category,
     ...text,
     icon: resolveIcon(row.toolId, row.name, row.icon),
-    href: localizeHref(`/${source.spec.app}/${row.slug}`, text.locale),
+    href: localizeHref(`/${row.app}/${row.slug}`, text.locale),
   };
 }
 
 const loadToolListings = cache(async (app: ToolApp | undefined, locale: Locale) => {
-  const rows = app
-    ? await loadDiscoveryRows(locale, app)
-    : (await Promise.all(FRAMEWORK_TOOL_APPS.map((frameworkApp) => loadDiscoveryRows(locale, frameworkApp)))).flat();
-  const built = await Promise.all(
-    rows.flatMap(({ tool, content }) =>
-      tool.app !== "paperwork" && isToolAvailable(tool) && isValidToolSlug(tool.app, tool.slug)
-        ? [buildToolListing(tool, content, locale)]
-        : [],
-    ),
-  );
-  return built
-    .filter((tool): tool is CatalogToolListing => tool !== null)
+  const rows = await loadListingRows(locale, app);
+  return rows
+    .flatMap((row) => {
+      const listing = buildToolListing(row, locale);
+      return listing ? [listing] : [];
+    })
     .sort((left, right) => (left.app === right.app ? left.order - right.order : left.app.localeCompare(right.app)));
 });
 
@@ -323,13 +396,41 @@ export const getToolListings = cache(
 
 export const getPublicToolListings = cache(
   async (locale: Locale = defaultLocale, app?: PublicToolApp): Promise<readonly PublicToolListing[]> => {
-    const [tools, rows] = await Promise.all([
-      app === "paperwork" ? Promise.resolve([]) : loadToolListings(app, locale),
-      !app || app === "paperwork" ? loadDiscoveryRows(locale, "paperwork") : Promise.resolve([]),
-    ]);
+    const rows = await loadListingRows(locale, app);
     const common = getCommonMessages(locale);
+    const frameworkTools: CatalogToolListing[] = [];
+    const paperworkTools: { order: number; listing: PublicToolListing }[] = [];
+
+    for (const row of rows) {
+      if (row.app === "paperwork") {
+        if (!isToolAvailable(row) || !isValidToolSlug(row.app, row.slug)) continue;
+        const text = resolveListingText(row.translations, locale);
+        if (!text) continue;
+        paperworkTools.push({
+          order: row.order,
+          listing: {
+            toolId: row.toolId,
+            app: row.app,
+            ...text,
+            href: localizeHref(`/paperwork/${row.slug}`, text.locale),
+            icon: resolveIcon(row.toolId, text.name, row.icon),
+            category: common.Common.documents,
+            categoryKey: null,
+          },
+        });
+      } else {
+        const listing = buildToolListing(row, locale);
+        if (listing) frameworkTools.push(listing);
+      }
+    }
+
+    frameworkTools.sort((left, right) =>
+      left.app === right.app ? left.order - right.order : left.app.localeCompare(right.app),
+    );
+    paperworkTools.sort((left, right) => left.order - right.order);
+
     return [
-      ...tools.map((tool) => ({
+      ...frameworkTools.map((tool) => ({
         toolId: tool.toolId,
         app: tool.app,
         name: tool.name,
@@ -341,24 +442,7 @@ export const getPublicToolListings = cache(
         categoryKey: tool.category,
         locale: tool.locale,
       })),
-      ...rows
-        .sort((left, right) => left.tool.order - right.tool.order)
-        .flatMap(({ tool }) => {
-          if (tool.app !== "paperwork" || !isToolAvailable(tool) || !isValidToolSlug(tool.app, tool.slug)) return [];
-          const text = resolveListingText(tool.translations, locale);
-          if (!text) return [];
-          return [
-            {
-              toolId: tool.toolId,
-              app: tool.app,
-              ...text,
-              href: localizeHref(`/paperwork/${tool.slug}`, text.locale),
-              icon: resolveIcon(tool.toolId, text.name, tool.icon),
-              category: common.Common.documents,
-              categoryKey: null,
-            },
-          ];
-        }),
+      ...paperworkTools.map(({ listing }) => listing),
     ];
   },
 );
@@ -369,9 +453,10 @@ const loadCatalog = cache(async (locale: Locale = defaultLocale, app?: PublicToo
 
   const load = async () => {
     const rowQuery = db.select().from(managedToolsTable);
-    const [rows, contentRows] = await Promise.all([
+    const [rows, contentRows, limits] = await Promise.all([
       app ? rowQuery.where(eq(managedToolsTable.app, app)) : rowQuery,
       app === "paperwork" ? Promise.resolve([]) : getToolContentRows(),
+      app === "paperwork" ? Promise.resolve<SystemLimits>({}) : loadSystemLimits(),
     ]);
     const contentByToolId = new Map(
       contentRows.filter((row) => row.publishedAt !== null).map((row) => [row.toolId, row] as const),
@@ -380,7 +465,7 @@ const loadCatalog = cache(async (locale: Locale = defaultLocale, app?: PublicToo
       rows
         .filter(isToolAvailable)
         .filter((row) => row.app !== "paperwork" && isValidToolSlug(row.app, row.slug))
-        .map((row) => buildTool(row, contentByToolId.get(row.toolId) ?? null, locale)),
+        .map((row) => buildTool(row, contentByToolId.get(row.toolId) ?? null, locale, limits)),
     );
     const tools = built
       .filter((tool): tool is CatalogTool => tool !== null)

@@ -47,6 +47,7 @@ type SearchResult = {
   toolId: string;
 };
 type SearchState = "idle" | "loading" | "ready" | "error";
+const MAX_VISIBLE_RESULTS = 48;
 const RECENT_SEARCHES_KEY = "canopy.recent-searches";
 const SEARCH_MOTION = { duration: 0.26, ease: [0.25, 1, 0.5, 1] as const };
 const MotionButton = motion.create(Button);
@@ -322,7 +323,7 @@ function ToolSearchWindow({
   const hintsId = `${resultsId}-hints`;
   const current = query.trim() === resultQuery && resultFamily === family && resultLocale === locale;
   const loading = !!query.trim() && (!current || state === "loading" || state === "idle");
-  const visibleResults = query.trim() && current && state === "ready" ? results : [];
+  const visibleResults = query.trim() && current && state === "ready" ? results.slice(0, MAX_VISIBLE_RESULTS) : [];
   const selectedIndex = visibleResults.length ? Math.min(activeIndex, visibleResults.length - 1) : -1;
   const familyLabel = family
     ? family === "devtools"
@@ -452,7 +453,7 @@ function ToolSearchWindow({
 
   useEffect(() => {
     if (!isPresent) return;
-    const timer = window.setTimeout(() => setDebouncedQuery(query), 300);
+    const timer = window.setTimeout(() => setDebouncedQuery(query), 150);
     return () => window.clearTimeout(timer);
   }, [query, isPresent]);
 

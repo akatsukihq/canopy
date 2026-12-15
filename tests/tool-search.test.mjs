@@ -327,11 +327,41 @@ test("search defaults catalog selection to English", async () => {
   state.failure = false;
   state.locales = [];
   state.families = [];
-  expect(await (await GET(new Request("https://app.test/api/tools/search?suggestions=1"))).json()).toEqual({
+  const response = await GET(new Request("https://app.test/api/tools/search?suggestions=1"));
+  expect(response.headers.get("cache-control")).toBe("public, max-age=60, stale-while-revalidate=300");
+  expect(await response.json()).toEqual({
     results: [],
   });
   expect(state.locales).toEqual(["en"]);
   expect(state.families).toEqual([undefined]);
+});
+
+test("search sets public Cache-Control headers on 200 responses and omits them on errors", async () => {
+  state.tools = [
+    tool("JSON Formatter", { app: "devtools", toolId: "devtools.json-formatter", href: "/devtools/json-formatter" }),
+  ];
+  state.failure = false;
+
+  const queryRes = await GET(new Request("https://app.test/api/tools/search?q=json"));
+  expect(queryRes.status).toBe(200);
+  expect(queryRes.headers.get("cache-control")).toBe("public, max-age=60, stale-while-revalidate=300");
+
+  const emptyRes = await GET(new Request("https://app.test/api/tools/search"));
+  expect(emptyRes.status).toBe(200);
+  expect(emptyRes.headers.get("cache-control")).toBe("public, max-age=60, stale-while-revalidate=300");
+
+  const invalidRes = await GET(new Request("https://app.test/api/tools/search?locale=xx"));
+  expect(invalidRes.status).toBe(400);
+  expect(invalidRes.headers.get("cache-control")).toBeNull();
+
+  state.failure = true;
+  try {
+    const failedRes = await GET(new Request("https://app.test/api/tools/search?q=json"));
+    expect(failedRes.status).toBe(500);
+    expect(failedRes.headers.get("cache-control")).toBeNull();
+  } finally {
+    state.failure = false;
+  }
 });
 
 test("tool search ranks exact names, prefixes, name substrings, keywords, descriptions, then categories", () => {

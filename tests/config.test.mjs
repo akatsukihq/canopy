@@ -23,22 +23,23 @@ test("database pool maximum defaults safely and reads valid environment override
     process.env = previous;
   });
   process.env = {};
-  expect(config.databasePoolMax).toBe(3);
+  expect(config.databasePoolMax).toBe(10);
 
   for (const [value, expected] of [
-    ["", 3],
-    ["   ", 3],
-    ["invalid", 3],
-    ["5connections", 3],
-    ["0", 3],
-    ["-1", 3],
-    ["1.5", 3],
-    ["NaN", 3],
-    ["Infinity", 3],
-    ["9007199254740992", 3],
+    ["", 10],
+    ["   ", 10],
+    ["invalid", 10],
+    ["5connections", 10],
+    ["0", 10],
+    ["-1", 10],
+    ["1.5", 10],
+    ["NaN", 10],
+    ["Infinity", 10],
+    ["9007199254740992", 10],
     ["1", 1],
     [" 5 ", 5],
     ["10", 10],
+    ["15", 15],
   ]) {
     process.env.DATABASE_POOL_MAX = value;
     expect(config.databasePoolMax, `DATABASE_POOL_MAX=${value}`).toBe(expected);
@@ -47,7 +48,7 @@ test("database pool maximum defaults safely and reads valid environment override
   process.env = { DATABASE_POOL_MAX: "7" };
   expect(config.databasePoolMax).toBe(7);
   delete process.env.DATABASE_POOL_MAX;
-  expect(config.databasePoolMax).toBe(3);
+  expect(config.databasePoolMax).toBe(10);
 });
 
 test("auth cookie prefix keeps the existing default and reads environment overrides lazily", (t) => {

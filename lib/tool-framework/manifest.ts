@@ -27,6 +27,7 @@ import { mergeToolManifest, type ResolvedTool, type ToolManifestEntry } from "..
 
 import { definitionKeyOf, specFromRow } from "./catalog";
 import { TOOL_CATEGORIES } from "./categories";
+import { loadSystemLimits, type SystemLimits } from "./systemLimits.ts";
 
 type ManagedToolRow = typeof managedToolsTable.$inferSelect;
 
@@ -58,11 +59,11 @@ const loadRows = cache(async (): Promise<readonly ManagedToolRow[]> => {
   );
 });
 
-async function toRecord(row: ManagedToolRow): Promise<ManifestRecord> {
+async function toRecord(row: ManagedToolRow, limits: SystemLimits): Promise<ManifestRecord> {
   const definitionKey = definitionKeyOf(row.toolId);
   // A missing, malformed, or other-app spec is as good as absent: it can never
   // serve this row's route.
-  const shipped = definitionKey ? await specFromRow(row) : null;
+  const shipped = definitionKey ? await specFromRow(row, limits) : null;
 
   return {
     // Paperwork predates `tools/` and ships from `app/paperwork`, so it is not
@@ -84,9 +85,10 @@ async function toRecord(row: ManagedToolRow): Promise<ManifestRecord> {
   };
 }
 
-const loadRecords = cache(async (): Promise<readonly ManifestRecord[]> =>
-  Promise.all((await loadRows()).map(toRecord)),
-);
+const loadRecords = cache(async (): Promise<readonly ManifestRecord[]> => {
+  const [rows, limits] = await Promise.all([loadRows(), loadSystemLimits()]);
+  return Promise.all(rows.map((row) => toRecord(row, limits)));
+});
 
 /**
  * The manifest every `mergeToolManifest` caller passes in.

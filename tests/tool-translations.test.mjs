@@ -85,6 +85,10 @@ describe("embedded tool messages", () => {
   it("uses native interpolation and plural rules without interpreting injected values recursively", () => {
     expect(formatToolMessage("en", spec.messages["results.count"], { count: 2 })).toBe("2 files");
     expect(formatToolMessage("en", spec.messages.greeting, { name: "{count}" })).toBe("Hello {count}");
+    expect(formatToolMessage("en", "JSON Formatter")).toBe("JSON Formatter");
+    expect(formatToolMessage("hi", "पूर्वावलोकन")).toBe("पूर्वावलोकन");
+    expect(formatToolMessage("en", "User''s JSON")).toBe("User's JSON");
+    expect(() => formatToolMessage("en", "{broken")).toThrow();
   });
   it("allows incomplete drafts but rejects incomplete publication and malformed or incompatible messages", () => {
     const english = extractToolMessages(spec);

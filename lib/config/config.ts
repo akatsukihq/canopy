@@ -15,7 +15,7 @@ const config = {
   },
   get databasePoolMax() {
     const value = Number(process.env.DATABASE_POOL_MAX);
-    return Number.isSafeInteger(value) && value > 0 ? value : 3;
+    return Number.isSafeInteger(value) && value > 0 ? value : 10;
   },
   get redisUrl() {
     return process.env.REDIS_URL;

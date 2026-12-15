@@ -31,6 +31,7 @@ export function formatToolMessage(
   message: string,
   values?: Record<string, string | number | Date>,
 ): string {
+  if (!values && !/[{}'<]/.test(message)) return message;
   return createTranslator({
     locale,
     messages: { message },

@@ -25,6 +25,10 @@ const SUGGESTED_TOOL_IDS = [
   "paperwork.expense-report",
 ];
 
+const SEARCH_CACHE_HEADERS = {
+  "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+} as const;
+
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const locale = params.get("locale") ?? defaultLocale;
@@ -36,7 +40,9 @@ export async function GET(request: Request) {
     return Response.json({ error: "Invalid tool family" }, { status: 400 });
   }
 
-  if (!query && params.get("suggestions") !== "1") return Response.json({ results: [] });
+  if (!query && params.get("suggestions") !== "1") {
+    return Response.json({ results: [] }, { headers: SEARCH_CACHE_HEADERS });
+  }
 
   try {
     const tools = await getPublicToolListings(locale, family ?? undefined);
@@ -64,7 +70,7 @@ export async function GET(request: Request) {
       locale: tool.locale,
     }));
 
-    return Response.json({ results });
+    return Response.json({ results }, { headers: SEARCH_CACHE_HEADERS });
   } catch (error) {
     captureException(error);
     logError("api.tools.search.failed", error);
