@@ -13,6 +13,7 @@ import {
   Layers,
   ListChecks,
   Loader2,
+  Maximize2,
   Play,
   Plus,
   Trash2,
@@ -25,6 +26,7 @@ import { SyntaxHighlight } from "@/components/content/SyntaxHighlight";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import {
   Button,
+  MediaPreview,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -245,18 +247,22 @@ function TextPayloadPreview({
   compact = false,
   fillHeight = false,
   headerTitle,
+  previewTitle,
 }: {
   readonly payload: Extract<NodePayload, { kind: "text" }>;
   readonly compact?: boolean;
   readonly fillHeight?: boolean;
   readonly headerTitle?: { readonly label: string; readonly onClick?: () => void };
+  readonly previewTitle?: string;
 }) {
   const isBinary = payload.value.kind === "bytes";
   const [viewMode, setViewMode] = useState<"text" | "hex">(isBinary ? "hex" : "text");
   const [copied, setCopied] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
 
   useEffect(() => {
     setViewMode(payload.value.kind === "bytes" ? "hex" : "text");
+    setModalOpen(false);
   }, [payload.value]);
 
   const detected = detectValueSummary(payload.value);
@@ -345,10 +351,28 @@ function TextPayloadPreview({
             <TooltipTrigger asChild>
               <span className="inline-flex">
                 <Button
+                  aria-label="Full-size preview"
+                  disabled={bytes.byteLength === 0}
+                  onClick={() => setModalOpen(true)}
+                  size="icon-xs"
+                  type="button"
+                  variant="ghost"
+                >
+                  <Maximize2 aria-hidden="true" className="size-3.5 text-slate-500" />
+                </Button>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>Full-size preview</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex">
+                <Button
                   aria-label={copied ? "Copied output" : "Copy output"}
                   disabled={bytes.byteLength === 0}
                   onClick={() => void handleCopy()}
                   size="icon-xs"
+                  type="button"
                   variant="ghost"
                 >
                   {copied ? (
@@ -369,6 +393,7 @@ function TextPayloadPreview({
                   disabled={bytes.byteLength === 0}
                   onClick={handleDownload}
                   size="icon-xs"
+                  type="button"
                   variant="ghost"
                 >
                   <Download aria-hidden="true" className="size-3.5 text-slate-500" />
@@ -392,6 +417,60 @@ function TextPayloadPreview({
           {viewMode === "text" && language ? <SyntaxHighlight code={displayText} language={language} /> : displayText}
         </pre>
       )}
+
+      {modalOpen && bytes.byteLength > 0 ? (
+        <MediaPreview
+          actions={
+            <>
+              {isBinary ? (
+                <Tabs onValueChange={(value) => setViewMode(value as "text" | "hex")} value={viewMode}>
+                  <TabsList variant="pills">
+                    <TabsTrigger className="flex-none text-xs" value="text">
+                      Text
+                    </TabsTrigger>
+                    <TabsTrigger className="flex-none text-xs" value="hex">
+                      Hex
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              ) : null}
+              <Button
+                disabled={bytes.byteLength === 0}
+                onClick={() => void handleCopy()}
+                size="sm"
+                type="button"
+                variant="secondary"
+              >
+                {copied ? (
+                  <Check aria-hidden="true" className="size-3.5 text-emerald-600" />
+                ) : (
+                  <Copy aria-hidden="true" className="size-3.5" />
+                )}
+                {copied ? "Copied" : "Copy"}
+              </Button>
+              <Button
+                disabled={bytes.byteLength === 0}
+                onClick={handleDownload}
+                size="sm"
+                type="button"
+                variant="secondary"
+              >
+                <Download aria-hidden="true" className="size-3.5" />
+                Download
+              </Button>
+            </>
+          }
+          description={`${detected.label} · ${formatBytes(bytes.byteLength)}`}
+          onOpenChange={setModalOpen}
+          open={modalOpen}
+          title={headerTitle?.label ?? previewTitle ?? payload.downloadName ?? "Output preview"}
+          viewportClassName="bg-card p-0 text-foreground sm:p-0"
+        >
+          <pre className="min-h-full w-full overflow-auto px-5 py-4 font-mono text-xs leading-relaxed text-foreground whitespace-pre-wrap break-words select-text">
+            {viewMode === "text" && language ? <SyntaxHighlight code={displayText} language={language} /> : displayText}
+          </pre>
+        </MediaPreview>
+      ) : null}
     </div>
   );
 }
@@ -404,6 +483,7 @@ function PayloadPreview({
   defaultPreview = true,
   resetKey,
   headerTitle,
+  previewTitle,
 }: {
   readonly payload: NodePayload;
   readonly compact?: boolean;
@@ -412,6 +492,7 @@ function PayloadPreview({
   readonly defaultPreview?: boolean;
   readonly resetKey?: string;
   readonly headerTitle?: { readonly label: string; readonly onClick?: () => void };
+  readonly previewTitle?: string;
 }) {
   if (payload.kind === "files") {
     return (
@@ -439,7 +520,15 @@ function PayloadPreview({
       </div>
     );
   }
-  return <TextPayloadPreview compact={compact} fillHeight={fillHeight} headerTitle={headerTitle} payload={payload} />;
+  return (
+    <TextPayloadPreview
+      compact={compact}
+      fillHeight={fillHeight}
+      headerTitle={headerTitle}
+      payload={payload}
+      previewTitle={previewTitle}
+    />
+  );
 }
 
 export interface NodeInspectorProps {
@@ -796,6 +885,7 @@ export function NodeInspector({
                     archiveName={`${title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "node"}-output.zip`}
                     defaultPreview={selectedDef?.family === "output" || selectedNode.typeId.startsWith("output.")}
                     payload={selectedResult.outputPayload}
+                    previewTitle={title}
                     resetKey={selectedNode.id}
                   />
                 </div>

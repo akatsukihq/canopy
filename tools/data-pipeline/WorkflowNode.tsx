@@ -456,19 +456,18 @@ export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: N
         </div>
       </div>
 
-      {/* Ultra-thin 2px running progress bar along bottom edge */}
+      {/* Ultra-thin 2px running progress bar clipped to the card's inner border radius */}
       {isRunning ? (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden rounded-b-[11px] bg-slate-100"
-        >
-          <div
-            className={cn(
-              "h-full bg-primary transition-[width] duration-200",
-              progressRatio === null && "w-1/2 animate-pulse",
-            )}
-            style={progressRatio !== null ? { width: `${progressRatio}%` } : undefined}
-          />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[11px]">
+          <div className="absolute inset-x-0 bottom-0 h-[2px] bg-slate-100">
+            <div
+              className={cn(
+                "h-full bg-primary transition-[width] duration-200",
+                progressRatio === null && "w-1/2 animate-pulse",
+              )}
+              style={progressRatio !== null ? { width: `${progressRatio}%` } : undefined}
+            />
+          </div>
         </div>
       ) : null}
 
