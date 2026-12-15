@@ -70,7 +70,7 @@ import {
   toast,
 } from "@/components/ui/index.tsx";
 import { SqliteExplorerClient } from "./client";
-import type { ErDiagramExportHandle } from "./ErDiagramView";
+import type { ErDiagramExportHandle } from "@/components/database/ErDiagramView";
 import {
   EXPLORER_LIMITS,
   PAGE_SIZE_OPTIONS,
@@ -86,15 +86,18 @@ import {
   type SortDirection,
 } from "./types";
 
-const ErDiagramView = dynamic(() => import("./ErDiagramView").then((module) => module.ErDiagramView), {
-  ssr: false,
-  loading: () => (
-    <div className="flex h-full items-center justify-center gap-2 text-xs text-muted-foreground" role="status">
-      <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-      Loading ER diagram…
-    </div>
-  ),
-});
+const ErDiagramView = dynamic(
+  () => import("@/components/database/ErDiagramView").then((module) => module.ErDiagramView),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full items-center justify-center gap-2 text-xs text-muted-foreground" role="status">
+        <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+        Loading ER diagram…
+      </div>
+    ),
+  },
+);
 
 const MAX_FILE_BYTES = 104_857_600;
 

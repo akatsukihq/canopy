@@ -42,13 +42,171 @@ import {
   LIGHT_MINIMAP_PROPS,
 } from "@/components/CanvasHud";
 import { Caption, Muted } from "@/components/ui/index.tsx";
-import {
-  extractDeclaredRelations,
-  inferForeignKeyRelations,
-  type DatabaseSchema,
-  type DbObjectInfo,
-  type ErRelation,
-} from "./types";
+
+export interface ErColumnInfo {
+  readonly name: string;
+  readonly type: string;
+  readonly notnull: boolean;
+  readonly pk: number;
+}
+
+export interface ErForeignKeyInfo {
+  readonly id?: number;
+  readonly seq?: number;
+  readonly table: string;
+  readonly from: string;
+  readonly to: string;
+  readonly onUpdate?: string;
+  readonly onDelete?: string;
+}
+
+export interface ErTableInfo {
+  readonly name: string;
+  readonly rowCount: number | null;
+  readonly columns: readonly ErColumnInfo[];
+  readonly foreignKeys: readonly ErForeignKeyInfo[];
+}
+
+export interface ErSchema {
+  readonly label: string;
+  readonly tables: readonly ErTableInfo[];
+}
+
+export interface ErRelation {
+  readonly id: string;
+  readonly sourceTable: string;
+  readonly sourceColumn: string;
+  readonly targetTable: string;
+  readonly targetColumn: string;
+  readonly onUpdate: string;
+  readonly onDelete: string;
+  readonly inferred: boolean;
+}
+
+export interface ErDiagramExportHandle {
+  renderSvg(): string;
+  renderPngBlob(): Promise<Blob>;
+}
+
+function primaryKeyColumnOf(table: ErTableInfo | undefined): string {
+  if (!table) return "id";
+  const pkCol = table.columns.find((col) => col.pk > 0);
+  return pkCol?.name ?? table.columns[0]?.name ?? "id";
+}
+
+/** Converts declared foreign-key metadata on tables into normalized ER edges. */
+export function extractDeclaredRelations(tables: readonly ErTableInfo[]): ErRelation[] {
+  const byLowerName = new Map<string, ErTableInfo>();
+  for (const table of tables) {
+    byLowerName.set(table.name.toLowerCase(), table);
+  }
+  const relations: ErRelation[] = [];
+  const seen = new Set<string>();
+  for (const table of tables) {
+    for (let idx = 0; idx < table.foreignKeys.length; idx++) {
+      const fk = table.foreignKeys[idx];
+      const target = byLowerName.get(fk.table.toLowerCase());
+      if (!target) continue;
+      const targetColumn = fk.to || primaryKeyColumnOf(target);
+      const dedupeKey = `${table.name.toLowerCase()}.${fk.from.toLowerCase()}->${target.name.toLowerCase()}.${targetColumn.toLowerCase()}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      relations.push({
+        id: `fk:${table.name}.${fk.from}->${target.name}.${targetColumn}:${fk.id ?? idx}:${fk.seq ?? 0}`,
+        sourceTable: table.name,
+        sourceColumn: fk.from,
+        targetTable: target.name,
+        targetColumn,
+        onUpdate: fk.onUpdate ?? "",
+        onDelete: fk.onDelete ?? "",
+        inferred: false,
+      });
+    }
+  }
+  return relations;
+}
+
+function tableNameCandidates(stem: string): string[] {
+  const lower = stem.toLowerCase();
+  const candidates = new Set<string>([lower, `${lower}s`, `${lower}es`]);
+  if (lower.endsWith("y") && lower.length > 1) {
+    candidates.add(`${lower.slice(0, -1)}ies`);
+  }
+  if (lower.endsWith("s") && lower.length > 1) {
+    candidates.add(lower.slice(0, -1));
+  }
+  if (lower === "person") candidates.add("people");
+  if (lower === "child") candidates.add("children");
+  return Array.from(candidates);
+}
+
+/**
+ * Infers likely foreign-key relations from column names like `customer_id`,
+ * `CustomerId`, or `categoryID` when a schema lacks explicit FK constraints.
+ */
+export function inferForeignKeyRelations(
+  tables: readonly ErTableInfo[],
+  declared: readonly ErRelation[],
+): ErRelation[] {
+  const byLowerName = new Map<string, ErTableInfo>();
+  const byNormalized = new Map<string, ErTableInfo>();
+  for (const table of tables) {
+    const lower = table.name.toLowerCase();
+    byLowerName.set(lower, table);
+    byNormalized.set(lower.replaceAll("_", ""), table);
+  }
+
+  const declaredKeys = new Set(
+    declared.map(
+      (rel) => `${rel.sourceTable.toLowerCase()}.${rel.sourceColumn.toLowerCase()}->${rel.targetTable.toLowerCase()}`,
+    ),
+  );
+
+  const inferred: ErRelation[] = [];
+  const seen = new Set<string>();
+
+  for (const table of tables) {
+    for (const col of table.columns) {
+      const colName = col.name;
+      // Match snake_case (`customer_id`) or camelCase/PascalCase (`CustomerId`, `ProductID`)
+      let stem: string | null = null;
+      const snakeMatch = /^(.+?)_id$/i.exec(colName);
+      if (snakeMatch) {
+        stem = snakeMatch[1];
+      } else {
+        const camelMatch = /^([A-Za-z][A-Za-z0-9]*?)(?:Id|ID)$/.exec(colName);
+        if (camelMatch) stem = camelMatch[1];
+      }
+      if (!stem || stem.length < 2) continue;
+
+      let target: ErTableInfo | undefined;
+      for (const candidate of tableNameCandidates(stem)) {
+        target = byLowerName.get(candidate) ?? byNormalized.get(candidate.replaceAll("_", ""));
+        if (target) break;
+      }
+      if (!target) continue;
+      if (target.name === table.name && col.pk > 0) continue;
+
+      const targetColumn = primaryKeyColumnOf(target);
+      const declKey = `${table.name.toLowerCase()}.${colName.toLowerCase()}->${target.name.toLowerCase()}`;
+      if (declaredKeys.has(declKey) || seen.has(declKey)) continue;
+      seen.add(declKey);
+
+      inferred.push({
+        id: `inferred:${table.name}.${colName}->${target.name}.${targetColumn}`,
+        sourceTable: table.name,
+        sourceColumn: colName,
+        targetTable: target.name,
+        targetColumn,
+        onUpdate: "",
+        onDelete: "",
+        inferred: true,
+      });
+    }
+  }
+
+  return inferred;
+}
 
 const NODE_WIDTH = 268;
 const HEADER_HEIGHT = 40;
@@ -57,13 +215,8 @@ const CARD_PADDING_BOTTOM = 6;
 const COL_GAP_X = 96;
 const ROW_GAP_Y = 36;
 
-export interface ErDiagramExportHandle {
-  renderSvg(): string;
-  renderPngBlob(): Promise<Blob>;
-}
-
 type ErTableNodeData = {
-  readonly table: DbObjectInfo;
+  readonly table: ErTableInfo;
   readonly fkColumns: readonly string[];
   readonly isSelected: boolean;
   readonly isNeighbor: boolean;
@@ -88,7 +241,7 @@ const ErInteractionContext = createContext<ErInteractionContextValue>({
   openTable: () => {},
 });
 
-function nodeHeightOf(table: DbObjectInfo): number {
+function nodeHeightOf(table: ErTableInfo): number {
   const rows = Math.max(1, table.columns.length);
   return HEADER_HEIGHT + rows * ROW_HEIGHT + CARD_PADDING_BOTTOM;
 }
@@ -99,7 +252,7 @@ function nodeHeightOf(table: DbObjectInfo): number {
  * - Tables without relations are placed neatly in a clean grid below the connected graph.
  */
 export function computeErLayout(
-  tables: readonly DbObjectInfo[],
+  tables: readonly ErTableInfo[],
   relations: readonly ErRelation[],
 ): Map<string, { x: number; y: number }> {
   const positions = new Map<string, { x: number; y: number }>();
@@ -184,7 +337,7 @@ export function computeErLayout(
       }
     }
 
-    const columns = new Map<number, DbObjectInfo[]>();
+    const columns = new Map<number, ErTableInfo[]>();
     for (const t of connectedTables) {
       const col = layerOf.get(t.name) ?? 0;
       const list = columns.get(col) ?? [];
@@ -442,7 +595,7 @@ export function buildErDiagramSvg(
   let maxX = -Infinity;
   let maxY = -Infinity;
 
-  const nodeMap = new Map<string, { x: number; y: number; height: number; table: DbObjectInfo; fkCols: Set<string> }>();
+  const nodeMap = new Map<string, { x: number; y: number; height: number; table: ErTableInfo; fkCols: Set<string> }>();
 
   for (const node of nodes) {
     const height = nodeHeightOf(node.data.table);
@@ -637,7 +790,7 @@ function ErDiagramInner({
   onOpenTable,
   exportRef,
 }: {
-  schema: DatabaseSchema;
+  schema: ErSchema;
   onOpenTable: (tableName: string) => void;
   exportRef?: Ref<ErDiagramExportHandle>;
 }) {
@@ -655,7 +808,7 @@ function ErDiagramInner({
   const [fullscreen, setFullscreen] = useState(false);
   const [selectedTable, setSelectedTable] = useState<string | null>(null);
 
-  // Reset focus and inferred toggle when switching databases.
+  // Reset focus and inferred toggle when switching schemas.
   useEffect(() => {
     setSelectedTable(null);
     setShowInferred(true);
@@ -821,7 +974,7 @@ function ErDiagramInner({
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
         <Table2 aria-hidden="true" className="size-8 text-muted-foreground/60" />
-        <Muted>This database has no tables to visualize in an ER diagram.</Muted>
+        <Muted>No tables to visualize in an ER diagram.</Muted>
       </div>
     );
   }
@@ -961,7 +1114,7 @@ function ErDiagramInner({
                 ·
               </span>
               <Caption className="hidden text-muted-foreground sm:inline">
-                Click to focus · Double-click to browse
+                Click to focus · Double-click to open
               </Caption>
             </>
           }
@@ -1004,7 +1157,7 @@ export function ErDiagramView({
   onOpenTable,
   exportRef,
 }: {
-  schema: DatabaseSchema;
+  schema: ErSchema;
   onOpenTable: (tableName: string) => void;
   exportRef?: Ref<ErDiagramExportHandle>;
 }) {

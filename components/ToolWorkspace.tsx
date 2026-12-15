@@ -16,6 +16,7 @@ import type { ToolResult } from "@/lib/tool-framework/result";
 import type { ToolInputSpec, ToolLayout, ToolSpec } from "@/lib/tool-framework/spec";
 import { readTextFileForEditor } from "@/lib/tool-framework/textFileInput";
 import type { ToolLifecycle } from "@/lib/tool-runtime/types";
+import type { ToolSaveRecord } from "@/lib/tool-saves/repository";
 
 function LoadingWorkspace() {
   const t = useTranslations("Workbench");
@@ -57,15 +58,25 @@ export interface WorkspaceToolbarActions {
   readonly primaryActionInWorkspace?: boolean;
   readonly afterExample?: ReactNode;
   readonly before?: ReactNode;
+  readonly exampleControl?: ReactNode;
   readonly exampleIcon?: ReactNode;
   readonly exampleLabel?: string;
   readonly exampleVariant?: "link" | "outline";
   readonly onExample?: () => void;
+  readonly onReset?: () => void;
   readonly onCancel?: () => void;
   readonly primaryActionLabel?: string;
   readonly statusMeta?: ReactNode;
   /** Replaces the status bar text while the last run is complete. */
   readonly status?: string;
+}
+
+export interface WorkspaceSaveContext {
+  readonly isAuthenticated: boolean;
+  readonly signInHref: string;
+  readonly activeSave: ToolSaveRecord | null;
+  readonly isDirty: boolean;
+  readonly onTriggerSave: () => void;
 }
 
 export interface WorkspaceProps {
@@ -77,8 +88,8 @@ export interface WorkspaceProps {
   input: WorkspaceInputState;
   lifecycle: ToolLifecycle;
   onInputChange: (input: WorkspaceInputState) => void;
-  /** Marks initial starter input as clean so opening a seeded tool is not dirty. */
-  onSeedBaseline?: (input: WorkspaceInputState) => void;
+  /** Marks initial starter input (and optional seeded settings) as clean so opening a seeded tool is not dirty. */
+  onSeedBaseline?: (input: WorkspaceInputState, settings?: Readonly<Record<string, unknown>>) => void;
   /** Reports dirty state owned outside `input`/`settings` (e.g. extra project files). */
   onDirtyChange?: (dirty: boolean) => void;
   onSettingChange: (key: string, value: unknown) => void;
@@ -100,6 +111,7 @@ export interface WorkspaceProps {
   } | null;
   result: ToolResult | null;
   running?: boolean;
+  saveContext?: WorkspaceSaveContext;
   settings: Readonly<Record<string, unknown>>;
   spec: ToolSpec;
   /** Sibling image-conversion specs; absent for every other tool. */

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" role="img">
+  <title>Audio &amp; Podcast Editor</title>
+  <defs>
+    <linearGradient id="ape-wave" x1="2" y1="3" x2="22" y2="21" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0066FF" />
+      <stop offset="55%" stop-color="#4F46E5" />
+      <stop offset="100%" stop-color="#06B6D4" />
+    </linearGradient>
+    <linearGradient id="ape-cut" x1="12" y1="4" x2="18" y2="20" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F43F5E" />
+      <stop offset="100%" stop-color="#E11D48" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="3.5" width="20" height="17" rx="3" stroke="url(#ape-wave)" stroke-width="1.8" />
+  <path d="M5.5 10.5v3M8.5 7.5v9M11.5 9v6" stroke="url(#ape-wave)" stroke-width="1.9" />
+  <rect x="13.75" y="5.5" width="3.75" height="13" rx="1" fill="url(#ape-cut)" opacity="0.22" />
+  <path d="M14 5.5v13M17.5 5.5v13" stroke="url(#ape-cut)" stroke-width="1.5" />
+  <path d="M19.5 10v4" stroke="url(#ape-wave)" stroke-width="1.9" />
+</svg>

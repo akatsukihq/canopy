@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import vm from "node:vm";
 
 const { test } = await import(process.env.VITEST ? "vitest" : "node:test");
@@ -51,6 +53,7 @@ function createBridgeSandbox() {
     context,
     messages,
     originalCalls,
+    parent: sandbox.parent,
     dispatch(type, event) {
       for (const handler of listeners.get(type) ?? []) {
         handler(event);
@@ -267,4 +270,163 @@ test("console bridge preserves full strings, arrays, objects, tables, and stack 
   assert.ok(messages[2].payload.text.includes("v".repeat(600)));
   assert.ok(messages[3].payload.text.includes("at fn7 (app.js:8:1)"));
   assert.ok(messages[4].payload.text.includes("END"));
+});
+
+test("console bridge evaluates parent canopyConsoleEval commands in global scope and formats results", () => {
+  const { context, messages, parent, dispatch } = createBridgeSandbox();
+
+  vm.runInContext(`var greeting = "Hello from page";`, context);
+
+  dispatch("message", { source: parent, data: { canopyConsoleEval: "greeting", evalId: 1 } });
+  dispatch("message", { source: parent, data: { canopyConsoleEval: "{ a: 1, b: [2, 3] }", evalId: 2 } });
+  dispatch("message", { source: parent, data: { canopyConsoleEval: "{ const x = 5; x * 2 }", evalId: 3 } });
+  dispatch("message", { source: parent, data: { canopyConsoleEval: 'console.log("hi"); 42', evalId: 4 } });
+  dispatch("message", { source: parent, data: { canopyConsoleEval: "Promise.resolve(1)", evalId: 5 } });
+
+  assert.equal(messages.length, 6);
+  assert.deepEqual(messages[0].payload, { canopyConsole: true, level: "result", text: '"Hello from page"', evalId: 1 });
+  assert.deepEqual(messages[1].payload, {
+    canopyConsole: true,
+    level: "result",
+    text: "{ a: 1, b: [2, 3] }",
+    evalId: 2,
+  });
+  assert.deepEqual(messages[2].payload, { canopyConsole: true, level: "result", text: "10", evalId: 3 });
+  assert.deepEqual(messages[3].payload, { canopyConsole: true, level: "log", text: "hi" });
+  assert.deepEqual(messages[4].payload, { canopyConsole: true, level: "result", text: "42", evalId: 4 });
+  assert.deepEqual(messages[5].payload, {
+    canopyConsole: true,
+    level: "result",
+    text: "Promise { <pending> }",
+    evalId: 5,
+  });
+});
+
+test("console bridge reports eval errors, suppresses undefined after console.clear(), and rejects non-parent senders", () => {
+  const { messages, parent, dispatch } = createBridgeSandbox();
+
+  // Non-parent sender must be ignored.
+  dispatch("message", { source: {}, data: { canopyConsoleEval: "1 + 1", evalId: 1 } });
+  assert.equal(messages.length, 0);
+
+  // Runtime error during eval.
+  dispatch("message", { source: parent, data: { canopyConsoleEval: "missingIdentifier", evalId: 2 } });
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].payload.level, "error");
+  assert.equal(messages[0].payload.evalId, 2);
+  assert.ok(messages[0].payload.text.includes("ReferenceError"));
+
+  // console.clear() emits clear + evalDone without a trailing undefined result.
+  dispatch("message", { source: parent, data: { canopyConsoleEval: "console.clear()", evalId: 3 } });
+  assert.equal(messages.length, 3);
+  assert.deepEqual(messages[1].payload, { canopyConsoleClear: true });
+  assert.deepEqual(messages[2].payload, { canopyConsoleEvalDone: true, evalId: 3 });
+});
+
+test("html-preview host advertises consoleEval and relays canopyConsoleEval and results between parent and inner frame", () => {
+  const html = fs.readFileSync(path.resolve("workers/html-preview/public/index.html"), "utf8");
+  const match = html.match(/<script>([\s\S]*?)<\/script>/i);
+  assert.ok(match && match[1], "Expected inline script in workers/html-preview/public/index.html");
+
+  const parentMessages = [];
+  const frameMessages = [];
+  const listeners = new Map();
+  let mountedFrame = null;
+
+  const parentWindow = {
+    postMessage(payload, targetOrigin) {
+      parentMessages.push({ payload: structuredClone(payload), targetOrigin });
+    },
+  };
+
+  const sandbox = {
+    Set,
+    URLSearchParams,
+    String,
+    window: {
+      parent: parentWindow,
+      location: {
+        origin: "https://canopy-compiler-preview.pages.dev",
+        search: "?parentOrigin=http%3A%2F%2Flocalhost%3A5000",
+      },
+      addEventListener(type, handler) {
+        const list = listeners.get(type) ?? [];
+        list.push(handler);
+        listeners.set(type, list);
+      },
+    },
+    document: {
+      createElement(tag) {
+        assert.equal(tag, "iframe");
+        return {
+          remove() {},
+          contentWindow: {
+            postMessage(payload, targetOrigin) {
+              frameMessages.push({ payload: structuredClone(payload), targetOrigin });
+            },
+          },
+        };
+      },
+      body: {
+        appendChild(el) {
+          mountedFrame = el;
+        },
+      },
+    },
+  };
+  sandbox.window.window = sandbox.window;
+
+  const context = vm.createContext(sandbox);
+  vm.runInContext(match[1], context);
+
+  // Ready handshake advertises consoleEval capability.
+  assert.equal(parentMessages.length, 1);
+  assert.deepEqual(parentMessages[0], {
+    payload: { canopyPreview: "ready", consoleEval: true },
+    targetOrigin: "http://localhost:5000",
+  });
+
+  const dispatchMessage = (event) => {
+    for (const handler of listeners.get("message") ?? []) handler(event);
+  };
+
+  // Parent renders a document -> host mounts inner frame.
+  dispatchMessage({
+    source: parentWindow,
+    origin: "http://localhost:5000",
+    data: { canopyPreview: "render", html: "<h1>Hi</h1>", runId: 1 },
+  });
+  assert.ok(mountedFrame, "Expected preview host to mount inner iframe");
+
+  // Parent sends console eval -> host relays to inner frame.
+  dispatchMessage({
+    source: parentWindow,
+    origin: "http://localhost:5000",
+    data: { canopyConsoleEval: "document.title", evalId: 7 },
+  });
+  assert.deepEqual(frameMessages[0], {
+    payload: { canopyConsoleEval: "document.title", evalId: 7 },
+    targetOrigin: "https://canopy-compiler-preview.pages.dev",
+  });
+
+  // Inner frame returns eval result and evalDone -> host relays to parent with evalId.
+  dispatchMessage({
+    source: mountedFrame.contentWindow,
+    origin: "https://canopy-compiler-preview.pages.dev",
+    data: { canopyConsole: true, level: "result", text: '"Demo"', evalId: 7 },
+  });
+  dispatchMessage({
+    source: mountedFrame.contentWindow,
+    origin: "https://canopy-compiler-preview.pages.dev",
+    data: { canopyConsoleEvalDone: true, evalId: 8 },
+  });
+
+  assert.deepEqual(parentMessages[1], {
+    payload: { canopyConsole: true, level: "result", text: '"Demo"', evalId: 7 },
+    targetOrigin: "http://localhost:5000",
+  });
+  assert.deepEqual(parentMessages[2], {
+    payload: { canopyConsoleEvalDone: true, evalId: 8 },
+    targetOrigin: "http://localhost:5000",
+  });
 });

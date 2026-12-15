@@ -1,0 +1,312 @@
+{
+  "version": 1,
+  "tool_id": "design.design-system-generator",
+  "summary": "Create Design System Generator studio tool with perceptual OKLCH 50-950 color ramps, WCAG 2.1 and APCA contrast auditing, fluid clamp() typography scales, spacing/radius tokens, live UI preview, and Tailwind v4/CSS/W3C/SCSS export",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "design",
+        "slug": "design-system-generator",
+        "name": "Design System Generator",
+        "description": "Build accessible color ramps and responsive type scales for CSS and Tailwind.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "design.design-system-generator",
+          "app": "design",
+          "slug": "design-system-generator",
+          "category": "color-design-tools",
+          "keywords": [
+            "design system generator",
+            "oklch color ramp generator",
+            "tailwind v4 theme generator",
+            "fluid typography clamp generator",
+            "wcag apca contrast matrix",
+            "css design tokens generator",
+            "w3c design tokens json",
+            "color palette 50 950"
+          ],
+          "name": "Design System Generator",
+          "description": "Build accessible color ramps and responsive type scales for CSS and Tailwind.",
+          "input": {
+            "kind": "none"
+          },
+          "outputLanguage": "css",
+          "resultStats": "status-only",
+          "settings": {
+            "fields": {
+              "preset": {
+                "kind": "select",
+                "label": "Theme preset",
+                "help": "Load a curated starting point for brand colors, font pairing, type ratio, and corner radii.",
+                "default": "ocean-saas",
+                "choices": [
+                  { "label": "Ocean SaaS", "value": "ocean-saas" },
+                  { "label": "Editorial Slate", "value": "editorial-slate" },
+                  { "label": "Warm Terracotta", "value": "warm-terracotta" },
+                  { "label": "Emerald Fintech", "value": "emerald-fintech" },
+                  { "label": "Royal Indigo", "value": "royal-indigo" }
+                ]
+              },
+              "primaryHex": {
+                "kind": "color",
+                "label": "Primary color",
+                "help": "Main brand seed color used to generate the 50-950 primary ramp.",
+                "default": "#0066ff"
+              },
+              "accentHex": {
+                "kind": "color",
+                "label": "Accent color",
+                "help": "Secondary highlight color for calls to action, badges, and focus accents.",
+                "default": "#0ea5e9"
+              },
+              "neutralHex": {
+                "kind": "color",
+                "label": "Neutral color",
+                "help": "Base gray seed color for text, borders, and surface hierarchy.",
+                "default": "#64748b"
+              },
+              "successHex": {
+                "kind": "color",
+                "label": "Success color",
+                "help": "Semantic color seed for confirmations and positive statuses.",
+                "default": "#16a34a"
+              },
+              "warningHex": {
+                "kind": "color",
+                "label": "Warning color",
+                "help": "Semantic color seed for cautionary banners and pending states.",
+                "default": "#d97706"
+              },
+              "dangerHex": {
+                "kind": "color",
+                "label": "Danger color",
+                "help": "Semantic color seed for destructive actions and validation errors.",
+                "default": "#dc2626"
+              },
+              "chromaScale": {
+                "kind": "slider",
+                "label": "Chroma intensity",
+                "help": "Adjust overall color vividness across generated ramps while keeping every shade inside sRGB.",
+                "default": 1,
+                "min": 0.5,
+                "max": 1.4,
+                "step": 0.05
+              },
+              "hueShift": {
+                "kind": "slider",
+                "label": "Hue shift",
+                "help": "Subtly rotate hue from light tints to deep shades for richer perceptual depth.",
+                "default": 4,
+                "min": -30,
+                "max": 30,
+                "step": 1,
+                "suffix": "°"
+              },
+              "neutralTint": {
+                "kind": "slider",
+                "label": "Neutral brand tint",
+                "help": "Infuse neutral grays with a subtle hint of your primary brand hue.",
+                "default": 22,
+                "min": 0,
+                "max": 100,
+                "step": 2,
+                "suffix": "%"
+              },
+              "fontPairing": {
+                "kind": "select",
+                "label": "Font pairing",
+                "help": "Display, body, and monospace font stacks included in your exported tokens.",
+                "default": "inter-sans",
+                "choices": [
+                  { "label": "Inter UI Sans", "value": "inter-sans" },
+                  { "label": "Editorial Serif + Sans", "value": "editorial-serif" },
+                  { "label": "Humanist Warm", "value": "humanist-sans" },
+                  { "label": "Geometric Tech", "value": "geometric-tech" },
+                  { "label": "System Native", "value": "system-native" }
+                ]
+              },
+              "baseFontSize": {
+                "kind": "slider",
+                "label": "Base font size",
+                "help": "Desktop body text size used as the anchor for the modular scale.",
+                "default": 16,
+                "min": 14,
+                "max": 20,
+                "step": 1,
+                "suffix": "px"
+              },
+              "mobileRatio": {
+                "kind": "number",
+                "label": "Mobile type ratio",
+                "help": "Modular scale multiplier at the minimum viewport width.",
+                "default": 1.2,
+                "min": 1.125,
+                "max": 1.618,
+                "step": 0.001
+              },
+              "desktopRatio": {
+                "kind": "number",
+                "label": "Desktop type ratio",
+                "help": "Modular scale multiplier at the maximum viewport width.",
+                "default": 1.25,
+                "min": 1.125,
+                "max": 1.618,
+                "step": 0.001
+              },
+              "minViewport": {
+                "kind": "number",
+                "label": "Min viewport",
+                "help": "Viewport width where fluid typography reaches its minimum size.",
+                "default": 375,
+                "min": 320,
+                "max": 768,
+                "step": 1,
+                "suffix": "px"
+              },
+              "maxViewport": {
+                "kind": "number",
+                "label": "Max viewport",
+                "help": "Viewport width where fluid typography reaches its maximum size.",
+                "default": 1440,
+                "min": 768,
+                "max": 1920,
+                "step": 1,
+                "suffix": "px"
+              },
+              "spacingBase": {
+                "kind": "number",
+                "label": "Spacing base unit",
+                "help": "Base grid increment (4px or 8px) used to derive spacing tokens.",
+                "default": 4,
+                "min": 4,
+                "max": 8,
+                "step": 4,
+                "suffix": "px"
+              },
+              "radiusStyle": {
+                "kind": "select",
+                "label": "Corner radius style",
+                "help": "Controls the rounding scale from crisp sharp edges to generous pill shapes.",
+                "default": "balanced",
+                "choices": [
+                  { "label": "Sharp", "value": "sharp" },
+                  { "label": "Balanced", "value": "balanced" },
+                  { "label": "Soft", "value": "soft" },
+                  { "label": "Pill", "value": "pill" }
+                ]
+              },
+              "exportFormat": {
+                "kind": "select",
+                "label": "Export format",
+                "help": "Choose the token syntax generated for copy and download.",
+                "default": "tailwind-v4",
+                "choices": [
+                  { "label": "Tailwind v4 (@theme)", "value": "tailwind-v4" },
+                  { "label": "CSS Variables (:root)", "value": "css" },
+                  { "label": "W3C Design Tokens (JSON)", "value": "w3c-json" },
+                  { "label": "SCSS Variables (_tokens.scss)", "value": "scss" }
+                ]
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 120
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "TOKENS"
+          },
+          "labels": {
+            "result": "Design tokens",
+            "empty": "Adjust colors, typography, or spacing to build your design system tokens.",
+            "ready": "Your color ramps, fluid type scale, and design tokens are ready to export.",
+            "running": "Generating perceptual tokens…"
+          },
+          "content": {
+            "seoTitle": "Design System Generator — OKLCH Color Ramps, Fluid clamp() Type & Tailwind v4 Tokens",
+            "howToUse": [
+              "Start from one of five curated presets (Ocean SaaS, Editorial Slate, Warm Terracotta, Emerald Fintech, or Royal Indigo) or pick your own Primary, Accent, and Neutral brand colors.",
+              "Inspect the 50–950 OKLCH color ramps and verify real foreground/surface pairings in the WCAG 2.1 and APCA contrast matrix; click any swatch to copy its Hex or OKLCH value.",
+              "Switch to Type & Spacing to tune mobile and desktop scale ratios, drag the viewport simulator from 375px to 1440px to preview fluid clamp() sizing, and pick your spacing unit and radius style.",
+              "Preview your tokens applied to a live interactive UI kit, then copy or download production-ready Tailwind v4 @theme CSS, CSS custom properties, W3C Design Tokens JSON, or SCSS variables."
+            ],
+            "limitations": [
+              "Every generated OKLCH shade is gamut-clamped into standard sRGB so exported Hex and OKLCH values stay visually consistent across browsers.",
+              "All color conversions, contrast calculations, live previews, and token exports run locally in your browser with no external requests."
+            ],
+            "faq": [
+              {
+                "q": "Why does Design System Generator build ramps in OKLCH instead of HSL?",
+                "a": "HSL treats yellow and blue as having the same lightness even though human vision perceives yellow as far brighter. OKLCH is perceptually uniform, so step 500 or 600 carries predictable visual weight and contrast across every brand hue."
+              },
+              {
+                "q": "What is the difference between WCAG 2.1 contrast and APCA Lc?",
+                "a": "WCAG 2.1 measures symmetric luminance ratios (4.5:1 for AA normal text, 7:1 for AAA). APCA (Accessible Perceptual Contrast Algorithm) accounts for polarity—dark text on light backgrounds versus light text on dark backgrounds—and reports a signed lightness contrast score (Lc) where |Lc| ≥ 60 suits content text and |Lc| ≥ 75 suits body copy."
+              },
+              {
+                "q": "How do the fluid clamp() typography tokens work?",
+                "a": "Each step from xs to 5xl interpolates smoothly between your mobile modular scale at the minimum viewport (default 375px) and your desktop modular scale at the maximum viewport (default 1440px) using a single CSS clamp() expression without media queries."
+              },
+              {
+                "q": "Which export formats are supported?",
+                "a": "You can copy or download Tailwind CSS v4 @theme blocks, standard :root CSS custom properties with progressive OKLCH enhancement, W3C Design Tokens Community Group JSON (tokens.json), and SCSS variables with nested color maps (_tokens.scss)."
+              }
+            ],
+            "examples": [
+              {
+                "label": "Ocean SaaS (Default)",
+                "text": "",
+                "settings": {
+                  "preset": "ocean-saas",
+                  "primaryHex": "#0066ff",
+                  "accentHex": "#0ea5e9",
+                  "neutralHex": "#64748b",
+                  "neutralTint": 22,
+                  "fontPairing": "inter-sans",
+                  "radiusStyle": "balanced"
+                }
+              },
+              {
+                "label": "Editorial Slate",
+                "text": "",
+                "settings": {
+                  "preset": "editorial-slate",
+                  "primaryHex": "#1e293b",
+                  "accentHex": "#b45309",
+                  "neutralHex": "#57534e",
+                  "neutralTint": 14,
+                  "fontPairing": "editorial-serif",
+                  "baseFontSize": 17,
+                  "desktopRatio": 1.333,
+                  "radiusStyle": "sharp"
+                }
+              },
+              {
+                "label": "Emerald Fintech",
+                "text": "",
+                "settings": {
+                  "preset": "emerald-fintech",
+                  "primaryHex": "#059669",
+                  "accentHex": "#0284c7",
+                  "neutralHex": "#64748b",
+                  "neutralTint": 16,
+                  "fontPairing": "geometric-tech",
+                  "radiusStyle": "balanced"
+                }
+              }
+            ],
+            "relatedToolIds": ["design.palette-generator", "design.contrast-checker", "design.color-converter"]
+          }
+        }
+      }
+    }
+  ]
+}

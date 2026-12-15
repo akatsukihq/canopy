@@ -181,7 +181,6 @@ test("useWorkbenchScrollExpand updates and clears CSS custom properties without 
   expect(renderCount).toBe(rendersAfterMount);
   expect(section.style.getPropertyValue("--wb-scroll-left")).toBe("28.00px");
   expect(section.style.getPropertyValue("--wb-scroll-right")).toBe("28.00px");
-  expect(section.style.getPropertyValue("--wb-scroll-inset-y")).toBe("24.00px");
   expect(section.style.getPropertyValue("--wb-scroll-radius")).toBe("8.00px");
 
   await act(async () => {
@@ -191,7 +190,7 @@ test("useWorkbenchScrollExpand updates and clears CSS custom properties without 
   });
 
   expect(section.style.getPropertyValue("--wb-scroll-left")).toBe("");
-  expect(section.style.getPropertyValue("--wb-scroll-inset-y")).toBe("");
+  expect(section.style.getPropertyValue("--wb-scroll-radius")).toBe("");
 });
 
 test("WorkbenchShell auto-docks logo and global search trigger when header scrolls past or in focus mode", async () => {

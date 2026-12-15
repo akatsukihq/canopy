@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "tool_id": "devtools.data-pipeline",
+  "summary": "Upgrade Data Transformation Pipeline into the unified visual Workflow Studio covering Image, PDF, Video/Audio, and Data/Text DAG pipelines",
+  "operations": [
+    {
+      "op": "update",
+      "on": "managed_tools",
+      "set": {
+        "name": "Workflow Studio",
+        "description": "Connect Image, PDF, Video, Audio, and Data nodes on a visual canvas to build reusable, branching browser-local pipelines with live per-node previews and ZIP export."
+      }
+    },
+    {
+      "op": "update",
+      "on": "spec",
+      "set": {
+        "name": "Workflow Studio",
+        "description": "Connect Image, PDF, Video, Audio, and Data nodes on a visual canvas to build reusable, branching browser-local pipelines with live per-node previews and ZIP export.",
+        "keywords": [
+          "workflow studio",
+          "visual workflow builder",
+          "node pipeline",
+          "image batch pipeline",
+          "pdf workflow automation",
+          "video audio pipeline",
+          "data transformation pipeline",
+          "browser automation canvas",
+          "dag file processor"
+        ],
+        "workbenchMark": {
+          "text": "FLOW"
+        },
+        "trigger": {
+          "mode": "manual",
+          "actionLabel": "Run workflow"
+        },
+        "labels": {
+          "result": "Workflow output",
+          "empty": "Pick a starter template or add nodes to build a visual workflow.",
+          "ready": "Workflow outputs are ready to inspect, copy, or download.",
+          "running": "Running workflow nodes…"
+        },
+        "content.seoTitle": "Workflow Studio — Visual Node Pipeline for Image, PDF, Video, Audio & Data",
+        "content.howToUse": [
+          "Choose one of the built-in templates (such as Image Web Asset Kit, PDF Client Delivery, Video Repurpose, or CSV → JSON + YAML) or click + Add node to assemble your own graph.",
+          "Drag between compatible typed ports — or click the + button on any node’s output handle — to chain or branch steps in parallel without cycles.",
+          "Click any node to configure its settings in the right inspector, drop input files or paste text, and click Run workflow.",
+          "Inspect any node’s intermediate or final Output (image thumbnails, video/audio playback, PDF files, syntax-highlighted text/JSON, or Hex dump), reuse cached upstream steps when tweaking downstream settings, and download individual files or a bundled ZIP."
+        ],
+        "content.limitations": [
+          "Every node runs locally in your browser (Web Workers, WebAssembly, FFmpeg, qpdf-wasm, and OPFS); files and payloads never leave your device.",
+          "Workflows are strict acyclic graphs (DAGs) with typed ports so incompatible connections and infinite loops are prevented automatically.",
+          "First-time runs of AI Background Remover or non-English PDF OCR fetch their open-source model weights directly in the browser."
+        ],
+        "content.faq": [
+          {
+            "q": "Can I branch one input into multiple parallel outputs?",
+            "a": "Yes. Connect one output handle to multiple downstream nodes — for example, send one video into Compress MP4, Extract MP3, and Video to GIF in parallel, then connect all three branches into a single Bundle as ZIP node."
+          },
+          {
+            "q": "Does editing the last node re-run heavy upstream media steps?",
+            "a": "No. Workflow Studio caches each node’s output based on its inputs and settings, so tweaking a downstream node reuses cached upstream results automatically."
+          },
+          {
+            "q": "Are older linear Data Pipeline recipes still supported?",
+            "a": "Yes. Importing or loading a legacy linear recipeJson array automatically converts it into a connected left-to-right workflow graph."
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "tool_id": "devtools.log-sql-explorer",
+  "summary": "Create Log Viewer & SQL Explorer flagship studio with multi-file JSONL/server log/CSV ingestion, interactive error-spike timeline, stack-trace error grouping, and cross-file local SQL queries",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "log-sql-explorer",
+        "name": "Log Viewer & SQL Explorer",
+        "description": "Filter JSONL, server logs, and CSV files with error timelines and SQL queries.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "devtools.log-sql-explorer",
+          "app": "devtools",
+          "slug": "log-sql-explorer",
+          "category": "database-tools",
+          "keywords": [
+            "log viewer",
+            "jsonl log viewer",
+            "ndjson viewer",
+            "nginx log analyzer",
+            "sql over csv",
+            "query logs with sql",
+            "error log timeline",
+            "stack trace grouping",
+            "server log explorer",
+            "multi file csv join"
+          ],
+          "name": "Log Viewer & SQL Explorer",
+          "description": "Filter JSONL, server logs, and CSV files with error timelines and SQL queries.",
+          "input": {
+            "kind": "files",
+            "engine": "database",
+            "label": "Log and CSV files",
+            "dropzoneDescription": "Drop one or more .jsonl, .ndjson, .log, .txt, .csv, or .tsv files to filter events, inspect error spikes, group stack traces, and run cross-file SQL queries locally.",
+            "accept": ".jsonl,.ndjson,.json,.log,.txt,.csv,.tsv,application/json,text/csv,text/plain",
+            "multiple": true,
+            "maxFiles": 12,
+            "maxBytes": 52428800,
+            "maxTotalBytes": 104857600
+          },
+          "settings": {
+            "fields": {}
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Analyze"
+          },
+          "capabilities": {
+            "cancel": true,
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "LOG",
+            "tone": "accent"
+          },
+          "labels": {
+            "result": "Log & SQL Studio",
+            "empty": "Drop JSONL, Nginx, server log, or CSV files — or explore a built-in incident dataset immediately.",
+            "ready": "Files parsed and ready to filter, group, and query with SQL.",
+            "running": "Parsing log and CSV files…"
+          },
+          "content": {
+            "seoTitle": "Log Viewer & SQL Explorer — Filter JSONL, Server Logs & CSV with Local SQL",
+            "relatedToolIds": ["devtools.sqlite-explorer", "devtools.har-analyzer", "devtools.csv-viewer"],
+            "howToUse": [
+              "Explore the preloaded Production API Incident dataset right away, switch starter datasets in the toolbar, or drop multiple .jsonl, .ndjson, .log, .txt, .csv, or .tsv files simultaneously.",
+              "In Log Explorer, filter events by severity level (ERROR, WARN, INFO, DEBUG), source file, or regular expression, and click any bar in the error-spike timeline histogram to isolate that exact time window.",
+              "Switch to Error Groups to see recurring errors automatically clustered by normalized message and stack-trace fingerprint with occurrence counts, percentage share, affected services, and one-click filtering.",
+              "Open the SQL Query tab to write cross-file JOINs and aggregations against every loaded file as a typed SQL table, run individual statements from the editor gutter, and export results to CSV or JSON."
+            ],
+            "limitations": [
+              "All log parsing, timeline aggregation, stack-trace clustering, and SQL query execution happen locally inside your browser tab; your files are never uploaded to a server.",
+              "Up to 12 files (50 MiB per file, 100 MiB total) can be loaded together for interactive filtering and cross-file SQL queries."
+            ],
+            "faq": [
+              {
+                "q": "Are my production logs or CSV files uploaded to a server?",
+                "a": "No. Every file is parsed, indexed, and queried entirely inside your browser's local memory so sensitive production logs and customer exports never leave your device."
+              },
+              {
+                "q": "Which log and data formats are automatically detected?",
+                "a": "The parser automatically detects JSONL/NDJSON, JSON arrays, Nginx and Apache access and error logs, Syslog (RFC 3164 and 5424), key=value (logfmt) streams, structured plain logs with multi-line stack traces, and RFC 4180 CSV/TSV files."
+              },
+              {
+                "q": "How can I JOIN a log file with a CSV file using SQL?",
+                "a": "Every dropped file is loaded as its own typed SQL table named after the file (for example, api-errors.jsonl becomes api_errors and customers.csv becomes customers). Write a standard SELECT ... JOIN query on shared keys such as user_id or ip."
+              },
+              {
+                "q": "How does Error Groups cluster similar stack traces together?",
+                "a": "Error Groups normalizes each ERROR and WARN event by replacing dynamic UUIDs, timestamps, IP addresses, request IDs, emails, and numeric durations with placeholders, combining the normalized message with the top stack frame to group identical failure modes."
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

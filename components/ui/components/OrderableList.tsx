@@ -20,7 +20,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../lib/utils.ts";
 import { SelectionHighlight } from "./SelectionHighlight.tsx";
 
@@ -105,6 +105,7 @@ export function OrderableList<Item>({
   renderItem,
   selectedId,
 }: OrderableListProps<Item>) {
+  const dndId = useId();
   const [isDragging, setIsDragging] = useState(false);
   const pointer = useSensor(PointerSensor, { activationConstraint: { distance: 6 } });
   const mouse = useSensor(MouseSensor, { activationConstraint: { distance: 6 } });
@@ -179,6 +180,7 @@ export function OrderableList<Item>({
         },
       }}
       collisionDetection={closestCenter}
+      id={dndId}
       onDragCancel={() => setIsDragging(false)}
       onDragEnd={handleDragEnd}
       onDragStart={() => setIsDragging(true)}

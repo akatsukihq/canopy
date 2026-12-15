@@ -418,3 +418,281 @@ describe("Data Transformation Pipeline — run.ts & migration schema", () => {
     expect(parsed.ok, parsed.ok ? "" : parsed.issues.join("; ")).toBe(true);
   });
 });
+
+import {
+  arePortsCompatible,
+  autoLayoutWorkflow,
+  detectFilePortKind,
+  parseWorkflowJson,
+  serializeWorkflow,
+  topologicalSort,
+  wouldCreateCycle,
+} from "../tools/data-pipeline/workflowTypes.ts";
+import {
+  createWorkflowNode,
+  getCompatibleNextNodes,
+  getNodeDefinition,
+  WORKFLOW_NODE_DEFINITIONS,
+} from "../tools/data-pipeline/nodeCatalog.ts";
+import { WORKFLOW_TEMPLATES } from "../tools/data-pipeline/templates.ts";
+import { buildBundleZip, runWorkflow } from "../tools/data-pipeline/workflowEngine.ts";
+
+describe("Workflow Studio — DAG graph, typed ports, caching & multi-branch execution", () => {
+  test("node catalog covers Inputs, Image, PDF, Video & Audio, Data & Text, and Outputs", () => {
+    expect(WORKFLOW_NODE_DEFINITIONS.length).toBeGreaterThanOrEqual(75);
+    const families = new Set(WORKFLOW_NODE_DEFINITIONS.map((d) => d.family));
+    expect([...families].sort()).toEqual(["data", "image", "input", "output", "pdf", "video-audio"]);
+    expect(getNodeDefinition("image.resize")).toBeTruthy();
+    expect(getNodeDefinition("pdf.merge")).toBeTruthy();
+    expect(getNodeDefinition("video.extract-audio")).toBeTruthy();
+    expect(getNodeDefinition("data.json-format")).toBeTruthy();
+    expect(getNodeDefinition("output.zip")).toBeTruthy();
+  });
+
+  test("port compatibility blocks invalid pairings and filters compatible next nodes", () => {
+    expect(arePortsCompatible("image", "image")).toBe(true);
+    expect(arePortsCompatible("image", "any-file")).toBe(true);
+    expect(arePortsCompatible("image", "any")).toBe(true);
+    expect(arePortsCompatible("any-file", "pdf")).toBe(true);
+    expect(arePortsCompatible("video", "text")).toBe(false);
+    expect(arePortsCompatible("image", "audio")).toBe(false);
+    expect(arePortsCompatible("text", "pdf")).toBe(false);
+
+    const afterVideo = getCompatibleNextNodes("video").map((d) => d.typeId);
+    expect(afterVideo).toContain("video.trim");
+    expect(afterVideo).toContain("video.extract-audio");
+    expect(afterVideo).toContain("output.zip");
+    expect(afterVideo).not.toContain("data.json-format");
+    expect(afterVideo).not.toContain("pdf.merge");
+
+    expect(detectFilePortKind({ name: "photo.webp", type: "image/webp" })).toBe("image");
+    expect(detectFilePortKind({ name: "invoice.pdf", type: "application/pdf" })).toBe("pdf");
+    expect(detectFilePortKind({ name: "clip.mp4", type: "video/mp4" })).toBe("video");
+    expect(detectFilePortKind({ name: "track.mp3", type: "audio/mpeg" })).toBe("audio");
+  });
+
+  test("wouldCreateCycle and topologicalSort enforce strict DAG ordering", () => {
+    const nodes = [
+      createWorkflowNode("input.text", { x: 0, y: 0 }, {}, { id: "a" }),
+      createWorkflowNode("data.json-format", { x: 300, y: 0 }, {}, { id: "b" }),
+      createWorkflowNode("output.preview", { x: 600, y: 0 }, {}, { id: "c" }),
+    ];
+    const edges = [
+      { id: "e1", source: "a", sourceHandle: "out", target: "b", targetHandle: "in" },
+      { id: "e2", source: "b", sourceHandle: "out", target: "c", targetHandle: "in" },
+    ];
+    expect(wouldCreateCycle(nodes, edges, "c", "a")).toBe(true);
+    expect(wouldCreateCycle(nodes, edges, "b", "b")).toBe(true);
+    expect(wouldCreateCycle(nodes, edges, "a", "c")).toBe(false);
+
+    const sorted = topologicalSort(nodes, edges);
+    assert.equal(sorted.ok, true);
+    expect(sorted.order).toEqual(["a", "b", "c"]);
+
+    const cyclic = topologicalSort(nodes, [
+      ...edges,
+      { id: "e3", source: "c", sourceHandle: "out", target: "a", targetHandle: "in" },
+    ]);
+    expect(cyclic.ok).toBe(false);
+  });
+
+  test("parseWorkflowJson round-trips v2 graphs and auto-migrates legacy v1 recipeJson", () => {
+    const template = WORKFLOW_TEMPLATES[0];
+    const serialized = serializeWorkflow(template.graph);
+    const parsedV2 = parseWorkflowJson(serialized);
+    assert.equal(parsedV2.ok, true);
+    expect(parsedV2.graph.nodes).toHaveLength(template.graph.nodes.length);
+    expect(parsedV2.graph.edges).toHaveLength(template.graph.edges.length);
+
+    const legacyJson = serializeRecipe([
+      createRecipeStep("url-decode", {}, { id: "s1" }),
+      createRecipeStep("json-format", { indent: "2" }, { id: "s2" }),
+    ]);
+    const migrated = parseWorkflowJson(legacyJson, '{"ok":true}');
+    assert.equal(migrated.ok, true);
+    expect(migrated.migratedFromLegacy).toBe(true);
+    expect(migrated.graph.nodes.map((n) => n.typeId)).toEqual([
+      "input.text",
+      "data.url-decode",
+      "data.json-format",
+      "output.preview",
+    ]);
+    expect(migrated.graph.edges).toHaveLength(3);
+  });
+
+  test("executes branching CSV -> JSON + YAML template and reuses per-node cache", async () => {
+    const template = WORKFLOW_TEMPLATES.find((t) => t.id === "csv-fanout");
+    assert.ok(template);
+
+    const cache = new Map();
+    const firstRun = await runWorkflow({
+      graph: template.graph,
+      fileInputs: {},
+      cache,
+    });
+    expect(firstRun.status).toBe("done");
+    expect(firstRun.failedNodeId).toBeNull();
+    const jsonOut = firstRun.results["csv-out-json"]?.outputPayload;
+    const yamlOut = firstRun.results["csv-out-yaml"]?.outputPayload;
+    assert.ok(jsonOut && jsonOut.kind === "text" && jsonOut.value.kind === "text");
+    assert.ok(yamlOut && yamlOut.kind === "text" && yamlOut.value.kind === "text");
+    expect(JSON.parse(jsonOut.value.text)).toHaveLength(4);
+    expect(yamlOut.value.text).toContain("api-gateway");
+
+    // Re-running with identical inputs/settings hits cache for every node
+    const cachedRun = await runWorkflow({
+      graph: template.graph,
+      fileInputs: {},
+      cache,
+    });
+    expect(cachedRun.status).toBe("done");
+    expect(cachedRun.results["csv-to-json"]?.status).toBe("cached");
+    expect(cachedRun.results["csv-out-json"]?.status).toBe("cached");
+
+    // Re-running from YAML branch invalidates only downstream of that branch
+    const partialRun = await runWorkflow({
+      graph: template.graph,
+      fileInputs: {},
+      cache,
+      startFromNodeId: "csv-yaml-conv",
+    });
+    expect(partialRun.results["csv-to-json"]?.status).toBe("cached");
+    expect(partialRun.results["csv-out-json"]?.status).toBe("cached");
+    expect(partialRun.results["csv-yaml-conv"]?.status).toBe("done");
+    expect(partialRun.results["csv-out-yaml"]?.status).toBe("done");
+  });
+
+  test("branch isolation: failing Branch A still lets independent Branch B succeed", async () => {
+    const graph = autoLayoutWorkflow({
+      version: 2,
+      nodes: [
+        createWorkflowNode("input.text", { x: 0, y: 0 }, { text: "not valid json" }, { id: "in" }),
+        createWorkflowNode("data.json-format", { x: 300, y: 0 }, {}, { id: "bad-json" }),
+        createWorkflowNode("output.preview", { x: 600, y: 0 }, {}, { id: "bad-out" }),
+        createWorkflowNode("data.case-transform", { x: 300, y: 160 }, { style: "upper" }, { id: "good-upper" }),
+        createWorkflowNode("output.preview", { x: 600, y: 160 }, {}, { id: "good-out" }),
+      ],
+      edges: [
+        { id: "e1", source: "in", sourceHandle: "out", target: "bad-json", targetHandle: "in" },
+        { id: "e2", source: "bad-json", sourceHandle: "out", target: "bad-out", targetHandle: "in" },
+        { id: "e3", source: "in", sourceHandle: "out", target: "good-upper", targetHandle: "in" },
+        { id: "e4", source: "good-upper", sourceHandle: "out", target: "good-out", targetHandle: "in" },
+      ],
+    });
+
+    const snapshot = await runWorkflow({ graph, fileInputs: {} });
+    expect(snapshot.status).toBe("error");
+    expect(snapshot.results["bad-json"]?.status).toBe("error");
+    expect(snapshot.results["bad-out"]?.status).toBe("skipped");
+    expect(snapshot.results["good-upper"]?.status).toBe("done");
+    expect(snapshot.results["good-out"]?.status).toBe("done");
+    const goodPayload = snapshot.results["good-out"]?.outputPayload;
+    assert.ok(goodPayload && goodPayload.kind === "text" && goodPayload.value.kind === "text");
+    expect(goodPayload.value.text).toBe("NOT VALID JSON");
+  });
+
+  test("output.zip collects files from multiple parallel branches with deduplicated names", async () => {
+    const f1 = new File([new Uint8Array([1, 2, 3])], "asset.png", { type: "image/png" });
+    const f2 = new File([new Uint8Array([4, 5, 6])], "asset.png", { type: "image/png" });
+    const zip = await buildBundleZip([f1, f2], "kit.zip");
+    expect(zip.name).toBe("kit.zip");
+    expect(zip.type).toBe("application/zip");
+    expect(zip.size).toBeGreaterThan(20);
+  });
+
+  test("run.ts executes v2 WorkflowGraph JSON cleanly", async () => {
+    const template = WORKFLOW_TEMPLATES.find((t) => t.id === "webhook-decode");
+    assert.ok(template);
+    const { result } = await executeToolRun("", serializeWorkflow(template.graph));
+    expect(result.render).toBe("text");
+    expect(result.language).toBe("json");
+    expect(result.text).toContain("inv_90482");
+  });
+
+  test("autoLayoutWorkflow keeps single-parent branch continuation aligned so sibling edges do not cross", () => {
+    const imageKit = WORKFLOW_TEMPLATES.find((t) => t.id === "image-asset-kit");
+    assert.ok(imageKit);
+    const byId = new Map(imageKit.graph.nodes.map((n) => [n.id, n]));
+    expect(byId.get("img-card-avif")?.position.y).toBe(byId.get("img-card-resize")?.position.y);
+    expect(byId.get("img-hero-webp")?.position.y).not.toBe(byId.get("img-card-avif")?.position.y);
+  });
+
+  test("expanded catalog has 140+ unique nodes with valid settings specs and summaries", async () => {
+    const { parseSettings } = await import("../lib/tool-framework/settings.ts");
+    expect(WORKFLOW_NODE_DEFINITIONS.length).toBeGreaterThanOrEqual(140);
+    const ids = new Set();
+    for (const def of WORKFLOW_NODE_DEFINITIONS) {
+      expect(ids.has(def.typeId)).toBe(false);
+      ids.add(def.typeId);
+      const parsed = parseSettings(def.settingsSpec, def.defaultSettings);
+      expect(parsed).toBeTypeOf("object");
+      if (def.summarize) {
+        expect(def.summarize(def.defaultSettings)).toBeTypeOf("string");
+      }
+    }
+  });
+
+  test("executes generator source and text-tool runner chain end-to-end", async () => {
+    const graph = {
+      version: 2,
+      nodes: [
+        createWorkflowNode("input.uuid", { x: 0, y: 0 }, { count: 2 }, { id: "gen" }),
+        createWorkflowNode("data.reverse-text", { x: 300, y: 0 }, { mode: "lines" }, { id: "rev" }),
+        createWorkflowNode("output.preview", { x: 600, y: 0 }, {}, { id: "out" }),
+      ],
+      edges: [
+        { id: "e1", source: "gen", sourceHandle: "out", target: "rev", targetHandle: "in" },
+        { id: "e2", source: "rev", sourceHandle: "out", target: "out", targetHandle: "in" },
+      ],
+    };
+    const snapshot = await runWorkflow({ graph, fileInputs: {} });
+    expect(snapshot.status).toBe("done");
+    const genOut = snapshot.results.gen?.outputPayload;
+    const revOut = snapshot.results.out?.outputPayload;
+    assert.ok(genOut?.kind === "text" && genOut.value.kind === "text");
+    assert.ok(revOut?.kind === "text" && revOut.value.kind === "text");
+    const genLines = genOut.value.text.trim().split("\n");
+    const revLines = revOut.value.text.trim().split("\n");
+    expect(genLines).toHaveLength(2);
+    expect(revLines).toEqual([...genLines].reverse());
+  });
+
+  test("executes XML -> JSON -> TypeScript and Text -> QR PNG cross-family bridge", async () => {
+    const graph = {
+      version: 2,
+      nodes: [
+        createWorkflowNode(
+          "input.text",
+          { x: 0, y: 0 },
+          { text: "<user><id>42</id><name>Canopy</name></user>" },
+          { id: "in" },
+        ),
+        createWorkflowNode("data.xml-to-json", { x: 300, y: 0 }, {}, { id: "x2j" }),
+        createWorkflowNode("data.json-to-typescript", { x: 600, y: 0 }, {}, { id: "j2ts" }),
+        createWorkflowNode("image.qr-code", { x: 300, y: 180 }, { size: 180 }, { id: "qr" }),
+        createWorkflowNode("data.robots-txt", { x: 0, y: 340 }, {}, { id: "robots" }),
+      ],
+      edges: [
+        { id: "e1", source: "in", sourceHandle: "out", target: "x2j", targetHandle: "in" },
+        { id: "e2", source: "x2j", sourceHandle: "out", target: "j2ts", targetHandle: "in" },
+        { id: "e3", source: "in", sourceHandle: "out", target: "qr", targetHandle: "in" },
+      ],
+    };
+    const snapshot = await runWorkflow({ graph, fileInputs: {} });
+    expect(snapshot.status).toBe("done");
+
+    const tsPayload = snapshot.results.j2ts?.outputPayload;
+    assert.ok(tsPayload?.kind === "text" && tsPayload.value.kind === "text");
+    expect(tsPayload.value.text).toContain("interface");
+
+    const qrPayload = snapshot.results.qr?.outputPayload;
+    assert.ok(qrPayload?.kind === "files" && qrPayload.fileKind === "image");
+    expect(qrPayload.files).toHaveLength(1);
+    expect(qrPayload.files[0].type).toBe("image/png");
+    expect(qrPayload.files[0].size).toBeGreaterThan(100);
+
+    const robotsPayload = snapshot.results.robots?.outputPayload;
+    assert.ok(robotsPayload?.kind === "text" && robotsPayload.value.kind === "text");
+    expect(robotsPayload.value.text).toContain("User-agent:");
+  });
+});

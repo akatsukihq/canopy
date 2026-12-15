@@ -279,10 +279,10 @@ function WorkbenchShellContent({
         data-slot="workbench-shell"
         data-variant={variant}
         className={cn(
-          "flex h-[calc(100dvh-4.5rem)] min-h-0 w-full flex-col overflow-hidden rounded-xl border border-input bg-card",
+          "flex h-dvh min-h-0 w-full flex-col overflow-hidden rounded-xl border border-input bg-card print:h-auto",
           scrollExpand &&
             !focused &&
-            "ml-[calc(var(--wb-scroll-left,0px)*-1)] mr-[calc(var(--wb-scroll-right,0px)*-1)] h-[calc(100dvh-var(--wb-scroll-inset-y,4.5rem))] w-[calc(100%+var(--wb-scroll-left,0px)+var(--wb-scroll-right,0px))] rounded-[var(--wb-scroll-radius,0.75rem)] print:mx-0 print:h-auto print:w-full",
+            "ml-[calc(var(--wb-scroll-left,0px)*-1)] mr-[calc(var(--wb-scroll-right,0px)*-1)] w-[calc(100%+var(--wb-scroll-left,0px)+var(--wb-scroll-right,0px))] rounded-[var(--wb-scroll-radius,0.75rem)] print:mx-0 print:h-auto print:w-full",
           "[&_[data-slot=button]:not([data-variant=card-action])]:h-8 [&_[data-slot=button]:not([data-variant=card-action])]:min-h-8 [&_[data-slot=button]:not([data-variant=card-action])]:gap-1.5 [&_[data-slot=button]:not([data-variant=card-action])]:px-2.5 [&_[data-slot=button][data-size^=icon]]:size-8 [&_[data-slot=button][data-size^=icon]]:px-0 [&_[data-slot=button]_svg:not([class*=size-])]:size-3.5",
           "[&_[data-slot=input]:not([data-variant=expression])]:h-8 [&_[data-slot=input]:not([data-variant=expression])]:min-h-8 [&_[data-slot=input]:not([type=range]):not([data-leading-icon])]:pl-2.5 [&_[data-slot=input]:not([type=range]):not([data-suffix])]:pr-2.5",
           "[&_[data-slot=select-trigger]]:h-8 [&_[data-slot=select-trigger]]:min-h-8 [&_[data-slot=select-trigger]]:px-2.5 [&_[data-slot=select-trigger]>svg]:size-3.5",

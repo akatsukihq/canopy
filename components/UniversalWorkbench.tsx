@@ -63,6 +63,7 @@ type UniversalWorkbenchProps<Input, Settings extends ToolSettings, Result> = Omi
   definition: ToolDefinition;
   runtimeSpec: ToolRuntimeSpec<Input, Settings, Result>;
   StatusMeta?: ComponentType;
+  StatusTrailing?: ComponentType;
   completedStatus?: string;
   statusMeta?: ReactNode;
   validationReason?: string | null;
@@ -180,6 +181,7 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
   description,
   relatedTools = [],
   StatusMeta,
+  StatusTrailing,
   completedStatus,
   statusMeta,
   validationReason,
@@ -353,11 +355,19 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
               </Caption>
             </footer>
           }
-          statusMeta={
-            statusMeta ??
-            (runtime.lifecycle === "completed" && StatusMeta ? <StatusMeta /> : undefined) ??
-            factsStatusMeta
-          }
+          statusMeta={(() => {
+            const primary =
+              statusMeta ??
+              (runtime.lifecycle === "completed" && StatusMeta ? <StatusMeta /> : undefined) ??
+              factsStatusMeta;
+            if (!StatusTrailing) return primary;
+            return (
+              <span className="inline-flex items-center gap-3">
+                {primary}
+                <StatusTrailing />
+              </span>
+            );
+          })()}
           tabIndex={-1}
           toolbar={
             <IconTile

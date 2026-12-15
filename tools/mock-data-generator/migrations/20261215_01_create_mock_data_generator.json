@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "tool_id": "devtools.mock-data-generator",
+  "summary": "Create Mock Data Generator studio tool with deterministic multi-table generation, foreign keys, schema import, live preview grid, and JSON/CSV/SQL/TypeScript/SQLite export",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "mock-data-generator",
+        "name": "Mock Data Generator",
+        "description": "Generate realistic multi-table test datasets as JSON, CSV, SQL, TypeScript, or SQLite.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "devtools.mock-data-generator",
+          "app": "devtools",
+          "slug": "mock-data-generator",
+          "category": "developer-generators",
+          "keywords": [
+            "mock data generator",
+            "fake data generator",
+            "test data generator",
+            "sql seed generator",
+            "csv mock data",
+            "json mock data",
+            "multi-table test data",
+            "foreign key mock data",
+            "sqlite test database generator",
+            "typescript test fixtures"
+          ],
+          "name": "Mock Data Generator",
+          "description": "Generate realistic multi-table test datasets as JSON, CSV, SQL, TypeScript, or SQLite.",
+          "input": {
+            "kind": "text",
+            "label": "Schema definition (JSON, SQL DDL, or Prisma)",
+            "language": "json",
+            "showLineNumbers": true,
+            "maxLength": 262144,
+            "placeholder": "Paste a Mock Data schema JSON, SQL CREATE TABLE statements, Prisma models, or JSON sample rows…"
+          },
+          "outputLanguage": "json",
+          "outputShowLineNumbers": true,
+          "settings": {
+            "fields": {
+              "preset": {
+                "kind": "select",
+                "label": "Starter preset",
+                "help": "Relational multi-table starter schema loaded when no custom schema is provided.",
+                "default": "saas-multi-tenant",
+                "choices": [
+                  { "label": "SaaS Multi-Tenant", "value": "saas-multi-tenant" },
+                  { "label": "E-Commerce", "value": "e-commerce" },
+                  { "label": "FinTech Ledger", "value": "fintech-ledger" },
+                  { "label": "API Events", "value": "api-events" }
+                ]
+              },
+              "seed": {
+                "kind": "text",
+                "label": "Deterministic seed",
+                "help": "Identical seeds and schemas always produce byte-for-byte identical datasets.",
+                "default": "saas-2026",
+                "placeholder": "e.g. saas-2026"
+              },
+              "exportFormat": {
+                "kind": "select",
+                "label": "Default export format",
+                "help": "Output format generated for copy and download.",
+                "default": "json",
+                "choices": [
+                  { "label": "JSON", "value": "json" },
+                  { "label": "NDJSON", "value": "ndjson" },
+                  { "label": "CSV", "value": "csv" },
+                  { "label": "TSV", "value": "tsv" },
+                  { "label": "SQL (CREATE + INSERT)", "value": "sql" },
+                  { "label": "TypeScript Fixtures", "value": "typescript" },
+                  { "label": "SQLite Database (.sqlite)", "value": "sqlite" }
+                ]
+              },
+              "sqlDialect": {
+                "kind": "select",
+                "label": "SQL dialect",
+                "help": "Dialect used for SQL CREATE TABLE types, quotes, and INSERT literals.",
+                "default": "postgresql",
+                "choices": [
+                  { "label": "PostgreSQL", "value": "postgresql" },
+                  { "label": "SQLite", "value": "sqlite" },
+                  { "label": "MySQL", "value": "mysql" }
+                ]
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 150
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "MOCK",
+            "tone": "accent"
+          },
+          "labels": {
+            "result": "Generated Dataset",
+            "empty": "Design a multi-table schema, import SQL/Prisma/JSON, or pick a relational preset to generate test data.",
+            "ready": "Dataset generated and ready to preview or export.",
+            "running": "Generating deterministic dataset…"
+          },
+          "content": {
+            "seoTitle": "Mock Data Generator — Multi-Table JSON, CSV, SQL, TypeScript & SQLite Test Data",
+            "howToUse": [
+              "Start from a relational preset like SaaS Multi-Tenant, E-Commerce, FinTech Ledger, or API Events, or click Import Schema to paste SQL CREATE TABLE statements, Prisma models, or a JSON sample.",
+              "Configure tables, row counts (up to 100,000 rows per table), column generators, weighted enums, regex patterns, sibling-column formulas, foreign-key relations with Uniform or Zipf weighting, null percentages, and uniqueness rules.",
+              "Set a custom Seed so teammates and CI pipelines can reproduce the exact same dataset every time, then inspect rows and column quality stats in the Preview tab.",
+              "Switch to the Export tab to copy or download your dataset as JSON, NDJSON, CSV, TSV, PostgreSQL/SQLite/MySQL SQL scripts, typed TypeScript fixtures, or a ready-to-open binary .sqlite database."
+            ],
+            "limitations": [
+              "All data generation and binary SQLite database creation run locally inside your browser tab; no schema or generated data is uploaded to a server.",
+              "Very large datasets (50,000+ rows across multiple wide tables) are limited only by available browser memory; the Export preview shows a fast slice while Copy and Download export every generated row."
+            ],
+            "faq": [
+              {
+                "q": "Are generated datasets reproducible across runs?",
+                "a": "Yes. Every table and column derives values from a deterministic seeded generator. Using the same seed and schema always produces the exact same rows, IDs, and foreign-key links."
+              },
+              {
+                "q": "How do Foreign Key columns keep relational integrity across tables?",
+                "a": "Tables are automatically generated in parent-before-child topological order. Foreign Key columns pick only non-null values from the referenced parent column, using either Uniform distribution or realistic Zipf weighting where top parent records receive more child rows."
+              },
+              {
+                "q": "Can I import an existing database schema or JSON payload?",
+                "a": "Yes. Click Import Schema and paste SQL DDL (CREATE TABLE), Prisma schema models, or a JSON array/object sample. The importer automatically detects realistic generators for columns like email, price, created_at, enums, and *_id foreign keys."
+              },
+              {
+                "q": "Does the SQLite export produce a real .sqlite database file?",
+                "a": "Yes. Exporting as SQLite creates a genuine binary .sqlite database file locally with every table, row, primary key, unique constraint, and foreign key verified before download."
+              }
+            ],
+            "examples": [
+              {
+                "label": "SaaS Multi-Tenant SQL",
+                "text": "CREATE TABLE organizations (\n  id uuid PRIMARY KEY,\n  name varchar(120) NOT NULL UNIQUE,\n  plan varchar(32) NOT NULL\n);\n\nCREATE TABLE users (\n  id uuid PRIMARY KEY,\n  organization_id uuid NOT NULL REFERENCES organizations(id),\n  email varchar(255) NOT NULL UNIQUE,\n  created_at timestamptz NOT NULL\n);"
+              },
+              {
+                "label": "E-Commerce Orders (Prisma)",
+                "text": "model Customer {\n  id        Int     @id @default(autoincrement())\n  fullName  String  @map(\"full_name\")\n  email     String  @unique\n  orders    Order[]\n  @@map(\"customers\")\n}\n\nmodel Order {\n  id          String   @id @default(ulid())\n  customerId  Int      @map(\"customer_id\")\n  totalAmount Decimal  @map(\"total_amount\")\n  status      String\n  customer    Customer @relation(fields: [customerId], references: [id])\n  @@map(\"orders\")\n}"
+              }
+            ],
+            "relatedToolIds": ["devtools.erd-studio", "devtools.sqlite-explorer", "devtools.json-visualizer"]
+          }
+        }
+      }
+    }
+  ]
+}

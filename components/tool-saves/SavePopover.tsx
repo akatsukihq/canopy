@@ -59,6 +59,7 @@ type SavePopoverProps = {
   }) => Promise<{ ok: true; save: ToolSaveRecord } | { ok: false; error: SaveMutationError }>;
   onReport: (slug: string, reason: ToolSaveReportReason, note: string) => Promise<{ ok: boolean; message?: string }>;
   onOpenMySaves: () => void;
+  saveTriggerRef?: { current: (() => void) | null };
 };
 
 type ViewMode = "form" | "confirmed";
@@ -91,6 +92,7 @@ export function SavePopover({
   onUpdate,
   onReport,
   onOpenMySaves,
+  saveTriggerRef,
 }: SavePopoverProps) {
   const t = useTranslations("Workbench");
   const titleId = useId();
@@ -100,6 +102,7 @@ export function SavePopover({
   const tagsErrorId = useId();
 
   const [open, setOpen] = useState(false);
+  const [forceDialog, setForceDialog] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [view, setView] = useState<ViewMode>("form");
   const [saveMode, setSaveMode] = useState<"create" | "edit">("create");
@@ -117,6 +120,8 @@ export function SavePopover({
   const turnstileRef = useRef<HTMLDivElement>(null);
   const turnstileWidgetId = useRef<string | null>(null);
   const shareInputRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const triggerSaveHandlerRef = useRef<() => void>(() => {});
 
   // Report abuse popover state (for non-owners viewing public/unlisted saves)
   const [reportOpen, setReportOpen] = useState(false);
@@ -187,9 +192,14 @@ export function SavePopover({
     toast.success(t("saveChangesSaved"));
   };
 
+  const closePopover = () => {
+    setOpen(false);
+    setForceDialog(false);
+  };
+
   const openPopover = (nextOpen: boolean) => {
     if (!nextOpen) {
-      setOpen(false);
+      closePopover();
       return;
     }
     if (activeSave && isOwned && isDirty) {
@@ -224,6 +234,69 @@ export function SavePopover({
     }
     setOpen(true);
   };
+
+  const triggerSave = () => {
+    if (open) {
+      if (view === "form" && !submitting) void handleSubmit(false);
+      return;
+    }
+    if (activeSave && isOwned && isDirty) {
+      void handleQuickSave();
+      return;
+    }
+    if (activeSave && isOwned && !isDirty) {
+      toast.success(t("saveConfirmedTitle"));
+      return;
+    }
+    const trigger = triggerRef.current;
+    const rect = trigger?.getBoundingClientRect();
+    const triggerVisible =
+      Boolean(trigger && rect && rect.width > 0 && rect.height > 0) &&
+      rect!.top >= 0 &&
+      rect!.bottom <= window.innerHeight &&
+      getComputedStyle(trigger!).visibility !== "hidden" &&
+      !trigger!.closest("[inert]");
+    if (!mobile && !triggerVisible) {
+      setForceDialog(true);
+    }
+    openPopover(true);
+  };
+
+  triggerSaveHandlerRef.current = triggerSave;
+
+  useEffect(() => {
+    if (!saveTriggerRef) return;
+    const invoke = () => triggerSaveHandlerRef.current();
+    saveTriggerRef.current = invoke;
+    return () => {
+      if (saveTriggerRef.current === invoke) saveTriggerRef.current = null;
+    };
+  }, [saveTriggerRef]);
+
+  useEffect(() => {
+    function handleSaveShortcut(event: globalThis.KeyboardEvent) {
+      if (
+        event.key.toLowerCase() !== "s" ||
+        !(event.metaKey || event.ctrlKey) ||
+        event.altKey ||
+        event.shiftKey ||
+        event.isComposing ||
+        event.keyCode === 229 ||
+        event.repeat ||
+        event.defaultPrevented
+      ) {
+        return;
+      }
+      if (!open && document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) {
+        return;
+      }
+      event.preventDefault();
+      triggerSaveHandlerRef.current();
+    }
+
+    window.addEventListener("keydown", handleSaveShortcut);
+    return () => window.removeEventListener("keydown", handleSaveShortcut);
+  }, [open]);
 
   const commitTagDraft = (rawValue: string): string[] | null => {
     const pieces = rawValue
@@ -346,8 +419,10 @@ export function SavePopover({
   const isCleanSaved = isOwned && !isDirty;
   const triggerButton = (
     <Button
+      aria-keyshortcuts="Meta+S Control+S"
       className={isCleanSaved ? "border-success/30 bg-success-soft text-success hover:bg-success-soft/80" : undefined}
       disabled={submitting && isOwned && isDirty}
+      ref={triggerRef}
       size="sm"
       type="button"
       variant="outline"
@@ -418,7 +493,7 @@ export function SavePopover({
             <Button
               aria-label={t("saveClose")}
               className="size-7 shrink-0"
-              onClick={() => setOpen(false)}
+              onClick={closePopover}
               size="icon-xs"
               type="button"
               variant="ghost"
@@ -446,6 +521,12 @@ export function SavePopover({
                 onChange={(event) => {
                   setTitle(event.target.value);
                   if (fieldError?.field === "title") setFieldError(null);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.nativeEvent.isComposing && !submitting) {
+                    event.preventDefault();
+                    void handleSubmit(false);
+                  }
                 }}
                 placeholder={t("saveTitlePlaceholder")}
                 value={title}
@@ -575,7 +656,7 @@ export function SavePopover({
               <button
                 className="font-medium text-primary hover:underline"
                 onClick={() => {
-                  setOpen(false);
+                  closePopover();
                   onOpenMySaves();
                 }}
                 type="button"
@@ -593,7 +674,7 @@ export function SavePopover({
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     onClick={() => {
-                      setOpen(false);
+                      closePopover();
                       onOpenMySaves();
                     }}
                     size="xs"
@@ -613,7 +694,7 @@ export function SavePopover({
           </div>
 
           <div className="mt-3 flex shrink-0 items-center justify-between gap-2 border-t border-border pt-3">
-            <Button onClick={() => setOpen(false)} size="xs" type="button" variant="ghost">
+            <Button onClick={closePopover} size="xs" type="button" variant="ghost">
               {t("cancel")}
             </Button>
             <div className="flex items-center gap-2">
@@ -646,7 +727,7 @@ export function SavePopover({
             <Button
               aria-label={t("saveClose")}
               className="size-7"
-              onClick={() => setOpen(false)}
+              onClick={closePopover}
               size="icon-xs"
               type="button"
               variant="ghost"
@@ -747,7 +828,7 @@ export function SavePopover({
               <button
                 className="text-xs text-muted-foreground hover:text-foreground hover:underline"
                 onClick={() => {
-                  setOpen(false);
+                  closePopover();
                   onOpenMySaves();
                 }}
                 type="button"
@@ -755,7 +836,7 @@ export function SavePopover({
                 {t("saveMySavesCount", { used: quota.used, limit: quota.limit })}
               </button>
             </div>
-            <Button onClick={() => setOpen(false)} size="xs" type="button">
+            <Button onClick={closePopover} size="xs" type="button">
               {t("saveDoneButton")}
             </Button>
           </div>
@@ -764,33 +845,34 @@ export function SavePopover({
     </div>
   );
 
-  const saveControl = mobile ? (
-    <Dialog.Root onOpenChange={openPopover} open={open}>
-      <Dialog.Trigger asChild>{triggerButton}</Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] data-[state=open]:animate-[canopy-fade-in_var(--duration-overlay)_var(--ease-out)] data-[state=closed]:animate-[canopy-fade-out_var(--duration-overlay-exit)_var(--ease-out)] motion-reduce:animate-none" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,380px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-xl data-[state=open]:animate-[canopy-dialog-in_var(--duration-overlay)_var(--ease-out)] data-[state=closed]:animate-[canopy-dialog-out_var(--duration-overlay-exit)_var(--ease-out)] motion-reduce:animate-none">
-          <Dialog.Title className="sr-only">{t("saveModalTitle")}</Dialog.Title>
-          <Dialog.Description className="sr-only">{t("saveModalSubtitle")}</Dialog.Description>
-          {content}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  ) : (
-    <Popover.Root onOpenChange={openPopover} open={open}>
-      <Popover.Trigger asChild>{triggerButton}</Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          align="end"
-          className="z-50 w-[360px] origin-[var(--radix-popover-content-transform-origin)] rounded-xl border border-border bg-popover p-3.5 text-popover-foreground shadow-xl outline-none data-[state=open]:animate-[canopy-pop-in_var(--duration-ui)_var(--ease-out)] data-[state=closed]:animate-[canopy-pop-out_var(--duration-ui-exit)_var(--ease-out)] motion-reduce:animate-none"
-          collisionPadding={16}
-          sideOffset={8}
-        >
-          {content}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
-  );
+  const saveControl =
+    mobile || forceDialog ? (
+      <Dialog.Root onOpenChange={openPopover} open={open}>
+        <Dialog.Trigger asChild>{triggerButton}</Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] data-[state=open]:animate-[canopy-fade-in_var(--duration-overlay)_var(--ease-out)] data-[state=closed]:animate-[canopy-fade-out_var(--duration-overlay-exit)_var(--ease-out)] motion-reduce:animate-none" />
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,380px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-xl data-[state=open]:animate-[canopy-dialog-in_var(--duration-overlay)_var(--ease-out)] data-[state=closed]:animate-[canopy-dialog-out_var(--duration-overlay-exit)_var(--ease-out)] motion-reduce:animate-none">
+            <Dialog.Title className="sr-only">{t("saveModalTitle")}</Dialog.Title>
+            <Dialog.Description className="sr-only">{t("saveModalSubtitle")}</Dialog.Description>
+            {content}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    ) : (
+      <Popover.Root onOpenChange={openPopover} open={open}>
+        <Popover.Trigger asChild>{triggerButton}</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content
+            align="end"
+            className="z-50 w-[360px] origin-[var(--radix-popover-content-transform-origin)] rounded-xl border border-border bg-popover p-3.5 text-popover-foreground shadow-xl outline-none data-[state=open]:animate-[canopy-pop-in_var(--duration-ui)_var(--ease-out)] data-[state=closed]:animate-[canopy-pop-out_var(--duration-ui-exit)_var(--ease-out)] motion-reduce:animate-none"
+            collisionPadding={16}
+            sideOffset={8}
+          >
+            {content}
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
+    );
 
   return (
     <div className="inline-flex items-center gap-1.5">

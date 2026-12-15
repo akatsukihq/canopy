@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowLeft,
   Bug,
   Check,
   ChevronDown,
@@ -67,6 +68,8 @@ import { resolvePreviewOrigin } from "./previewOrigin";
 const MAX_FILE_BYTES = 256 * 1024;
 const PREVIEW_ACK_TIMEOUT_MS = 600;
 const AUTO_RUN_DEBOUNCE_MS = 150;
+const CONSOLE_HISTORY_LIMIT = 100;
+const CONSOLE_EVAL_TIMEOUT_MS = 500;
 
 const FILES = [
   { key: "html", name: "index.html", language: "html" },
@@ -114,6 +117,18 @@ const CONSOLE_LEVEL_STYLES = {
     rowClass: "text-muted-foreground",
     label: "Debug",
   },
+  command: {
+    icon: ChevronRight,
+    iconClass: "text-primary",
+    rowClass: "bg-muted/35 text-foreground",
+    label: "Command",
+  },
+  result: {
+    icon: ArrowLeft,
+    iconClass: "text-muted-foreground/75",
+    rowClass: "text-muted-foreground",
+    label: "Result",
+  },
   log: {
     icon: ChevronRight,
     iconClass: "text-muted-foreground/75",
@@ -123,7 +138,14 @@ const CONSOLE_LEVEL_STYLES = {
 } as const;
 
 function consoleLevelStyle(level: string) {
-  if (level === "error" || level === "warn" || level === "info" || level === "debug") {
+  if (
+    level === "error" ||
+    level === "warn" ||
+    level === "info" ||
+    level === "debug" ||
+    level === "command" ||
+    level === "result"
+  ) {
     return CONSOLE_LEVEL_STYLES[level];
   }
   return CONSOLE_LEVEL_STYLES.log;
@@ -139,15 +161,24 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
   const [autoRun, setAutoRun] = useState(true);
   const [viewport, setViewport] = useState<PreviewViewport>("full");
   const [fullscreen, setFullscreen] = useState(false);
-  const [consoleOpen, setConsoleOpen] = useState(true);
+  const [consoleOpen, setConsoleOpen] = useState(false);
+  const [consoleCommand, setConsoleCommand] = useState("");
   const [editorPrefs, setEditorPrefs] = useState<EditorPrefs>(DEFAULT_EDITOR_PREFS);
   const [renderedPage, setRenderedPage] = useState<string | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const consoleLogRef = useRef<HTMLDivElement>(null);
+  const consoleInputRef = useRef<HTMLInputElement>(null);
+  const commandHistoryRef = useRef<string[]>([]);
+  const historyIndexRef = useRef(-1);
+  const historyDraftRef = useRef("");
   const seeded = useRef(false);
   const previewReady = useRef(false);
+  const previewSupportsEval = useRef(false);
   const runIdRef = useRef(0);
+  const evalIdRef = useRef(0);
   const ackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const evalTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
   const lastRunTextRef = useRef<string | null>(null);
   const latest = useRef(input);
   latest.current = input;
@@ -185,6 +216,21 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
     }
   };
 
+  const clearEvalTimer = (evalId: number) => {
+    const timer = evalTimersRef.current.get(evalId);
+    if (timer) {
+      clearTimeout(timer);
+      evalTimersRef.current.delete(evalId);
+    }
+  };
+
+  const clearEvalTimers = () => {
+    for (const timer of evalTimersRef.current.values()) {
+      clearTimeout(timer);
+    }
+    evalTimersRef.current.clear();
+  };
+
   const sendRender = (origin: string, html: string) => {
     if (!previewReady.current || !frame.current?.contentWindow) return;
     const runId = ++runIdRef.current;
@@ -208,7 +254,9 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
       setLines([]);
       lastFallbackPage.current = null;
       previewReady.current = false;
+      previewSupportsEval.current = false;
       clearAckTimer();
+      clearEvalTimers();
     }
   }, [input.text]);
 
@@ -218,18 +266,24 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
     setRenderedPage(page);
     if (previewOrigin) {
       setLines([]);
+      clearEvalTimers();
       if (previewReady.current) sendRender(previewOrigin, page);
       return;
     }
     if (lastFallbackPage.current !== page) {
       lastFallbackPage.current = page;
       setLines([]);
+      clearEvalTimers();
     }
   }, [page, previewOrigin, result]);
 
   useEffect(() => {
     previewReady.current = false;
-    return clearAckTimer;
+    previewSupportsEval.current = false;
+    return () => {
+      clearAckTimer();
+      clearEvalTimers();
+    };
   }, [frameNonce, previewOrigin]);
 
   // Only accept messages from our own preview frame (and verified preview origin when cross-origin).
@@ -240,7 +294,10 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
       const data = event.data as {
         canopyConsole?: boolean;
         canopyConsoleClear?: boolean;
+        canopyConsoleEvalDone?: boolean;
         canopyPreview?: unknown;
+        consoleEval?: unknown;
+        evalId?: unknown;
         runId?: unknown;
         level?: unknown;
         text?: unknown;
@@ -249,6 +306,7 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
 
       if (previewOrigin && data.canopyPreview === "ready") {
         previewReady.current = true;
+        previewSupportsEval.current = data.consoleEval === true;
         if (latestPage.current) sendRender(previewOrigin, latestPage.current);
         return;
       }
@@ -263,12 +321,65 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
         return;
       }
 
+      if (data.canopyConsoleEvalDone === true) {
+        if (typeof data.evalId === "number") clearEvalTimer(data.evalId);
+        return;
+      }
+
       if (!data.canopyConsole) return;
+      if (typeof data.evalId === "number") clearEvalTimer(data.evalId);
       setLines((current) => [...current, { level: String(data.level), text: String(data.text) }]);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [previewOrigin]);
+
+  useEffect(() => {
+    const el = consoleLogRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+  }, [lines.length]);
+
+  const runConsoleCommand = () => {
+    const command = consoleCommand.trim();
+    if (!command || !activePage) return;
+
+    const history = commandHistoryRef.current;
+    if (history[history.length - 1] !== command) {
+      history.push(command);
+      if (history.length > CONSOLE_HISTORY_LIMIT) history.shift();
+    }
+    historyIndexRef.current = -1;
+    historyDraftRef.current = "";
+    setConsoleCommand("");
+    setLines((current) => [...current, { level: "command", text: command }]);
+
+    const targetWindow = frame.current?.contentWindow;
+    if (!targetWindow || (previewOrigin && !previewReady.current)) {
+      setLines((current) => [
+        ...current,
+        { level: "warn", text: "Preview is still loading — try running the command again in a moment." },
+      ]);
+      return;
+    }
+
+    const evalId = ++evalIdRef.current;
+    targetWindow.postMessage({ canopyConsoleEval: command, evalId }, previewOrigin ?? "*");
+
+    if (previewOrigin && !previewSupportsEval.current) {
+      const timer = setTimeout(() => {
+        evalTimersRef.current.delete(evalId);
+        setLines((current) => [
+          ...current,
+          {
+            level: "warn",
+            text: "The remote preview host did not respond to console commands. Redeploy workers/html-preview (pnpm preview:deploy) or run locally with pnpm preview:dev.",
+          },
+        ]);
+      }, CONSOLE_EVAL_TIMEOUT_MS);
+      evalTimersRef.current.set(evalId, timer);
+    }
+  };
 
   const run = () => {
     const action = actionRef.current;
@@ -773,7 +884,17 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
             purpose="source"
             title={t("workspace.console")}
           >
-            <div aria-live="polite" className="min-h-0 flex-1 overflow-auto font-mono text-xs" role="log">
+            <div
+              aria-live="polite"
+              className="min-h-0 flex-1 overflow-auto font-mono text-xs"
+              onClick={() => {
+                if (activePage && !window.getSelection()?.toString()) {
+                  consoleInputRef.current?.focus();
+                }
+              }}
+              ref={consoleLogRef}
+              role="log"
+            >
               {lines.length === 0 ? (
                 <Muted className="block px-4 py-2 text-xs">{t("workspace.consoleEmpty")}</Muted>
               ) : (
@@ -798,6 +919,62 @@ export default function HtmlCompilerWorkspace(props: WorkspaceProps) {
                 </div>
               )}
             </div>
+            <form
+              className="flex shrink-0 items-center gap-2 border-t border-border bg-muted/20 px-4 py-1.5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                runConsoleCommand();
+              }}
+            >
+              <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+              <input
+                aria-label="Console command input"
+                autoCapitalize="off"
+                autoComplete="off"
+                autoCorrect="off"
+                className="min-w-0 flex-1 bg-transparent font-mono text-xs text-foreground placeholder:text-muted-foreground/80 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={!activePage}
+                onChange={(event) => {
+                  historyIndexRef.current = -1;
+                  setConsoleCommand(event.target.value);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowUp") {
+                    const history = commandHistoryRef.current;
+                    if (history.length === 0) return;
+                    event.preventDefault();
+                    if (historyIndexRef.current === -1) {
+                      historyDraftRef.current = consoleCommand;
+                      historyIndexRef.current = history.length - 1;
+                    } else if (historyIndexRef.current > 0) {
+                      historyIndexRef.current -= 1;
+                    }
+                    setConsoleCommand(history[historyIndexRef.current] ?? "");
+                  } else if (event.key === "ArrowDown") {
+                    if (historyIndexRef.current === -1) return;
+                    event.preventDefault();
+                    const history = commandHistoryRef.current;
+                    if (historyIndexRef.current < history.length - 1) {
+                      historyIndexRef.current += 1;
+                      setConsoleCommand(history[historyIndexRef.current] ?? "");
+                    } else {
+                      historyIndexRef.current = -1;
+                      setConsoleCommand(historyDraftRef.current);
+                    }
+                  } else if (event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === "l") {
+                    event.preventDefault();
+                    setLines([]);
+                  }
+                }}
+                placeholder={
+                  activePage ? "Run JavaScript in preview (e.g. document.title)" : "Run the page to use the console"
+                }
+                ref={consoleInputRef}
+                spellCheck={false}
+                type="text"
+                value={consoleCommand}
+              />
+            </form>
           </WorkspaceSurface>
         </SplitStack>
       </SplitStack>

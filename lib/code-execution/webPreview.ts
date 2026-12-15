@@ -120,6 +120,9 @@ export const CONSOLE_BRIDGE = `(function(){
     if (val instanceof RegExp || tag === "[object RegExp]") {
       try { return String(val); } catch (e) { return "[RegExp]"; }
     }
+    if (tag === "[object Promise]") {
+      return "Promise { <pending> }";
+    }
 
     if (seen.indexOf(val) !== -1) return "[Circular]";
 
@@ -308,11 +311,25 @@ export const CONSOLE_BRIDGE = `(function(){
     if (typeof originalTable === "function") originalTable.apply(console, arguments);
   };
 
+  var evalCleared = false;
   var originalClear = console.clear;
   console.clear = function() {
+    evalCleared = true;
     post({ canopyConsoleClear: true });
     if (typeof originalClear === "function") originalClear.apply(console, arguments);
   };
+
+  function evaluateCommand(code) {
+    var trimmed = code.trim();
+    if (trimmed.charAt(0) === "{" && trimmed.charAt(trimmed.length - 1) === "}") {
+      try {
+        return (0, eval)("(" + code + ")");
+      } catch (syntaxErr) {
+        if (!(syntaxErr instanceof SyntaxError)) throw syntaxErr;
+      }
+    }
+    return (0, eval)(code);
+  }
 
   if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
     window.addEventListener("error", function(e) {
@@ -323,6 +340,27 @@ export const CONSOLE_BRIDGE = `(function(){
     window.addEventListener("unhandledrejection", function(e) {
       var reason = e ? e.reason : undefined;
       send("error", ["Unhandled promise rejection: " + formatTop(reason)]);
+    });
+    window.addEventListener("message", function(e) {
+      if (typeof parent === "undefined" || !parent || e.source !== parent) return;
+      var data = e.data;
+      if (!data || typeof data !== "object" || typeof data.canopyConsoleEval !== "string") return;
+      var evalId = data.evalId;
+      evalCleared = false;
+      try {
+        var result = evaluateCommand(data.canopyConsoleEval);
+        if (evalCleared && result === undefined) {
+          post({ canopyConsoleEvalDone: true, evalId: evalId });
+          return;
+        }
+        var payload = { canopyConsole: true, level: "result", text: formatValue(result, 0, [], { n: 0 }) };
+        if (evalId !== undefined) payload.evalId = evalId;
+        post(payload);
+      } catch (err) {
+        var errPayload = { canopyConsole: true, level: "error", text: formatTop(err) };
+        if (evalId !== undefined) errPayload.evalId = evalId;
+        post(errPayload);
+      }
     });
   }
 })();`;

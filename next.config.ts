@@ -160,6 +160,8 @@ const nextConfig: NextConfig = {
       { source: `/:locale(${locales.join("|")})/media/:path*`, headers: mediaSecurityHeaders },
       { source: "/pdf/:path*", headers: mediaSecurityHeaders },
       { source: `/:locale(${locales.join("|")})/pdf/:path*`, headers: mediaSecurityHeaders },
+      { source: "/devtools/data-pipeline", headers: mediaSecurityHeaders },
+      { source: `/:locale(${locales.join("|")})/devtools/data-pipeline`, headers: mediaSecurityHeaders },
       {
         // QR Code Scanner supports optional local webcam scanning; allow camera only on its route.
         source: "/media/qr-code-scanner",

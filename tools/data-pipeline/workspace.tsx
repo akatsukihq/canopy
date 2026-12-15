@@ -1,72 +1,40 @@
 "use client";
 
 import {
-  closestCenter,
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import {
-  arrayMove,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import {
-  ArrowRight,
-  Binary,
-  Check,
-  ChevronDown,
-  CircleAlert,
-  ClipboardPaste,
-  Copy,
-  Download,
-  Eye,
-  EyeOff,
-  FileJson,
-  FileUp,
-  GripVertical,
-  PauseCircle,
-  Plus,
-  Search,
-  Sparkles,
-  Trash2,
-  Upload,
-  X,
-} from "lucide-react";
-import { type ChangeEvent, type CSSProperties, type DragEvent, useEffect, useRef, useState } from "react";
+  Background,
+  BackgroundVariant,
+  MiniMap,
+  ReactFlow,
+  ReactFlowProvider,
+  useEdgesState,
+  useNodesState,
+  useReactFlow,
+  useViewport,
+  type Connection,
+  type Edge,
+  type NodeTypes,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import { ChevronDown, Download, LayoutGrid, Play, Plus, Square, Upload } from "lucide-react";
+import { type ChangeEvent, useEffect, useRef, useState } from "react";
 
-import { SyntaxHighlight } from "@/components/content/SyntaxHighlight";
-import { WorkspaceSurface } from "@/components/Surfaces";
+import {
+  CanvasBottomHud,
+  CanvasTopBar,
+  LIGHT_CANVAS_DOT_GRID,
+  LIGHT_CANVAS_STYLE,
+  LIGHT_MINIMAP_PROPS,
+} from "@/components/CanvasHud";
 import type { WorkspaceProps } from "@/components/ToolWorkspace";
 import {
-  Alert,
-  AlertDescription,
-  Badge,
   Button,
-  Caption,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Input,
-  Muted,
-  Popover,
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
-  Select,
-  Switch,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  Textarea,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -74,1353 +42,1089 @@ import {
   toast,
 } from "@/components/ui/index.tsx";
 import { cn } from "@/components/ui/lib/utils.ts";
-import { diffLines } from "@/lib/devtools/shared/line-diff";
-import type { ToolDiffLine } from "@/lib/tool-framework/result";
-
-import { detectValueSummary, STARTER_RECIPES, suggestNextOperations, type NextStepSuggestion } from "./detect";
+import { createWorkflowNode, getNodeDefinition, summarizeNode } from "./nodeCatalog.ts";
+import { NodeInspector } from "./NodeInspector.tsx";
+import { NodePickerPopover } from "./NodePickerPopover.tsx";
+import { DEFAULT_WORKFLOW_TEMPLATE_ID, WORKFLOW_TEMPLATES, type WorkflowTemplate } from "./templates.ts";
+import { cleanupWorkflowArtifacts, createIdleSnapshot, runWorkflow, type WorkflowCache } from "./workflowEngine.ts";
+import { WorkflowNode, type WorkflowCanvasNode } from "./WorkflowNode.tsx";
 import {
-  createRecipeStep,
-  parseRecipeJson,
-  runPipeline,
-  serializeRecipe,
-  type PipelineTrace,
-  type RecipeStep,
-  type StepTrace,
-} from "./engine";
-import {
-  bytesValue,
-  formatBytes,
-  formatHexDump,
-  getOperation,
-  OPERATION_GROUPS,
-  OPERATIONS,
-  textValue,
-  toArrayBuffer,
-  valueByteLength,
-  type OperationDefinition,
-  type OperationGroup,
-  type OperationParamValue,
-  type PipelineValue,
-} from "./operations";
+  arePortsCompatible,
+  autoLayoutWorkflow,
+  parseWorkflowJson,
+  serializeWorkflow,
+  wouldCreateCycle,
+  type PortKind,
+  type WorkflowEdgeRecord,
+  type WorkflowGraph,
+  type WorkflowNodePosition,
+  type WorkflowNodeRecord,
+  type WorkflowRunSnapshot,
+} from "./workflowTypes.ts";
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
-
-type InspectorTab = "final" | "step" | "diff";
-
-type BinaryInputState = {
-  readonly name: string;
-  readonly bytes: Uint8Array;
+const NODE_TYPES: NodeTypes = {
+  workflowNode: WorkflowNode,
 };
 
-function downloadBlob(blob: Blob, fileName: string) {
+type QuickAddState = {
+  readonly sourceNodeId: string;
+  readonly sourceHandle: string;
+  readonly sourceKind: PortKind;
+  readonly anchorRect: {
+    readonly left: number;
+    readonly top: number;
+    readonly width: number;
+    readonly height: number;
+  };
+};
+
+function hasFileInputNodes(graph: WorkflowGraph): boolean {
+  return graph.nodes.some((node) => {
+    const def = getNodeDefinition(node.typeId);
+    return def?.binding.kind === "input-files" || node.typeId === "input.files";
+  });
+}
+
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (target.isContentEditable) return true;
+  return Boolean(target.closest("[contenteditable='true']"));
+}
+
+function computeBranchPosition(graph: WorkflowGraph, sourceNode: WorkflowNodeRecord): WorkflowNodePosition {
+  const existingChildren = graph.edges
+    .filter((edge) => edge.source === sourceNode.id)
+    .map((edge) => graph.nodes.find((node) => node.id === edge.target))
+    .filter((node): node is WorkflowNodeRecord => Boolean(node));
+
+  const x = Math.round(sourceNode.position.x + 300);
+  if (existingChildren.length === 0) {
+    return { x, y: Math.round(sourceNode.position.y) };
+  }
+  const maxY = Math.max(...existingChildren.map((child) => child.position.y));
+  return { x, y: Math.round(maxY + 124) };
+}
+
+function computeNewNodePosition(graph: WorkflowGraph, selectedNodeId: string | null): WorkflowNodePosition {
+  if (selectedNodeId) {
+    const selected = graph.nodes.find((node) => node.id === selectedNodeId);
+    if (selected) {
+      return computeBranchPosition(graph, selected);
+    }
+  }
+  if (graph.nodes.length === 0) {
+    return { x: 80, y: 180 };
+  }
+  const maxX = Math.max(...graph.nodes.map((node) => node.position.x));
+  const avgY = graph.nodes.reduce((sum, node) => sum + node.position.y, 0) / graph.nodes.length;
+  return { x: Math.round(maxX + 300), y: Math.round(avgY) };
+}
+
+function makeEdgeId(source: string, sourceHandle: string, target: string, targetHandle: string): string {
+  return `e-${source}-${sourceHandle}-${target}-${targetHandle}-${Date.now().toString(36)}`;
+}
+
+function triggerJsonDownload(content: string, fileName: string) {
+  const blob = new Blob([content], { type: "application/json;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = fileName;
   anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 100);
+  window.setTimeout(() => URL.revokeObjectURL(url), 120);
 }
 
-function downloadPipelineValue(value: PipelineValue, language?: string) {
-  if (value.kind === "bytes") {
-    const blob = new Blob([toArrayBuffer(value.bytes)], { type: "application/octet-stream" });
-    downloadBlob(blob, "pipeline-output.bin");
-    return;
-  }
-  const ext =
-    language === "json"
-      ? "json"
-      : language === "yaml"
-        ? "yaml"
-        : language === "csv"
-          ? "csv"
-          : language === "html"
-            ? "html"
-            : "txt";
-  const blob = new Blob([value.text], { type: "text/plain;charset=utf-8" });
-  downloadBlob(blob, `pipeline-output.${ext}`);
+interface WorkflowCanvasInnerProps {
+  readonly graph: WorkflowGraph;
+  readonly snapshot: WorkflowRunSnapshot;
+  readonly selectedNodeId: string | null;
+  readonly selectedEdgeId: string | null;
+  readonly inputFilesByNode: Readonly<Record<string, readonly File[]>>;
+  readonly layoutVersion: number;
+  readonly focusRequest: { readonly nodeId: string; readonly nonce: number } | null;
+  readonly onSelectNode: (nodeId: string | null) => void;
+  readonly onSelectEdge: (edgeId: string | null) => void;
+  readonly onNodePositionCommit: (nodeId: string, position: WorkflowNodePosition) => void;
+  readonly onConnectEdge: (connection: Connection) => void;
+  readonly onAutoLayout: () => void;
+  readonly onQuickAddFromNode: (
+    nodeId: string,
+    sourceHandle: string,
+    sourceKind: PortKind,
+    anchorElement: HTMLElement,
+  ) => void;
+  readonly onOpenAddPicker: () => void;
+  readonly onLoadTemplate: (template: WorkflowTemplate) => void;
 }
 
-function isLikelyBinaryBytes(bytes: Uint8Array): boolean {
-  const sampleLength = Math.min(bytes.length, 4096);
-  if (sampleLength === 0) return false;
-  let nonPrintable = 0;
-  for (let index = 0; index < sampleLength; index += 1) {
-    const byte = bytes[index];
-    if (byte === 0) return true;
-    if (byte < 0x09 || (byte > 0x0d && byte < 0x20)) nonPrintable += 1;
-  }
-  if (nonPrintable / sampleLength > 0.1) return true;
-  try {
-    new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, sampleLength));
-    return false;
-  } catch {
+function WorkflowCanvasInner({
+  graph,
+  snapshot,
+  selectedNodeId,
+  selectedEdgeId,
+  inputFilesByNode,
+  layoutVersion,
+  focusRequest,
+  onSelectNode,
+  onSelectEdge,
+  onNodePositionCommit,
+  onConnectEdge,
+  onAutoLayout,
+  onQuickAddFromNode,
+  onOpenAddPicker,
+  onLoadTemplate,
+}: WorkflowCanvasInnerProps) {
+  const reactFlow = useReactFlow();
+  const { zoom } = useViewport();
+  const [showMiniMap, setShowMiniMap] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [nodes, setNodes, onNodesChange] = useNodesState<WorkflowCanvasNode>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+
+  const quickAddRef = useRef(onQuickAddFromNode);
+  quickAddRef.current = onQuickAddFromNode;
+
+  // Keep ReactFlow nodes & edges cleanly synchronized with WorkflowGraph + run snapshot
+  useEffect(() => {
+    const nextNodes: WorkflowCanvasNode[] = graph.nodes.map((node) => {
+      const def = getNodeDefinition(node.typeId);
+      const files = inputFilesByNode[node.id] ?? [];
+      const attachedFilesBytes = files.reduce((sum, file) => sum + file.size, 0);
+      return {
+        id: node.id,
+        type: "workflowNode",
+        position: { x: node.position.x, y: node.position.y },
+        selected: node.id === selectedNodeId,
+        data: {
+          node,
+          definition: def,
+          summary: summarizeNode(node),
+          runResult: snapshot.results[node.id],
+          attachedFilesCount: files.length,
+          attachedFilesBytes,
+          onQuickAdd: (nId, handle, kind, el) => quickAddRef.current(nId, handle, kind, el),
+        },
+      };
+    });
+
+    const nextEdges: Edge[] = graph.edges.map((edge) => {
+      const sourceResult = snapshot.results[edge.source];
+      const isSelected = edge.id === selectedEdgeId;
+      const isConnectedToSelected =
+        selectedNodeId !== null && (edge.source === selectedNodeId || edge.target === selectedNodeId);
+      const isRunning = sourceResult?.status === "running";
+      const isError = sourceResult?.status === "error";
+      const isDone = sourceResult?.status === "done" || sourceResult?.status === "cached";
+
+      const stroke = isSelected
+        ? "#2563eb"
+        : isError
+          ? "#ef4444"
+          : isRunning || isConnectedToSelected
+            ? "#2563eb"
+            : isDone
+              ? "#64748b"
+              : "#94a3b8";
+
+      return {
+        id: edge.id,
+        source: edge.source,
+        sourceHandle: edge.sourceHandle,
+        target: edge.target,
+        targetHandle: edge.targetHandle,
+        type: "smoothstep",
+        animated: isRunning,
+        selected: isSelected,
+        style: {
+          stroke,
+          strokeWidth: isSelected || isConnectedToSelected || isRunning ? 2 : 1.5,
+        },
+      };
+    });
+
+    setNodes(nextNodes);
+    setEdges(nextEdges);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [graph, snapshot, selectedNodeId, selectedEdgeId, inputFilesByNode]);
+
+  // Fit view smoothly when template changes or Auto-layout is triggered
+  useEffect(() => {
+    if (graph.nodes.length === 0) return;
+    const timer = window.setTimeout(() => {
+      void reactFlow.fitView({ padding: 0.22, maxZoom: 1, duration: 220 });
+    }, 40);
+    return () => window.clearTimeout(timer);
+  }, [layoutVersion, reactFlow, graph.nodes.length]);
+
+  // Smoothly focus a node when clicked from the Inspector execution trace
+  useEffect(() => {
+    if (!focusRequest) return;
+    const exists = graph.nodes.some((node) => node.id === focusRequest.nodeId);
+    if (!exists) return;
+    const timer = window.setTimeout(() => {
+      void reactFlow.fitView({
+        nodes: [{ id: focusRequest.nodeId }],
+        padding: 0.7,
+        maxZoom: 1.05,
+        duration: 220,
+      });
+    }, 20);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusRequest?.nonce]);
+
+  function handleIsValidConnection(candidate: Connection | Edge): boolean {
+    if (!candidate.source || !candidate.target) return false;
+    if (candidate.source === candidate.target) return false;
+
+    const sourceNode = graph.nodes.find((node) => node.id === candidate.source);
+    const targetNode = graph.nodes.find((node) => node.id === candidate.target);
+    if (!sourceNode || !targetNode) return false;
+
+    const sourceDef = getNodeDefinition(sourceNode.typeId);
+    const targetDef = getNodeDefinition(targetNode.typeId);
+    if (!sourceDef || !targetDef) return false;
+
+    const sourcePort = sourceDef.outputs.find((port) => port.id === candidate.sourceHandle) ?? sourceDef.outputs[0];
+    const targetPort = targetDef.inputs.find((port) => port.id === candidate.targetHandle) ?? targetDef.inputs[0];
+    if (!sourcePort || !targetPort) return false;
+
+    if (!arePortsCompatible(sourcePort.kind, targetPort.kind)) return false;
+
+    const duplicate = graph.edges.some(
+      (edge) =>
+        edge.source === candidate.source &&
+        edge.sourceHandle === sourcePort.id &&
+        edge.target === candidate.target &&
+        edge.targetHandle === targetPort.id,
+    );
+    if (duplicate) return false;
+
+    if (wouldCreateCycle(graph.nodes, graph.edges, candidate.source, candidate.target)) {
+      return false;
+    }
+
     return true;
   }
-}
 
-function valueToDisplayText(value: PipelineValue): string {
-  return value.kind === "text" ? value.text : formatHexDump(value.bytes);
-}
-
-function StepStatusPill({ trace }: { trace?: StepTrace }) {
-  if (!trace) return null;
-  if (trace.status === "error") {
-    return (
-      <Badge className="h-5 px-1.5 text-[10px]" variant="destructive">
-        Error
-      </Badge>
-    );
+  function handleNodeDragStop(_event: unknown, dragged: WorkflowCanvasNode) {
+    onNodePositionCommit(dragged.id, {
+      x: Math.round(dragged.position.x),
+      y: Math.round(dragged.position.y),
+    });
   }
-  if (trace.status === "disabled") {
-    return (
-      <Badge className="h-5 px-1.5 text-[10px] text-muted-foreground" variant="outline">
-        Disabled
-      </Badge>
-    );
-  }
-  if (trace.status === "skipped") {
-    return (
-      <Badge className="h-5 px-1.5 text-[10px] text-muted-foreground" variant="outline">
-        Skipped
-      </Badge>
-    );
-  }
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground tabular-nums">
-      {trace.hitBreakpoint ? <span className="font-sans font-semibold text-amber-700">Paused ·</span> : null}
-      <span>{formatBytes(trace.outputBytes)}</span>
-      {trace.outputKind === "bytes" ? <span className="font-sans font-semibold text-primary">BIN</span> : null}
-      <span className="text-muted-foreground/70">{trace.durationMs.toFixed(1)}ms</span>
-    </span>
-  );
-}
 
-function SortableStepCard({
-  index,
-  step,
-  trace,
-  selected,
-  disabledWorkspace,
-  onSelect,
-  onParamChange,
-  onToggleDisabled,
-  onToggleBreakpoint,
-  onRemove,
-}: {
-  index: number;
-  step: RecipeStep;
-  trace?: StepTrace;
-  selected: boolean;
-  disabledWorkspace?: boolean;
-  onSelect: () => void;
-  onParamChange: (key: string, value: OperationParamValue) => void;
-  onToggleDisabled: () => void;
-  onToggleBreakpoint: () => void;
-  onRemove: () => void;
-}) {
-  const { attributes, isDragging, listeners, setActivatorNodeRef, setNodeRef, transform, transition } = useSortable({
-    disabled: disabledWorkspace,
-    id: step.id,
-  });
-
-  const style: CSSProperties = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    zIndex: isDragging ? 20 : undefined,
-  };
-
-  const operation = getOperation(step.opId);
-  const isError = trace?.status === "error";
-  const isDisabled = step.disabled === true;
-  const isSkipped = trace?.status === "skipped";
+  const summaryText = `${graph.nodes.length} ${graph.nodes.length === 1 ? "node" : "nodes"} · ${graph.edges.length} ${
+    graph.edges.length === 1 ? "link" : "links"
+  }`;
 
   return (
-    <li className="list-none" ref={setNodeRef} style={style}>
-      <div
-        className={cn(
-          "rounded-lg border bg-card transition-[border-color,box-shadow,opacity]",
-          selected
-            ? "border-primary ring-1 ring-primary/35 shadow-xs"
-            : isError
-              ? "border-destructive/60 bg-destructive/[0.03]"
-              : "border-border hover:border-border/90",
-          (isDisabled || isSkipped) && !selected && "opacity-65",
-          isDragging && "shadow-md ring-2 ring-primary/30",
-        )}
-        onClick={onSelect}
-        onKeyDown={(event) => {
-          if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
-            event.preventDefault();
-            onSelect();
-          }
-        }}
-        role="button"
-        tabIndex={0}
-      >
-        <div className="flex items-center gap-1.5 px-2 py-1.5">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                {...attributes}
-                {...listeners}
-                aria-label={`Reorder step ${index + 1}: ${operation?.name ?? step.opId}`}
-                className="grid size-6 shrink-0 cursor-grab touch-none place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground active:cursor-grabbing"
-                disabled={disabledWorkspace}
-                onClick={(event) => event.stopPropagation()}
-                ref={setActivatorNodeRef}
-                type="button"
-              >
-                <GripVertical aria-hidden="true" className="size-3.5" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>Drag to reorder step</TooltipContent>
-          </Tooltip>
-
-          <span className="inline-flex size-5 shrink-0 items-center justify-center rounded bg-muted font-mono text-[10px] font-semibold text-muted-foreground tabular-nums">
-            {index + 1}
-          </span>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className={cn("truncate text-xs font-semibold text-foreground", isDisabled && "line-through")}>
-                {operation?.name ?? step.opId}
-              </span>
-              <StepStatusPill trace={trace} />
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-0.5" onClick={(event) => event.stopPropagation()}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  aria-label={isDisabled ? "Enable step" : "Disable step"}
-                  aria-pressed={isDisabled}
-                  className={cn("size-6", isDisabled && "text-muted-foreground")}
-                  disabled={disabledWorkspace}
-                  onClick={onToggleDisabled}
-                  size="icon-xs"
-                  variant="ghost"
-                >
-                  {isDisabled ? (
-                    <EyeOff aria-hidden="true" className="size-3.5" />
-                  ) : (
-                    <Eye aria-hidden="true" className="size-3.5" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{isDisabled ? "Enable step" : "Bypass (disable) step"}</TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  aria-label={step.breakpoint ? "Remove breakpoint" : "Pause after this step"}
-                  aria-pressed={Boolean(step.breakpoint)}
-                  className={cn(
-                    "size-6",
-                    step.breakpoint ? "bg-amber-500/15 text-amber-700 hover:bg-amber-500/20" : "text-muted-foreground",
-                  )}
-                  disabled={disabledWorkspace}
-                  onClick={onToggleBreakpoint}
-                  size="icon-xs"
-                  variant="ghost"
-                >
-                  <PauseCircle aria-hidden="true" className="size-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                {step.breakpoint ? "Remove breakpoint" : "Breakpoint: pause pipeline after this step"}
-              </TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  aria-label={`Remove step ${index + 1}`}
-                  className="size-6 text-muted-foreground hover:text-destructive"
-                  disabled={disabledWorkspace}
-                  onClick={onRemove}
-                  size="icon-xs"
-                  variant="ghost"
-                >
-                  <Trash2 aria-hidden="true" className="size-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Remove step</TooltipContent>
-            </Tooltip>
+    <div
+      className={
+        fullscreen
+          ? "fixed inset-0 z-50 h-full w-full min-w-0 bg-[#fcfcfd]"
+          : "relative h-full w-full min-w-0 bg-[#fcfcfd]"
+      }
+    >
+      {graph.nodes.length === 0 ? (
+        <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+          <div className="text-sm font-medium text-slate-900">Start a visual workflow</div>
+          <p className="max-w-xs text-xs leading-relaxed text-slate-500">
+            Add nodes to chain local image, PDF, video, and data transforms, or load a starter template.
+          </p>
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+            <Button onClick={onOpenAddPicker} size="sm" variant="outline">
+              <Plus aria-hidden="true" />
+              Add node
+            </Button>
+            {WORKFLOW_TEMPLATES.slice(0, 2).map((tpl) => (
+              <Button key={tpl.id} onClick={() => onLoadTemplate(tpl)} size="sm" variant="ghost">
+                {tpl.name}
+              </Button>
+            ))}
           </div>
         </div>
-
-        {operation && operation.params.length > 0 ? (
-          <div
-            className="grid grid-cols-1 gap-2 border-t border-border/70 bg-muted/25 px-2.5 py-2 sm:grid-cols-2"
-            onClick={(event) => event.stopPropagation()}
-          >
-            {operation.params.map((param) => {
-              const current = step.params[param.key] ?? param.default;
-              const fieldId = `${step.id}-${param.key}`;
-              if (param.kind === "toggle") {
-                return (
-                  <label
-                    className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-card px-2 py-1 text-[11px] font-medium text-foreground"
-                    htmlFor={fieldId}
-                    key={param.key}
-                  >
-                    <span className="truncate">{param.label}</span>
-                    <Switch
-                      checked={Boolean(current)}
-                      disabled={disabledWorkspace}
-                      id={fieldId}
-                      onCheckedChange={(checked) => onParamChange(param.key, checked)}
-                      size="sm"
-                    />
-                  </label>
-                );
-              }
-              if (param.kind === "select") {
-                return (
-                  <div className="flex flex-col gap-1" key={param.key}>
-                    <label className="text-[10px] font-medium text-muted-foreground" htmlFor={fieldId}>
-                      {param.label}
-                    </label>
-                    <Select
-                      disabled={disabledWorkspace}
-                      id={fieldId}
-                      onChange={(event) => onParamChange(param.key, event.target.value)}
-                      size="xs"
-                      value={String(current)}
-                    >
-                      {param.options.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                );
-              }
-              if (param.kind === "number") {
-                return (
-                  <div className="flex flex-col gap-1" key={param.key}>
-                    <label className="text-[10px] font-medium text-muted-foreground" htmlFor={fieldId}>
-                      {param.label}
-                    </label>
-                    <Input
-                      disabled={disabledWorkspace}
-                      id={fieldId}
-                      max={param.max}
-                      min={param.min}
-                      onChange={(event) => {
-                        const parsed = Number(event.target.value);
-                        if (Number.isFinite(parsed)) onParamChange(param.key, parsed);
-                      }}
-                      size="xs"
-                      step={param.step ?? 1}
-                      type="number"
-                      value={String(current)}
-                    />
-                  </div>
-                );
-              }
-              return (
-                <div className="flex flex-col gap-1 sm:col-span-2" key={param.key}>
-                  <label className="text-[10px] font-medium text-muted-foreground" htmlFor={fieldId}>
-                    {param.label}
-                  </label>
-                  <Input
-                    code
-                    disabled={disabledWorkspace}
-                    id={fieldId}
-                    onChange={(event) => onParamChange(param.key, event.target.value)}
-                    placeholder={param.placeholder}
-                    size="xs"
-                    type="text"
-                    value={String(current)}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        ) : null}
-
-        {isError && trace?.error ? (
-          <div className="border-t border-destructive/30 bg-destructive/10 px-2.5 py-2 text-xs text-destructive">
-            <div className="flex items-start gap-1.5 font-medium">
-              <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-              <span>{trace.error.message}</span>
-            </div>
-            {trace.error.recovery ? (
-              <p className="mt-1 pl-5 text-[11px] text-foreground/80">{trace.error.recovery}</p>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-    </li>
-  );
-}
-
-function ValueViewer({
-  value,
-  emptyMessage,
-  onQuickAdd,
-}: {
-  value: PipelineValue;
-  emptyMessage: string;
-  onQuickAdd?: (opId: string) => void;
-}) {
-  const detected = detectValueSummary(value);
-
-  if (value.kind === "bytes") {
-    if (value.bytes.length === 0) {
-      return <Muted className="p-4 text-xs text-muted-foreground">{emptyMessage}</Muted>;
-    }
-    return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-2 text-xs">
-          <div className="flex items-center gap-1.5 text-foreground">
-            <Binary aria-hidden="true" className="size-3.5 text-primary" />
-            <span className="font-medium">{detected.label}</span>
-            <span className="text-muted-foreground">({formatBytes(value.bytes.length)} — Hex dump preview)</span>
-          </div>
-          {onQuickAdd ? (
-            <div className="flex items-center gap-1">
-              <Button onClick={() => onQuickAdd("utf8-decode")} size="xs" variant="outline">
-                + UTF-8 Decode
-              </Button>
-              <Button onClick={() => onQuickAdd("base64-encode")} size="xs" variant="outline">
-                + Base64
-              </Button>
-            </div>
+      ) : (
+        <ReactFlow
+          className="light bg-[#fcfcfd]"
+          deleteKeyCode={null}
+          edges={edges}
+          fitView
+          fitViewOptions={{ padding: 0.22, maxZoom: 1 }}
+          isValidConnection={handleIsValidConnection}
+          maxZoom={1.75}
+          minZoom={0.25}
+          nodes={nodes}
+          nodeTypes={NODE_TYPES}
+          onConnect={onConnectEdge}
+          onEdgeClick={(_event, edge) => {
+            onSelectEdge(edge.id);
+            onSelectNode(null);
+          }}
+          onEdgesChange={onEdgesChange}
+          onNodeClick={(_event, node) => {
+            onSelectEdge(null);
+            onSelectNode(node.id);
+          }}
+          onNodeDragStop={handleNodeDragStop}
+          onNodesChange={onNodesChange}
+          onPaneClick={() => {
+            onSelectNode(null);
+            onSelectEdge(null);
+          }}
+          proOptions={{ hideAttribution: true }}
+          style={LIGHT_CANVAS_STYLE}
+        >
+          <Background variant={BackgroundVariant.Dots} {...LIGHT_CANVAS_DOT_GRID} />
+          {showMiniMap ? (
+            <MiniMap
+              {...LIGHT_MINIMAP_PROPS}
+              nodeColor={(node) => {
+                const status = snapshot.results[node.id]?.status;
+                if (status === "error") return "#ef4444";
+                if (status === "running") return "#2563eb";
+                if (status === "done") return "#10b981";
+                return "#cbd5e1";
+              }}
+            />
           ) : null}
-        </div>
-        <pre className="min-h-0 flex-1 overflow-auto p-3 font-mono text-[11px] leading-relaxed text-foreground select-text">
-          {formatHexDump(value.bytes)}
-        </pre>
-      </div>
-    );
-  }
+        </ReactFlow>
+      )}
 
-  if (!value.text) {
-    return <Muted className="p-4 text-xs text-muted-foreground">{emptyMessage}</Muted>;
-  }
-
-  return (
-    <pre className="min-h-0 flex-1 overflow-auto p-3 font-mono text-xs leading-relaxed text-foreground whitespace-pre-wrap break-words select-text">
-      {detected.language ? <SyntaxHighlight code={value.text} language={detected.language} /> : value.text}
-    </pre>
-  );
-}
-
-function StepDiffViewer({ trace }: { trace?: StepTrace }) {
-  if (!trace) {
-    return (
-      <div className="p-4 text-xs text-muted-foreground">
-        Select a step in the Pipeline column to compare its input and output line by line.
-      </div>
-    );
-  }
-  if (trace.status === "skipped") {
-    return (
-      <div className="p-4 text-xs text-muted-foreground">
-        This step was skipped because an earlier step failed or hit a breakpoint.
-      </div>
-    );
-  }
-  if (trace.status === "error") {
-    return (
-      <div className="p-3">
-        <Alert variant="destructive">
-          <AlertDescription>
-            <span className="font-semibold">{trace.opName} failed:</span> {trace.error?.message}
-            {trace.error?.recovery ? (
-              <span className="mt-1 block text-xs opacity-90">{trace.error.recovery}</span>
+      <CanvasTopBar
+        fullscreen={fullscreen}
+        fullscreenLabel="Fullscreen canvas"
+        onFullscreenChange={setFullscreen}
+        summary={
+          <span className="inline-flex items-center gap-2 tabular-nums">
+            <span>{summaryText}</span>
+            {snapshot.status === "running" ? (
+              <span className="inline-flex items-center gap-1 font-medium text-primary">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-primary animate-pulse" />
+                Running
+              </span>
+            ) : snapshot.status === "error" ? (
+              <span className="font-medium text-red-600">Error</span>
             ) : null}
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
-  if (!trace.inputValue || !trace.value) {
-    return <div className="p-4 text-xs text-muted-foreground">No diff data available for this step.</div>;
-  }
+          </span>
+        }
+      />
 
-  const leftText = valueToDisplayText(trace.inputValue);
-  const rightText = valueToDisplayText(trace.value);
-
-  if (leftText === rightText) {
-    return (
-      <div className="p-4 text-xs text-muted-foreground">
-        No changes — this step&apos;s output is identical to its input ({formatBytes(trace.outputBytes)}).
-      </div>
-    );
-  }
-
-  let lines: ToolDiffLine[];
-  try {
-    lines = diffLines(leftText, rightText);
-  } catch (error) {
-    return (
-      <div className="p-3">
-        <Alert>
-          <AlertDescription>
-            {error instanceof Error ? error.message : "Diff is too large to align safely. Inspect Step Output instead."}
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
-
-  let addedCount = 0;
-  let removedCount = 0;
-  for (const line of lines) {
-    if (line.kind === "added") addedCount += 1;
-    else if (line.kind === "removed") removedCount += 1;
-  }
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-1.5 text-[11px]">
-        <span className="font-medium text-foreground">
-          {trace.opName}: {formatBytes(trace.inputBytes)} → {formatBytes(trace.outputBytes)}
-        </span>
-        <div className="flex items-center gap-2 font-mono tabular-nums">
-          <span className="font-medium text-emerald-700">+{addedCount} added</span>
-          <span className="font-medium text-destructive">-{removedCount} removed</span>
-        </div>
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto font-mono text-[11px] leading-relaxed">
-        {lines.map((line, idx) => (
-          <div
-            className={cn(
-              "flex gap-2 border-l-2 border-transparent px-3 py-0.5 whitespace-pre-wrap break-all",
-              line.kind === "added" && "border-emerald-600 bg-emerald-500/12 text-emerald-900",
-              line.kind === "removed" && "border-destructive bg-destructive/10 text-destructive",
-              line.kind === "context" && "text-muted-foreground",
-            )}
-            key={idx}
-          >
-            <span aria-hidden="true" className="w-3 shrink-0 select-none font-semibold">
-              {line.kind === "added" ? "+" : line.kind === "removed" ? "-" : " "}
-            </span>
-            <span className="min-w-0 flex-1">{line.text || " "}</span>
-          </div>
-        ))}
-      </div>
+      <CanvasBottomHud
+        disabled={graph.nodes.length === 0}
+        minimap={{
+          active: showMiniMap,
+          onToggle: () => setShowMiniMap((prev) => !prev),
+        }}
+        onAutoLayout={onAutoLayout}
+        onFitView={() => void reactFlow.fitView({ padding: 0.22, maxZoom: 1, duration: 220 })}
+        onZoomIn={() => void reactFlow.zoomIn({ duration: 150 })}
+        onZoomOut={() => void reactFlow.zoomOut({ duration: 150 })}
+        zoom={zoom}
+      />
     </div>
   );
 }
 
 export default function DataPipelineWorkspace(props: WorkspaceProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const importRecipeRef = useRef<HTMLInputElement>(null);
+  const defaultTemplate =
+    WORKFLOW_TEMPLATES.find((tpl) => tpl.id === DEFAULT_WORKFLOW_TEMPLATE_ID) ?? WORKFLOW_TEMPLATES[0];
 
-  const [binaryInput, setBinaryInput] = useState<BinaryInputState | null>(null);
-  const [isDragOver, setIsDragOver] = useState(false);
-  const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("final");
-  const [opSearch, setOpSearch] = useState("");
-  const [catalogOpen, setCatalogOpen] = useState(false);
-  const [activeCatalogGroup, setActiveCatalogGroup] = useState<OperationGroup | "all">("all");
-  const [copiedOutput, setCopiedOutput] = useState(false);
-  const [trace, setTrace] = useState<PipelineTrace | null>(null);
-
-  const onToolbarActionsChange = props.onToolbarActionsChange;
-  useEffect(() => {
-    if (!onToolbarActionsChange) return;
-    onToolbarActionsChange({
-      onExample: () => {
-        setBinaryInput(null);
-        setInspectorTab("final");
-      },
-    });
-    return () => onToolbarActionsChange(null);
-  }, [onToolbarActionsChange]);
-
-  const parsedRecipe = parseRecipeJson(props.settings.recipeJson);
-  const steps: readonly RecipeStep[] = parsedRecipe.ok ? parsedRecipe.steps : [];
-
-  const activeInputValue: PipelineValue = binaryInput ? bytesValue(binaryInput.bytes) : textValue(props.input.text);
-  const inputSummary = detectValueSummary(activeInputValue);
-  const inputBytes = valueByteLength(activeInputValue);
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
-
-  // Execute the pipeline whenever input or recipeJson changes.
-  useEffect(() => {
-    const controller = new AbortController();
-    let cancelled = false;
-    const currentInput: PipelineValue = binaryInput ? bytesValue(binaryInput.bytes) : textValue(props.input.text);
-    const currentParsed = parseRecipeJson(props.settings.recipeJson);
-    const currentSteps = currentParsed.ok ? currentParsed.steps : [];
-
-    void runPipeline(currentInput, currentSteps, controller.signal)
-      .then((nextTrace) => {
-        if (!cancelled) {
-          setTrace(nextTrace);
-        }
-      })
-      .catch(() => {});
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [binaryInput, props.input.text, props.settings.recipeJson]);
-
-  function commitSteps(nextSteps: readonly RecipeStep[], nextSelectedId?: string | null) {
-    props.onSettingChange("recipeJson", serializeRecipe(nextSteps));
-    if (nextSelectedId !== undefined) {
-      setSelectedStepId(nextSelectedId);
-    }
-  }
-
-  function addOperation(opId: string, paramsOverride?: Record<string, OperationParamValue>) {
-    const step = createRecipeStep(opId, paramsOverride);
-    commitSteps([...steps, step], step.id);
-    setOpSearch("");
-    setCatalogOpen(false);
-  }
-
-  function updateStepParam(stepId: string, key: string, value: OperationParamValue) {
-    const nextSteps = steps.map((step) =>
-      step.id === stepId ? { ...step, params: { ...step.params, [key]: value } } : step,
-    );
-    commitSteps(nextSteps);
-  }
-
-  function toggleStepDisabled(stepId: string) {
-    const nextSteps = steps.map((step) => (step.id === stepId ? { ...step, disabled: !step.disabled } : step));
-    commitSteps(nextSteps);
-  }
-
-  function toggleStepBreakpoint(stepId: string) {
-    const nextSteps = steps.map((step) => (step.id === stepId ? { ...step, breakpoint: !step.breakpoint } : step));
-    commitSteps(nextSteps);
-  }
-
-  function removeStep(stepId: string) {
-    const nextSteps = steps.filter((step) => step.id !== stepId);
-    commitSteps(nextSteps, selectedStepId === stepId ? (nextSteps.at(-1)?.id ?? null) : selectedStepId);
-  }
-
-  function handleDragEnd({ active, over }: DragEndEvent) {
-    if (!over || active.id === over.id) return;
-    const oldIndex = steps.findIndex((step) => step.id === String(active.id));
-    const newIndex = steps.findIndex((step) => step.id === String(over.id));
-    if (oldIndex === -1 || newIndex === -1) return;
-    commitSteps(arrayMove([...steps], oldIndex, newIndex));
-  }
-
-  function loadStarterRecipe(recipeId: string) {
-    const starter = STARTER_RECIPES.find((item) => item.id === recipeId);
-    if (!starter) return;
-    setBinaryInput(null);
-    props.onInputChange({ ...props.input, files: [], text: starter.sampleInput });
-    commitSteps(starter.steps, starter.steps.at(-1)?.id ?? null);
-    setInspectorTab("final");
-    toast.success(`Loaded "${starter.name}".`);
-  }
-
-  function clearPipeline() {
-    commitSteps([], null);
-    toast.success("Cleared pipeline steps.");
-  }
-
-  async function handleCopyRecipeJson() {
-    try {
-      const formatted = JSON.stringify(steps, null, 2);
-      await navigator.clipboard.writeText(formatted);
-      toast.success("Copied recipe JSON to clipboard.");
-    } catch {
-      toast.error("Could not access the clipboard.");
-    }
-  }
-
-  function handleDownloadRecipeJson() {
-    const blob = new Blob([JSON.stringify({ version: 1, steps }, null, 2)], {
-      type: "application/json;charset=utf-8",
-    });
-    downloadBlob(blob, "data-pipeline-recipe.json");
-    toast.success("Downloaded recipe JSON.");
-  }
-
-  async function handlePasteRecipeJson() {
-    try {
-      const raw = await navigator.clipboard.readText();
-      const parsed = parseRecipeJson(raw);
-      if (!parsed.ok) {
-        toast.error(parsed.error);
-        return;
+  const [graph, setGraph] = useState<WorkflowGraph>(() => {
+    const raw = props.settings.recipeJson ?? props.settings.workflowJson;
+    if (typeof raw === "string" && raw.trim() && raw.trim() !== "[]") {
+      const parsed = parseWorkflowJson(raw, props.input.text);
+      if (parsed.ok && parsed.graph.nodes.length > 0) {
+        return parsed.graph;
       }
-      commitSteps(parsed.steps, parsed.steps.at(-1)?.id ?? null);
-      toast.success(`Imported ${parsed.steps.length} pipeline step${parsed.steps.length === 1 ? "" : "s"}.`);
-    } catch {
-      toast.error("Could not read recipe JSON from clipboard.");
     }
-  }
-
-  async function handleImportRecipeFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    try {
-      const raw = await file.text();
-      const parsed = parseRecipeJson(raw);
-      if (!parsed.ok) {
-        toast.error(parsed.error);
-        return;
-      }
-      commitSteps(parsed.steps, parsed.steps.at(-1)?.id ?? null);
-      toast.success(`Imported ${parsed.steps.length} step${parsed.steps.length === 1 ? "" : "s"} from ${file.name}.`);
-    } catch {
-      toast.error(`Could not read ${file.name}.`);
-    }
-  }
-
-  async function loadInputFile(file: File) {
-    if (file.size > MAX_FILE_BYTES) {
-      toast.error(`File must be ${formatBytes(MAX_FILE_BYTES)} or smaller.`);
-      return;
-    }
-    try {
-      const buffer = await file.arrayBuffer();
-      const bytes = new Uint8Array(buffer);
-      if (isLikelyBinaryBytes(bytes)) {
-        setBinaryInput({ name: file.name, bytes });
-        props.onInputChange({ ...props.input, files: [file], text: "" });
-        toast.success(`Loaded binary file "${file.name}" (${formatBytes(bytes.length)}).`);
-      } else {
-        const decoded = new TextDecoder("utf-8").decode(bytes);
-        setBinaryInput(null);
-        props.onInputChange({ ...props.input, files: [file], text: decoded });
-        toast.success(`Loaded "${file.name}" (${formatBytes(bytes.length)}).`);
-      }
-    } catch {
-      toast.error(`Could not read "${file.name}".`);
-    }
-  }
-
-  async function handleUploadInput(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (file) await loadInputFile(file);
-  }
-
-  async function handleDropInput(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault();
-    setIsDragOver(false);
-    if (props.disabled) return;
-    const file = event.dataTransfer.files?.[0];
-    if (file) await loadInputFile(file);
-  }
-
-  async function handlePasteInput() {
-    try {
-      const text = await navigator.clipboard.readText();
-      setBinaryInput(null);
-      props.onInputChange({ ...props.input, files: [], text: text.slice(0, MAX_FILE_BYTES) });
-    } catch {
-      toast.error("Could not read from the clipboard.");
-    }
-  }
-
-  const finalValue: PipelineValue = trace?.finalValue ?? activeInputValue;
-  const finalSummary = detectValueSummary(finalValue);
-  const activeStepTraces = trace?.steps ?? [];
-  const selectedStepTrace = activeStepTraces.find((item) => item.stepId === selectedStepId) ?? activeStepTraces.at(-1);
-  const selectedStepIndex = selectedStepTrace ? steps.findIndex((step) => step.id === selectedStepTrace.stepId) : -1;
-
-  const recentOpIds = steps.filter((step) => !step.disabled).map((step) => step.opId);
-  const suggestions: NextStepSuggestion[] =
-    trace?.failedStepId == null ? suggestNextOperations(finalValue, recentOpIds) : [];
-
-  const searchNeedle = opSearch.trim().toLowerCase();
-
-  const filteredOperations: readonly OperationDefinition[] = OPERATIONS.filter((op) => {
-    if (activeCatalogGroup !== "all" && op.group !== activeCatalogGroup) return false;
-    if (!searchNeedle) return true;
-    return (
-      op.name.toLowerCase().includes(searchNeedle) ||
-      op.id.toLowerCase().includes(searchNeedle) ||
-      op.group.toLowerCase().includes(searchNeedle) ||
-      op.description.toLowerCase().includes(searchNeedle) ||
-      (op.keywords?.some((kw) => kw.toLowerCase().includes(searchNeedle)) ?? false)
-    );
+    return defaultTemplate ? defaultTemplate.graph : { version: 2, nodes: [], edges: [] };
   });
 
-  async function handleCopyOutput() {
-    const targetValue = inspectorTab === "step" && selectedStepTrace?.value ? selectedStepTrace.value : finalValue;
-    const textToCopy =
-      targetValue.kind === "text" ? targetValue.text : formatHexDump(targetValue.bytes, targetValue.bytes.length);
-    try {
-      await navigator.clipboard.writeText(textToCopy);
-      setCopiedOutput(true);
-      toast.success(targetValue.kind === "bytes" ? "Copied hex dump to clipboard." : "Copied output to clipboard.");
-      window.setTimeout(() => setCopiedOutput(false), 1600);
-    } catch {
-      toast.error("Could not access the clipboard.");
+  const [activeTemplateId, setActiveTemplateId] = useState<string | null>(() => {
+    const raw = props.settings.recipeJson ?? props.settings.workflowJson;
+    if (typeof raw === "string" && raw.trim() && raw.trim() !== "[]") {
+      const matched = WORKFLOW_TEMPLATES.find((tpl) => serializeWorkflow(tpl.graph) === raw.trim());
+      return matched?.id ?? null;
+    }
+    return defaultTemplate?.id ?? null;
+  });
+
+  const [snapshot, setSnapshot] = useState<WorkflowRunSnapshot>(() => createIdleSnapshot(graph));
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+  const [inputFilesByNode, setInputFilesByNode] = useState<Record<string, readonly File[]>>({});
+  const [toolbarPickerOpen, setToolbarPickerOpen] = useState(false);
+  const [quickAdd, setQuickAdd] = useState<QuickAddState | null>(null);
+  const [layoutVersion, setLayoutVersion] = useState(0);
+  const [focusRequest, setFocusRequest] = useState<{ readonly nodeId: string; readonly nonce: number } | null>(null);
+  const [isDesktop, setIsDesktop] = useState(true);
+
+  const cacheRef = useRef<WorkflowCache>(new Map());
+  const abortRef = useRef<AbortController | null>(null);
+  const snapshotRef = useRef<WorkflowRunSnapshot>(snapshot);
+  snapshotRef.current = snapshot;
+  const graphRef = useRef<WorkflowGraph>(graph);
+  graphRef.current = graph;
+  const inputFilesRef = useRef<Record<string, readonly File[]>>(inputFilesByNode);
+  inputFilesRef.current = inputFilesByNode;
+  const lastSyncedJsonRef = useRef<string | null>(null);
+  const prevExternalRecipeRef = useRef<unknown>(props.settings.recipeJson ?? props.settings.workflowJson);
+  const initializedRef = useRef(false);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  const isRunning = snapshot.status === "running";
+
+  // Responsive panel orientation (horizontal >= 64rem, stacked below)
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 64rem)");
+    const update = () => setIsDesktop(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  // Toolbar handlers kept in a ref so the top WorkbenchShell bar stays in sync without effect churn
+  const toolbarHandlersRef = useRef({
+    loadTemplate: (_tpl: WorkflowTemplate) => {},
+    addNode: (_typeId: string) => {},
+    autoLayout: () => {},
+    exportJson: () => {},
+    clearCanvas: () => {},
+    runWorkflow: () => {},
+    cancelRun: () => {},
+  });
+
+  function commitGraph(nextGraph: WorkflowGraph, options?: { readonly clearTemplate?: boolean }) {
+    setGraph(nextGraph);
+    graphRef.current = nextGraph;
+    if (options?.clearTemplate !== false) {
+      setActiveTemplateId(null);
+    }
+    const serialized = serializeWorkflow(nextGraph);
+    lastSyncedJsonRef.current = serialized;
+    props.onSettingChange("recipeJson", serialized);
+  }
+
+  async function executeGraph(targetGraph: WorkflowGraph, startFromNodeId?: string) {
+    if (targetGraph.nodes.length === 0) {
+      toast.error("Add at least one node before running the workflow.");
+      return;
+    }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const result = await runWorkflow({
+      graph: targetGraph,
+      fileInputs: inputFilesRef.current,
+      fallbackText: props.input.text,
+      cache: cacheRef.current,
+      startFromNodeId,
+      signal: controller.signal,
+      onSnapshot: (nextSnapshot) => {
+        if (abortRef.current === controller) {
+          setSnapshot(nextSnapshot);
+        }
+      },
+    });
+
+    if (abortRef.current === controller) {
+      abortRef.current = null;
+      setSnapshot(result);
     }
   }
 
-  function handleDownloadOutput() {
-    const targetValue = inspectorTab === "step" && selectedStepTrace?.value ? selectedStepTrace.value : finalValue;
-    const summary = detectValueSummary(targetValue);
-    downloadPipelineValue(targetValue, summary.language);
-    toast.success(targetValue.kind === "bytes" ? "Downloaded binary output (.bin)." : "Downloaded output.");
+  function handleCancelRun() {
+    abortRef.current?.abort();
   }
 
-  const failedTrace = trace?.failedStepId
-    ? activeStepTraces.find((item) => item.stepId === trace.failedStepId)
-    : undefined;
-  const breakpointTrace = trace?.stoppedAtBreakpointStepId
-    ? activeStepTraces.find((item) => item.stepId === trace.stoppedAtBreakpointStepId)
-    : undefined;
+  // Initial mount: sync default template to settings & auto-run once for pure data graphs
+  useEffect(() => {
+    const raw = props.settings.recipeJson ?? props.settings.workflowJson;
+    const isEmpty = typeof raw !== "string" || !raw.trim() || raw.trim() === "[]";
+
+    if (isEmpty && !props.hasSavedSnapshot && defaultTemplate) {
+      const serialized = serializeWorkflow(defaultTemplate.graph);
+      if (!initializedRef.current) {
+        initializedRef.current = true;
+        lastSyncedJsonRef.current = serialized;
+        props.onSettingChange("recipeJson", serialized);
+        props.onSeedBaseline?.(props.input, { recipeJson: serialized });
+      }
+      if (!hasFileInputNodes(defaultTemplate.graph)) {
+        void executeGraph(defaultTemplate.graph);
+      }
+    } else if (!hasFileInputNodes(graphRef.current) && graphRef.current.nodes.length > 0) {
+      initializedRef.current = true;
+      void executeGraph(graphRef.current);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sync external changes to props.settings.recipeJson (e.g. Canopy Reset / Undo / Saved snapshot)
+  useEffect(() => {
+    const raw = props.settings.recipeJson ?? props.settings.workflowJson;
+    if (raw === prevExternalRecipeRef.current) return;
+    prevExternalRecipeRef.current = raw;
+    if (typeof raw !== "string") return;
+    if (raw === lastSyncedJsonRef.current) return;
+
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === "[]") {
+      abortRef.current?.abort();
+      void cleanupWorkflowArtifacts(snapshotRef.current, cacheRef.current);
+      cacheRef.current.clear();
+      const empty: WorkflowGraph = { version: 2, nodes: [], edges: [] };
+      lastSyncedJsonRef.current = trimmed || "[]";
+      setInputFilesByNode({});
+      setSelectedNodeId(null);
+      setSelectedEdgeId(null);
+      setActiveTemplateId(null);
+      setGraph(empty);
+      graphRef.current = empty;
+      setSnapshot(createIdleSnapshot(empty));
+      setLayoutVersion((v) => v + 1);
+      return;
+    }
+
+    const parsed = parseWorkflowJson(trimmed, props.input.text);
+    if (!parsed.ok) return;
+    lastSyncedJsonRef.current = trimmed;
+    abortRef.current?.abort();
+    void cleanupWorkflowArtifacts(snapshotRef.current, cacheRef.current);
+    cacheRef.current.clear();
+    setSelectedNodeId(null);
+    setSelectedEdgeId(null);
+    setActiveTemplateId(null);
+    setGraph(parsed.graph);
+    setSnapshot(createIdleSnapshot(parsed.graph));
+    setLayoutVersion((v) => v + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.settings.recipeJson, props.settings.workflowJson]);
+
+  // Cleanup OPFS artifacts & abort in-flight runs on unmount
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+      void cleanupWorkflowArtifacts(snapshotRef.current, cacheRef.current);
+      cacheRef.current.clear();
+    };
+  }, []);
+
+  // Keyboard Delete / Backspace to delete selected node or edge
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Delete" && event.key !== "Backspace") return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isEditableElement(event.target)) return;
+      if (snapshotRef.current.status === "running") return;
+
+      if (selectedEdgeId) {
+        event.preventDefault();
+        const nextGraph: WorkflowGraph = {
+          version: 2,
+          nodes: graphRef.current.nodes,
+          edges: graphRef.current.edges.filter((edge) => edge.id !== selectedEdgeId),
+        };
+        setSelectedEdgeId(null);
+        commitGraph(nextGraph);
+        return;
+      }
+
+      if (selectedNodeId) {
+        event.preventDefault();
+        handleDeleteNode(selectedNodeId);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedNodeId, selectedEdgeId]);
+
+  function handleLoadTemplate(template: WorkflowTemplate) {
+    abortRef.current?.abort();
+    void cleanupWorkflowArtifacts(snapshotRef.current, cacheRef.current);
+    cacheRef.current.clear();
+    setInputFilesByNode({});
+    setSelectedNodeId(null);
+    setSelectedEdgeId(null);
+    setActiveTemplateId(template.id);
+    setSnapshot(createIdleSnapshot(template.graph));
+    commitGraph(template.graph, { clearTemplate: false });
+    setLayoutVersion((v) => v + 1);
+    if (!hasFileInputNodes(template.graph)) {
+      void executeGraph(template.graph);
+    }
+  }
+
+  function handleAddNodeFromToolbar(typeId: string) {
+    const position = computeNewNodePosition(graph, selectedNodeId);
+    const newNode = createWorkflowNode(typeId, position);
+    const newDef = getNodeDefinition(typeId);
+    const nextEdges: WorkflowEdgeRecord[] = [...graph.edges];
+
+    // Auto-wire from currently selected node when ports are compatible
+    if (selectedNodeId && newDef && newDef.inputs.length > 0) {
+      const sourceNode = graph.nodes.find((node) => node.id === selectedNodeId);
+      const sourceDef = sourceNode ? getNodeDefinition(sourceNode.typeId) : undefined;
+      const sourcePort = sourceDef?.outputs[0];
+      if (sourceNode && sourcePort) {
+        const compatibleTarget = newDef.inputs.find((port) => arePortsCompatible(sourcePort.kind, port.kind));
+        if (compatibleTarget) {
+          nextEdges.push({
+            id: makeEdgeId(sourceNode.id, sourcePort.id, newNode.id, compatibleTarget.id),
+            source: sourceNode.id,
+            sourceHandle: sourcePort.id,
+            target: newNode.id,
+            targetHandle: compatibleTarget.id,
+          });
+        }
+      }
+    }
+
+    const nextGraph: WorkflowGraph = {
+      version: 2,
+      nodes: [...graph.nodes, newNode],
+      edges: nextEdges,
+    };
+    commitGraph(nextGraph);
+    setSelectedEdgeId(null);
+    setSelectedNodeId(newNode.id);
+  }
+
+  function handleQuickAddSelect(typeId: string) {
+    if (!quickAdd) return;
+    const sourceNode = graph.nodes.find((node) => node.id === quickAdd.sourceNodeId);
+    const position = sourceNode ? computeBranchPosition(graph, sourceNode) : computeNewNodePosition(graph, null);
+    const newNode = createWorkflowNode(typeId, position);
+    const newDef = getNodeDefinition(typeId);
+    const nextEdges: WorkflowEdgeRecord[] = [...graph.edges];
+
+    if (sourceNode && newDef) {
+      const compatibleTarget = newDef.inputs.find((port) => arePortsCompatible(quickAdd.sourceKind, port.kind));
+      if (compatibleTarget) {
+        nextEdges.push({
+          id: makeEdgeId(sourceNode.id, quickAdd.sourceHandle, newNode.id, compatibleTarget.id),
+          source: sourceNode.id,
+          sourceHandle: quickAdd.sourceHandle,
+          target: newNode.id,
+          targetHandle: compatibleTarget.id,
+        });
+      }
+    }
+
+    const nextGraph: WorkflowGraph = {
+      version: 2,
+      nodes: [...graph.nodes, newNode],
+      edges: nextEdges,
+    };
+    setQuickAdd(null);
+    commitGraph(nextGraph);
+    setSelectedEdgeId(null);
+    setSelectedNodeId(newNode.id);
+  }
+
+  function handleConnectEdge(connection: Connection) {
+    if (!connection.source || !connection.target) return;
+    const sourceNode = graph.nodes.find((node) => node.id === connection.source);
+    const targetNode = graph.nodes.find((node) => node.id === connection.target);
+    if (!sourceNode || !targetNode) return;
+
+    const sourceDef = getNodeDefinition(sourceNode.typeId);
+    const targetDef = getNodeDefinition(targetNode.typeId);
+    const sourcePort = sourceDef?.outputs.find((port) => port.id === connection.sourceHandle) ?? sourceDef?.outputs[0];
+    const targetPort = targetDef?.inputs.find((port) => port.id === connection.targetHandle) ?? targetDef?.inputs[0];
+    if (!sourcePort || !targetPort) return;
+
+    if (!arePortsCompatible(sourcePort.kind, targetPort.kind)) {
+      toast.error("Those ports carry incompatible data types.");
+      return;
+    }
+    if (wouldCreateCycle(graph.nodes, graph.edges, sourceNode.id, targetNode.id)) {
+      toast.error("Circular connections aren't allowed — data flows left to right.");
+      return;
+    }
+
+    const duplicate = graph.edges.some(
+      (edge) =>
+        edge.source === sourceNode.id &&
+        edge.sourceHandle === sourcePort.id &&
+        edge.target === targetNode.id &&
+        edge.targetHandle === targetPort.id,
+    );
+    if (duplicate) return;
+
+    // For single-input ports (multiple !== true), replace an existing edge on the same target port cleanly
+    const filteredEdges = targetPort.multiple
+      ? graph.edges
+      : graph.edges.filter((edge) => !(edge.target === targetNode.id && edge.targetHandle === targetPort.id));
+
+    const newEdge: WorkflowEdgeRecord = {
+      id: makeEdgeId(sourceNode.id, sourcePort.id, targetNode.id, targetPort.id),
+      source: sourceNode.id,
+      sourceHandle: sourcePort.id,
+      target: targetNode.id,
+      targetHandle: targetPort.id,
+    };
+
+    commitGraph({
+      version: 2,
+      nodes: graph.nodes,
+      edges: [...filteredEdges, newEdge],
+    });
+  }
+
+  function handleNodePositionCommit(nodeId: string, position: WorkflowNodePosition) {
+    const nextGraph: WorkflowGraph = {
+      version: 2,
+      nodes: graph.nodes.map((node) => (node.id === nodeId ? { ...node, position } : node)),
+      edges: graph.edges,
+    };
+    commitGraph(nextGraph, { clearTemplate: false });
+  }
+
+  function handleUpdateNodeSetting(nodeId: string, key: string, value: unknown) {
+    const nextGraph: WorkflowGraph = {
+      version: 2,
+      nodes: graph.nodes.map((node) =>
+        node.id === nodeId ? { ...node, settings: { ...node.settings, [key]: value } } : node,
+      ),
+      edges: graph.edges,
+    };
+    commitGraph(nextGraph);
+  }
+
+  function handleUpdateNodeFiles(nodeId: string, files: readonly File[]) {
+    setInputFilesByNode((prev) => ({
+      ...prev,
+      [nodeId]: files,
+    }));
+  }
+
+  function handleToggleNodeDisabled(nodeId: string) {
+    const nextGraph: WorkflowGraph = {
+      version: 2,
+      nodes: graph.nodes.map((node) =>
+        node.id === nodeId ? { ...node, disabled: node.disabled ? undefined : true } : node,
+      ),
+      edges: graph.edges,
+    };
+    commitGraph(nextGraph);
+  }
+
+  function handleDeleteNode(nodeId: string) {
+    const nextGraph: WorkflowGraph = {
+      version: 2,
+      nodes: graph.nodes.filter((node) => node.id !== nodeId),
+      edges: graph.edges.filter((edge) => edge.source !== nodeId && edge.target !== nodeId),
+    };
+    cacheRef.current.delete(nodeId);
+    setInputFilesByNode((prev) => {
+      if (!(nodeId in prev)) return prev;
+      const next = { ...prev };
+      delete next[nodeId];
+      return next;
+    });
+    if (selectedNodeId === nodeId) setSelectedNodeId(null);
+    commitGraph(nextGraph);
+  }
+
+  function handleAutoLayout() {
+    if (graph.nodes.length === 0) return;
+    const laidOut = autoLayoutWorkflow(graph);
+    commitGraph(laidOut, { clearTemplate: false });
+    setLayoutVersion((v) => v + 1);
+  }
+
+  function handleExportJson() {
+    const formatted = JSON.stringify(JSON.parse(serializeWorkflow(graph)), null, 2);
+    triggerJsonDownload(formatted, "canopy-workflow.json");
+  }
+
+  async function handleImportJson(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = parseWorkflowJson(text, props.input.text);
+      if (!parsed.ok) {
+        toast.error(parsed.error);
+        return;
+      }
+      abortRef.current?.abort();
+      void cleanupWorkflowArtifacts(snapshotRef.current, cacheRef.current);
+      cacheRef.current.clear();
+      setInputFilesByNode({});
+      setSelectedNodeId(null);
+      setSelectedEdgeId(null);
+      setSnapshot(createIdleSnapshot(parsed.graph));
+      commitGraph(parsed.graph);
+      setLayoutVersion((v) => v + 1);
+      toast.success(`Imported workflow (${parsed.graph.nodes.length} nodes).`);
+    } catch {
+      toast.error("Could not read workflow JSON file.");
+    }
+  }
+
+  function handleClearCanvas() {
+    abortRef.current?.abort();
+    void cleanupWorkflowArtifacts(snapshotRef.current, cacheRef.current);
+    cacheRef.current.clear();
+    const empty: WorkflowGraph = { version: 2, nodes: [], edges: [] };
+    setInputFilesByNode({});
+    setSelectedNodeId(null);
+    setSelectedEdgeId(null);
+    setActiveTemplateId(null);
+    setGraph(empty);
+    graphRef.current = empty;
+    setSnapshot(createIdleSnapshot(empty));
+    lastSyncedJsonRef.current = "[]";
+    props.onSettingChange("recipeJson", "[]");
+    props.onSeedBaseline?.({ files: [], text: "" }, { recipeJson: "[]" });
+  }
+
+  const activeTemplateName = WORKFLOW_TEMPLATES.find((tpl) => tpl.id === activeTemplateId)?.name ?? "Examples";
+  const hasNodes = graph.nodes.length > 0;
+  const onToolbarActionsChange = props.onToolbarActionsChange;
+
+  toolbarHandlersRef.current = {
+    loadTemplate: handleLoadTemplate,
+    addNode: handleAddNodeFromToolbar,
+    autoLayout: handleAutoLayout,
+    exportJson: handleExportJson,
+    clearCanvas: handleClearCanvas,
+    runWorkflow: () => void executeGraph(graphRef.current),
+    cancelRun: handleCancelRun,
+  };
+
+  useEffect(() => {
+    onToolbarActionsChange?.({
+      primaryActionInWorkspace: true,
+      onReset: () => toolbarHandlersRef.current.clearCanvas(),
+      before: (
+        <TooltipProvider>
+          <div className="flex items-center gap-1.5">
+            <NodePickerPopover
+              align="start"
+              onOpenChange={setToolbarPickerOpen}
+              onSelect={(typeId) => toolbarHandlersRef.current.addNode(typeId)}
+              open={toolbarPickerOpen}
+            >
+              <Button disabled={isRunning} size="xs" type="button" variant="outline">
+                <Plus aria-hidden="true" />
+                Add node
+              </Button>
+            </NodePickerPopover>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex">
+                  <Button
+                    aria-label="Auto-layout workflow"
+                    disabled={isRunning || !hasNodes}
+                    onClick={() => toolbarHandlersRef.current.autoLayout()}
+                    size="icon-xs"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <LayoutGrid aria-hidden="true" className="text-muted-foreground" />
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>Auto-layout</TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex">
+                  <Button
+                    aria-label="Import workflow JSON"
+                    disabled={isRunning}
+                    onClick={() => importInputRef.current?.click()}
+                    size="icon-xs"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <Upload aria-hidden="true" className="text-muted-foreground" />
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>Import JSON</TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex">
+                  <Button
+                    aria-label="Export workflow JSON"
+                    disabled={!hasNodes}
+                    onClick={() => toolbarHandlersRef.current.exportJson()}
+                    size="icon-xs"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <Download aria-hidden="true" className="text-muted-foreground" />
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>Export JSON</TooltipContent>
+            </Tooltip>
+          </div>
+        </TooltipProvider>
+      ),
+      exampleControl: (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button className="max-w-[220px]" disabled={isRunning} size="xs" type="button" variant="outline">
+              <span className="truncate">{activeTemplateName}</span>
+              <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-[290px]" size="sm">
+            {WORKFLOW_TEMPLATES.map((tpl) => (
+              <DropdownMenuItem
+                className="flex flex-col items-start gap-0.5 py-2"
+                key={tpl.id}
+                onSelect={() => toolbarHandlersRef.current.loadTemplate(tpl)}
+              >
+                <span className="text-xs font-medium text-foreground">{tpl.name}</span>
+                <span className="line-clamp-1 text-[11px] text-muted-foreground">{tpl.description}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ),
+      afterExample: isRunning ? (
+        <Button onClick={() => toolbarHandlersRef.current.cancelRun()} size="xs" type="button" variant="default">
+          <Square aria-hidden="true" className="size-3 fill-current" />
+          Cancel
+        </Button>
+      ) : (
+        <Button
+          disabled={!hasNodes || props.disabled}
+          onClick={() => toolbarHandlersRef.current.runWorkflow()}
+          size="xs"
+          type="button"
+          variant="default"
+        >
+          <Play aria-hidden="true" className="size-3 fill-current" />
+          Run workflow
+        </Button>
+      ),
+    });
+    return () => {
+      onToolbarActionsChange?.(null);
+    };
+  }, [activeTemplateName, hasNodes, isRunning, onToolbarActionsChange, props.disabled, toolbarPickerOpen]);
 
   return (
     <TooltipProvider>
-      <div className="flex h-full min-h-[560px] flex-col overflow-hidden rounded-xl border border-border bg-card">
+      <div className="flex h-full min-h-0 min-w-0 flex-col bg-card">
         <input
           accept=".json,application/json"
-          aria-label="Import recipe JSON file"
-          className="sr-only"
-          onChange={(event) => void handleImportRecipeFile(event)}
-          ref={importRecipeRef}
-          tabIndex={-1}
+          className="hidden"
+          onChange={(event) => void handleImportJson(event)}
+          ref={importInputRef}
           type="file"
         />
 
-        {/* 3-Column Resizable Workbench */}
-        <ResizablePanelGroup
-          className="min-h-0 flex-1 max-[64rem]:!flex-col max-[64rem]:divide-y max-[64rem]:divide-border max-[64rem]:overflow-y-auto max-[64rem]:[&>[data-slot=resizable-handle]]:!hidden"
-          defaultLayout={{ input: 30, pipeline: 36, output: 34 }}
-          id="data-pipeline-panes"
-          orientation="horizontal"
-          resizeTargetMinimumSize={{ coarse: 44, fine: 24 }}
-        >
-          {/* Column 1: Input Pane */}
-          <ResizablePanel
-            className="min-h-[260px] min-w-0 overflow-hidden lg:min-h-0"
-            defaultSize="30%"
-            id="input"
-            minSize="18%"
+        {/* Main Split Workspace: Canvas + Flat Inspector */}
+        <div className="min-h-0 min-w-0 flex-1">
+          <ResizablePanelGroup
+            className="h-full w-full min-w-0"
+            id="workflow-studio-panes"
+            orientation={isDesktop ? "horizontal" : "vertical"}
           >
-            <WorkspaceSurface
-              actions={
-                <div className="flex items-center gap-1">
-                  <input
-                    aria-label="Upload input file"
-                    className="sr-only"
-                    disabled={props.disabled}
-                    onChange={(event) => void handleUploadInput(event)}
-                    ref={fileInputRef}
-                    tabIndex={-1}
-                    type="file"
-                  />
-                  <Button disabled={props.disabled} onClick={() => void handlePasteInput()} size="xs" variant="ghost">
-                    <ClipboardPaste aria-hidden="true" />
-                    Paste
-                  </Button>
-                  <Button
-                    disabled={props.disabled}
-                    onClick={() => fileInputRef.current?.click()}
-                    size="xs"
-                    variant="ghost"
-                  >
-                    <Upload aria-hidden="true" />
-                    File
-                  </Button>
-                  {props.input.text || binaryInput ? (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          aria-label="Clear input"
-                          disabled={props.disabled}
-                          onClick={() => {
-                            setBinaryInput(null);
-                            props.onInputChange({ ...props.input, files: [], text: "" });
-                          }}
-                          size="icon-xs"
-                          variant="ghost"
-                        >
-                          <X aria-hidden="true" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Clear input</TooltipContent>
-                    </Tooltip>
-                  ) : null}
-                </div>
-              }
-              className="h-full min-h-[260px] lg:min-h-0"
-              contentClassName="min-h-0 flex-1"
-              purpose="source"
-              title="1. Input"
+            <ResizablePanel
+              className="min-h-0 min-w-0"
+              defaultSize={isDesktop ? "68%" : "56%"}
+              id="workflow-canvas"
+              minSize={isDesktop ? "45%" : "36%"}
             >
-              <div
-                className={cn(
-                  "relative flex min-h-0 flex-1 flex-col transition-colors",
-                  isDragOver && "bg-primary/5 ring-2 ring-inset ring-primary/40",
-                )}
-                onDragLeave={() => setIsDragOver(false)}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setIsDragOver(true);
-                }}
-                onDrop={(event) => void handleDropInput(event)}
-              >
-                {binaryInput ? (
-                  <div className="flex min-h-0 flex-1 flex-col">
-                    <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-2 text-xs">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <Binary aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
-                        <span className="truncate font-semibold text-foreground">{binaryInput.name}</span>
-                        <Badge className="h-5 px-1.5 text-[10px]" variant="secondary">
-                          {formatBytes(binaryInput.bytes.length)}
-                        </Badge>
-                      </div>
-                      <Button
-                        onClick={() => {
-                          setBinaryInput(null);
-                          props.onInputChange({ ...props.input, files: [], text: "" });
-                        }}
-                        size="xs"
-                        variant="outline"
-                      >
-                        Switch to text
-                      </Button>
-                    </div>
-                    <pre className="min-h-0 flex-1 overflow-auto p-3 font-mono text-[11px] leading-relaxed text-foreground">
-                      {formatHexDump(binaryInput.bytes)}
-                    </pre>
-                  </div>
-                ) : (
-                  <Textarea
-                    aria-label="Pipeline input"
-                    className="min-h-0 flex-1 resize-none rounded-none border-0 bg-transparent px-3 py-2.5 font-mono text-xs leading-relaxed shadow-none focus-visible:border-transparent focus-visible:ring-0"
-                    disabled={props.disabled}
-                    onChange={(event) => props.onInputChange({ ...props.input, text: event.target.value })}
-                    placeholder="Paste text, Base64, JWT, JSON, CSV, logs — or drag & drop any text/binary file here…"
-                    spellCheck={false}
-                    value={props.input.text}
-                  />
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/25 px-3 py-1.5 text-[11px] text-muted-foreground">
-                  <div className="flex items-center gap-1.5">
-                    <Badge className="h-5 px-2 text-[10px]" variant="tag">
-                      {inputSummary.label}
-                    </Badge>
-                    <span className="truncate">{inputSummary.detail}</span>
-                  </div>
-                  <span className="font-mono tabular-nums">{formatBytes(inputBytes)}</span>
-                </div>
-              </div>
-            </WorkspaceSurface>
-          </ResizablePanel>
-
-          <ResizableHandle aria-label="Resize input and pipeline panes" className="z-20" withHandle />
-
-          {/* Column 2: Pipeline ("Recipe") Column */}
-          <ResizablePanel
-            className="min-h-[320px] min-w-0 overflow-hidden lg:min-h-0"
-            defaultSize="36%"
-            id="pipeline"
-            minSize="22%"
-          >
-            <WorkspaceSurface
-              actions={
-                <div className="flex items-center gap-1">
-                  <DropdownMenu>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            aria-label="Import or export recipe JSON"
-                            disabled={props.disabled}
-                            size="icon-xs"
-                            variant="ghost"
-                          >
-                            <FileJson aria-hidden="true" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                      </TooltipTrigger>
-                      <TooltipContent>Import / Export Recipe JSON</TooltipContent>
-                    </Tooltip>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem disabled={steps.length === 0} onSelect={() => void handleCopyRecipeJson()}>
-                        <Copy aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                        Copy Recipe JSON
-                      </DropdownMenuItem>
-                      <DropdownMenuItem disabled={steps.length === 0} onSelect={handleDownloadRecipeJson}>
-                        <Download aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                        Export Recipe (.json)
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onSelect={() => void handlePasteRecipeJson()}>
-                        <ClipboardPaste aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                        Import from Clipboard
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => importRecipeRef.current?.click()}>
-                        <FileUp aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                        Import Recipe File…
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-
-                  {steps.length > 0 ? (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          aria-label="Clear pipeline steps"
-                          disabled={props.disabled}
-                          onClick={clearPipeline}
-                          size="icon-xs"
-                          variant="ghost"
-                        >
-                          <Trash2 aria-hidden="true" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Clear pipeline</TooltipContent>
-                    </Tooltip>
-                  ) : null}
-
-                  <Popover.Root
-                    onOpenChange={(next) => {
-                      setCatalogOpen(next);
-                      if (!next) setOpSearch("");
-                    }}
-                    open={catalogOpen}
-                  >
-                    <Popover.Trigger asChild>
-                      <Button disabled={props.disabled} size="xs" variant="outline">
-                        <Plus aria-hidden="true" />
-                        Add step
-                        <ChevronDown aria-hidden="true" className="size-3 text-muted-foreground" />
-                      </Button>
-                    </Popover.Trigger>
-                    <Popover.Portal>
-                      <Popover.Content
-                        align="end"
-                        className="z-50 flex w-[340px] max-w-[92vw] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-lg outline-none"
-                        sideOffset={6}
-                      >
-                        <div className="flex flex-col gap-2 border-b border-border bg-muted/30 p-2.5">
-                          <Input
-                            aria-label="Search pipeline operations"
-                            autoFocus
-                            leadingIcon={<Search aria-hidden="true" />}
-                            onChange={(event) => setOpSearch(event.target.value)}
-                            placeholder="Search 46 ops (base64, gunzip, json, jwt)…"
-                            size="sm"
-                            type="search"
-                            value={opSearch}
-                          />
-                          <Select
-                            aria-label="Filter operations by category"
-                            onChange={(event) => setActiveCatalogGroup(event.target.value as OperationGroup | "all")}
-                            size="sm"
-                            value={activeCatalogGroup}
-                          >
-                            <option value="all">All categories ({OPERATIONS.length})</option>
-                            {OPERATION_GROUPS.map((group) => (
-                              <option key={group} value={group}>
-                                {group}
-                              </option>
-                            ))}
-                          </Select>
-                        </div>
-
-                        <div className="max-h-72 overflow-y-auto divide-y divide-border/60">
-                          {filteredOperations.length === 0 ? (
-                            <div className="p-3 text-xs text-muted-foreground">
-                              No operations match &ldquo;{opSearch}&rdquo;. Try base64, gunzip, json, csv, regex, or
-                              sha256.
-                            </div>
-                          ) : (
-                            filteredOperations.map((op) => (
-                              <button
-                                className="flex w-full items-start justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
-                                key={op.id}
-                                onClick={() => addOperation(op.id)}
-                                type="button"
-                              >
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="text-xs font-semibold text-foreground">{op.name}</span>
-                                    {activeCatalogGroup === "all" ? (
-                                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                                        {op.group}
-                                      </span>
-                                    ) : null}
-                                  </div>
-                                  <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">
-                                    {op.description}
-                                  </p>
-                                </div>
-                                <Plus aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-primary" />
-                              </button>
-                            ))
-                          )}
-                        </div>
-                      </Popover.Content>
-                    </Popover.Portal>
-                  </Popover.Root>
-                </div>
-              }
-              className="h-full min-h-[320px] lg:min-h-0"
-              contentClassName="min-h-0 flex-1"
-              meta={
-                <Caption className="font-mono text-muted-foreground tabular-nums">
-                  {steps.length} step{steps.length === 1 ? "" : "s"}
-                </Caption>
-              }
-              purpose="editor"
-              title="2. Pipeline"
-            >
-              {!parsedRecipe.ok ? (
-                <div className="p-3">
-                  <Alert variant="destructive">
-                    <AlertDescription>{parsedRecipe.error}</AlertDescription>
-                  </Alert>
-                </div>
-              ) : null}
-
-              {/* Sortable Step List + Smart Next-Step Suggestions */}
-              <div className="min-h-0 flex-1 overflow-y-auto p-3">
-                {steps.length === 0 ? (
-                  <div className="flex flex-col gap-3 rounded-lg border border-dashed border-border bg-muted/20 p-4">
-                    <div>
-                      <p className="text-xs font-semibold text-foreground">Build your transformation recipe</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Search above to add operations, click a suggested step below, or try a realistic starter recipe:
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {STARTER_RECIPES.slice(0, 3).map((recipe) => (
-                        <Button
-                          key={recipe.id}
-                          onClick={() => loadStarterRecipe(recipe.id)}
-                          size="xs"
-                          variant="outline"
-                        >
-                          <ArrowRight aria-hidden="true" className="text-primary" />
-                          {recipe.name}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd} sensors={sensors}>
-                    <SortableContext items={steps.map((step) => step.id)} strategy={verticalListSortingStrategy}>
-                      <ul aria-label="Pipeline steps" className="flex flex-col gap-2">
-                        {steps.map((step, index) => {
-                          const stepTrace = activeStepTraces.find((item) => item.stepId === step.id);
-                          return (
-                            <SortableStepCard
-                              disabledWorkspace={props.disabled}
-                              index={index}
-                              key={step.id}
-                              onParamChange={(key, value) => updateStepParam(step.id, key, value)}
-                              onRemove={() => removeStep(step.id)}
-                              onSelect={() => {
-                                setSelectedStepId(step.id);
-                                if (inspectorTab === "final") setInspectorTab("step");
-                              }}
-                              onToggleBreakpoint={() => toggleStepBreakpoint(step.id)}
-                              onToggleDisabled={() => toggleStepDisabled(step.id)}
-                              selected={selectedStepTrace?.stepId === step.id}
-                              step={step}
-                              trace={stepTrace}
-                            />
-                          );
-                        })}
-                      </ul>
-                    </SortableContext>
-                  </DndContext>
-                )}
-
-                {/* Smart Next-Step Recommender */}
-                {suggestions.length > 0 ? (
-                  <div className="mt-3 rounded-lg border border-primary/20 bg-primary/[0.03] p-2.5">
-                    <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-primary">
-                      <Sparkles aria-hidden="true" className="size-3.5" />
-                      <span>Smart Next-Step Suggestions</span>
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      {suggestions.map((suggestion) => (
-                        <button
-                          className="flex w-full items-center justify-between gap-2 rounded-md border border-border bg-card px-2.5 py-1.5 text-left text-xs transition-colors hover:border-primary/50 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          key={suggestion.id}
-                          onClick={() => addOperation(suggestion.opId, suggestion.params)}
-                          type="button"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="font-semibold text-foreground">{suggestion.label}</div>
-                            <div className="truncate text-[11px] text-muted-foreground">{suggestion.reason}</div>
-                          </div>
-                          <Plus aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            </WorkspaceSurface>
-          </ResizablePanel>
-
-          <ResizableHandle aria-label="Resize pipeline and output panes" className="z-20" withHandle />
-
-          {/* Column 3: Output & Inspector Pane */}
-          <ResizablePanel
-            className="min-h-[280px] min-w-0 overflow-hidden lg:min-h-0"
-            defaultSize="34%"
-            id="output"
-            minSize="20%"
-          >
-            <WorkspaceSurface
-              actions={
-                <div className="flex items-center gap-1.5">
-                  <Tabs onValueChange={(next) => setInspectorTab(next as InspectorTab)} value={inspectorTab}>
-                    <TabsList variant="pills">
-                      <TabsTrigger value="final">Final</TabsTrigger>
-                      <TabsTrigger value="step">
-                        Step{selectedStepIndex >= 0 ? ` #${selectedStepIndex + 1}` : ""}
-                      </TabsTrigger>
-                      <TabsTrigger value="diff">Diff</TabsTrigger>
-                    </TabsList>
-                  </Tabs>
-                  <div className="flex items-center gap-0.5 border-l border-border pl-1.5">
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          aria-label={copiedOutput ? "Copied output" : "Copy output"}
-                          disabled={valueByteLength(finalValue) === 0}
-                          onClick={() => void handleCopyOutput()}
-                          size="icon-xs"
-                          variant="ghost"
-                        >
-                          {copiedOutput ? (
-                            <Check aria-hidden="true" className="text-emerald-700" />
-                          ) : (
-                            <Copy aria-hidden="true" />
-                          )}
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>{copiedOutput ? "Copied!" : "Copy output"}</TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          aria-label={finalValue.kind === "bytes" ? "Download binary output" : "Download output"}
-                          disabled={valueByteLength(finalValue) === 0}
-                          onClick={handleDownloadOutput}
-                          size="icon-xs"
-                          variant="ghost"
-                        >
-                          <Download aria-hidden="true" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        {finalValue.kind === "bytes" ? "Download .bin" : "Download output"}
-                      </TooltipContent>
-                    </Tooltip>
-                  </div>
-                </div>
-              }
-              className="h-full min-h-[280px] lg:min-h-0"
-              contentClassName="min-h-0 flex-1"
-              purpose="result"
-              title="3. Output"
-            >
-              {/* Plain-language outcome banner */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/25 px-3 py-1.5 text-[11px]">
-                {failedTrace ? (
-                  <span className="font-medium text-destructive">
-                    Stopped at Step #{steps.findIndex((s) => s.id === failedTrace.stepId) + 1} ({failedTrace.opName}) —
-                    showing last valid snapshot.
-                  </span>
-                ) : breakpointTrace ? (
-                  <span className="font-medium text-amber-700">
-                    Paused at breakpoint on Step #{steps.findIndex((s) => s.id === breakpointTrace.stepId) + 1} (
-                    {breakpointTrace.opName}).
-                  </span>
-                ) : (
-                  <div className="flex items-center gap-1.5 text-muted-foreground">
-                    <Badge className="h-5 px-2 text-[10px]" variant="tag">
-                      {finalSummary.label}
-                    </Badge>
-                    <span>
-                      {steps.length === 0
-                        ? "Pass-through (add steps to transform)"
-                        : `${trace?.executedCount ?? 0} of ${steps.length} step${steps.length === 1 ? "" : "s"} ran`}
-                    </span>
-                  </div>
-                )}
-                <span className="font-mono text-muted-foreground tabular-nums">
-                  {formatBytes(trace?.finalBytes ?? inputBytes)}
-                </span>
-              </div>
-
-              {inspectorTab === "final" ? (
-                <ValueViewer
-                  emptyMessage="Output appears here live as you enter input or build your pipeline."
-                  onQuickAdd={(opId) => addOperation(opId)}
-                  value={finalValue}
+              <ReactFlowProvider>
+                <WorkflowCanvasInner
+                  focusRequest={focusRequest}
+                  graph={graph}
+                  inputFilesByNode={inputFilesByNode}
+                  layoutVersion={layoutVersion}
+                  onAutoLayout={handleAutoLayout}
+                  onConnectEdge={handleConnectEdge}
+                  onLoadTemplate={handleLoadTemplate}
+                  onNodePositionCommit={handleNodePositionCommit}
+                  onOpenAddPicker={() => setToolbarPickerOpen(true)}
+                  onQuickAddFromNode={(nodeId, sourceHandle, sourceKind, anchorEl) => {
+                    const rect = anchorEl.getBoundingClientRect();
+                    setQuickAdd({
+                      sourceNodeId: nodeId,
+                      sourceHandle,
+                      sourceKind,
+                      anchorRect: {
+                        left: rect.left,
+                        top: rect.top,
+                        width: rect.width,
+                        height: rect.height,
+                      },
+                    });
+                  }}
+                  onSelectEdge={setSelectedEdgeId}
+                  onSelectNode={setSelectedNodeId}
+                  selectedEdgeId={selectedEdgeId}
+                  selectedNodeId={selectedNodeId}
+                  snapshot={snapshot}
                 />
-              ) : inspectorTab === "step" ? (
-                selectedStepTrace ? (
-                  selectedStepTrace.status === "error" ? (
-                    <div className="p-3">
-                      <Alert variant="destructive">
-                        <AlertDescription>
-                          <span className="font-semibold">
-                            Step #{selectedStepIndex + 1} ({selectedStepTrace.opName}) failed:
-                          </span>{" "}
-                          {selectedStepTrace.error?.message}
-                          {selectedStepTrace.error?.recovery ? (
-                            <span className="mt-1 block text-xs opacity-90">{selectedStepTrace.error.recovery}</span>
-                          ) : null}
-                        </AlertDescription>
-                      </Alert>
-                    </div>
-                  ) : selectedStepTrace.status === "skipped" ? (
-                    <div className="p-4 text-xs text-muted-foreground">
-                      Step #{selectedStepIndex + 1} ({selectedStepTrace.opName}) was skipped because execution stopped
-                      at an earlier step.
-                    </div>
-                  ) : selectedStepTrace.value ? (
-                    <div className="flex min-h-0 flex-1 flex-col">
-                      <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-3 py-1.5 text-[11px] text-muted-foreground">
-                        <span className="font-medium text-foreground">
-                          Step #{selectedStepIndex + 1}: {selectedStepTrace.opName}
-                          {selectedStepTrace.status === "disabled" ? " (Disabled — pass-through)" : ""}
-                        </span>
-                        <span className="font-mono tabular-nums">
-                          {formatBytes(selectedStepTrace.inputBytes)} → {formatBytes(selectedStepTrace.outputBytes)} ·{" "}
-                          {selectedStepTrace.durationMs.toFixed(1)} ms
-                        </span>
-                      </div>
-                      <ValueViewer
-                        emptyMessage="This step produced an empty output."
-                        onQuickAdd={(opId) => addOperation(opId)}
-                        value={selectedStepTrace.value}
-                      />
-                    </div>
-                  ) : null
-                ) : (
-                  <div className="p-4 text-xs text-muted-foreground">
-                    Add and click a step in the Pipeline column to inspect its intermediate output.
-                  </div>
-                )
-              ) : (
-                <StepDiffViewer trace={selectedStepTrace} />
-              )}
-            </WorkspaceSurface>
-          </ResizablePanel>
-        </ResizablePanelGroup>
+              </ReactFlowProvider>
+            </ResizablePanel>
+
+            <ResizableHandle aria-label="Resize canvas and inspector" className="z-20" withHandle />
+
+            <ResizablePanel
+              className="min-h-0 min-w-0 overflow-hidden bg-white"
+              defaultSize={isDesktop ? "32%" : "44%"}
+              id="workflow-inspector"
+              minSize={isDesktop ? "24%" : "30%"}
+            >
+              <NodeInspector
+                graph={graph}
+                inputFilesByNode={inputFilesByNode}
+                onDeleteNode={handleDeleteNode}
+                onRunFromNode={(nodeId) => void executeGraph(graph, nodeId)}
+                onRunWorkflow={() => void executeGraph(graph)}
+                onSelectNode={(nodeId) => {
+                  setSelectedEdgeId(null);
+                  setSelectedNodeId(nodeId);
+                  if (nodeId) {
+                    setFocusRequest((prev) => ({ nodeId, nonce: (prev?.nonce ?? 0) + 1 }));
+                  }
+                }}
+                onToggleNodeDisabled={handleToggleNodeDisabled}
+                onUpdateNodeFiles={handleUpdateNodeFiles}
+                onUpdateNodeSetting={handleUpdateNodeSetting}
+                running={isRunning}
+                selectedNodeId={selectedNodeId}
+                snapshot={snapshot}
+              />
+            </ResizablePanel>
+          </ResizablePanelGroup>
+        </div>
+
+        {/* Context-filtered quick-add popover triggered from a node's output '+' button */}
+        <NodePickerPopover
+          align="start"
+          anchorRect={quickAdd?.anchorRect ?? null}
+          contextSourceKind={quickAdd?.sourceKind ?? null}
+          onOpenChange={(open) => {
+            if (!open) setQuickAdd(null);
+          }}
+          onSelect={handleQuickAddSelect}
+          open={quickAdd !== null}
+          side="right"
+        />
       </div>
     </TooltipProvider>
   );

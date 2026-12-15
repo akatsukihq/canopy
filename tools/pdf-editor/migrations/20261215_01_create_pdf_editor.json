@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "tool_id": "pdf.pdf-editor",
+  "summary": "Create PDF Editor studio tool for filling PDF forms, annotating pages, and extracting tables to CSV, JSON, or Markdown",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "pdf",
+        "slug": "pdf-editor",
+        "name": "PDF Editor",
+        "description": "Fill PDF forms, highlight & annotate pages, and extract tables to CSV/JSON.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "pdf.pdf-editor",
+          "app": "pdf",
+          "slug": "pdf-editor",
+          "category": "pdf-signing",
+          "keywords": [
+            "pdf editor",
+            "fill pdf form",
+            "annotate pdf",
+            "highlight pdf",
+            "pdf sticky note",
+            "extract table from pdf",
+            "pdf table to csv",
+            "pdf table to json",
+            "flatten pdf form",
+            "free pdf editor online"
+          ],
+          "name": "PDF Editor",
+          "description": "Fill PDF forms, highlight & annotate pages, and extract tables to CSV/JSON.",
+          "layout": "stacked",
+          "input": {
+            "kind": "files",
+            "label": "Add a PDF to edit",
+            "dropzoneDescription": "PDF · 1 file · 100 MiB max · edited locally on your device",
+            "accept": "application/pdf,.pdf",
+            "multiple": false,
+            "engine": "pdf",
+            "inspect": true,
+            "maxFiles": 1,
+            "maxBytes": 104857600,
+            "maxTotalBytes": 104857600
+          },
+          "settings": {
+            "fields": {
+              "formValuesJson": {
+                "kind": "text",
+                "label": "Form values",
+                "default": "{}"
+              },
+              "annotationsJson": {
+                "kind": "text",
+                "label": "Annotations",
+                "default": "[]"
+              },
+              "flattenForms": {
+                "kind": "toggle",
+                "label": "Flatten form fields",
+                "help": "Lock filled form values permanently into the page so they cannot be edited later.",
+                "default": false
+              }
+            }
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Export Edited PDF"
+          },
+          "capabilities": {
+            "cancel": true,
+            "copy": true,
+            "download": true,
+            "progress": true
+          },
+          "workbenchMark": {
+            "text": "EDIT"
+          },
+          "labels": {
+            "empty": "Drop a PDF (.pdf, up to 100 MiB) or open the sample form PDF to fill fields, annotate pages, and extract tables.",
+            "ready": "Your edited PDF is ready to download.",
+            "running": "Exporting edited PDF…"
+          },
+          "messages": {
+            "workspace.studioTitle": "PDF Editor Studio",
+            "workspace.sourceTitle": "PDF Canvas",
+            "workspace.modeForms": "Fill Forms",
+            "workspace.modeAnnotate": "Annotate",
+            "workspace.modeTables": "Extract Tables",
+            "workspace.trySample": "Try sample form PDF",
+            "workspace.loadingSample": "Generating sample…",
+            "workspace.sampleNote": "Includes fillable fields and itemized invoice tables so you can try all three modes immediately.",
+            "workspace.exportPdf": "Export Edited PDF",
+            "workspace.downloadPdf": "Download Edited PDF",
+            "workspace.continueEditing": "Continue editing",
+            "workspace.openAnotherPdf": "Open another PDF",
+            "workspace.replacePdf": "Replace PDF",
+            "workspace.removePdf": "Remove PDF",
+            "workspace.undo": "Undo",
+            "workspace.redo": "Redo",
+            "workspace.clearAll": "Clear all",
+            "workspace.resetFields": "Reset fields",
+            "workspace.flattenForms": "Flatten form fields",
+            "workspace.flattenFormsHelp": "Permanently lock filled values into the exported PDF.",
+            "workspace.fieldsDetected": "{count, plural, one {# field} other {# fields}}",
+            "workspace.fieldsModified": "{count, plural, one {# edited} other {# edited}}",
+            "workspace.inspectingFields": "Checking document for interactive form fields…",
+            "workspace.noFieldsTitle": "No interactive form fields found",
+            "workspace.noFieldsBody": "This PDF does not contain fillable form fields. Switch to Annotate to place text, checkmarks, highlights, or notes anywhere on the page.",
+            "workspace.switchToAnnotate": "Switch to Annotate",
+            "workspace.selectPlaceholder": "Choose an option",
+            "workspace.clearSelection": "None",
+            "workspace.pageBadge": "P{page}",
+            "workspace.readonlyBadge": "Read-only",
+            "workspace.requiredBadge": "Required",
+            "workspace.toolSelect": "Select",
+            "workspace.toolHighlight": "Highlight",
+            "workspace.toolText": "Text",
+            "workspace.toolNote": "Sticky Note",
+            "workspace.toolArrow": "Arrow",
+            "workspace.toolRect": "Rectangle",
+            "workspace.toolInk": "Freehand",
+            "workspace.toolCheckmark": "Checkmark",
+            "workspace.toolsHeading": "Annotation tools",
+            "workspace.colorHeading": "Color",
+            "workspace.strokeHeading": "Stroke",
+            "workspace.fontSizeHeading": "Text size",
+            "workspace.selectedAnnotation": "Selected annotation",
+            "workspace.noteTitleLabel": "Note title",
+            "workspace.noteTitlePlaceholder": "Review note",
+            "workspace.textContentLabel": "Text",
+            "workspace.textContentPlaceholder": "Enter text…",
+            "workspace.defaultTextValue": "Text note",
+            "workspace.defaultNoteBody": "Add review feedback here…",
+            "workspace.annotationsHeading": "Annotations",
+            "workspace.annotationsEmpty": "Pick a tool above and click or drag directly on any page to highlight, draw, or add notes.",
+            "workspace.duplicateAnnotation": "Duplicate",
+            "workspace.deleteAnnotation": "Delete",
+            "workspace.annotateHintDrag": "Click and drag on the page to draw {tool}.",
+            "workspace.annotateHintClick": "Click anywhere on the page to place {tool}.",
+            "workspace.tableHeading": "Table extraction",
+            "workspace.tableHint": "Drag a box over any table on the page or run Auto-detect to extract rows and columns.",
+            "workspace.autoDetectTable": "Auto-detect table on page",
+            "workspace.detectingTable": "Scanning page…",
+            "workspace.clearRegion": "Clear selection",
+            "workspace.rowTolerance": "Row spacing",
+            "workspace.colTolerance": "Column gap",
+            "workspace.firstRowHeader": "First row is header",
+            "workspace.cleanEmpty": "Remove empty rows & cols",
+            "workspace.tableRowsCols": "{rows, plural, one {# row} other {# rows}} × {cols, plural, one {# col} other {# cols}}",
+            "workspace.tableEmpty": "No table selected yet. Draw a rectangle around a table on the current page or click Auto-detect.",
+            "workspace.tableNoText": "No selectable text was found inside that region. Try a larger selection or another page.",
+            "workspace.tableFormat": "Export format",
+            "workspace.formatCsv": "CSV",
+            "workspace.formatJson": "JSON",
+            "workspace.formatMarkdown": "Markdown",
+            "workspace.copyTable": "Copy {format}",
+            "workspace.copied": "Copied",
+            "workspace.downloadTable": "Download {format}",
+            "workspace.deleteRow": "Delete row",
+            "workspace.deleteCol": "Delete column",
+            "workspace.localPrivacyNote": "Everything runs locally in your browser — your PDF, filled form values, annotations, and extracted tables never leave your device.",
+            "workspace.exportReadyTitle": "Edited PDF ready",
+            "workspace.exportUnsavedHint": "{fields, plural, one {# field} other {# fields}} · {annotations, plural, one {# annotation} other {# annotations}}",
+            "progress.loadingPdf": "Loading PDF",
+            "progress.applyingEdits": "Applying form fields and annotations",
+            "progress.savingPdf": "Saving edited PDF",
+            "stats.fieldsFilled": "Fields filled",
+            "stats.annotations": "Annotations",
+            "stats.pagesEdited": "Pages edited",
+            "stats.formState": "Form fields",
+            "errors.noFiles": "Choose a PDF to edit.",
+            "errors.noEdits": "Fill at least one form field, add an annotation, or enable flattening before exporting.",
+            "media.validateMediaSignature.invalidSignature": "The file does not have a supported signature.",
+            "media.validateMediaSignature.unsupportedType": "This file type is not supported by this tool.",
+            "media.validateMediaSignature.mimeMismatch": "The file contents do not match its reported type.",
+            "media.validatePdfSelection.noFiles": "Choose at least one PDF.",
+            "media.validatePdfSelection.invalidSize": "A selected file has an invalid size.",
+            "media.validatePdfSelection.fileTooLarge": "Each PDF must be 100 MiB or smaller.",
+            "media.validatePdfSelection.invalidPageCount": "The PDF page count is invalid.",
+            "media.validatePdfSelection.tooManyPages": "This operation supports at most {limit, number} pages.",
+            "media.pdf.encryptedPdf": "Encrypted or password-protected PDFs are not supported. Unlock the PDF first before editing.",
+            "media.pdf.malformedPdf": "The PDF is malformed or unsupported.",
+            "media.pdf.fileReadFailed": "The PDF could not be read from this device.",
+            "media.recovery.pdf.fileReadFailed": "Choose the file again and keep it available until editing finishes."
+          },
+          "content": {
+            "seoTitle": "PDF Editor Online Free — Fill Forms, Annotate & Extract Tables Locally",
+            "howToUse": [
+              "Drop or select any PDF up to 100 MiB, or click Try sample form PDF to explore every mode right away.",
+              "In Fill Forms, type directly into interactive text fields, checkboxes, radio groups, and dropdowns on the page or tab through them in the structured sidebar. Toggle Flatten form fields to lock values permanently.",
+              "Switch to Annotate to highlight passages, place text or sticky notes, draw arrows and rectangles, sketch freehand ink, or stamp checkmarks — all with Undo/Redo and drag-to-reposition controls.",
+              "Switch to Extract Tables to drag a box around any table or click Auto-detect table on page, clean up cells in the editable grid, and copy or download as CSV, JSON, or Markdown.",
+              "Click Export Edited PDF to save your filled form values and annotations directly into a clean PDF on your device."
+            ],
+            "limitations": [
+              "Password-protected or encrypted PDFs must be unlocked before editing.",
+              "Table extraction relies on selectable text embedded in the PDF; for scanned image-only PDFs, run PDF OCR first.",
+              "Editing or flattening a PDF that already carries a cryptographic digital signature will invalidate the prior certificate.",
+              "Supports single PDF files up to 100 MiB and 500 pages."
+            ],
+            "faq": [
+              {
+                "q": "Is my PDF uploaded to a server when I fill forms, annotate, or extract tables?",
+                "a": "No. Form detection, page previews, annotation rendering, table extraction, and PDF export all run locally inside your browser. Your documents never leave your device."
+              },
+              {
+                "q": "What if my PDF form is not fillable?",
+                "a": "If a document has no interactive form fields, Fill Forms lets you switch to Annotate with one click so you can place text boxes and checkmarks anywhere on the page."
+              },
+              {
+                "q": "What does Flatten form fields do?",
+                "a": "Flattening permanently embeds your filled values into the page layout so recipients see the exact text and checkboxes without being able to edit the form fields afterward."
+              },
+              {
+                "q": "Can I edit extracted table cells before downloading CSV or JSON?",
+                "a": "Yes. Every extracted cell is directly editable in the data grid. You can also toggle whether the first row is used as headers, remove empty rows and columns, and export as CSV, JSON, or Markdown."
+              }
+            ],
+            "relatedToolIds": ["pdf.sign-pdf", "pdf.redact-pdf", "pdf.pdf-ocr", "pdf.pdf-to-text"]
+          }
+        }
+      }
+    }
+  ]
+}

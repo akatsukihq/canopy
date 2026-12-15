@@ -68,6 +68,16 @@
           if (event.source === window.parent && event.origin === parentOrigin) {
             if (data.canopyPreview === "render" && typeof data.html === "string") {
               mountDocument(data.html, data.runId);
+              return;
+            }
+            if (typeof data.canopyConsoleEval === "string") {
+              if (activeFrame && activeFrame.contentWindow) {
+                activeFrame.contentWindow.postMessage(
+                  { canopyConsoleEval: data.canopyConsoleEval, evalId: data.evalId },
+                  selfOrigin,
+                );
+              }
+              return;
             }
             return;
           }
@@ -84,20 +94,23 @@
               window.parent.postMessage({ canopyConsoleClear: true }, parentOrigin);
               return;
             }
+            if (data.canopyConsoleEvalDone === true) {
+              window.parent.postMessage({ canopyConsoleEvalDone: true, evalId: data.evalId }, parentOrigin);
+              return;
+            }
             if (data.canopyConsole === true) {
-              window.parent.postMessage(
-                {
-                  canopyConsole: true,
-                  level: String(data.level),
-                  text: String(data.text),
-                },
-                parentOrigin,
-              );
+              var consoleMsg = {
+                canopyConsole: true,
+                level: String(data.level),
+                text: String(data.text),
+              };
+              if (data.evalId !== undefined) consoleMsg.evalId = data.evalId;
+              window.parent.postMessage(consoleMsg, parentOrigin);
             }
           }
         });
 
-        window.parent.postMessage({ canopyPreview: "ready" }, parentOrigin);
+        window.parent.postMessage({ canopyPreview: "ready", consoleEval: true }, parentOrigin);
       })();
     </script>
   </body>

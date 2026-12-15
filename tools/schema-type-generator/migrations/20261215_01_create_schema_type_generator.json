@@ -1,0 +1,240 @@
+{
+  "version": 1,
+  "tool_id": "devtools.schema-type-generator",
+  "summary": "Create Schema & Type Generator studio tool supporting JSON, JSON Schema, OpenAPI 3.x, and SQL DDL inputs across 10 typed output targets",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "schema-type-generator",
+        "name": "Schema & Type Generator",
+        "description": "Convert JSON, OpenAPI, or SQL into TypeScript, Zod, Python, Go, Rust, and Prisma types.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "devtools.schema-type-generator",
+          "app": "devtools",
+          "slug": "schema-type-generator",
+          "category": "developer-generators",
+          "keywords": [
+            "schema to types",
+            "json to typescript",
+            "json to zod",
+            "json to valibot",
+            "json to typebox",
+            "openapi to typescript",
+            "sql to prisma",
+            "sql to drizzle",
+            "json to pydantic",
+            "json to go struct",
+            "json to rust serde",
+            "schema to graphql"
+          ],
+          "name": "Schema & Type Generator",
+          "description": "Convert JSON, OpenAPI, or SQL into TypeScript, Zod, Python, Go, Rust, and Prisma types.",
+          "input": {
+            "kind": "text",
+            "label": "Schema or sample payload",
+            "language": "json",
+            "showLineNumbers": true,
+            "maxLength": 524288,
+            "placeholder": "Paste JSON, JSON Schema, OpenAPI 3.x (YAML or JSON), or SQL DDL here…"
+          },
+          "outputLanguage": "typescript",
+          "outputShowLineNumbers": true,
+          "settings": {
+            "fields": {
+              "inputFormat": {
+                "kind": "select",
+                "label": "Input format",
+                "help": "Auto-detect JSON, JSON Schema, OpenAPI 3.x, or SQL DDL, or force a specific parser.",
+                "default": "auto",
+                "choices": [
+                  { "label": "Auto-detect", "value": "auto" },
+                  { "label": "JSON", "value": "json" },
+                  { "label": "JSON Schema", "value": "json-schema" },
+                  { "label": "OpenAPI 3.x", "value": "openapi" },
+                  { "label": "SQL DDL", "value": "sql" }
+                ]
+              },
+              "target": {
+                "kind": "select",
+                "label": "Output target",
+                "help": "Choose the target language, runtime validator, or ORM schema to generate.",
+                "default": "typescript",
+                "choices": [
+                  { "label": "TypeScript", "value": "typescript" },
+                  { "label": "Zod", "value": "zod" },
+                  { "label": "Valibot", "value": "valibot" },
+                  { "label": "TypeBox", "value": "typebox" },
+                  { "label": "Python (Pydantic v2)", "value": "pydantic" },
+                  { "label": "Go Structs", "value": "go" },
+                  { "label": "Rust (Serde)", "value": "rust" },
+                  { "label": "GraphQL SDL", "value": "graphql" },
+                  { "label": "Prisma Schema", "value": "prisma" },
+                  { "label": "Drizzle ORM", "value": "drizzle" }
+                ]
+              },
+              "rootName": {
+                "kind": "text",
+                "label": "Root type name",
+                "help": "Name of the top-level generated type when inferring from unnamed JSON payloads.",
+                "default": "Root",
+                "placeholder": "Root",
+                "maxLength": 80
+              },
+              "namingStyle": {
+                "kind": "select",
+                "label": "Naming style",
+                "help": "Preserve source field names or normalize them to camelCase or snake_case.",
+                "default": "preserve",
+                "choices": [
+                  { "label": "Preserve", "value": "preserve" },
+                  { "label": "camelCase", "value": "camelCase" },
+                  { "label": "snake_case", "value": "snake_case" }
+                ]
+              },
+              "optionality": {
+                "kind": "select",
+                "label": "Optionality",
+                "help": "Infer optional fields from the schema, or force every field to be optional or required.",
+                "default": "infer",
+                "choices": [
+                  { "label": "Infer", "value": "infer" },
+                  { "label": "All optional", "value": "all-optional" },
+                  { "label": "All required", "value": "all-required" }
+                ]
+              },
+              "tsStyle": {
+                "kind": "select",
+                "label": "TypeScript style",
+                "help": "Emit TypeScript object models as interfaces or type aliases.",
+                "default": "interface",
+                "choices": [
+                  { "label": "interface", "value": "interface" },
+                  { "label": "type", "value": "type" }
+                ]
+              },
+              "readonly": {
+                "kind": "toggle",
+                "label": "Readonly / Strict",
+                "help": "Emit readonly properties and strict unknown-key validation where supported.",
+                "default": false
+              },
+              "exportKeyword": {
+                "kind": "toggle",
+                "label": "Export keyword",
+                "help": "Prefix generated declarations with export or pub keywords.",
+                "default": true
+              },
+              "drizzleDialect": {
+                "kind": "select",
+                "label": "Drizzle dialect",
+                "help": "Choose PostgreSQL (pgTable) or SQLite (sqliteTable) when generating Drizzle ORM schemas.",
+                "default": "pg",
+                "choices": [
+                  { "label": "PostgreSQL", "value": "pg" },
+                  { "label": "SQLite", "value": "sqlite" }
+                ]
+              }
+            }
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 140
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "TYPE"
+          },
+          "labels": {
+            "result": "Generated types",
+            "empty": "Paste JSON, JSON Schema, OpenAPI 3.x, or SQL DDL, or choose an example to generate types.",
+            "ready": "Types generated and ready to copy or download.",
+            "running": "Generating types…"
+          },
+          "content": {
+            "seoTitle": "Schema & Type Generator — JSON, OpenAPI & SQL to TypeScript, Zod, Python, Go, Rust, Prisma & Drizzle",
+            "howToUse": [
+              "Paste a sample JSON payload, a JSON Schema (Draft 7 or 2020-12), an OpenAPI 3.x specification in YAML or JSON, or SQL CREATE TABLE DDL—or pick one of the built-in examples.",
+              "Select any of the 10 output targets—TypeScript, Zod, Valibot, TypeBox, Python (Pydantic v2), Go Structs, Rust (Serde), GraphQL SDL, Prisma Schema, or Drizzle ORM.",
+              "Open the Options popover to customize the root type name, field naming convention, optionality mode, TypeScript declaration style, readonly/strict mode, export keywords, or Drizzle database dialect, then copy or download the file."
+            ],
+            "limitations": [
+              "External remote $ref URLs in JSON Schema or OpenAPI documents are not fetched over the network; local document references (#/$defs/..., #/definitions/..., and #/components/schemas/...) are resolved in-memory.",
+              "All schema parsing and code generation run locally inside your browser with no data sent to a server."
+            ],
+            "faq": [
+              {
+                "q": "Which input formats can Schema & Type Generator parse?",
+                "a": "It auto-detects and parses raw JSON payloads (with UUID, email, URL, date, and datetime inference plus array-of-objects schema merging), JSON Schema Draft 7 and 2020-12, OpenAPI 3.x in YAML or JSON, and PostgreSQL/MySQL/SQLite SQL DDL."
+              },
+              {
+                "q": "How are arrays of objects inferred from JSON?",
+                "a": "Every object element in an array is merged into a single unified model. Fields missing from any item become optional, fields containing null in any item become nullable, and mixed integer/float values widen cleanly to floating-point numbers."
+              },
+              {
+                "q": "Does Zod, Valibot, or TypeBox generation include string format checks?",
+                "a": "Yes. Detected UUIDs, emails, URLs, ISO dates, and ISO timestamps emit idiomatic format refinements such as .uuid(), .email(), .url(), and .datetime() in Zod, v.pipe(...) rules in Valibot, and format metadata in TypeBox."
+              },
+              {
+                "q": "Can I switch between PostgreSQL and SQLite for Drizzle ORM output?",
+                "a": "Yes. Open the Options menu in the output toolbar and switch the Drizzle dialect between PostgreSQL (pgTable, pgEnum, uuid, jsonb) and SQLite (sqliteTable, text, integer, real)."
+              }
+            ],
+            "examples": [
+              {
+                "label": "Order Webhook Payload (JSON)",
+                "text": "{\n  \"event_id\": \"9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d\",\n  \"created_at\": \"2026-04-12T15:30:00Z\",\n  \"total_amount\": 184.5,\n  \"customer\": {\n    \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n    \"email\": \"ada@example.com\",\n    \"company\": null\n  },\n  \"items\": [\n    { \"sku\": \"PRO-ANNUAL\", \"quantity\": 1, \"discount_code\": \"SPRING26\" },\n    { \"sku\": \"PRIORITY-SUPPORT\", \"quantity\": 2 }\n  ]\n}",
+                "settings": {
+                  "inputFormat": "auto",
+                  "target": "typescript",
+                  "rootName": "OrderEvent"
+                }
+              },
+              {
+                "label": "Billing Subscription (JSON Schema)",
+                "text": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"title\": \"Subscription\",\n  \"type\": \"object\",\n  \"required\": [\"id\", \"plan\", \"seats\"],\n  \"properties\": {\n    \"id\": { \"type\": \"string\", \"format\": \"uuid\" },\n    \"plan\": { \"$ref\": \"#/$defs/PlanTier\" },\n    \"seats\": { \"type\": \"integer\", \"default\": 1 }\n  },\n  \"$defs\": {\n    \"PlanTier\": { \"type\": \"string\", \"enum\": [\"starter\", \"growth\", \"enterprise\"] }\n  }\n}",
+                "settings": {
+                  "inputFormat": "auto",
+                  "target": "zod",
+                  "rootName": "Subscription"
+                }
+              },
+              {
+                "label": "Payments API (OpenAPI YAML)",
+                "text": "openapi: 3.1.0\ninfo:\n  title: Payments API\n  version: 1.0.0\ncomponents:\n  schemas:\n    PaymentStatus:\n      type: string\n      enum: [processing, succeeded, failed]\n    PaymentIntent:\n      type: object\n      required: [id, amount_cents, status]\n      properties:\n        id:\n          type: string\n          format: uuid\n        amount_cents:\n          type: integer\n        status:\n          $ref: '#/components/schemas/PaymentStatus'",
+                "settings": {
+                  "inputFormat": "auto",
+                  "target": "pydantic",
+                  "rootName": "PaymentIntent"
+                }
+              },
+              {
+                "label": "SaaS Multi-Tenant (SQL DDL)",
+                "text": "CREATE TYPE user_role AS ENUM ('owner', 'admin', 'member');\n\nCREATE TABLE organizations (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  name varchar(120) NOT NULL,\n  slug varchar(80) NOT NULL UNIQUE\n);\n\nCREATE TABLE users (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,\n  email varchar(255) NOT NULL UNIQUE,\n  role user_role NOT NULL DEFAULT 'member'\n);",
+                "settings": {
+                  "inputFormat": "auto",
+                  "target": "drizzle",
+                  "rootName": "Organization"
+                }
+              }
+            ],
+            "relatedToolIds": [
+              "devtools.json-to-typescript",
+              "devtools.json-schema-generator",
+              "devtools.openapi-viewer",
+              "devtools.erd-studio"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

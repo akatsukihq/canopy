@@ -416,8 +416,6 @@ const SCROLL_EXPAND_TARGET_INSET_X = 12;
 const SCROLL_EXPAND_TARGET_TOP = 12;
 const SCROLL_EXPAND_EXIT_START_TOP = -40;
 const SCROLL_EXPAND_EXIT_DISTANCE = 220;
-const SCROLL_EXPAND_BASE_INSET_Y = 72;
-const SCROLL_EXPAND_TARGET_INSET_Y = 24;
 const SCROLL_EXPAND_BASE_RADIUS = 12;
 const SCROLL_EXPAND_TARGET_RADIUS = 8;
 const SCROLL_EXPAND_SMOOTH_SPEED = 14;
@@ -496,30 +494,25 @@ export function computeWorkbenchScrollExpand({
 function clearWorkbenchScrollVars(element: HTMLElement) {
   element.style.removeProperty("--wb-scroll-left");
   element.style.removeProperty("--wb-scroll-right");
-  element.style.removeProperty("--wb-scroll-inset-y");
   element.style.removeProperty("--wb-scroll-radius");
 }
 
 function applyWorkbenchScrollVars(
   element: HTMLElement,
   widthProgress: number,
-  heightProgress: number,
   maxExpandLeft: number,
   maxExpandRight: number,
 ) {
-  if (widthProgress <= 0 && heightProgress <= 0) {
+  if (widthProgress <= 0) {
     clearWorkbenchScrollVars(element);
     return;
   }
   const expandLeft = maxExpandLeft * widthProgress;
   const expandRight = maxExpandRight * widthProgress;
-  const insetY =
-    SCROLL_EXPAND_BASE_INSET_Y - (SCROLL_EXPAND_BASE_INSET_Y - SCROLL_EXPAND_TARGET_INSET_Y) * heightProgress;
   const radius = SCROLL_EXPAND_BASE_RADIUS - (SCROLL_EXPAND_BASE_RADIUS - SCROLL_EXPAND_TARGET_RADIUS) * widthProgress;
 
   element.style.setProperty("--wb-scroll-left", `${expandLeft.toFixed(2)}px`);
   element.style.setProperty("--wb-scroll-right", `${expandRight.toFixed(2)}px`);
-  element.style.setProperty("--wb-scroll-inset-y", `${insetY.toFixed(2)}px`);
   element.style.setProperty("--wb-scroll-radius", `${radius.toFixed(2)}px`);
 }
 
@@ -542,9 +535,7 @@ export function useWorkbenchScrollExpand(
     let frame = 0;
     let lastTime = 0;
     let currentWidth = 0;
-    let currentHeight = 0;
     let targetWidth = 0;
-    let targetHeight = 0;
     let maxExpandLeft = 0;
     let maxExpandRight = 0;
 
@@ -561,7 +552,6 @@ export function useWorkbenchScrollExpand(
         viewportHeight: window.innerHeight,
       });
       targetWidth = metrics.widthProgress;
-      targetHeight = metrics.heightProgress;
       maxExpandLeft = metrics.maxExpandLeft;
       maxExpandRight = metrics.maxExpandRight;
       return metrics;
@@ -571,13 +561,11 @@ export function useWorkbenchScrollExpand(
       const metrics = readTarget();
       if (!metrics.active) {
         currentWidth = 0;
-        currentHeight = 0;
         clearWorkbenchScrollVars(section!);
         return;
       }
       currentWidth = targetWidth;
-      currentHeight = targetHeight;
-      applyWorkbenchScrollVars(section!, currentWidth, currentHeight, maxExpandLeft, maxExpandRight);
+      applyWorkbenchScrollVars(section!, currentWidth, maxExpandLeft, maxExpandRight);
     }
 
     function step(now: number) {
@@ -587,17 +575,14 @@ export function useWorkbenchScrollExpand(
 
       const alpha = 1 - Math.exp(-SCROLL_EXPAND_SMOOTH_SPEED * dt);
       currentWidth += (targetWidth - currentWidth) * alpha;
-      currentHeight += (targetHeight - currentHeight) * alpha;
 
       const widthDone = Math.abs(targetWidth - currentWidth) < SCROLL_EXPAND_SETTLE_EPSILON;
-      const heightDone = Math.abs(targetHeight - currentHeight) < SCROLL_EXPAND_SETTLE_EPSILON;
 
       if (widthDone) currentWidth = targetWidth;
-      if (heightDone) currentHeight = targetHeight;
 
-      applyWorkbenchScrollVars(section!, currentWidth, currentHeight, maxExpandLeft, maxExpandRight);
+      applyWorkbenchScrollVars(section!, currentWidth, maxExpandLeft, maxExpandRight);
 
-      if (!widthDone || !heightDone) {
+      if (!widthDone) {
         frame = requestAnimationFrame(step);
       } else {
         lastTime = 0;
@@ -613,8 +598,7 @@ export function useWorkbenchScrollExpand(
           lastTime = 0;
         }
         currentWidth = targetWidth;
-        currentHeight = targetHeight;
-        applyWorkbenchScrollVars(section!, currentWidth, currentHeight, maxExpandLeft, maxExpandRight);
+        applyWorkbenchScrollVars(section!, currentWidth, maxExpandLeft, maxExpandRight);
         return;
       }
       if (!frame) {

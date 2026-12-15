@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img" aria-label="Log Viewer &amp; SQL Explorer">
+  <title>Log Viewer &amp; SQL Explorer</title>
+  <defs>
+    <linearGradient id="logSqlAccent" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0066FF" />
+      <stop offset="100%" stop-color="#06B6D4" />
+    </linearGradient>
+    <linearGradient id="logSqlSpike" x1="12" y1="6" x2="12" y2="12" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EF4444" />
+      <stop offset="100%" stop-color="#F97316" />
+    </linearGradient>
+  </defs>
+  <rect x="2.5" y="3" width="19" height="18" rx="3" stroke="#1A1A1A" stroke-width="1.65" />
+  <path d="M2.5 8.5H21.5" stroke="#1A1A1A" stroke-width="1.4" />
+  <rect x="5" y="5.1" width="1.6" height="1.6" rx="0.4" fill="#EF4444" />
+  <rect x="7.8" y="5.1" width="1.6" height="1.6" rx="0.4" fill="#F59E0B" />
+  <rect x="10.6" y="5.1" width="1.6" height="1.6" rx="0.4" fill="url(#logSqlAccent)" />
+  <path d="M5.5 14.5v-2.2M8.5 14.5v-3.8M11.5 14.5v-5" stroke="url(#logSqlSpike)" stroke-width="1.8" stroke-linecap="round" />
+  <path d="M5.5 17.6h6.2" stroke="url(#logSqlAccent)" stroke-width="1.6" stroke-linecap="round" />
+  <circle cx="16.5" cy="14.6" r="2.7" stroke="url(#logSqlAccent)" stroke-width="1.7" />
+  <path d="m18.5 16.6 1.8 1.8" stroke="url(#logSqlAccent)" stroke-width="1.7" stroke-linecap="round" />
+</svg>

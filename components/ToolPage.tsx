@@ -62,6 +62,7 @@ import {
   ToolWorkspace,
   type WorkspaceInputState,
   type WorkspaceProps,
+  type WorkspaceSaveContext,
   type WorkspaceToolbarActions,
 } from "@/components/ToolWorkspace";
 import { createExecute } from "@/lib/tool-framework/host";
@@ -84,6 +85,7 @@ import { useToolShare } from "@/lib/tool-framework/useToolShare";
 import type { ToolShareState } from "@/lib/tool-framework/toolShare";
 import type { ToolSavePayload } from "@/db/schema";
 import type { ToolSaveRecord } from "@/lib/tool-saves/repository";
+import { isToolSaveEligible } from "@/lib/tool-saves/validation";
 import { SavePopover } from "@/components/tool-saves/SavePopover";
 import { MySavesDrawer } from "@/components/tool-saves/MySavesDrawer";
 import { useToolSave } from "@/components/tool-saves/useToolSave";
@@ -335,9 +337,9 @@ interface CleanBaseline {
 interface ToolChrome {
   readonly cleanBaseline: CleanBaseline;
   readonly extraDirty: boolean;
-  readonly seedBaseline: (input: WorkspaceInputState) => void;
+  readonly seedBaseline: (input: WorkspaceInputState, settings?: Readonly<Record<string, unknown>>) => void;
   readonly setExtraDirty: (dirty: boolean) => void;
-  readonly markSavedClean: (payload: ToolSavePayload) => void;
+  readonly markSavedClean: (payload: ToolSavePayload, save?: ToolSaveRecord) => void;
   readonly markSaveDeleted: () => void;
   readonly errorLocation?: { line: number; column: number };
   readonly cleanupWorkerArtifacts: () => void;
@@ -357,10 +359,24 @@ interface ToolChrome {
   readonly initializeSharing: (state: ToolShareState | null) => void;
   readonly completedShare: { current: { input: WorkspaceInputState; settings: RuntimeSettings } | null };
   readonly initialSave: ToolSaveRecord | null;
+  readonly activeSave: ToolSaveRecord | null;
   readonly hasSavedSnapshot: boolean;
   readonly toolSlug?: string;
   readonly isAuthenticated: boolean;
   readonly returnTo: string;
+  readonly triggerSaveRef: { current: (() => void) | null };
+}
+
+function isWorkspaceDirty(chrome: ToolChrome, input: WorkspaceInputState): boolean {
+  return (
+    chrome.extraDirty ||
+    input.files.length > 0 ||
+    input.text !== chrome.cleanBaseline.text ||
+    (input.secondary ?? "") !== chrome.cleanBaseline.secondary ||
+    Object.keys(chrome.spec.settings.fields).some(
+      (key) => JSON.stringify(chrome.settings[key]) !== JSON.stringify(chrome.cleanBaseline.settings[key]),
+    )
+  );
 }
 
 const ToolChromeContext = createContext<ToolChrome | null>(null);
@@ -445,6 +461,7 @@ function ToolSaveHeaderActions(): ReactElement | null {
         onReport={toolSave.reportSave}
         onUpdate={toolSave.updateSave}
         quota={toolSave.quota}
+        saveTriggerRef={chrome.triggerSaveRef}
         shareUrl={toolSave.shareUrl}
         signInHref={signInHref}
         submitting={toolSave.submitting}
@@ -460,6 +477,41 @@ function ToolSaveHeaderActions(): ReactElement | null {
         signInHref={signInHref}
       />
     </>
+  );
+}
+
+function ToolUnsavedStatus(): ReactElement | null {
+  const t = useTranslations("Workbench");
+  const chrome = useToolChrome();
+  const runtime = useRuntime();
+  const [shortcut, setShortcut] = useState("⌘S");
+
+  useEffect(() => {
+    setShortcut(/Mac|iPhone|iPad|iPod/.test(navigator.platform) ? "⌘S" : "Ctrl S");
+  }, []);
+
+  if (!isToolSaveEligible(chrome.spec)) return null;
+  if (!isWorkspaceDirty(chrome, runtime.input)) return null;
+
+  return (
+    <Button
+      aria-keyshortcuts="Meta+S Control+S"
+      className="-mr-1.5 px-2 text-xs font-medium text-warning hover:bg-warning-soft/70 hover:text-warning"
+      data-testid="tool-unsaved-indicator"
+      onClick={() => chrome.triggerSaveRef.current?.()}
+      size="xs"
+      type="button"
+      variant="ghost"
+    >
+      <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warning" />
+      <span>{t("saveUnsavedChanges")}</span>
+      <kbd
+        aria-hidden="true"
+        className="rounded border border-border bg-card px-1 py-0.5 font-caption text-[10px] leading-none font-semibold text-muted-foreground"
+      >
+        {shortcut}
+      </kbd>
+    </Button>
   );
 }
 
@@ -518,6 +570,10 @@ function ToolToolbar(): ReactElement {
     sharing.clear();
     setResetSnapshot({ input: runtime.input, settings: chrome.settings });
     runtime.setInput({ files: [], text: "" });
+    if (chrome.toolbarActions?.onReset) {
+      chrome.toolbarActions.onReset();
+      return;
+    }
     chrome.resetPageState();
   };
 
@@ -533,7 +589,9 @@ function ToolToolbar(): ReactElement {
   return (
     <>
       {chrome.toolbarActions?.before}
-      {examples.length === 1 ? (
+      {chrome.toolbarActions?.exampleControl !== undefined ? (
+        chrome.toolbarActions.exampleControl
+      ) : examples.length === 1 ? (
         <Button
           className={exampleVariant === "link" ? "no-underline hover:no-underline" : undefined}
           disabled={running}
@@ -751,14 +809,7 @@ function ToolWorkspaceSlot(): ReactElement {
       cancelled = true;
     };
   }, [chrome.shareInitialized, chrome.spec, runtime.setInput]);
-  const dirty =
-    chrome.extraDirty ||
-    runtime.input.files.length > 0 ||
-    runtime.input.text !== chrome.cleanBaseline.text ||
-    (runtime.input.secondary ?? "") !== chrome.cleanBaseline.secondary ||
-    Object.keys(chrome.spec.settings.fields).some(
-      (key) => JSON.stringify(chrome.settings[key]) !== JSON.stringify(chrome.cleanBaseline.settings[key]),
-    );
+  const dirty = isWorkspaceDirty(chrome, runtime.input);
 
   useEffect(() => {
     const workspace = document.getElementById("tool-workspace");
@@ -788,6 +839,15 @@ function ToolWorkspaceSlot(): ReactElement {
 
   useEffect(() => () => cleanupResultArtifacts(previousResult.current), []);
 
+  const signInHref = `/auth?returnTo=${encodeURIComponent(chrome.returnTo)}`;
+  const saveContext: WorkspaceSaveContext = {
+    isAuthenticated: chrome.isAuthenticated,
+    signInHref,
+    activeSave: chrome.activeSave,
+    isDirty: dirty,
+    onTriggerSave: () => chrome.triggerSaveRef.current?.(),
+  };
+
   return (
     <Suspense fallback={null}>
       <Workspace
@@ -808,6 +868,7 @@ function ToolWorkspaceSlot(): ReactElement {
         progress={activeProgress}
         result={runtime.result}
         running={running}
+        saveContext={saveContext}
         settings={chrome.settings}
         spec={chrome.spec}
         conversions={chrome.conversions}
@@ -939,6 +1000,8 @@ function ToolPageState({
         },
   );
   const starterBaselineRef = useRef<CleanBaseline | null>(null);
+  const triggerSaveRef = useRef<(() => void) | null>(null);
+  const [activeSave, setActiveSave] = useState<ToolSaveRecord | null>(initialSave);
   const [extraDirty, setExtraDirty] = useState(false);
   const [validationReason, setValidationReason] = useState<string | null>(null);
   const [toolbarActions, setToolbarActions] = useState<WorkspaceToolbarActions | null>(null);
@@ -961,11 +1024,11 @@ function ToolPageState({
   }, []);
 
   const seedBaseline = useCallback(
-    (seededInput: WorkspaceInputState) => {
+    (seededInput: WorkspaceInputState, seededSettings?: Readonly<Record<string, unknown>>) => {
       const baseline: CleanBaseline = {
         text: seededInput.text,
         secondary: seededInput.secondary ?? "",
-        settings: defaultSettings(spec),
+        settings: seededSettings ? { ...defaultSettings(spec), ...seededSettings } : defaultSettings(spec),
       };
       starterBaselineRef.current = baseline;
       setCleanBaseline(baseline);
@@ -974,7 +1037,8 @@ function ToolPageState({
   );
 
   const markSavedClean = useCallback(
-    (payload: ToolSavePayload) => {
+    (payload: ToolSavePayload, save?: ToolSaveRecord) => {
+      if (save) setActiveSave(save);
       setCleanBaseline({
         text: payload.input.text,
         secondary: payload.input.secondary ?? "",
@@ -986,6 +1050,7 @@ function ToolPageState({
   );
 
   const markSaveDeleted = useCallback(() => {
+    setActiveSave(null);
     setCleanBaseline(
       starterBaselineRef.current ?? {
         text: "",
@@ -1165,10 +1230,12 @@ function ToolPageState({
       initializeSharing,
       completedShare,
       initialSave,
+      activeSave,
       hasSavedSnapshot: Boolean(initialSave),
       toolSlug,
       isAuthenticated: Boolean(account.user),
       returnTo: account.returnTo,
+      triggerSaveRef,
     }),
     [
       cleanBaseline,
@@ -1192,6 +1259,7 @@ function ToolPageState({
       shareInitialized,
       initializeSharing,
       initialSave,
+      activeSave,
       toolSlug,
       account.user,
       account.returnTo,
@@ -1212,6 +1280,7 @@ function ToolPageState({
         runtimeSpec={runtimeSpec}
         completedStatus={toolbarActions?.status}
         statusMeta={toolbarActions?.statusMeta}
+        StatusTrailing={ToolUnsavedStatus}
         validationReason={validationReason}
         title={title}
         BreadcrumbActions={ToolSaveHeaderActions}

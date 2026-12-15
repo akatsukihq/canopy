@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "tool_id": "media.audio-podcast-editor",
+  "summary": "Create Audio & Podcast Editor flagship studio tool with waveform timeline cutting, auto silence removal, live cut-skipping preview, fades, pitch-preserving speed, and LUFS loudness normalization",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "media",
+        "slug": "audio-podcast-editor",
+        "name": "Audio & Podcast Editor",
+        "description": "Cut sections, remove silence, add fades, and balance loudness on a waveform timeline.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "media.audio-podcast-editor",
+          "app": "media",
+          "slug": "audio-podcast-editor",
+          "category": "audio-tools",
+          "keywords": [
+            "audio editor",
+            "podcast editor",
+            "waveform editor",
+            "cut audio online",
+            "remove silence from audio",
+            "dead air remover",
+            "podcast silence remover",
+            "audio loudness normalization",
+            "lufs normalizer",
+            "audio fade in fade out",
+            "change audio speed",
+            "splice mp3 wav m4a"
+          ],
+          "name": "Audio & Podcast Editor",
+          "description": "Cut sections, remove silence, add fades, and balance loudness on a waveform timeline.",
+          "input": {
+            "kind": "files",
+            "label": "Drop an audio or podcast recording",
+            "dropzoneDescription": "MP3, WAV, M4A, AAC, OGG, FLAC, or WebM · 1 file · 100 MiB max · edited locally on your device",
+            "accept": "audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a,audio/aac,audio/ogg,audio/flac,audio/webm,.mp3,.wav,.m4a,.aac,.ogg,.flac,.webm",
+            "multiple": false,
+            "engine": "audio",
+            "maxFiles": 1,
+            "maxBytes": 104857600,
+            "maxTotalBytes": 104857600
+          },
+          "settings": {
+            "fields": {
+              "fadeInSec": {
+                "kind": "slider",
+                "label": "Fade in",
+                "help": "Smoothly ramp volume up at the start of the exported recording.",
+                "default": 0,
+                "min": 0,
+                "max": 10,
+                "step": 0.1,
+                "suffix": " s"
+              },
+              "fadeOutSec": {
+                "kind": "slider",
+                "label": "Fade out",
+                "help": "Smoothly taper volume down at the end of the exported recording.",
+                "default": 0,
+                "min": 0,
+                "max": 10,
+                "step": 0.1,
+                "suffix": " s"
+              },
+              "speed": {
+                "kind": "slider",
+                "label": "Playback speed",
+                "help": "Adjust pacing from 0.5x to 2.0x while preserving natural vocal pitch.",
+                "default": 1,
+                "min": 0.5,
+                "max": 2,
+                "step": 0.05,
+                "suffix": "x"
+              },
+              "loudness": {
+                "kind": "select",
+                "label": "Loudness normalization",
+                "help": "Balance overall episode loudness to standard podcast, streaming, or broadcast LUFS targets.",
+                "default": "off",
+                "choices": [
+                  { "label": "Off (Original level)", "value": "off" },
+                  { "label": "Podcast (-16 LUFS)", "value": "podcast" },
+                  { "label": "Streaming (-14 LUFS)", "value": "streaming" },
+                  { "label": "Broadcast (-23 LUFS)", "value": "broadcast" }
+                ]
+              },
+              "format": {
+                "kind": "select",
+                "label": "Output format",
+                "help": "Choose MP3 or M4A for podcast distribution, OGG for web playback, or WAV and FLAC for lossless masters.",
+                "default": "mp3",
+                "choices": [
+                  { "label": "MP3 (Universal compatibility)", "value": "mp3" },
+                  { "label": "WAV (Uncompressed lossless)", "value": "wav" },
+                  { "label": "M4A (AAC for Apple & mobile)", "value": "m4a" },
+                  { "label": "OGG (Compact web audio)", "value": "ogg" },
+                  { "label": "FLAC (Compressed lossless)", "value": "flac" }
+                ]
+              },
+              "bitrate": {
+                "kind": "select",
+                "label": "Audio quality",
+                "help": "Applies to MP3, M4A, and OGG exports. WAV and FLAC are always lossless.",
+                "default": "192k",
+                "choices": [
+                  { "label": "128 kbps (Compact voice)", "value": "128k" },
+                  { "label": "192 kbps (Recommended)", "value": "192k" },
+                  { "label": "256 kbps (High quality)", "value": "256k" },
+                  { "label": "320 kbps (Maximum)", "value": "320k" }
+                ]
+              }
+            }
+          },
+          "trigger": {
+            "mode": "manual",
+            "actionLabel": "Export Audio"
+          },
+          "capabilities": {
+            "cancel": true,
+            "download": true,
+            "progress": true
+          },
+          "optionsPanel": {
+            "defaultCollapsed": false,
+            "layout": "stack",
+            "title": "Mastering & Export"
+          },
+          "workbenchMark": {
+            "text": "POD"
+          },
+          "labels": {
+            "empty": "Drop an audio file (.mp3, .wav, .m4a, .aac, .ogg, .flac, or .webm) or load the 12-second sample clip to start editing.",
+            "ready": "Your edited audio file is ready to download.",
+            "running": "Exporting edited audio…"
+          },
+          "messages": {
+            "errors.no-files": "Choose an audio file or load the sample clip to edit.",
+            "errors.nothing-left": "Every section of this recording is marked for removal.",
+            "recovery.nothing-left": "Disable or remove at least one cut region so some audio remains to export.",
+            "recovery.processing-failed": "Check that the file is a valid MP3, WAV, M4A, AAC, OGG, FLAC, or WebM recording and try again."
+          },
+          "content": {
+            "seoTitle": "Audio & Podcast Editor — Cut Waveforms, Remove Silence & Normalize Loudness Locally",
+            "howToUse": [
+              "Drop an MP3, WAV, M4A, AAC, OGG, FLAC, or WebM recording up to 100 MiB — or click Load sample clip to explore with a 12-second test podcast right away.",
+              "Drag directly across the waveform timeline to mark red cut regions, fine-tune cut edges with the left and right handles, or press I and O while scrubbing to set cut points.",
+              "Adjust the Silence threshold, Min silence duration, and Keep padding sliders, then click Detect & mark silences to highlight dead air automatically. Press Space to preview playback with cut regions skipped live.",
+              "Add Fade in and Fade out, adjust pitch-preserving Playback speed, choose a LUFS Loudness normalization preset (such as -16 LUFS for podcasts), pick your output format and bitrate, and click Export Audio."
+            ],
+            "limitations": [
+              "All waveform analysis, silence detection, live edit preview, splicing, loudness balancing, and audio encoding run 100% locally in your browser with zero file uploads.",
+              "Supports single audio files up to 100 MiB across MP3, WAV, M4A, AAC, OGG, FLAC, and WebM.",
+              "Loudness normalization analyzes dynamic range across the full edited episode, so longer recordings take a little extra time during final export."
+            ],
+            "faq": [
+              {
+                "q": "Are my podcast recordings uploaded to a server?",
+                "a": "No. Waveform rendering, silence detection, live cut-skipping playback, loudness normalization, and audio exporting all run locally on your device inside your browser tab."
+              },
+              {
+                "q": "How does Auto Silence Removal avoid cutting off words?",
+                "a": "The Keep padding slider preserves 50 ms to 300 ms of natural breath and room tone on both sides of every detected pause so spoken phrases remain smooth and conversational."
+              },
+              {
+                "q": "Which loudness normalization preset should I pick?",
+                "a": "Choose Podcast (-16 LUFS) for Apple Podcasts, Spotify, and Pocket Casts, Streaming (-14 LUFS) for YouTube and music platforms, or Broadcast (-23 LUFS) for EBU R128 television and radio standards."
+              },
+              {
+                "q": "Can I hear how my cuts sound before exporting?",
+                "a": "Yes. Leave Skip cuts live enabled and press Space or Play — playback automatically jumps over every enabled red cut region in real time so you can verify your edit before rendering the final file."
+              }
+            ],
+            "relatedToolIds": ["media.audio-converter", "media.extract-audio", "media.trim-video"]
+          }
+        }
+      }
+    }
+  ]
+}
