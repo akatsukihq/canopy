@@ -1,6 +1,13 @@
 import type { FieldSpec, PageSelection, SettingsSpec } from "../../lib/tool-framework/settings.ts";
 import { EXTRA_CODE_CSV_NODES } from "./catalogCodeCsvNodes.ts";
+import {
+  EXTRA_GROUP_A_DATA_NODES,
+  EXTRA_GROUP_A_IMAGE_NODES,
+  EXTRA_GROUP_A_INPUT_NODES,
+} from "./catalogExtraNodesA.ts";
+import { FLOW_GLUE_NODES } from "./catalogFlowNodes.ts";
 import { EXTRA_IMAGE_NODES, EXTRA_PDF_NODES } from "./catalogMediaNodes.ts";
+import { EXTRA_PAIR_DATA_NODES } from "./catalogPairNodes.ts";
 import { EXTRA_GENERATOR_INPUT_NODES, EXTRA_UTILITY_DATA_NODES } from "./catalogUtilityNodes.ts";
 import { OPERATIONS, type OperationDefinition, type OperationGroup, type OperationParamSpec } from "./operations.ts";
 import {
@@ -2102,14 +2109,19 @@ const OUTPUT_NODES: readonly WorkflowNodeDefinition[] = [
 export const WORKFLOW_NODE_DEFINITIONS: readonly WorkflowNodeDefinition[] = [
   ...INPUT_NODES,
   ...EXTRA_GENERATOR_INPUT_NODES,
+  ...EXTRA_GROUP_A_INPUT_NODES,
   ...IMAGE_NODES,
   ...EXTRA_IMAGE_NODES,
+  ...EXTRA_GROUP_A_IMAGE_NODES,
   ...PDF_NODES,
   ...EXTRA_PDF_NODES,
   ...VIDEO_AUDIO_NODES,
+  ...FLOW_GLUE_NODES,
   ...DATA_NODES,
   ...EXTRA_CODE_CSV_NODES,
   ...EXTRA_UTILITY_DATA_NODES,
+  ...EXTRA_GROUP_A_DATA_NODES,
+  ...EXTRA_PAIR_DATA_NODES,
   ...OUTPUT_NODES,
 ];
 

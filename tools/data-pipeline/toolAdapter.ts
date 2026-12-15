@@ -45,6 +45,7 @@ export type RunToolStepParams = {
   readonly binding: ToolStepBinding;
   readonly files: readonly File[];
   readonly text?: string;
+  readonly secondary?: string;
   readonly settings: Readonly<Record<string, unknown>>;
   readonly signal?: AbortSignal;
   readonly onProgress?: (progress: ToolStepProgress) => void;
@@ -76,6 +77,13 @@ function prepareToolInvocation(
   const fields: Record<string, FieldSpec> = { ...definition.settingsSpec.fields };
   const settings: Record<string, unknown> = { ...definition.defaultSettings, ...rawSettings };
 
+  if (binding.batchMode === "text-pair") {
+    // `secondaryText` is a workflow-only inline fallback for the `secondary` port;
+    // strip it before `parseSettings` so the underlying tool spec matches cleanly.
+    delete fields.secondaryText;
+    delete settings.secondaryText;
+  }
+
   if (binding.toolKey === "compress-pdf") {
     if (!Object.hasOwn(fields, "confirmed")) {
       fields.confirmed = { kind: "toggle", label: "Confirm", default: true };
@@ -98,7 +106,7 @@ function prepareToolInvocation(
   const inputSpec: ToolSpec["input"] =
     binding.batchMode === "generator"
       ? { kind: "none" }
-      : binding.batchMode === "text"
+      : binding.batchMode === "text" || binding.batchMode === "text-pair"
         ? {
             kind: "text",
             label: "Input",
@@ -214,9 +222,43 @@ async function extractToolResult(result: ToolResult, signal?: AbortSignal): Prom
   }
 
   if (result.render === "key-value") {
+    const parts: string[] = [];
+    if (result.verdict?.label) {
+      parts.push(result.verdict.detail ? `${result.verdict.label} — ${result.verdict.detail}` : result.verdict.label);
+    }
+    if (result.entries.length > 0) {
+      parts.push(result.entries.map((entry) => `${entry.label}: ${entry.value}`).join("\n"));
+    }
+    for (const section of result.sections ?? []) {
+      if (section.body.render === "table") {
+        const tableLines = [section.body.columns.join("\t"), ...section.body.rows.map((row) => row.join("\t"))];
+        parts.push(`\n${section.title}\n${tableLines.join("\n")}`);
+      } else if (section.body.render === "key-value") {
+        const kvLines = section.body.entries.map((entry) => `${entry.label}: ${entry.value}`);
+        parts.push(`\n${section.title}\n${kvLines.join("\n")}`);
+      } else if (section.body.render === "text") {
+        parts.push(`\n${section.title}\n${section.body.text}`);
+      }
+    }
     return {
       files: [],
-      text: result.entries.map((entry) => `${entry.label}: ${entry.value}`).join("\n"),
+      text: parts.join("\n").trim(),
+      opfsJobIds: [],
+    };
+  }
+
+  if (result.render === "diff") {
+    const formatted = result.lines
+      .map((line) => {
+        const prefix = line.kind === "added" ? "+ " : line.kind === "removed" ? "- " : "  ";
+        return `${prefix}${line.text}`;
+      })
+      .join("\n");
+    return {
+      files: [],
+      text: formatted,
+      language: "diff",
+      downloadName: result.downloadName ?? "diff.txt",
       opfsJobIds: [],
     };
   }
@@ -571,6 +613,68 @@ async function loadMainThreadToolRun(toolKey: string): Promise<ToolRun<unknown>>
     case "gitignore-generator":
       loaded = await import("../gitignore-generator/run.ts");
       break;
+    // Group A single-input & generator runners
+    case "qr-code-scanner":
+      loaded = await import("../qr-code-scanner/run.ts");
+      break;
+    case "json-path-tester":
+      loaded = await import("../json-path-tester/run.ts");
+      break;
+    case "json-array-to-table":
+      loaded = await import("../json-array-to-table/run.ts");
+      break;
+    case "jwt-expiration-checker":
+      loaded = await import("../jwt-expiration-checker/run.ts");
+      break;
+    case "cron-parser":
+      loaded = await import("../cron-parser/run.ts");
+      break;
+    case "cidr-calculator":
+      loaded = await import("../cidr-calculator/run.ts");
+      break;
+    case "chmod-calculator":
+      loaded = await import("../chmod-calculator/run.ts");
+      break;
+    case "css-unit-converter":
+      loaded = await import("../css-unit-converter/run.ts");
+      break;
+    case "contrast-checker":
+      loaded = await import("../contrast-checker/run.ts");
+      break;
+    case "palette-generator":
+      loaded = await import("../palette-generator/run.ts");
+      break;
+    case "utm-builder":
+      loaded = await import("../utm-builder/run.ts");
+      break;
+    // Group B two-input pair runners
+    case "date-difference":
+      loaded = await import("../date-difference/run.ts");
+      break;
+    case "json-diff":
+      loaded = await import("../json-diff/run.ts");
+      break;
+    case "text-diff-checker":
+      loaded = await import("../text-diff-checker/run.ts");
+      break;
+    case "json-schema-validator":
+      loaded = await import("../json-schema-validator/run.ts");
+      break;
+    case "regex-tester":
+      loaded = await import("../regex-tester/run.ts");
+      break;
+    case "bcrypt-compare":
+      loaded = await import("../bcrypt-compare/run.ts");
+      break;
+    case "hash-compare":
+      loaded = await import("../hash-compare/run.ts");
+      break;
+    case "url-query-builder":
+      loaded = await import("../url-query-builder/run.ts");
+      break;
+    case "basic-auth-generator":
+      loaded = await import("../basic-auth-generator/run.ts");
+      break;
     default:
       throw new ToolError(
         "unknown-tool",
@@ -594,7 +698,7 @@ async function loadMainThreadToolRun(toolKey: string): Promise<ToolRun<unknown>>
  * browser tab with OPFS-backed artifact storage and cleanup on error.
  */
 export async function runMainThreadToolStep(params: RunToolStepParams): Promise<ToolStepResult> {
-  const { definition, binding, files, text, settings: rawSettings, signal, onProgress } = params;
+  const { definition, binding, files, text, secondary, settings: rawSettings, signal, onProgress } = params;
   const fallbackController = signal ? null : new AbortController();
   const effectiveSignal = signal ?? fallbackController!.signal;
   effectiveSignal.throwIfAborted();
@@ -605,7 +709,7 @@ export async function runMainThreadToolStep(params: RunToolStepParams): Promise<
   const writer = createArtifactWriter(jobId, { signal: effectiveSignal });
 
   try {
-    if (binding.batchMode !== "text" && binding.batchMode !== "generator") {
+    if (binding.batchMode !== "text" && binding.batchMode !== "text-pair" && binding.batchMode !== "generator") {
       await assertRunnableFiles(spec, runFiles, effectiveSignal);
     }
     const toolRun = await loadMainThreadToolRun(binding.toolKey);
@@ -615,6 +719,7 @@ export async function runMainThreadToolStep(params: RunToolStepParams): Promise<
     const result = await toolRun({
       input: {
         text: text ?? "",
+        ...(binding.batchMode === "text-pair" ? { secondary: secondary ?? "" } : {}),
         files: runFiles,
       },
       settings: parsedSettings,

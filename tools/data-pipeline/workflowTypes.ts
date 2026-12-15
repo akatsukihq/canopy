@@ -117,12 +117,25 @@ export type NodeExecutionBinding =
        * "collect": pass all incoming files together (e.g. merge-pdf, combine-images, image-to-pdf).
        * "watermark-pdf": pass PDFs on primary port + optional image on secondary port.
        * "text": pass incoming text payload into the tool's `input.text` (e.g. CSV, Markdown→PDF, QR).
+       * "text-pair": pass primary text (`in`) into `input.text` and secondary text (`secondary` port or fallback setting) into `input.secondary`.
        * "generator": 0-input source tool that generates text from settings (e.g. UUID, Password, Lorem).
        */
-      readonly batchMode: "per-file" | "collect" | "watermark-pdf" | "text" | "generator";
+      readonly batchMode: "per-file" | "collect" | "watermark-pdf" | "text" | "text-pair" | "generator";
       readonly outputKind: Exclude<PortKind, "any">;
     }
-  | { readonly kind: "native"; readonly handlerId: "blur-image-full" | "image-to-base64" | "base64-to-image" };
+  | {
+      readonly kind: "native";
+      readonly handlerId:
+        | "blur-image-full"
+        | "image-to-base64"
+        | "base64-to-image"
+        | "file-to-text"
+        | "text-to-file"
+        | "text-template"
+        | "merge-text"
+        | "rename-files"
+        | "branch-filter";
+    };
 
 export type WorkflowNodeDefinition = {
   readonly typeId: string;

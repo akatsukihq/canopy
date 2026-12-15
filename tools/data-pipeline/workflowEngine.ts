@@ -1,6 +1,7 @@
 import { ArtifactStorageError, cleanupArtifactJobWithRetry } from "../../lib/tool-framework/artifacts.ts";
 import { ToolError } from "../../lib/tool-framework/run.ts";
 import { detectValueSummary } from "./detect.ts";
+import { isFlowHandlerId, runFlowNativeNode } from "./flowHandlers.ts";
 import { getNodeDefinition } from "./nodeCatalog.ts";
 import {
   bytesValue,
@@ -414,9 +415,10 @@ async function executeToolNode(params: {
   const { definition, binding, incomingEdges, results, mergedSettings, signal, onProgress } = params;
   const runner = binding.kind === "tool-worker" ? runWorkerToolStep : runMainThreadToolStep;
 
-  if (binding.batchMode === "text" || binding.batchMode === "generator") {
+  if (binding.batchMode === "text" || binding.batchMode === "text-pair" || binding.batchMode === "generator") {
     let inputPayload: NodePayload | undefined;
     let inputText = "";
+    let secondaryText: string | undefined;
 
     if (binding.batchMode === "text") {
       const incomingPayloads = gatherIncomingPayloads(incomingEdges, results);
@@ -436,6 +438,39 @@ async function executeToolNode(params: {
           inputText = await inputPayload.files[0].text();
         }
       }
+    } else if (binding.batchMode === "text-pair") {
+      const primaryPayloads = gatherIncomingPayloads(incomingEdges, results, (handle) => handle !== "secondary");
+      const secondaryPayloads = gatherIncomingPayloads(incomingEdges, results, (handle) => handle === "secondary");
+      const isPrimaryOptional = definition.inputs[0]?.optional === true;
+      if (primaryPayloads.length === 0 && !isPrimaryOptional) {
+        const primaryLabel = definition.inputs[0]?.label ?? "Primary";
+        throw new ToolError(
+          "missing-input",
+          `"${definition.name}" needs a "${primaryLabel}" text input.`,
+          "Connect a Text Input or upstream data node to the primary input port.",
+        );
+      }
+      if (primaryPayloads.length > 0) {
+        const primaryMerged = mergePayloadsForPreview(primaryPayloads);
+        inputPayload = primaryMerged;
+        if (primaryMerged?.kind === "text") {
+          inputText = toText(primaryMerged.value);
+        } else if (primaryMerged?.kind === "files" && primaryMerged.files[0]) {
+          inputText = await primaryMerged.files[0].text();
+        }
+      }
+      if (secondaryPayloads.length > 0) {
+        const secondaryMerged = mergePayloadsForPreview(secondaryPayloads);
+        if (secondaryMerged?.kind === "text") {
+          secondaryText = toText(secondaryMerged.value);
+        } else if (secondaryMerged?.kind === "files" && secondaryMerged.files[0]) {
+          secondaryText = await secondaryMerged.files[0].text();
+        }
+      } else if (typeof mergedSettings.secondaryText === "string") {
+        secondaryText = mergedSettings.secondaryText;
+      } else {
+        secondaryText = "";
+      }
     }
 
     onProgress({
@@ -449,6 +484,7 @@ async function executeToolNode(params: {
       binding,
       files: [],
       text: inputText,
+      secondary: secondaryText,
       settings: mergedSettings,
       signal,
       onProgress: (stepProgress) => {
@@ -992,16 +1028,36 @@ export async function runWorkflow(options: WorkflowRunOptions): Promise<Workflow
           previewLanguage: detectValueSummary(nextValue).language,
         };
       } else if (binding.kind === "native") {
-        const incomingPayloads = gatherIncomingPayloads(incomingEdges, results);
-        if (incomingPayloads.length === 0) {
-          throw new ToolError(
-            "missing-input",
-            `"${definition.name}" has no connected input.`,
-            "Connect an upstream node to this node's input port.",
-          );
+        if (isFlowHandlerId(binding.handlerId)) {
+          const primaryPayloads = gatherIncomingPayloads(incomingEdges, results, (handle) => handle !== "secondary");
+          const secondaryPayloads = gatherIncomingPayloads(incomingEdges, results, (handle) => handle === "secondary");
+          if (primaryPayloads.length === 0) {
+            throw new ToolError(
+              "missing-input",
+              `"${definition.name}" has no connected input.`,
+              "Connect an upstream node to this node's input port.",
+            );
+          }
+          inputPayload = mergePayloadsForPreview([...primaryPayloads, ...secondaryPayloads])!;
+          outputPayload = await runFlowNativeNode({
+            handlerId: binding.handlerId,
+            primaryPayloads,
+            secondaryPayloads,
+            settings: mergedSettings,
+            signal,
+          });
+        } else {
+          const incomingPayloads = gatherIncomingPayloads(incomingEdges, results);
+          if (incomingPayloads.length === 0) {
+            throw new ToolError(
+              "missing-input",
+              `"${definition.name}" has no connected input.`,
+              "Connect an upstream node to this node's input port.",
+            );
+          }
+          inputPayload = mergePayloadsForPreview(incomingPayloads)!;
+          outputPayload = await runNativeNodeStep(binding.handlerId, inputPayload, mergedSettings, signal);
         }
-        inputPayload = mergePayloadsForPreview(incomingPayloads)!;
-        outputPayload = await runNativeNodeStep(binding.handlerId, inputPayload, mergedSettings, signal);
       } else if (binding.kind === "tool-worker" || binding.kind === "tool-main") {
         const toolOutcome = await executeToolNode({
           definition,

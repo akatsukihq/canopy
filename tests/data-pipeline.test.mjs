@@ -617,9 +617,9 @@ describe("Workflow Studio — DAG graph, typed ports, caching & multi-branch exe
     expect(byId.get("img-hero-webp")?.position.y).not.toBe(byId.get("img-card-avif")?.position.y);
   });
 
-  test("expanded catalog has 140+ unique nodes with valid settings specs and summaries", async () => {
+  test("expanded catalog has 171 unique nodes with valid settings specs and summaries", async () => {
     const { parseSettings } = await import("../lib/tool-framework/settings.ts");
-    expect(WORKFLOW_NODE_DEFINITIONS.length).toBeGreaterThanOrEqual(140);
+    expect(WORKFLOW_NODE_DEFINITIONS.length).toBeGreaterThanOrEqual(171);
     const ids = new Set();
     for (const def of WORKFLOW_NODE_DEFINITIONS) {
       expect(ids.has(def.typeId)).toBe(false);
@@ -694,5 +694,233 @@ describe("Workflow Studio — DAG graph, typed ports, caching & multi-branch exe
     const robotsPayload = snapshot.results.robots?.outputPayload;
     assert.ok(robotsPayload?.kind === "text" && robotsPayload.value.kind === "text");
     expect(robotsPayload.value.text).toContain("User-agent:");
+  });
+
+  test("executes Group A calculators, JSONPath, palette, and UTM -> QR chain end-to-end", async () => {
+    const graph = {
+      version: 2,
+      nodes: [
+        createWorkflowNode(
+          "input.text",
+          { x: 0, y: 0 },
+          { text: JSON.stringify({ users: [{ email: "a@canopy.dev" }, { email: "b@canopy.dev" }] }) },
+          { id: "json-in" },
+        ),
+        createWorkflowNode("data.json-path", { x: 300, y: 0 }, { path: "$.users[*].email" }, { id: "jpath" }),
+        createWorkflowNode("input.text", { x: 0, y: 160 }, { text: "10.0.0.0/24" }, { id: "cidr-in" }),
+        createWorkflowNode(
+          "data.cidr-calc",
+          { x: 300, y: 160 },
+          { checkIp: "10.0.0.42", splitPrefix: 25 },
+          { id: "cidr" },
+        ),
+        createWorkflowNode("data.contrast-check", { x: 0, y: 320 }, {}, { id: "contrast" }),
+        createWorkflowNode("data.chmod-calc", { x: 0, y: 460 }, {}, { id: "chmod" }),
+        createWorkflowNode("input.palette", { x: 0, y: 600 }, { format: "css" }, { id: "pal" }),
+        createWorkflowNode("data.css-minify", { x: 300, y: 600 }, {}, { id: "pal-min" }),
+        createWorkflowNode(
+          "input.utm-link",
+          { x: 0, y: 740 },
+          { url: "https://canopy.dev/docs", source: "newsletter", medium: "email", campaign: "launch" },
+          { id: "utm" },
+        ),
+        createWorkflowNode("image.qr-code", { x: 300, y: 740 }, { size: 160 }, { id: "utm-qr" }),
+      ],
+      edges: [
+        { id: "e1", source: "json-in", sourceHandle: "out", target: "jpath", targetHandle: "in" },
+        { id: "e2", source: "cidr-in", sourceHandle: "out", target: "cidr", targetHandle: "in" },
+        { id: "e3", source: "pal", sourceHandle: "out", target: "pal-min", targetHandle: "in" },
+        { id: "e4", source: "utm", sourceHandle: "out", target: "utm-qr", targetHandle: "in" },
+      ],
+    };
+
+    const snapshot = await runWorkflow({ graph, fileInputs: {} });
+    expect(snapshot.status).toBe("done");
+
+    const jpathOut = snapshot.results.jpath?.outputPayload;
+    assert.ok(jpathOut?.kind === "text" && jpathOut.value.kind === "text");
+    expect(jpathOut.value.text).toContain("a@canopy.dev");
+    expect(jpathOut.value.text).toContain("b@canopy.dev");
+
+    const cidrOut = snapshot.results.cidr?.outputPayload;
+    assert.ok(cidrOut?.kind === "text" && cidrOut.value.kind === "text");
+    expect(cidrOut.value.text).toContain("10.0.0.255");
+    expect(cidrOut.value.text).toContain("10.0.0.0/25");
+
+    const contrastOut = snapshot.results.contrast?.outputPayload;
+    assert.ok(contrastOut?.kind === "text" && contrastOut.value.kind === "text");
+    expect(contrastOut.value.text.length).toBeGreaterThan(10);
+
+    const chmodOut = snapshot.results.chmod?.outputPayload;
+    assert.ok(chmodOut?.kind === "text" && chmodOut.value.kind === "text");
+    expect(chmodOut.value.text).toContain("755");
+
+    const palMinOut = snapshot.results["pal-min"]?.outputPayload;
+    assert.ok(palMinOut?.kind === "text" && palMinOut.value.kind === "text");
+    expect(palMinOut.value.text).toContain("--color-1:");
+
+    const utmQrOut = snapshot.results["utm-qr"]?.outputPayload;
+    assert.ok(utmQrOut?.kind === "files" && utmQrOut.fileKind === "image");
+    expect(utmQrOut.files[0].type).toBe("image/png");
+  });
+
+  test("executes Group B two-input pair nodes via wired ports and inline secondaryText fallback", async () => {
+    const graph = {
+      version: 2,
+      nodes: [
+        createWorkflowNode("input.text", { x: 0, y: 0 }, { text: "2026-01-01" }, { id: "d1" }),
+        createWorkflowNode("input.text", { x: 0, y: 120 }, { text: "2026-01-11" }, { id: "d2" }),
+        createWorkflowNode("data.date-diff", { x: 300, y: 60 }, {}, { id: "ddiff" }),
+
+        createWorkflowNode("input.text", { x: 0, y: 260 }, { text: '{"a":1,"b":2}' }, { id: "j1" }),
+        createWorkflowNode("input.text", { x: 0, y: 380 }, { text: '{"a":1,"b":3}' }, { id: "j2" }),
+        createWorkflowNode("data.json-diff", { x: 300, y: 320 }, {}, { id: "jdiff" }),
+
+        // Inline secondaryText fallback (no secondary wire)
+        createWorkflowNode(
+          "data.json-schema-validate",
+          { x: 300, y: 480 },
+          {
+            secondaryText: JSON.stringify({
+              type: "object",
+              required: ["a", "b"],
+              properties: { a: { type: "number" }, b: { type: "number" } },
+            }),
+          },
+          { id: "schema" },
+        ),
+
+        createWorkflowNode("input.text", { x: 0, y: 620 }, { text: "([a-z]+)@canopy\\.dev" }, { id: "pat" }),
+        createWorkflowNode(
+          "input.text",
+          { x: 0, y: 740 },
+          { text: "hi dev@canopy.dev and ops@canopy.dev" },
+          { id: "subj" },
+        ),
+        createWorkflowNode("data.regex-match", { x: 300, y: 680 }, { flags: "g" }, { id: "rx" }),
+
+        createWorkflowNode("input.text", { x: 0, y: 880 }, { text: "alice" }, { id: "user" }),
+        createWorkflowNode(
+          "data.basic-auth",
+          { x: 300, y: 880 },
+          { secondaryText: "s3cr3t", format: "header" },
+          { id: "auth" },
+        ),
+      ],
+      edges: [
+        { id: "e1", source: "d1", sourceHandle: "out", target: "ddiff", targetHandle: "in" },
+        { id: "e2", source: "d2", sourceHandle: "out", target: "ddiff", targetHandle: "secondary" },
+        { id: "e3", source: "j1", sourceHandle: "out", target: "jdiff", targetHandle: "in" },
+        { id: "e4", source: "j2", sourceHandle: "out", target: "jdiff", targetHandle: "secondary" },
+        { id: "e5", source: "j1", sourceHandle: "out", target: "schema", targetHandle: "in" },
+        { id: "e6", source: "pat", sourceHandle: "out", target: "rx", targetHandle: "in" },
+        { id: "e7", source: "subj", sourceHandle: "out", target: "rx", targetHandle: "secondary" },
+        { id: "e8", source: "user", sourceHandle: "out", target: "auth", targetHandle: "in" },
+      ],
+    };
+
+    const snapshot = await runWorkflow({ graph, fileInputs: {} });
+    expect(snapshot.status).toBe("done");
+
+    const ddiffOut = snapshot.results.ddiff?.outputPayload;
+    assert.ok(ddiffOut?.kind === "text" && ddiffOut.value.kind === "text");
+    expect(ddiffOut.value.text).toContain("10 days");
+
+    const jdiffOut = snapshot.results.jdiff?.outputPayload;
+    assert.ok(jdiffOut?.kind === "text" && jdiffOut.value.kind === "text");
+    expect(jdiffOut.value.text).toContain("- ");
+    expect(jdiffOut.value.text).toContain("+ ");
+
+    const schemaOut = snapshot.results.schema?.outputPayload;
+    assert.ok(schemaOut?.kind === "text" && schemaOut.value.kind === "text");
+    expect(schemaOut.value.text.toLowerCase()).toContain("valid");
+
+    const rxOut = snapshot.results.rx?.outputPayload;
+    assert.ok(rxOut?.kind === "text" && rxOut.value.kind === "text");
+    expect(rxOut.value.text).toContain("dev@canopy.dev");
+    expect(rxOut.value.text).toContain("ops@canopy.dev");
+
+    const authOut = snapshot.results.auth?.outputPayload;
+    assert.ok(authOut?.kind === "text" && authOut.value.kind === "text");
+    expect(authOut.value.text).toContain("Authorization: Basic ");
+  });
+
+  test("executes Group C flow glue nodes: File->Text->JSON->Text->File->Rename->ZIP, Template, Merge, and Filter", async () => {
+    const csvFile = new File(["name,role\nAlice,Admin\nBob,Viewer"], "team.csv", { type: "text/csv" });
+    const ignoredPdf = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], "ignore.pdf", {
+      type: "application/pdf",
+    });
+
+    const graph = {
+      version: 2,
+      nodes: [
+        createWorkflowNode("input.files", { x: 0, y: 0 }, {}, { id: "files-in" }),
+        createWorkflowNode("flow.filter", { x: 250, y: 0 }, { mode: "extension", pattern: "csv" }, { id: "only-csv" }),
+        createWorkflowNode("flow.file-to-text", { x: 500, y: 0 }, {}, { id: "f2t" }),
+        createWorkflowNode("data.csv-to-json", { x: 750, y: 0 }, {}, { id: "c2j" }),
+        createWorkflowNode(
+          "flow.template",
+          { x: 1000, y: 0 },
+          { template: "# Export ({{secondary}})\n\n```json\n{{input}}\n```", secondaryFallback: "v1" },
+          { id: "tpl" },
+        ),
+        createWorkflowNode("flow.text-to-file", { x: 1250, y: 0 }, { fileName: "Team Report.md" }, { id: "t2f" }),
+        createWorkflowNode(
+          "flow.rename-files",
+          { x: 1500, y: 0 },
+          { pattern: "{name}-{index}.{ext}", caseMode: "slug", startIndex: 1, padWidth: 2 },
+          { id: "rename" },
+        ),
+        createWorkflowNode("output.zip", { x: 1750, y: 0 }, { archiveName: "bundle.zip" }, { id: "zip" }),
+
+        // Parallel merge test
+        createWorkflowNode("input.text", { x: 0, y: 260 }, { text: "alpha" }, { id: "m1" }),
+        createWorkflowNode("input.text", { x: 0, y: 360 }, { text: "beta" }, { id: "m2" }),
+        createWorkflowNode(
+          "flow.merge-text",
+          { x: 300, y: 310 },
+          { separator: "custom", customSeparator: " :: " },
+          { id: "merged" },
+        ),
+      ],
+      edges: [
+        { id: "e1", source: "files-in", sourceHandle: "out", target: "only-csv", targetHandle: "in" },
+        { id: "e2", source: "only-csv", sourceHandle: "out", target: "f2t", targetHandle: "in" },
+        { id: "e3", source: "f2t", sourceHandle: "out", target: "c2j", targetHandle: "in" },
+        { id: "e4", source: "c2j", sourceHandle: "out", target: "tpl", targetHandle: "in" },
+        { id: "e5", source: "tpl", sourceHandle: "out", target: "t2f", targetHandle: "in" },
+        { id: "e6", source: "t2f", sourceHandle: "out", target: "rename", targetHandle: "in" },
+        { id: "e7", source: "rename", sourceHandle: "out", target: "zip", targetHandle: "in" },
+        { id: "e8", source: "m1", sourceHandle: "out", target: "merged", targetHandle: "in" },
+        { id: "e9", source: "m2", sourceHandle: "out", target: "merged", targetHandle: "in" },
+      ],
+    };
+
+    const snapshot = await runWorkflow({
+      graph,
+      fileInputs: { "files-in": [csvFile, ignoredPdf] },
+    });
+    expect(snapshot.status).toBe("done");
+
+    const filteredOut = snapshot.results["only-csv"]?.outputPayload;
+    assert.ok(filteredOut?.kind === "files");
+    expect(filteredOut.files).toHaveLength(1);
+    expect(filteredOut.files[0].name).toBe("team.csv");
+
+    const renamedOut = snapshot.results.rename?.outputPayload;
+    assert.ok(renamedOut?.kind === "files");
+    expect(renamedOut.files[0].name).toBe("team-report-01.md");
+    expect(renamedOut.files[0].type).toBe("text/markdown");
+    const mdContent = await renamedOut.files[0].text();
+    expect(mdContent).toContain("# Export (v1)");
+    expect(mdContent).toContain("Alice");
+
+    const zipOut = snapshot.results.zip?.outputPayload;
+    assert.ok(zipOut?.kind === "files");
+    expect(zipOut.files[0].name).toBe("bundle.zip");
+
+    const mergedOut = snapshot.results.merged?.outputPayload;
+    assert.ok(mergedOut?.kind === "text" && mergedOut.value.kind === "text");
+    expect(mergedOut.value.text).toBe("alpha :: beta");
   });
 });
