@@ -54,6 +54,14 @@ export type WorkspacePrimaryAction = {
   readonly running: boolean;
 } | null;
 
+export interface WorkspaceMobileOverflowAction {
+  readonly id: string;
+  readonly label: string;
+  readonly icon?: ReactNode;
+  readonly disabled?: boolean;
+  readonly onSelect: () => void;
+}
+
 export interface WorkspaceToolbarActions {
   readonly primaryActionInWorkspace?: boolean;
   readonly afterExample?: ReactNode;
@@ -62,6 +70,7 @@ export interface WorkspaceToolbarActions {
   readonly exampleIcon?: ReactNode;
   readonly exampleLabel?: string;
   readonly exampleVariant?: "link" | "outline";
+  readonly mobileOverflowActions?: readonly WorkspaceMobileOverflowAction[];
   readonly onExample?: () => void;
   readonly onReset?: () => void;
   readonly onCancel?: () => void;

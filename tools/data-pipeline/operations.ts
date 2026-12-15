@@ -237,6 +237,14 @@ function unescapeControlShorthand(value: string): string {
   });
 }
 
+function parseJsonWithLocation(raw: string, recovery: string): unknown {
+  const checked = transformJson(raw, { mode: "minify", indentation: 2 });
+  if (!checked.ok) {
+    throw new PipelineOperationError(checked.error.message, recovery);
+  }
+  return checked.value;
+}
+
 function sortJsonValue(value: unknown, order: "asc" | "desc", deep: boolean): unknown {
   if (Array.isArray(value)) {
     return deep ? value.map((item) => sortJsonValue(item, order, true)) : value;
@@ -846,15 +854,10 @@ export const OPERATIONS: readonly OperationDefinition[] = [
       { key: "deep", label: "Sort nested objects", kind: "toggle", default: true },
     ],
     execute(value, params) {
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(toText(value));
-      } catch {
-        throw new PipelineOperationError(
-          "Input is not valid JSON.",
-          "Decode or fix the input so it parses as valid JSON before sorting keys.",
-        );
-      }
+      const parsed = parseJsonWithLocation(
+        toText(value),
+        "Decode or fix the input so it parses as valid JSON before sorting keys.",
+      );
       const order = strParam(params, "order", "asc") === "desc" ? "desc" : "asc";
       const deep = boolParam(params, "deep", true);
       return textValue(JSON.stringify(sortJsonValue(parsed, order, deep), null, 2));
@@ -877,23 +880,27 @@ export const OPERATIONS: readonly OperationDefinition[] = [
       { key: "rawPrimitives", label: "Unquote strings", kind: "toggle", default: true },
     ],
     execute(value, params) {
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(toText(value));
-      } catch {
-        throw new PipelineOperationError(
-          "Input is not valid JSON.",
-          "Ensure the previous step produces valid JSON before extracting a path.",
-        );
-      }
+      const parsed = parseJsonWithLocation(
+        toText(value),
+        "Ensure the previous step produces valid JSON before extracting a path.",
+      );
       const path = strParam(params, "path", "");
       const tokens = parseJsonPath(path);
       const extracted = evaluateJsonPath(parsed, tokens);
       if (extracted === undefined) {
-        throw new PipelineOperationError(
-          `Path "${path}" was not found in the JSON object.`,
-          "Check spelling, letter case, and array indices (e.g. items[0].name). Inspect the previous step's output to see available keys.",
-        );
+        let hint =
+          "Check spelling, letter case, and array indices (e.g. items[0].name). Inspect the previous step's output to see available keys.";
+        if (isRecord(parsed)) {
+          const keys = Object.keys(parsed);
+          if (keys.length > 0) {
+            const preview = keys.slice(0, 5).join(", ");
+            const more = keys.length > 5 ? `, +${keys.length - 5} more` : "";
+            hint = `Available top-level keys: ${preview}${more}. Check spelling, letter case, or nested path in the Configure tab.`;
+          }
+        } else if (Array.isArray(parsed)) {
+          hint = `The root JSON value is an array of ${parsed.length} ${parsed.length === 1 ? "item" : "items"} — try a path starting with [0] or [*] in the Configure tab.`;
+        }
+        throw new PipelineOperationError(`Path "${path}" was not found in the JSON data.`, hint);
       }
       if (boolParam(params, "rawPrimitives", true) && typeof extracted === "string") {
         return textValue(extracted);
@@ -960,12 +967,7 @@ export const OPERATIONS: readonly OperationDefinition[] = [
       },
     ],
     execute(value, params) {
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(toText(value));
-      } catch {
-        throw new PipelineOperationError("Input is not valid JSON.", "Fix JSON syntax before converting to YAML.");
-      }
+      const parsed = parseJsonWithLocation(toText(value), "Fix JSON syntax before converting to YAML.");
       const indent = strParam(params, "indent", "2") === "4" ? 4 : 2;
       return textValue(dumpYaml(parsed, { indent, lineWidth: 100, noRefs: true }).trimEnd());
     },
@@ -1503,8 +1505,8 @@ export const OPERATIONS: readonly OperationDefinition[] = [
       const secret = strParam(params, "secret", "");
       if (!secret) {
         throw new PipelineOperationError(
-          "HMAC secret key is required.",
-          "Enter a non-empty secret key in the HMAC-SHA256 step parameters.",
+          "HMAC-SHA256 requires a secret key.",
+          'Open the Configure tab and enter a non-empty value in the "Secret key" field.',
         );
       }
       const keyBytes = textEncoder.encode(secret);
@@ -1556,8 +1558,8 @@ export const OPERATIONS: readonly OperationDefinition[] = [
       const keyBytes = keyFormat === "hex" ? parseHexToBytes(keyStr) : textEncoder.encode(keyStr);
       if (keyBytes.length === 0) {
         throw new PipelineOperationError(
-          "XOR key is required.",
-          "Enter a UTF-8 string or hex byte key (e.g. 42 or secret) in the XOR step parameters.",
+          "XOR Cipher requires a key.",
+          'Open the Configure tab and enter a UTF-8 string or hex byte key (e.g. 42 or secret) in the "Key" field.',
         );
       }
       const inputBytes = toBytes(value);

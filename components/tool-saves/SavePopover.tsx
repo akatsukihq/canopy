@@ -420,7 +420,11 @@ export function SavePopover({
   const triggerButton = (
     <Button
       aria-keyshortcuts="Meta+S Control+S"
-      className={isCleanSaved ? "border-success/30 bg-success-soft text-success hover:bg-success-soft/80" : undefined}
+      className={
+        isCleanSaved
+          ? "max-sm:px-2.5 border-success/30 bg-success-soft text-success hover:bg-success-soft/80"
+          : "max-sm:px-2.5"
+      }
       disabled={submitting && isOwned && isDirty}
       ref={triggerRef}
       size="sm"
@@ -923,7 +927,8 @@ export function SavePopover({
           <Popover.Portal>
             <Popover.Content
               align="end"
-              className="z-50 w-[300px] origin-[var(--radix-popover-content-transform-origin)] space-y-3 rounded-xl border border-border bg-popover p-3.5 text-popover-foreground shadow-xl data-[state=open]:animate-[canopy-pop-in_var(--duration-ui)_var(--ease-out)] data-[state=closed]:animate-[canopy-pop-out_var(--duration-ui-exit)_var(--ease-out)] motion-reduce:animate-none"
+              className="z-50 w-[300px] max-w-[calc(100vw-24px)] origin-[var(--radix-popover-content-transform-origin)] space-y-3 rounded-xl border border-border bg-popover p-3.5 text-popover-foreground shadow-xl data-[state=open]:animate-[canopy-pop-in_var(--duration-ui)_var(--ease-out)] data-[state=closed]:animate-[canopy-pop-out_var(--duration-ui-exit)_var(--ease-out)] motion-reduce:animate-none"
+              collisionPadding={12}
               sideOffset={8}
             >
               <div className="flex items-center justify-between">

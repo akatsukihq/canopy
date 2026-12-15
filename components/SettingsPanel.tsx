@@ -7,6 +7,7 @@ import {
   Caption,
   FieldLabel,
   Button,
+  ColorSwatch,
   Input,
   KeyValueFields,
   RadioGroup,
@@ -95,6 +96,25 @@ function rowsValue(value: unknown, fallback: readonly SettingRow[]): readonly Se
     rows.push({ key: entry.key, value: entry.value });
   }
   return rows;
+}
+
+const HEX_COLOR_PATTERN = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+function colorPickerValue(value: string): string {
+  const trimmed = value.trim();
+  if (/^#[0-9a-f]{6}$/i.test(trimmed)) return trimmed.toLowerCase();
+  if (/^#[0-9a-f]{8}$/i.test(trimmed)) return trimmed.slice(0, 7).toLowerCase();
+  if (/^#[0-9a-f]{3,4}$/i.test(trimmed)) {
+    const [r, g, b] = trimmed.slice(1, 4);
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+  }
+  return "#000000";
+}
+
+function colorSwatchValue(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed.toLowerCase() === "transparent") return "transparent";
+  return HEX_COLOR_PATTERN.test(trimmed) ? trimmed : "transparent";
 }
 
 const POSITIONS: readonly { value: WatermarkPosition }[] = [
@@ -325,31 +345,45 @@ const FIELD_RENDERERS: FieldRendererRegistry = {
   ),
   color: (field, context) => {
     const value = stringValue(context.value, field.default);
+    const isTransparent = value.trim().toLowerCase() === "transparent";
+    const pickerValue = colorPickerValue(value);
+    const swatchColor = colorSwatchValue(value);
     return (
       <FieldFrame help={field.help} id={context.id} label={field.label}>
         <div className="flex items-center gap-2">
-          <Input
-            aria-describedby={field.help ? `${context.id}-help` : undefined}
-            className="w-16 px-2"
-            disabled={context.disabled}
-            id={context.id}
-            onChange={(event) => context.onChange(event.currentTarget.value)}
-            type="color"
-            value={value === "transparent" ? "#000000" : value}
-          />
-          <div className="min-w-0 flex-1">
-            <FieldLabel className="sr-only" htmlFor={`${context.id}-value`}>
-              {context.t("fieldValue", { label: field.label })}
-            </FieldLabel>
+          <div className="relative min-w-0 flex-1">
+            <span className="group/color-picker absolute inset-y-0 left-2 z-10 flex w-6 items-center justify-center">
+              <span aria-hidden="true">
+                <ColorSwatch
+                  className="size-4 rounded-[4px] group-focus-within/color-picker:ring-2 group-focus-within/color-picker:ring-ring group-focus-within/color-picker:ring-offset-2"
+                  color={swatchColor}
+                />
+              </span>
+              <input
+                aria-label={context.t("fieldValue", { label: field.label })}
+                className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+                disabled={context.disabled}
+                onChange={(event) => context.onChange(event.currentTarget.value)}
+                type="color"
+                value={pickerValue}
+              />
+            </span>
             <Input
+              aria-describedby={field.help ? `${context.id}-help` : undefined}
+              autoComplete="off"
+              code
               disabled={context.disabled}
-              id={`${context.id}-value`}
+              id={context.id}
+              leadingIcon={<span className="size-4" />}
               onChange={(event) => context.onChange(event.currentTarget.value)}
+              spellCheck={false}
               value={value}
             />
           </div>
           {field.allowTransparent ? (
             <Button
+              aria-pressed={isTransparent}
+              className="shrink-0 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-primary"
               disabled={context.disabled}
               onClick={() => context.onChange("transparent")}
               type="button"

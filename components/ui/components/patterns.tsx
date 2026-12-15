@@ -125,13 +125,13 @@ function ToolPageIntro({
   return (
     <header
       data-slot="tool-page-intro"
-      className={cn("flex w-full flex-col gap-4 sm:flex-row sm:items-center sm:justify-between", className)}
+      className={cn("flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4", className)}
       {...props}
     >
-      <div className="flex min-w-0 max-w-[880px] flex-1 flex-col gap-1.5">
-        <Overline className="text-primary">{category}</Overline>
-        <H1 className="text-foreground">{title}</H1>
-        <Muted className="text-muted-foreground">{description}</Muted>
+      <div className="flex min-w-0 max-w-[880px] flex-1 flex-col gap-1 sm:gap-1.5">
+        <Overline className="text-primary max-sm:text-[11px]">{category}</Overline>
+        <H1 className="break-words text-foreground max-sm:text-[1.5rem] max-sm:leading-tight">{title}</H1>
+        <Muted className="text-muted-foreground max-sm:text-xs max-sm:leading-snug">{description}</Muted>
       </div>
       {badge}
     </header>

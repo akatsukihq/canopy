@@ -184,17 +184,26 @@ export function WorkbenchFocusButton() {
   const context = useWorkbenchPresentation();
   if (!context) return null;
   const Icon = context.focused ? Minimize2 : Maximize2;
+  const label = context.focused ? t("exitFocusMode") : t("expandWorkspace");
   return (
-    <Button
-      aria-pressed={context.focused}
-      data-workbench-focus-trigger
-      onClick={() => context.setFocused(!context.focused)}
-      size="sm"
-      variant="outline"
-    >
-      <Icon aria-hidden="true" />
-      {context.focused ? t("exitFocusMode") : t("expandWorkspace")}
-    </Button>
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            aria-pressed={context.focused}
+            className="max-md:w-8 max-md:px-0"
+            data-workbench-focus-trigger
+            onClick={() => context.setFocused(!context.focused)}
+            size="sm"
+            variant="outline"
+          >
+            <Icon aria-hidden="true" />
+            <span className="max-md:sr-only">{label}</span>
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent className="md:hidden">{label}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 

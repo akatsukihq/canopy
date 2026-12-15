@@ -77,6 +77,11 @@ vi.mock("../tools/contrast-checker/workspace", async () => {
 
 vi.mock("@/components/ui/index.tsx", () => ({
   Button: ({ children, variant, size, tooltip, ...props }) => React.createElement("button", props, children),
+  DropdownMenu: ({ children }) => children,
+  DropdownMenuTrigger: ({ children }) => children,
+  DropdownMenuContent: () => null,
+  DropdownMenuItem: () => null,
+  DropdownMenuSeparator: () => null,
   Select: ({ children, size, ...props }) => React.createElement("select", props, children),
   Toaster: () => null,
   TooltipProvider: ({ children }) => children,

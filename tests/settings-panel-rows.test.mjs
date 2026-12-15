@@ -76,3 +76,64 @@ test("SettingsPanel rows keep controls unavailable when disabled", async () => {
   await click(button("Remove row 1"));
   assert.deepEqual(changes, []);
 });
+
+test("SettingsPanel color fields sync text and picker, normalize picker hex, and support transparent", async () => {
+  let settings;
+  const spec = {
+    fields: {
+      background: {
+        kind: "color",
+        label: "Background",
+        help: "Hex color or transparent.",
+        default: "#fff",
+        allowTransparent: true,
+      },
+    },
+  };
+  function Harness() {
+    const [values, setValues] = useState({});
+    settings = values;
+    return React.createElement(SettingsPanel, {
+      spec,
+      values,
+      onChange: (key, value) => setValues((current) => ({ ...current, [key]: value })),
+    });
+  }
+
+  const view = await mountTool(React.createElement(Harness));
+  const textInput = field("Background");
+  const picker = view.container.querySelector('input[type="color"]');
+  assert.ok(textInput instanceof HTMLInputElement);
+  assert.ok(picker instanceof HTMLInputElement);
+
+  // Label associates with text input; 3-digit default normalizes to 6-digit hex for the native picker.
+  assert.equal(textInput.value, "#fff");
+  assert.equal(picker.value, "#ffffff");
+  assert.equal(picker.getAttribute("data-slot"), null);
+  assert.equal(textInput.getAttribute("data-leading-icon"), "true");
+  assert.equal(textInput.getAttribute("aria-describedby"), `${textInput.id}-help`);
+
+  // Typing hex updates value and picker.
+  await fill(textInput, "#2563EB");
+  assert.equal(settings.background, "#2563EB");
+  assert.equal(picker.value, "#2563eb");
+
+  // Partial/invalid user input keeps a valid #rrggbb value on the native color picker.
+  await fill(textInput, "#12");
+  assert.equal(settings.background, "#12");
+  assert.match(picker.value, /^#[0-9a-f]{6}$/);
+
+  // Changing the color picker updates the setting and text input.
+  await fill(picker, "#16a34a");
+  assert.equal(settings.background, "#16a34a");
+  assert.equal(textInput.value, "#16a34a");
+
+  // Clicking Transparent sets "transparent" while keeping a valid #rrggbb value on the picker.
+  const transparentButton = button("Transparent");
+  assert.equal(transparentButton.getAttribute("aria-pressed"), "false");
+  await click(transparentButton);
+  assert.equal(settings.background, "transparent");
+  assert.equal(textInput.value, "transparent");
+  assert.equal(picker.value, "#000000");
+  assert.equal(transparentButton.getAttribute("aria-pressed"), "true");
+});

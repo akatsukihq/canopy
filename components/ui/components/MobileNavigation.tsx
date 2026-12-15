@@ -54,7 +54,7 @@ export function MobileNavigation({
   useEffect(() => {
     if (!panel) return;
     const update = () => {
-      const top = root.current?.closest("header")?.getBoundingClientRect().bottom ?? 72;
+      const top = Math.max(0, root.current?.closest("header")?.getBoundingClientRect().bottom ?? 60);
       const viewport = window.visualViewport;
       const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
       setPosition({ top, availableHeight: Math.max(100, bottom - top - 16) });

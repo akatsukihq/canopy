@@ -1,6 +1,7 @@
 import { sanitizeFileName } from "../../lib/tool-framework/media/validation.ts";
 import { ToolError } from "../../lib/tool-framework/run.ts";
 import { detectValueSummary } from "./detect.ts";
+import { describeFileFormat, describePayload } from "./nodeErrors.ts";
 import { textValue, toArrayBuffer, toBytes, toText, type PipelineValue } from "./operations.ts";
 import { detectFilePortKind, type NodePayload, type PortKind } from "./workflowTypes.ts";
 
@@ -154,8 +155,8 @@ function extractFilePayloads(
     if (payload.kind !== "files") {
       throw new ToolError(
         "incompatible-input",
-        `"${nodeName}" expects file inputs, not text data.`,
-        `Connect a File Input or file-producing node to ${nodeName}.`,
+        `"${nodeName}" expects file inputs on its "Files" port, but received ${describePayload(payload)}.`,
+        `Connect a File Input node — or insert a Text → File node before "${nodeName}" to package text as a file.`,
       );
     }
     filePayloads.push(payload);
@@ -172,11 +173,21 @@ function extractTextPayloads(
   const textPayloads: TextPayload[] = [];
   for (const payload of payloads) {
     if (payload.kind !== "text") {
-      const target = portLabel ? `${nodeName} (${portLabel})` : nodeName;
+      const target = portLabel ? `"${nodeName}" ("${portLabel}" port)` : `"${nodeName}"`;
+      const firstFile = payload.files[0];
+      const fmt = firstFile ? describeFileFormat(firstFile) : undefined;
+      const recovery =
+        fmt?.family === "pdf"
+          ? `Connect a Text / Data Input node — or insert a PDF to Text (or PDF / Image OCR) node before "${nodeName}".`
+          : fmt?.family === "image"
+            ? `Connect a Text / Data Input node — or insert a PDF / Image OCR (or Image to Base64) node before "${nodeName}".`
+            : fmt?.family === "video" || fmt?.family === "audio" || fmt?.family === "archive"
+              ? `Connect a Text / Data Input node or an upstream text-producing node to "${nodeName}".`
+              : `Insert a File → Text node before "${nodeName}" to read the file as UTF-8 text, or connect a Text / Data Input node.`;
       throw new ToolError(
         "incompatible-input",
-        `"${target}" expects text data, not files.`,
-        `Add a File → Text node before ${nodeName}, or connect a text-producing node.`,
+        `${target} expects text data, but received ${describePayload(payload)}.`,
+        recovery,
       );
     }
     textPayloads.push(payload);
@@ -548,8 +559,8 @@ function buildTextMatcher(
     if (extensionSet.size === 0) {
       throw new ToolError(
         "invalid-pattern",
-        "Branch Filter requires at least one file extension.",
-        'Enter comma-separated extensions such as "jpg,png,webp" in the Pattern field.',
+        'Branch Filter ("File extension" mode) requires at least one file extension.',
+        'Open the Configure tab and enter comma-separated extensions such as "jpg,png,webp" in the Pattern field.',
       );
     }
     return {
@@ -562,8 +573,8 @@ function buildTextMatcher(
     if (!pattern) {
       throw new ToolError(
         "invalid-pattern",
-        "Branch Filter requires a regular expression pattern.",
-        'Enter a valid regex in the Pattern field, or switch Match mode to "Non-empty".',
+        'Branch Filter ("Matches regex" mode) requires a regular expression pattern.',
+        'Open the Configure tab and enter a regex in the Pattern field, or switch Match mode to "Non-empty".',
       );
     }
     let regex: RegExp;
@@ -573,8 +584,8 @@ function buildTextMatcher(
       const detail = error instanceof Error ? error.message : "Syntax error";
       throw new ToolError(
         "invalid-pattern",
-        `Invalid regular expression: ${detail}`,
-        "Fix brackets, parentheses, or escape sequences in the Pattern field.",
+        `Invalid regular expression in Branch Filter: ${detail}`,
+        "Open the Configure tab and fix brackets, parentheses, or escape sequences in the Pattern field.",
       );
     }
     return { matchString: (candidate) => regex.test(candidate) };
@@ -583,8 +594,8 @@ function buildTextMatcher(
   if (!pattern) {
     throw new ToolError(
       "invalid-pattern",
-      "Branch Filter requires a pattern to match.",
-      'Enter text in the Pattern field, or switch Match mode to "Non-empty".',
+      `Branch Filter ("${mode === "contains" ? "Contains" : "Does not contain"}" mode) requires a pattern to match.`,
+      'Open the Configure tab and enter text in the Pattern field, or switch Match mode to "Non-empty".',
     );
   }
 
@@ -650,10 +661,15 @@ function runBranchFilter(
     });
 
     if (matchedFiles.length === 0) {
+      const sample = allFiles
+        .slice(0, 3)
+        .map((file) => `"${file.name}"`)
+        .join(", ");
+      const extra = allFiles.length > 3 ? `, +${allFiles.length - 3} more` : "";
       throw new ToolError(
         "filtered-empty",
-        `No files matched the filter (${conditionLabel}).`,
-        "Adjust the Match mode or Pattern setting, or provide files that satisfy the filter.",
+        `0 of ${allFiles.length} ${allFiles.length === 1 ? "file" : "files"} matched the filter (${conditionLabel}); received ${sample}${extra}.`,
+        "Open the Configure tab to adjust Match mode or Pattern, or provide files that satisfy the filter.",
       );
     }
 
@@ -674,7 +690,7 @@ function runBranchFilter(
       throw new ToolError(
         "gate-blocked",
         `Branch stopped: text did not pass gate (${conditionLabel}).`,
-        "Downstream nodes on this branch were skipped. Adjust the filter condition or input if you want this branch to continue.",
+        "Downstream nodes on this branch were skipped. Open the Configure tab to adjust the filter condition, or check the upstream text.",
       );
     }
     if (textPayloads.length === 1) {
@@ -694,8 +710,8 @@ function runBranchFilter(
   if (matchedLines.length === 0) {
     throw new ToolError(
       "filtered-empty",
-      `No lines matched the filter (${conditionLabel}).`,
-      "Adjust the Match mode, Pattern, or Case sensitive setting, or inspect the upstream text.",
+      `0 of ${lines.length} ${lines.length === 1 ? "line" : "lines"} matched the filter (${conditionLabel}).`,
+      "Open the Configure tab to adjust Match mode, Pattern, or Case sensitive, or inspect the upstream text.",
     );
   }
 

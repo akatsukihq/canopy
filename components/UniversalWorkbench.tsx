@@ -283,8 +283,8 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
       {usesNetwork ? <OfflineNoticeDialog toolName={title} /> : null}
       <ToolPageShell
         badge={
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Badge className="border-0 bg-accent text-primary" variant="secondary">
+          <div className="flex flex-wrap items-center justify-start gap-1.5 sm:justify-end sm:gap-2">
+            <Badge className="hidden border-0 bg-accent text-primary sm:inline-flex" variant="secondary">
               {capabilityBadge}
             </Badge>
             <Badge className="border-0 bg-accent text-primary" variant="secondary">
@@ -316,7 +316,6 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
           autoDock
           workspaceTitle={title}
           aria-busy={isBusy || undefined}
-          className="max-[56rem]:[&_[data-slot=workbench-toolbar-actions]]:w-full max-[56rem]:[&_[data-slot=workbench-toolbar-actions]]:min-w-0 max-[56rem]:[&_[data-slot=workbench-toolbar-actions]]:shrink"
           data-definition-key={definition.definitionKey}
           data-testid="tool-workspace"
           id="tool-workspace"
@@ -355,19 +354,12 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
               </Caption>
             </footer>
           }
-          statusMeta={(() => {
-            const primary =
-              statusMeta ??
-              (runtime.lifecycle === "completed" && StatusMeta ? <StatusMeta /> : undefined) ??
-              factsStatusMeta;
-            if (!StatusTrailing) return primary;
-            return (
-              <span className="inline-flex items-center gap-3">
-                {primary}
-                <StatusTrailing />
-              </span>
-            );
-          })()}
+          statusMeta={
+            statusMeta ??
+            (runtime.lifecycle === "completed" && StatusMeta ? <StatusMeta /> : undefined) ??
+            factsStatusMeta
+          }
+          statusTrailing={StatusTrailing ? <StatusTrailing /> : undefined}
           tabIndex={-1}
           toolbar={
             <IconTile
@@ -388,7 +380,7 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
           toolbarActions={
             <div
               aria-label={t("toolActions", { name: title })}
-              className="flex min-w-0 items-center gap-2 [&_button]:min-w-0 [&_button[data-size=default]]:!h-11 [&_button[data-size=default]]:!gap-2 [&_button[data-size=default]]:!px-4 [&_button[data-size=default]_svg]:!size-[18px] [&_button[data-variant=default]:enabled]:!bg-primary [&_button[data-variant=default]:enabled]:!text-primary-foreground [&_button[data-variant=default]:enabled:hover]:!bg-primary/90 max-[56rem]:w-full max-[56rem]:flex-wrap max-[56rem]:justify-end max-[24rem]:[&_button]:max-w-full max-[24rem]:[&_button]:overflow-hidden max-[24rem]:[&_button_svg]:hidden"
+              className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-2 [&_button]:min-w-0 [&_button[data-size=default]]:!h-11 [&_button[data-size=default]]:!gap-2 [&_button[data-size=default]]:!px-4 [&_button[data-size=default]_svg]:!size-[18px] [&_button[data-variant=default]:enabled]:!bg-primary [&_button[data-variant=default]:enabled]:!text-primary-foreground [&_button[data-variant=default]:enabled:hover]:!bg-primary/90"
               data-testid="tool-action-toolbar"
               role="toolbar"
             >

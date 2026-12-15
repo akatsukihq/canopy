@@ -23,6 +23,7 @@ import {
   AlertBanner,
   Button,
   Checkbox,
+  ColorSwatch,
   Field,
   Input,
   Label,
@@ -109,13 +110,14 @@ const popoverClassName =
   "m-auto w-[min(30rem,calc(100vw-2rem))] rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-xl backdrop:bg-foreground/20";
 
 function colorPickerValue(value: string) {
-  if (sixDigitHexColorPattern.test(value)) return value;
-  if (/^#[0-9a-fA-F]{3}$/.test(value)) {
-    return `#${value
+  const trimmed = value.trim();
+  if (sixDigitHexColorPattern.test(trimmed)) return trimmed.toLowerCase();
+  if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+    return `#${trimmed
       .slice(1)
       .split("")
       .map((character) => character.repeat(2))
-      .join("")}`;
+      .join("")}`.toLowerCase();
   }
   return "#000000";
 }
@@ -177,25 +179,38 @@ function ColorField({
   onChange: (value: string) => void;
   value: string;
 }) {
+  const pickerValue = colorPickerValue(value);
+  const swatchColor = validHexColorPattern.test(value.trim()) ? pickerValue : "transparent";
   return (
     <div className="grid gap-1.5">
       <Label className="text-foreground" htmlFor={id}>
         {label}
       </Label>
-      <div className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-2">
-        <input
-          aria-label={`${label} picker`}
-          className="size-8 cursor-pointer rounded-md border border-input bg-background p-1"
-          onChange={(event) => onChange(event.target.value)}
-          type="color"
-          value={colorPickerValue(value)}
-        />
+      <div className="relative min-w-0">
+        <span className="group/color-picker absolute inset-y-0 left-2 z-10 flex w-6 items-center justify-center">
+          <span aria-hidden="true">
+            <ColorSwatch
+              className="size-4 rounded-[4px] group-focus-within/color-picker:ring-2 group-focus-within/color-picker:ring-ring group-focus-within/color-picker:ring-offset-2"
+              color={swatchColor}
+            />
+          </span>
+          <input
+            aria-label={`${label} picker`}
+            className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+            onChange={(event) => onChange(event.target.value)}
+            type="color"
+            value={pickerValue}
+          />
+        </span>
         <Input
-          className="min-w-0"
+          autoComplete="off"
+          code
           id={id}
+          leadingIcon={<span className="size-4" />}
           onChange={(event) => onChange(event.target.value)}
           pattern="#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?"
           required
+          spellCheck={false}
           value={value}
         />
       </div>

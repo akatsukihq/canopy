@@ -30,7 +30,6 @@ import {
   WorkspacePanelHeader,
   toast,
 } from "@/components/ui/index.tsx";
-import { cn } from "@/components/ui/lib/utils.ts";
 import {
   AudioLines,
   ChevronDown,
@@ -43,7 +42,6 @@ import {
   SkipBack,
   SkipForward,
   Sparkles,
-  Trash2,
   Undo2,
   Upload,
   Volume2,
@@ -62,6 +60,7 @@ import { FileIntakeSurface } from "@/components/Surfaces";
 import type { WorkspaceProps } from "@/components/ToolWorkspace";
 import { readArtifact, type StoredToolArtifact } from "@/lib/tool-framework/artifacts";
 import { formatTimecode } from "@/lib/tool-framework/media/timeline";
+import { CutRangeTimeline } from "./CutRangeTimeline";
 import { WaveformTimeline } from "./WaveformTimeline";
 import {
   AUDIO_FORMATS,
@@ -689,9 +688,13 @@ export default function AudioPodcastEditorWorkspace(props: WorkspaceProps) {
 
   const handleDeleteCut = useCallback(
     (id: string) => {
+      const idx = cuts.findIndex((c) => c.id === id);
       const next = cuts.filter((c) => c.id !== id);
       commitCuts(next);
-      if (selectedCutId === id) setSelectedCutId(null);
+      if (selectedCutId === id) {
+        const fallback = next[Math.min(idx, next.length - 1)] ?? null;
+        setSelectedCutId(fallback ? fallback.id : null);
+      }
     },
     [commitCuts, cuts, selectedCutId],
   );
@@ -816,7 +819,20 @@ export default function AudioPodcastEditorWorkspace(props: WorkspaceProps) {
   );
 
   const silenceCutCount = cuts.filter((c) => c.source === "silence").length;
+  const effectiveSelectedCutId =
+    selectedCutId && cuts.some((c) => c.id === selectedCutId) ? selectedCutId : (cuts[0]?.id ?? null);
   const silenceDefaultsModified = thresholdDb !== -38 || minSilenceMs !== 500 || paddingMs !== 100;
+
+  // Keep a valid cut selected whenever cuts exist so the trim bracket is always live.
+  useEffect(() => {
+    if (cuts.length === 0) {
+      if (selectedCutId !== null) setSelectedCutId(null);
+      return;
+    }
+    if (!selectedCutId || !cuts.some((c) => c.id === selectedCutId)) {
+      setSelectedCutId(cuts[0].id);
+    }
+  }, [cuts, selectedCutId]);
 
   // Empty intake state (sample clip trigger lives in the top Workbench toolbar).
   const emptyStage = (
@@ -923,9 +939,9 @@ export default function AudioPodcastEditorWorkspace(props: WorkspaceProps) {
           return;
         }
 
-        if ((event.key === "Delete" || event.key === "Backspace") && selectedCutId) {
+        if ((event.key === "Delete" || event.key === "Backspace") && effectiveSelectedCutId) {
           event.preventDefault();
-          handleDeleteCut(selectedCutId);
+          handleDeleteCut(effectiveSelectedCutId);
         }
       }}
       tabIndex={-1}
@@ -1499,7 +1515,7 @@ export default function AudioPodcastEditorWorkspace(props: WorkspaceProps) {
                   </dl>
                   <Separator className="my-2.5" />
                   <Caption className="block text-muted-foreground">
-                    Drag across the waveform to mark a cut, or drag red handles to fine-tune edges.
+                    Drag across the waveform to mark a cut; drag the bracket handles or window below to trim and slide.
                   </Caption>
                 </Popover.Content>
               </Popover.Portal>
@@ -1508,8 +1524,8 @@ export default function AudioPodcastEditorWorkspace(props: WorkspaceProps) {
         </div>
       </TooltipProvider>
 
-      {/* Interactive High-DPI Waveform Stage (pr-9 keeps right edge clear of SettingsStack collapse tab) */}
-      <div className="relative flex min-h-[180px] flex-1 flex-col border-b border-border bg-card pr-9">
+      {/* Interactive High-DPI Waveform (pr-9 keeps right edge clear of SettingsStack collapse tab) */}
+      <div className="relative flex min-h-[180px] flex-1 flex-col bg-card pr-9">
         {sourceDecoding ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
             <AudioLines aria-hidden="true" className="size-7 animate-pulse text-primary" />
@@ -1530,104 +1546,27 @@ export default function AudioPodcastEditorWorkspace(props: WorkspaceProps) {
             pendingMarkIn={pendingMarkIn}
             playing={playing}
             readOnly={showingOutput}
-            selectedCutId={selectedCutId}
+            selectedCutId={effectiveSelectedCutId}
             zoom={zoom}
           />
         ) : null}
       </div>
 
-      {/* Collapsible / Conditional Cut Regions Footer */}
+      {/* MediaTimelineWorkspace-style Rounded Cut-Range Timeline */}
       {!showingOutput && sourceTrack ? (
-        cuts.length === 0 ? (
-          <div
-            className="flex h-8 shrink-0 items-center justify-between gap-2 bg-muted/15 px-3 text-xs text-muted-foreground"
-            data-slot="cut-regions-list"
-          >
-            <span className="truncate">No cut regions yet — drag on the waveform or click Silences</span>
-          </div>
-        ) : (
-          <div className="flex max-h-44 shrink-0 flex-col bg-card" data-slot="cut-regions-list">
-            <div className="flex items-center justify-between gap-2 border-b border-border/70 px-3 py-1.5">
-              <Overline className="text-muted-foreground">
-                Cut Regions ({cuts.filter((c) => c.enabled).length}/{cuts.length})
-              </Overline>
-              <Button disabled={props.disabled} onClick={handleClearCuts} size="xs" type="button" variant="ghost">
-                Clear all
-              </Button>
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-1.5">
-              <TooltipProvider>
-                <ul className="space-y-1">
-                  {cuts.map((cut, index) => {
-                    const isSelected = cut.id === selectedCutId;
-                    const spanSec = Math.max(0, cut.end - cut.start);
-                    return (
-                      <li
-                        className={cn(
-                          "flex items-center justify-between gap-2 rounded-md border px-2.5 py-1 text-xs transition-colors",
-                          isSelected
-                            ? "border-primary/50 bg-accent/60"
-                            : "border-border bg-background/50 hover:bg-muted/40",
-                          !cut.enabled && "opacity-60",
-                        )}
-                        key={cut.id}
-                      >
-                        <button
-                          className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                          onClick={() => {
-                            setSelectedCutId(cut.id);
-                            seekTo(Math.max(0, cut.start - 0.35));
-                          }}
-                          type="button"
-                        >
-                          <span className="font-medium text-foreground">{cut.label ?? `Cut ${index + 1}`}</span>
-                          <Badge
-                            className="h-5 px-1.5 text-[10px] font-medium"
-                            variant={cut.source === "silence" ? "secondary" : "outline"}
-                          >
-                            {cut.source === "silence" ? "Silence" : "Manual"}
-                          </Badge>
-                          <span className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
-                            {formatTimecode(cut.start)} – {formatTimecode(cut.end)}
-                          </span>
-                          <span className="shrink-0 font-mono text-[11px] font-medium text-destructive tabular-nums">
-                            −{spanSec.toFixed(2)}s
-                          </span>
-                        </button>
-
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <Switch
-                            aria-label={cut.enabled ? `Disable cut ${index + 1}` : `Enable cut ${index + 1}`}
-                            checked={cut.enabled}
-                            disabled={props.disabled}
-                            onCheckedChange={(checked) => handleToggleCut(cut.id, checked)}
-                            size="xs"
-                          />
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                aria-label={`Remove cut ${index + 1}`}
-                                disabled={props.disabled}
-                                onClick={() => handleDeleteCut(cut.id)}
-                                size="icon-xs"
-                                type="button"
-                                variant="ghost"
-                              >
-                                <Trash2 aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Remove cut (Del)</TooltipContent>
-                          </Tooltip>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </TooltipProvider>
-            </div>
-          </div>
-        )
+        <CutRangeTimeline
+          currentTime={currentTime}
+          cuts={cuts}
+          disabled={props.disabled}
+          duration={sourceTrack.duration}
+          onClearCuts={handleClearCuts}
+          onDeleteCut={handleDeleteCut}
+          onSeek={seekTo}
+          onSelectCut={setSelectedCutId}
+          onToggleCut={handleToggleCut}
+          onUpdateCut={handleUpdateCut}
+          selectedCutId={effectiveSelectedCutId}
+        />
       ) : null}
 
       {/* Processing status overlay */}

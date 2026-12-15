@@ -28,6 +28,11 @@
 
 import {
   Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   Select,
   Toaster,
   toast,
@@ -36,7 +41,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/index.tsx";
-import { Link2, Loader2, Undo2 } from "lucide-react";
+import { Link2, Loader2, MoreHorizontal, RotateCcw, Undo2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Locale } from "@/lib/i18n/config";
 import {
@@ -593,6 +598,22 @@ function ToolToolbar(): ReactElement {
     setResetSnapshot(null);
   };
 
+  const copyShareUrl = async () => {
+    if (!sharing.url) return;
+    try {
+      await navigator.clipboard.writeText(sharing.url);
+      toast.success(t("shareCopied"), {
+        description: t("shareVisibility"),
+      });
+    } catch {
+      toast.error(t("shareCopyFailed"), {
+        description: t("shareCopyHint"),
+      });
+    }
+  };
+
+  const mobileOverflowActions = chrome.toolbarActions?.mobileOverflowActions ?? [];
+
   return (
     <>
       {chrome.toolbarActions?.before}
@@ -639,22 +660,10 @@ function ToolToolbar(): ReactElement {
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="inline-flex" tabIndex={!sharing.canCopy ? 0 : undefined}>
+              <span className="hidden md:inline-flex" tabIndex={!sharing.canCopy ? 0 : undefined}>
                 <Button
                   disabled={!sharing.canCopy}
-                  onClick={async () => {
-                    if (!sharing.url) return;
-                    try {
-                      await navigator.clipboard.writeText(sharing.url);
-                      toast.success(t("shareCopied"), {
-                        description: t("shareVisibility"),
-                      });
-                    } catch {
-                      toast.error(t("shareCopyFailed"), {
-                        description: t("shareCopyHint"),
-                      });
-                    }
-                  }}
+                  onClick={() => void copyShareUrl()}
                   size="xs"
                   type="button"
                   variant="outline"
@@ -668,11 +677,25 @@ function ToolToolbar(): ReactElement {
           </Tooltip>
         </TooltipProvider>
       ) : null}
-      <Button disabled={running || resetSnapshot !== null} onClick={reset} size="xs" type="button" variant="outline">
+      <Button
+        className="hidden md:inline-flex"
+        disabled={running || resetSnapshot !== null}
+        onClick={reset}
+        size="xs"
+        type="button"
+        variant="outline"
+      >
         {t("reset")}
       </Button>
       {resetSnapshot ? (
-        <Button disabled={running} onClick={undoReset} size="xs" type="button" variant="ghost">
+        <Button
+          className="hidden md:inline-flex"
+          disabled={running}
+          onClick={undoReset}
+          size="xs"
+          type="button"
+          variant="ghost"
+        >
           <Undo2 aria-hidden="true" />
           {t("undo")}
         </Button>
@@ -697,6 +720,44 @@ function ToolToolbar(): ReactElement {
             : (chrome.toolbarActions?.primaryActionLabel ?? primaryAction.label)}
         </Button>
       ) : null}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            aria-label={t("toolActions", { name: chrome.spec.name })}
+            className="md:hidden"
+            size="icon-xs"
+            type="button"
+            variant="outline"
+          >
+            <MoreHorizontal aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-[180px]" size="sm">
+          {mobileOverflowActions.map((item) => (
+            <DropdownMenuItem disabled={item.disabled} key={item.id} onSelect={item.onSelect}>
+              {item.icon}
+              {item.label}
+            </DropdownMenuItem>
+          ))}
+          {mobileOverflowActions.length > 0 ? <DropdownMenuSeparator /> : null}
+          {chrome.spec.sharing ? (
+            <DropdownMenuItem disabled={!sharing.canCopy} onSelect={() => void copyShareUrl()}>
+              <Link2 aria-hidden="true" className="size-3.5" />
+              {t("copyLink")}
+            </DropdownMenuItem>
+          ) : null}
+          {resetSnapshot ? (
+            <DropdownMenuItem disabled={running} onSelect={undoReset}>
+              <Undo2 aria-hidden="true" className="size-3.5" />
+              {t("undo")}
+            </DropdownMenuItem>
+          ) : null}
+          <DropdownMenuItem disabled={running || resetSnapshot !== null} onSelect={reset}>
+            <RotateCcw aria-hidden="true" className="size-3.5" />
+            {t("reset")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </>
   );
 }

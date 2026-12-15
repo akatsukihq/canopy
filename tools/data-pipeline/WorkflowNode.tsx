@@ -241,7 +241,7 @@ export function WorkflowNodeIcon({
       <img
         alt=""
         aria-hidden="true"
-        className={cn(size === "sm" ? "size-4" : "size-4.5", "shrink-0 object-contain", className)}
+        className={cn(size === "sm" ? "size-4" : "size-4.5", "block shrink-0 object-contain object-center", className)}
         decoding="async"
         loading="lazy"
         src={`/tool-icons/${toolIconKey}.svg`}
@@ -252,7 +252,7 @@ export function WorkflowNodeIcon({
   return (
     <Icon
       aria-hidden="true"
-      className={cn(size === "sm" ? "size-3" : "size-3.5", "shrink-0", className)}
+      className={cn(size === "sm" ? "size-3" : "size-3.5", "block shrink-0", className)}
       strokeWidth={1.75}
     />
   );
@@ -406,7 +406,10 @@ export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: N
     >
       {/* Invisible right-edge hover bridge so moving from card to quick-add button keeps hover active */}
       {outputs.length > 0 && onQuickAdd ? (
-        <div aria-hidden="true" className="absolute -right-7 top-0 bottom-0 w-7" />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-8 top-0 bottom-0 w-8 group-hover:pointer-events-auto"
+        />
       ) : null}
 
       {/* Input Handles */}
@@ -433,28 +436,24 @@ export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: N
         );
       })}
 
-      {/* Node Interior (2 clean rows, no nested cards) */}
-      <div className="px-3 py-2.5">
-        <div className="flex items-center gap-2.5">
-          <div
-            className={cn(
-              "flex size-7 shrink-0 items-center justify-center rounded-lg",
-              getIconBadgeTone(definition?.family, isError, definition),
-            )}
-          >
-            <WorkflowNodeIcon definition={definition} iconName={definition?.iconName} />
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[13px] leading-tight font-medium text-slate-900">{title}</div>
-          </div>
-
-          <StatusReadout disabled={isDisabled} result={runResult} />
+      {/* Node Interior (icon vertically centered across title + subtitle) */}
+      <div className="flex items-center gap-2.5 px-3 py-2.5">
+        <div
+          className={cn(
+            "flex size-7 shrink-0 items-center justify-center rounded-lg",
+            getIconBadgeTone(definition?.family, isError, definition),
+          )}
+        >
+          <WorkflowNodeIcon definition={definition} iconName={definition?.iconName} />
         </div>
 
-        {subtitle ? (
-          <div className="mt-1 truncate pl-[38px] text-[11.5px] leading-tight text-slate-500">{subtitle}</div>
-        ) : null}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0 truncate text-[13px] leading-tight font-medium text-slate-900">{title}</div>
+            <StatusReadout disabled={isDisabled} result={runResult} />
+          </div>
+          {subtitle ? <div className="mt-1 truncate text-[11.5px] leading-tight text-slate-500">{subtitle}</div> : null}
+        </div>
       </div>
 
       {/* Ultra-thin 2px running progress bar along bottom edge */}
@@ -479,7 +478,7 @@ export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: N
         return (
           <div key={port.id}>
             <Handle
-              className="!h-2.5 !w-2.5 !border-[1.5px] !border-slate-400 !bg-white transition-transform hover:!scale-110 hover:!border-primary"
+              className="!z-20 !h-2.5 !w-2.5 !border-[1.5px] !border-slate-400 !bg-white transition-transform hover:!scale-110 hover:!border-primary"
               id={port.id}
               position={Position.Right}
               style={{ top: `${topPercent}%` }}
@@ -489,10 +488,10 @@ export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: N
               <button
                 aria-label={`Add node after ${title}`}
                 className={cn(
-                  "nodrag nopan absolute left-full z-10 ml-2.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition-[opacity,transform,border-color,color,background-color] duration-150 hover:border-primary hover:bg-accent hover:text-primary focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
+                  "nodrag nopan absolute left-full z-10 ml-3 flex size-5 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-[0_1px_3px_rgba(15,23,42,0.12)] ring-2 ring-white transition-[opacity,transform,border-color,color,background-color] duration-150 before:pointer-events-none before:absolute before:-inset-y-1 before:-left-3 before:w-3.5 before:content-[''] group-hover:before:pointer-events-auto hover:border-primary hover:bg-accent hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35",
                   selected
-                    ? "scale-100 opacity-100"
-                    : "scale-95 opacity-0 group-hover:scale-100 group-hover:opacity-100",
+                    ? "pointer-events-auto scale-100 opacity-100"
+                    : "pointer-events-none scale-95 opacity-0 group-hover:pointer-events-auto group-hover:scale-100 group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:scale-100 focus-visible:opacity-100",
                 )}
                 onClick={(event) => {
                   event.stopPropagation();

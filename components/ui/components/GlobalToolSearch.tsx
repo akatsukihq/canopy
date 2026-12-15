@@ -197,7 +197,7 @@ export function GlobalToolSearch({
       className={
         mobile
           ? "compact:hidden"
-          : "relative hidden w-[220px] compact:block compact:max-navigation:col-start-2 compact:max-navigation:row-start-1 compact:max-navigation:w-[clamp(11rem,calc(100vw-31rem),24rem)] compact:max-navigation:justify-self-center xl:w-[250px]"
+          : "relative hidden w-[220px] compact:block compact:max-navigation:col-start-2 compact:max-navigation:row-start-1 compact:max-navigation:w-[clamp(9rem,calc(100vw-27rem),22rem)] compact:max-navigation:justify-self-center xl:w-[250px]"
       }
     >
       <button

@@ -42,12 +42,14 @@ type ActiveDrag =
       readonly cutId: string;
       readonly fixedEnd: number;
       readonly lastStart: number;
+      readonly changed: boolean;
     }
   | {
       readonly kind: "resize-end";
       readonly cutId: string;
       readonly fixedStart: number;
       readonly lastEnd: number;
+      readonly changed: boolean;
     };
 
 function pickRulerStep(durationSec: number, widthPx: number): number {
@@ -103,6 +105,7 @@ export function WaveformTimeline({
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const dragRef = useRef<ActiveDrag | null>(null);
+  const lastScrolledCutIdRef = useRef<string | null>(null);
 
   const [viewportWidth, setViewportWidth] = useState(640);
   const [viewportHeight, setViewportHeight] = useState(196);
@@ -141,6 +144,29 @@ export function WaveformTimeline({
       scroller.scrollLeft = Math.max(0, playheadX - scroller.clientWidth * 0.25);
     }
   }, [playing, currentTime, duration, safeZoom, trackWidth]);
+
+  // Gently scroll a newly selected cut into view when zoomed in.
+  useEffect(() => {
+    if (!selectedCutId) {
+      lastScrolledCutIdRef.current = null;
+      return;
+    }
+    if (lastScrolledCutIdRef.current === selectedCutId) return;
+    lastScrolledCutIdRef.current = selectedCutId;
+    if (safeZoom <= 1 || duration <= 0 || dragRef.current) return;
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const cut = cuts.find((c) => c.id === selectedCutId);
+    if (!cut) return;
+    const x1 = (cut.start / duration) * trackWidth;
+    const x2 = (cut.end / duration) * trackWidth;
+    const leftEdge = scroller.scrollLeft;
+    const rightEdge = leftEdge + scroller.clientWidth;
+    if (x2 < leftEdge + 24 || x1 > rightEdge - 24) {
+      const center = (x1 + x2) / 2;
+      scroller.scrollLeft = Math.max(0, center - scroller.clientWidth * 0.45);
+    }
+  }, [cuts, duration, safeZoom, selectedCutId, trackWidth]);
 
   const timeFromClientX = useCallback(
     (clientX: number): { readonly sec: number; readonly localX: number } => {
@@ -184,7 +210,7 @@ export function WaveformTimeline({
     [cuts, duration, readOnly, selectedCutId, trackWidth],
   );
 
-  // Render high-DPI waveform, ruler, cut regions, draft selection, and playhead.
+  // Render high-DPI waveform, ruler, subtle cut shading, draft selection, and playhead.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -275,11 +301,11 @@ export function WaveformTimeline({
 
     // 3. Mirrored waveform bars (adaptive bar pitch for crispness at any zoom).
     const activeCuts = cuts.filter((c) => c.enabled);
+    const playheadRatio = duration > 0 ? Math.max(0, Math.min(1, currentTime / duration)) : 0;
     const barPitch = 3;
     const barWidth = 2;
     const barCount = Math.max(1, Math.floor(trackWidth / barPitch));
     const maxAmpHalf = Math.max(12, waveHeight * 0.43);
-    const playheadRatio = duration > 0 ? Math.max(0, Math.min(1, currentTime / duration)) : 0;
 
     const isInsideEnabledCut = (sec: number): boolean => {
       for (const c of activeCuts) {
@@ -324,9 +350,9 @@ export function WaveformTimeline({
     }
     ctx.globalAlpha = 1;
 
-    // 4. Cut region overlays (hatched red + handles + duration tags).
+    // 4. Subtle cut shading + vertical boundary rails on waveform.
     if (!readOnly && duration > 0) {
-      const hatch = createHatchPattern(ctx, "rgba(220, 38, 38, 0.32)");
+      const hatch = createHatchPattern(ctx, "rgba(220, 38, 38, 0.24)");
       for (const cut of cuts) {
         const x1 = (cut.start / duration) * trackWidth;
         const x2 = (cut.end / duration) * trackWidth;
@@ -334,56 +360,25 @@ export function WaveformTimeline({
         const isSelected = cut.id === selectedCutId;
 
         if (cut.enabled) {
-          ctx.fillStyle = isSelected ? "rgba(220, 38, 38, 0.20)" : "rgba(220, 38, 38, 0.13)";
+          ctx.fillStyle = isSelected ? "rgba(220, 38, 38, 0.16)" : "rgba(220, 38, 38, 0.10)";
           ctx.fillRect(x1, waveTop, w, waveHeight);
           if (hatch) {
             ctx.fillStyle = hatch;
             ctx.fillRect(x1, waveTop, w, waveHeight);
           }
 
-          // Top & bottom accent rules.
-          ctx.fillStyle = destructiveColor;
-          ctx.globalAlpha = isSelected ? 0.95 : 0.65;
-          ctx.fillRect(x1, waveTop, w, isSelected ? 2.5 : 1.5);
-          ctx.fillRect(x1, trackHeight - (isSelected ? 2.5 : 1.5), w, isSelected ? 2.5 : 1.5);
-
-          // Left & right resize handle rails.
-          const handleW = isSelected ? 4 : 2.5;
-          ctx.fillRect(x1, waveTop, handleW, waveHeight);
-          ctx.fillRect(Math.max(x1, x2 - handleW), waveTop, handleW, waveHeight);
+          ctx.fillStyle = isSelected ? primaryColor : destructiveColor;
+          ctx.globalAlpha = isSelected ? 0.9 : 0.5;
+          const railW = isSelected ? 2 : 1.5;
+          ctx.fillRect(x1, waveTop, railW, waveHeight);
+          ctx.fillRect(Math.max(x1, x2 - railW), waveTop, railW, waveHeight);
           ctx.globalAlpha = 1;
-
-          // Center grip pill on selected handles.
-          if (isSelected && w >= 12) {
-            ctx.fillStyle = cardColor;
-            ctx.fillRect(x1 + 1.25, midY - 10, 1.5, 20);
-            ctx.fillRect(x2 - 2.75, midY - 10, 1.5, 20);
-          }
-
-          // Compact duration badge inside wide cuts.
-          if (w >= 46) {
-            const label = `−${(cut.end - cut.start).toFixed(1)}s`;
-            ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
-            const textW = ctx.measureText(label).width;
-            const pillW = textW + 10;
-            const pillX = x1 + (w - pillW) / 2;
-            const pillY = waveTop + 7;
-            ctx.fillStyle = destructiveColor;
-            ctx.globalAlpha = isSelected ? 0.95 : 0.82;
-            ctx.beginPath();
-            ctx.roundRect(pillX, pillY, pillW, 17, 4);
-            ctx.fill();
-            ctx.globalAlpha = 1;
-            ctx.fillStyle = "#ffffff";
-            ctx.textBaseline = "middle";
-            ctx.fillText(label, pillX + 5, pillY + 8.5);
-          }
         } else {
-          // Disabled cut: subtle dashed outline so user can toggle it back on.
+          // Disabled cut: subtle dashed outline so user sees where it aligns.
           ctx.save();
           ctx.setLineDash([4, 4]);
-          ctx.strokeStyle = mutedFg;
-          ctx.globalAlpha = isSelected ? 0.85 : 0.45;
+          ctx.strokeStyle = isSelected ? primaryColor : mutedFg;
+          ctx.globalAlpha = isSelected ? 0.75 : 0.4;
           ctx.lineWidth = isSelected ? 1.5 : 1;
           ctx.strokeRect(x1 + 0.5, waveTop + 1, Math.max(1, w - 1), waveHeight - 2);
           ctx.restore();
@@ -398,7 +393,7 @@ export function WaveformTimeline({
       const x1 = (start / duration) * trackWidth;
       const x2 = (end / duration) * trackWidth;
       const w = Math.max(2, x2 - x1);
-      ctx.fillStyle = "rgba(220, 38, 38, 0.22)";
+      ctx.fillStyle = "rgba(220, 38, 38, 0.20)";
       ctx.fillRect(x1, waveTop, w, waveHeight);
       ctx.strokeStyle = destructiveColor;
       ctx.lineWidth = 1.5;
@@ -440,7 +435,7 @@ export function WaveformTimeline({
       ctx.fillText("IN", Math.min(trackWidth - 23, markX + 8), waveTop + 13.5);
     }
 
-    // 7. Crisp Playhead Needle + Top Handle spanning ruler and waveform.
+    // 7. Crisp Playhead Needle + Top Handle.
     if (duration > 0) {
       const px = Math.max(1, Math.min(trackWidth - 1, playheadRatio * trackWidth));
       ctx.fillStyle = primaryColor;
@@ -493,6 +488,7 @@ export function WaveformTimeline({
         cutId: hit.cut.id,
         fixedEnd: hit.cut.end,
         lastStart: hit.cut.start,
+        changed: false,
       };
       return;
     }
@@ -503,6 +499,7 @@ export function WaveformTimeline({
         cutId: hit.cut.id,
         fixedStart: hit.cut.start,
         lastEnd: hit.cut.end,
+        changed: false,
       };
       return;
     }
@@ -555,15 +552,21 @@ export function WaveformTimeline({
 
     if (active.kind === "resize-start") {
       const clampedStart = Math.max(0, Math.min(active.fixedEnd - MIN_CUT_SPAN_SEC, sec));
-      dragRef.current = { ...active, lastStart: clampedStart };
-      onUpdateCut(active.cutId, clampedStart, active.fixedEnd, false);
+      const changed = active.changed || Math.abs(clampedStart - active.lastStart) > 0.0005;
+      dragRef.current = { ...active, lastStart: clampedStart, changed };
+      if (changed) {
+        onUpdateCut(active.cutId, clampedStart, active.fixedEnd, false);
+      }
       return;
     }
 
     if (active.kind === "resize-end") {
       const clampedEnd = Math.min(duration, Math.max(active.fixedStart + MIN_CUT_SPAN_SEC, sec));
-      dragRef.current = { ...active, lastEnd: clampedEnd };
-      onUpdateCut(active.cutId, active.fixedStart, clampedEnd, false);
+      const changed = active.changed || Math.abs(clampedEnd - active.lastEnd) > 0.0005;
+      dragRef.current = { ...active, lastEnd: clampedEnd, changed };
+      if (changed) {
+        onUpdateCut(active.cutId, active.fixedStart, clampedEnd, false);
+      }
       return;
     }
 
@@ -587,11 +590,15 @@ export function WaveformTimeline({
     }
 
     if (active.kind === "resize-start") {
-      onUpdateCut(active.cutId, active.lastStart, active.fixedEnd, true);
+      if (active.changed) {
+        onUpdateCut(active.cutId, active.lastStart, active.fixedEnd, true);
+      }
       return;
     }
     if (active.kind === "resize-end") {
-      onUpdateCut(active.cutId, active.fixedStart, active.lastEnd, true);
+      if (active.changed) {
+        onUpdateCut(active.cutId, active.fixedStart, active.lastEnd, true);
+      }
       return;
     }
     if (active.kind === "create-or-seek") {
@@ -604,7 +611,6 @@ export function WaveformTimeline({
           return;
         }
       }
-      onSelectCut(null);
       onSeek(active.anchorSec);
     }
   };

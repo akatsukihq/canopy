@@ -45,7 +45,7 @@ export {
   CodeBlock,
   typographyStyles,
 } from "./components/typography.tsx";
-import { CircleCheck, CircleX, Info, TriangleAlert } from "lucide-react";
+import { ChevronLeft, CircleCheck, CircleX, Info, TriangleAlert } from "lucide-react";
 import { SavedToolsTrigger, SaveToolButton } from "./components/SavedTools.tsx";
 export { SavedToolsProvider, SavedToolsTrigger, SaveToolButton } from "./components/SavedTools.tsx";
 import { cloneElement } from "react";
@@ -294,7 +294,7 @@ export function ProductHeader({
           "flex flex-nowrap items-center justify-between gap-3",
           !minimal &&
             "compact:max-navigation:grid compact:max-navigation:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] compact:max-navigation:gap-2",
-          compact ? "min-h-[72px]" : "min-h-[72px] xl:min-h-[88px]",
+          compact ? "min-h-[60px] sm:min-h-[72px]" : "min-h-[72px] xl:min-h-[88px]",
         )}
       >
         <a
@@ -303,7 +303,12 @@ export function ProductHeader({
           href={publicSiteUrl ? new URL(localizeHref("/", locale), publicSiteUrl).href : localizeHref("/", locale)}
         >
           <SmartToolsLogoMark className={cn("shrink-0", compact ? "size-10" : "size-10 xl:size-12")} />
-          <span className={cn("flex flex-col gap-0.5 max-[360px]:hidden", !minimal && "navigation:max-2xl:hidden")}>
+          <span
+            className={cn(
+              "flex flex-col gap-0.5",
+              minimal ? "max-[360px]:hidden" : "max-[420px]:hidden navigation:max-2xl:hidden",
+            )}
+          >
             <Strong className="">
               Smart<span className="text-primary">Tools</span>
             </Strong>
@@ -412,9 +417,24 @@ export function ToolPageShell({
 
       <main className="flex-1 bg-card">
         <section className="bg-card">
-          <AppContainer className="pt-4">
-            <nav aria-label={t("breadcrumb")} className="flex min-h-8 items-center justify-between gap-3">
-              <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 font-caption text-xs font-normal text-muted-foreground">
+          <AppContainer className="pt-2.5 sm:pt-4">
+            <nav aria-label={t("breadcrumb")} className="flex min-h-8 items-center justify-between gap-2 sm:gap-3">
+              {(() => {
+                const useCategory =
+                  showCategoryInBreadcrumb && localizeHref(categoryHref, locale) !== localizeHref(productHref, locale);
+                return (
+                  <div className="flex min-w-0 flex-1 items-center sm:hidden">
+                    <a
+                      className="-ml-1 inline-flex min-h-9 min-w-0 max-w-full items-center gap-1 rounded-md px-1 py-1 text-[13px] font-medium text-primary outline-none transition-colors hover:bg-accent/60 active:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      href={localizeHref(useCategory ? categoryHref : productHref, locale)}
+                    >
+                      <ChevronLeft aria-hidden="true" className="size-4 shrink-0" />
+                      <span className="truncate">{useCategory ? category : productName}</span>
+                    </a>
+                  </div>
+                );
+              })()}
+              <ol className="hidden min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 font-caption text-xs font-normal text-muted-foreground sm:flex">
                 <li>
                   <a
                     className="rounded-sm px-1.5 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -457,7 +477,7 @@ export function ToolPageShell({
                   {breadcrumbCurrent ?? title}
                 </li>
               </ol>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                 {breadcrumbActions}
                 <SaveToolButton href={account?.returnTo} />
               </div>
@@ -467,13 +487,17 @@ export function ToolPageShell({
         {!showIntro ? <H1 className="sr-only">{title}</H1> : null}
         {showIntro ? (
           <section className="bg-card">
-            <AppContainer className="pt-[18px]">
+            <AppContainer className="pt-2 sm:pt-[18px]">
               <ToolPageIntro badge={badge} category={eyebrow ?? category} description={description} title={title} />
             </AppContainer>
           </section>
         ) : null}
 
-        <AppContainer className={cn("pt-[18px] pb-8 outline-none", workspaceClassName)} id={workspaceId} tabIndex={-1}>
+        <AppContainer
+          className={cn("pt-3 pb-6 outline-none sm:pt-[18px] sm:pb-8", workspaceClassName)}
+          id={workspaceId}
+          tabIndex={-1}
+        >
           {systemControls ? <div className="mb-8">{systemControls}</div> : null}
           {children}
         </AppContainer>

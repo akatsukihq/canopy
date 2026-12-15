@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { gzipSync, zlibSync } from "fflate";
+import { gzipSync, zipSync, zlibSync } from "fflate";
 import { describe, expect, test } from "vitest";
 
 import { bytesToBase64 } from "../lib/devtools/shared/encoding.ts";
@@ -434,6 +434,8 @@ import {
   getNodeDefinition,
   WORKFLOW_NODE_DEFINITIONS,
 } from "../tools/data-pipeline/nodeCatalog.ts";
+import { ToolError } from "../lib/tool-framework/run.ts";
+import { formatNodeError } from "../tools/data-pipeline/nodeErrors.ts";
 import { WORKFLOW_TEMPLATES } from "../tools/data-pipeline/templates.ts";
 import { buildBundleZip, runWorkflow } from "../tools/data-pipeline/workflowEngine.ts";
 
@@ -922,5 +924,449 @@ describe("Workflow Studio — DAG graph, typed ports, caching & multi-branch exe
     const mergedOut = snapshot.results.merged?.outputPayload;
     assert.ok(mergedOut?.kind === "text" && mergedOut.value.kind === "text");
     expect(mergedOut.value.text).toBe("alpha :: beta");
+  });
+});
+
+describe("Workflow Studio — descriptive node errors & recovery hints", () => {
+  test("Favicon Generator reports received filename, detected format, accepted formats, and actionable fix for unsupported files", async () => {
+    const svgFile = new File(['<svg xmlns="http://www.w3.org/2000/svg"></svg>'], "logo.svg", {
+      type: "image/svg+xml",
+    });
+    const heicFile = new File(
+      [new Uint8Array([0, 0, 0, 16, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63])],
+      "photo.heic",
+      {
+        type: "image/heic",
+      },
+    );
+    const pdfFile = new File(["%PDF-1.7\n"], "brochure.pdf", { type: "application/pdf" });
+
+    const buildGraph = () => ({
+      version: 2,
+      nodes: [
+        createWorkflowNode("input.files", { x: 0, y: 0 }, {}, { id: "in" }),
+        createWorkflowNode("image.favicon", { x: 300, y: 0 }, {}, { id: "fav" }),
+      ],
+      edges: [{ id: "e1", source: "in", sourceHandle: "out", target: "fav", targetHandle: "in" }],
+    });
+
+    const svgSnap = await runWorkflow({ graph: buildGraph(), fileInputs: { in: [svgFile] } });
+    expect(svgSnap.status).toBe("error");
+    const svgErr = svgSnap.results.fav?.error;
+    assert.ok(svgErr);
+    expect(svgErr.message).toContain("Favicon Generator");
+    expect(svgErr.message).toContain("SVG (.svg)");
+    expect(svgErr.message).toContain("logo.svg");
+    expect(svgErr.message).toContain("PNG, JPG, or WebP");
+    expect(svgErr.recovery).toContain("PNG");
+
+    const heicSnap = await runWorkflow({ graph: buildGraph(), fileInputs: { in: [heicFile] } });
+    const heicErr = heicSnap.results.fav?.error;
+    assert.ok(heicErr);
+    expect(heicErr.message).toContain("HEIC (.heic)");
+    expect(heicErr.message).toContain("photo.heic");
+    expect(heicErr.message).toContain("PNG, JPG, or WebP");
+    expect(heicErr.recovery).toContain("HEIC to PNG");
+
+    const pdfSnap = await runWorkflow({ graph: buildGraph(), fileInputs: { in: [pdfFile] } });
+    const pdfErr = pdfSnap.results.fav?.error;
+    assert.ok(pdfErr);
+    expect(pdfErr.message).toContain("PDF (.pdf)");
+    expect(pdfErr.message).toContain("brochure.pdf");
+    expect(pdfErr.recovery).toContain("PDF to PNG");
+  });
+
+  test("file signature & MIME mismatch errors name the file, declared type, and actual detected format", async () => {
+    const jpegBytes = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+    const mislabeledPng = new File([jpegBytes], "hero.png", { type: "image/png" });
+    const corruptPng = new File(["not real image bytes"], "broken.png", { type: "image/png" });
+
+    const buildGraph = () => ({
+      version: 2,
+      nodes: [
+        createWorkflowNode("input.files", { x: 0, y: 0 }, {}, { id: "in" }),
+        createWorkflowNode("image.favicon", { x: 300, y: 0 }, {}, { id: "fav" }),
+      ],
+      edges: [{ id: "e1", source: "in", sourceHandle: "out", target: "fav", targetHandle: "in" }],
+    });
+
+    const mismatchSnap = await runWorkflow({ graph: buildGraph(), fileInputs: { in: [mislabeledPng] } });
+    const mismatchErr = mismatchSnap.results.fav?.error;
+    assert.ok(mismatchErr);
+    expect(mismatchErr.message).toContain("hero.png");
+    expect(mismatchErr.message).toContain("PNG (.png)");
+    expect(mismatchErr.message).toContain("JPG");
+    expect(mismatchErr.recovery).toContain("hero.png");
+
+    const corruptSnap = await runWorkflow({ graph: buildGraph(), fileInputs: { in: [corruptPng] } });
+    const corruptErr = corruptSnap.results.fav?.error;
+    assert.ok(corruptErr);
+    expect(corruptErr.message).toContain("broken.png");
+    expect(corruptErr.message).toContain("PNG, JPG, or WebP");
+    expect(corruptErr.recovery).toContain("corrupted");
+  });
+
+  test("unconnected / missing input ports name the exact node, port label, and expected input type", async () => {
+    const graph = {
+      version: 2,
+      nodes: [
+        createWorkflowNode("image.favicon", { x: 0, y: 0 }, {}, { id: "fav" }),
+        createWorkflowNode("data.json-format", { x: 0, y: 120 }, {}, { id: "jfmt" }),
+        createWorkflowNode("data.xml-to-json", { x: 0, y: 240 }, {}, { id: "x2j" }),
+        createWorkflowNode("data.json-diff", { x: 0, y: 360 }, {}, { id: "jdiff" }),
+      ],
+      edges: [],
+    };
+
+    const snapshot = await runWorkflow({ graph, fileInputs: {} });
+    expect(snapshot.status).toBe("error");
+
+    expect(snapshot.results.fav?.error?.message).toContain('"Favicon Generator"');
+    expect(snapshot.results.fav?.error?.message).toContain('"Image"');
+    expect(snapshot.results.fav?.error?.message).toContain("PNG, JPG, or WebP");
+
+    expect(snapshot.results.jfmt?.error?.message).toContain('"JSON Format"');
+    expect(snapshot.results.jfmt?.error?.message).toContain('"Input"');
+
+    expect(snapshot.results.x2j?.error?.message).toContain('"XML to JSON"');
+    expect(snapshot.results.x2j?.error?.message).toContain('"Text"');
+
+    expect(snapshot.results.jdiff?.error?.message).toContain('"JSON Diff"');
+    expect(snapshot.results.jdiff?.error?.message).toContain('"JSON A"');
+  });
+
+  test("wrong data kind (text -> image/file and binary image/PDF -> JSON/XML/Text) states received vs expected kind and suggests a bridge node", async () => {
+    const pngBytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const pngFile = new File([pngBytes], "diagram.png", { type: "image/png" });
+    const pdfFile = new File(["%PDF-1.7\n"], "invoice.pdf", { type: "application/pdf" });
+
+    const graph = {
+      version: 2,
+      nodes: [
+        createWorkflowNode("input.text", { x: 0, y: 0 }, { text: "plain hello" }, { id: "txt-in" }),
+        createWorkflowNode("image.favicon", { x: 300, y: 0 }, {}, { id: "fav-from-text" }),
+        createWorkflowNode("image.blur", { x: 300, y: 120 }, {}, { id: "blur-from-text" }),
+
+        createWorkflowNode("input.files", { x: 0, y: 260 }, {}, { id: "png-in" }),
+        createWorkflowNode("data.json-format", { x: 300, y: 260 }, {}, { id: "json-from-png" }),
+        createWorkflowNode("data.xml-to-json", { x: 300, y: 380 }, {}, { id: "xml-from-png" }),
+
+        createWorkflowNode("input.files", { x: 0, y: 500 }, {}, { id: "pdf-in" }),
+        createWorkflowNode("flow.text-to-file", { x: 300, y: 500 }, {}, { id: "t2f-from-pdf" }),
+      ],
+      edges: [
+        { id: "e1", source: "txt-in", sourceHandle: "out", target: "fav-from-text", targetHandle: "in" },
+        { id: "e2", source: "txt-in", sourceHandle: "out", target: "blur-from-text", targetHandle: "in" },
+        { id: "e3", source: "png-in", sourceHandle: "out", target: "json-from-png", targetHandle: "in" },
+        { id: "e4", source: "png-in", sourceHandle: "out", target: "xml-from-png", targetHandle: "in" },
+        { id: "e5", source: "pdf-in", sourceHandle: "out", target: "t2f-from-pdf", targetHandle: "in" },
+      ],
+    };
+
+    const snapshot = await runWorkflow({
+      graph,
+      fileInputs: { "png-in": [pngFile], "pdf-in": [pdfFile] },
+    });
+
+    const favErr = snapshot.results["fav-from-text"]?.error;
+    assert.ok(favErr);
+    expect(favErr.message).toContain("PNG, JPG, or WebP");
+    expect(favErr.message).toContain("plain text");
+    expect(favErr.recovery).toContain("Base64 to Image");
+
+    const blurErr = snapshot.results["blur-from-text"]?.error;
+    assert.ok(blurErr);
+    expect(blurErr.message).toContain("Blur Image");
+    expect(blurErr.message).toContain("plain text");
+
+    const jsonErr = snapshot.results["json-from-png"]?.error;
+    assert.ok(jsonErr);
+    expect(jsonErr.message).toContain("JSON Format");
+    expect(jsonErr.message).toContain("PNG (.png)");
+    expect(jsonErr.message).toContain("diagram.png");
+    expect(jsonErr.recovery).toContain("PDF / Image OCR");
+
+    const xmlErr = snapshot.results["xml-from-png"]?.error;
+    assert.ok(xmlErr);
+    expect(xmlErr.message).toContain("XML to JSON");
+    expect(xmlErr.message).toContain("diagram.png");
+
+    const t2fErr = snapshot.results["t2f-from-pdf"]?.error;
+    assert.ok(t2fErr);
+    expect(t2fErr.message).toContain("PDF (.pdf)");
+    expect(t2fErr.message).toContain("invoice.pdf");
+    expect(t2fErr.recovery).toContain("PDF to Text");
+  });
+
+  test("parse, syntax, setting, and filter errors preserve parser locations, available keys, and Configure tab hints", async () => {
+    const csvFile = new File(["a,b\n1,2"], "report.csv", { type: "text/csv" });
+    const graph = {
+      version: 2,
+      nodes: [
+        createWorkflowNode("input.text", { x: 0, y: 0 }, { text: '{\n  "a": 1\n  "b": 2\n}' }, { id: "bad-json-in" }),
+        createWorkflowNode("data.json-sort-keys", { x: 300, y: 0 }, {}, { id: "sort-bad" }),
+        createWorkflowNode("data.json-to-yaml", { x: 300, y: 100 }, {}, { id: "yaml-bad" }),
+
+        createWorkflowNode(
+          "input.text",
+          { x: 0, y: 220 },
+          { text: '{"user":"Ada","role":"admin"}' },
+          { id: "good-json-in" },
+        ),
+        createWorkflowNode("data.json-extract", { x: 300, y: 220 }, { path: "missingKey" }, { id: "extract-miss" }),
+
+        createWorkflowNode("input.text", { x: 0, y: 340 }, { text: "payload" }, { id: "hmac-in" }),
+        createWorkflowNode("data.hmac-sha256", { x: 300, y: 340 }, { secret: "" }, { id: "hmac" }),
+
+        createWorkflowNode("input.files", { x: 0, y: 460 }, {}, { id: "filter-in" }),
+        createWorkflowNode(
+          "flow.filter",
+          { x: 300, y: 460 },
+          { mode: "extension", pattern: "png" },
+          { id: "filter-miss" },
+        ),
+
+        createWorkflowNode("input.text", { x: 0, y: 580 }, { text: "[unclosed" }, { id: "rx-pat" }),
+        createWorkflowNode("data.regex-match", { x: 300, y: 580 }, { secondaryText: "hello" }, { id: "rx-bad" }),
+      ],
+      edges: [
+        { id: "e1", source: "bad-json-in", sourceHandle: "out", target: "sort-bad", targetHandle: "in" },
+        { id: "e2", source: "bad-json-in", sourceHandle: "out", target: "yaml-bad", targetHandle: "in" },
+        { id: "e3", source: "good-json-in", sourceHandle: "out", target: "extract-miss", targetHandle: "in" },
+        { id: "e4", source: "hmac-in", sourceHandle: "out", target: "hmac", targetHandle: "in" },
+        { id: "e5", source: "filter-in", sourceHandle: "out", target: "filter-miss", targetHandle: "in" },
+        { id: "e6", source: "rx-pat", sourceHandle: "out", target: "rx-bad", targetHandle: "in" },
+      ],
+    };
+
+    const snapshot = await runWorkflow({ graph, fileInputs: { "filter-in": [csvFile] } });
+
+    expect(snapshot.results["sort-bad"]?.error?.message).toMatch(/line \d+/i);
+    expect(snapshot.results["yaml-bad"]?.error?.message).toMatch(/line \d+/i);
+
+    const extractErr = snapshot.results["extract-miss"]?.error;
+    assert.ok(extractErr);
+    expect(extractErr.message).toContain("missingKey");
+    expect(extractErr.recovery).toContain("user, role");
+
+    const hmacErr = snapshot.results.hmac?.error;
+    assert.ok(hmacErr);
+    expect(hmacErr.message).toContain("HMAC-SHA256");
+    expect(hmacErr.recovery).toContain("Configure tab");
+
+    const filterErr = snapshot.results["filter-miss"]?.error;
+    assert.ok(filterErr);
+    expect(filterErr.message).toContain("0 of 1 file");
+    expect(filterErr.message).toContain("report.csv");
+    expect(filterErr.recovery).toContain("Configure tab");
+
+    const rxErr = snapshot.results["rx-bad"]?.error;
+    assert.ok(rxErr);
+    expect(rxErr.message.toLowerCase()).toContain("regex");
+  });
+
+  test("pair nodes with unconnected secondary input name the secondary port and Configure tab fallback", async () => {
+    const graph = {
+      version: 2,
+      nodes: [
+        createWorkflowNode("input.text", { x: 0, y: 0 }, { text: '{"a":1}' }, { id: "j1" }),
+        createWorkflowNode("data.json-diff", { x: 300, y: 0 }, { secondaryText: "" }, { id: "jdiff" }),
+
+        createWorkflowNode("input.text", { x: 0, y: 140 }, { text: "2026-01-01" }, { id: "d1" }),
+        createWorkflowNode("data.date-diff", { x: 300, y: 140 }, { secondaryText: "" }, { id: "ddiff" }),
+      ],
+      edges: [
+        { id: "e1", source: "j1", sourceHandle: "out", target: "jdiff", targetHandle: "in" },
+        { id: "e2", source: "d1", sourceHandle: "out", target: "ddiff", targetHandle: "in" },
+      ],
+    };
+
+    const snapshot = await runWorkflow({ graph, fileInputs: {} });
+    const jdiffErr = snapshot.results.jdiff?.error;
+    assert.ok(jdiffErr);
+    expect(jdiffErr.recovery).toContain('"JSON B"');
+    expect(jdiffErr.recovery).toContain("Configure tab");
+
+    const ddiffErr = snapshot.results.ddiff?.error;
+    assert.ok(ddiffErr);
+    expect(ddiffErr.recovery).toContain('"End Date"');
+    expect(ddiffErr.recovery).toContain("Configure tab");
+  });
+
+  test("formatNodeError produces human-readable file size, batch limit, password, and converter hints for worker-backed nodes", () => {
+    const compressPdfDef = getNodeDefinition("pdf.compress");
+    const compressPdfNode = createWorkflowNode("pdf.compress", { x: 0, y: 0 }, {}, { id: "cpdf" });
+    assert.ok(compressPdfDef);
+
+    const tooLarge = formatNodeError(
+      new ToolError("file-too-large", "Each file must be 100 MiB or smaller.", undefined, {
+        values: { fileName: "annual-report.pdf", actualBytes: 140 * 1024 * 1024, maxBytes: 100 * 1024 * 1024 },
+      }),
+      { node: compressPdfNode, definition: compressPdfDef },
+    );
+    expect(tooLarge.message).toContain("annual-report.pdf");
+    expect(tooLarge.message).toContain("140.00 MB");
+    expect(tooLarge.message).toContain("100.00 MB");
+    expect(tooLarge.recovery).toContain("Compress PDF");
+
+    const lockedPdf = formatNodeError(new ToolError("password-required", "This PDF requires a password to open."), {
+      node: compressPdfNode,
+      definition: compressPdfDef,
+      activeFiles: [new File(["%PDF-1.7"], "secret.pdf", { type: "application/pdf" })],
+    });
+    expect(lockedPdf.message).toContain("secret.pdf");
+    expect(lockedPdf.recovery).toContain("Unlock PDF");
+
+    const audioDef = getNodeDefinition("audio.convert");
+    const audioNode = createWorkflowNode("audio.convert", { x: 0, y: 0 }, {}, { id: "aud" });
+    assert.ok(audioDef);
+    const videoIntoAudio = formatNodeError(
+      new ToolError("unsupported-type", "This file type is not supported by this tool.", undefined, {
+        values: { fileName: "clip.mp4", fileMime: "video/mp4" },
+      }),
+      { node: audioNode, definition: audioDef },
+    );
+    expect(videoIntoAudio.message).toContain("MP4 (.mp4)");
+    expect(videoIntoAudio.message).toContain("MP3, WAV, OGG, FLAC, or M4A");
+    expect(videoIntoAudio.recovery).toContain("Extract Audio");
+  });
+});
+
+import {
+  classifyPreviewFile,
+  formatPreviewKindLabel,
+  inferPreviewLanguage,
+  inspectZipFile,
+  readFileTextPreview,
+} from "../tools/data-pipeline/filePreviewUtils.ts";
+
+describe("Workflow Studio — rich file & ZIP archive preview helpers", () => {
+  test("classifyPreviewFile distinguishes image, video, audio, pdf, zip, text, and opaque binary files", () => {
+    expect(classifyPreviewFile({ name: "favicon-32x32.png", type: "image/png" })).toBe("image");
+    expect(classifyPreviewFile({ name: "favicon.ico", type: "" })).toBe("image");
+    expect(classifyPreviewFile({ name: "logo.svg", type: "image/svg+xml" })).toBe("image");
+    expect(classifyPreviewFile({ name: "banner.avif", type: "" })).toBe("image");
+    expect(classifyPreviewFile({ name: "photo.heic", type: "image/heic" })).toBe("other");
+
+    expect(classifyPreviewFile({ name: "clip.mp4", type: "video/mp4" })).toBe("video");
+    expect(classifyPreviewFile({ name: "demo.webm", type: "" })).toBe("video");
+    expect(classifyPreviewFile({ name: "podcast.mp3", type: "audio/mpeg" })).toBe("audio");
+    expect(classifyPreviewFile({ name: "voice.wav", type: "" })).toBe("audio");
+
+    expect(classifyPreviewFile({ name: "converted-images.pdf", type: "application/pdf" })).toBe("pdf");
+    expect(classifyPreviewFile({ name: "favicons.zip", type: "application/zip" })).toBe("zip");
+    expect(classifyPreviewFile({ name: "bundle.ZIP", type: "application/x-zip-compressed" })).toBe("zip");
+
+    expect(classifyPreviewFile({ name: "site.webmanifest", type: "application/manifest+json" })).toBe("text");
+    expect(classifyPreviewFile({ name: "head-tags.html", type: "text/html;charset=utf-8" })).toBe("text");
+    expect(classifyPreviewFile({ name: "styles.css", type: "" })).toBe("text");
+    expect(classifyPreviewFile({ name: "config.yml", type: "" })).toBe("text");
+    expect(classifyPreviewFile({ name: ".env.local", type: "" })).toBe("text");
+    expect(classifyPreviewFile({ name: "README.md", type: "" })).toBe("text");
+
+    expect(classifyPreviewFile({ name: "payload.bin", type: "application/octet-stream" })).toBe("other");
+    expect(classifyPreviewFile({ name: "module.wasm", type: "application/wasm" })).toBe("other");
+  });
+
+  test("inferPreviewLanguage and formatPreviewKindLabel map common web & data extensions", () => {
+    expect(inferPreviewLanguage("site.webmanifest")).toBe("json");
+    expect(inferPreviewLanguage("head-tags.html")).toBe("html");
+    expect(inferPreviewLanguage("records.csv")).toBe("csv");
+    expect(inferPreviewLanguage("deploy.yaml")).toBe("yaml");
+    expect(inferPreviewLanguage("robots.txt")).toBe("robots");
+
+    expect(formatPreviewKindLabel({ name: "site.webmanifest", type: "" })).toBe("Manifest");
+    expect(formatPreviewKindLabel({ name: "head-tags.html", type: "" })).toBe("HTML");
+    expect(formatPreviewKindLabel({ name: "favicons.zip", type: "" })).toBe("ZIP");
+    expect(formatPreviewKindLabel({ name: "converted-images.pdf", type: "" })).toBe("PDF");
+  });
+
+  test("inspectZipFile extracts and classifies image/text/pdf entries while skipping __MACOSX and directories", async () => {
+    const encoder = new TextEncoder();
+    const pngStub = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const icoStub = Uint8Array.from([0x00, 0x00, 0x01, 0x00, 0x01, 0x00]);
+    const manifestJson = JSON.stringify(
+      { name: "Canopy", icons: [{ src: "/favicon-32x32.png", sizes: "32x32" }] },
+      null,
+      2,
+    );
+    const headTagsHtml = '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">';
+    const pdfStub = encoder.encode("%PDF-1.7\n");
+
+    const archiveBytes = zipSync({
+      "favicon-32x32.png": pngStub,
+      "favicon.ico": icoStub,
+      "site.webmanifest": encoder.encode(manifestJson),
+      "head-tags.html": encoder.encode(headTagsHtml),
+      "docs/": new Uint8Array(0),
+      "docs/guide.pdf": pdfStub,
+      "__MACOSX/._favicon-32x32.png": Uint8Array.from([0x00, 0x05, 0x16, 0x07]),
+      ".DS_Store": Uint8Array.from([0x00, 0x00, 0x00, 0x01]),
+    });
+
+    const zipFile = new File([archiveBytes], "favicons.zip", { type: "application/zip" });
+    const inspected = await inspectZipFile(zipFile);
+
+    assert.equal(inspected.status, "ok");
+    expect(inspected.totalEntries).toBe(5);
+    expect(inspected.omittedEntries).toBe(0);
+    expect(inspected.entries.map((entry) => entry.path)).toEqual([
+      "favicon-32x32.png",
+      "favicon.ico",
+      "site.webmanifest",
+      "head-tags.html",
+      "docs/guide.pdf",
+    ]);
+
+    const byPath = new Map(inspected.entries.map((entry) => [entry.path, entry]));
+    expect(byPath.get("favicon-32x32.png")?.kind).toBe("image");
+    expect(byPath.get("favicon-32x32.png")?.mime).toBe("image/png");
+    expect(byPath.get("favicon.ico")?.kind).toBe("image");
+    expect(byPath.get("site.webmanifest")?.kind).toBe("text");
+    expect(byPath.get("site.webmanifest")?.language).toBe("json");
+    expect(await byPath.get("site.webmanifest")?.file.text()).toBe(manifestJson);
+    expect(byPath.get("head-tags.html")?.kind).toBe("text");
+    expect(byPath.get("head-tags.html")?.language).toBe("html");
+    expect(await byPath.get("head-tags.html")?.file.text()).toBe(headTagsHtml);
+    expect(byPath.get("docs/guide.pdf")?.kind).toBe("pdf");
+    expect(byPath.get("docs/guide.pdf")?.name).toBe("guide.pdf");
+  });
+
+  test("inspectZipFile enforces maxBytes size guard, maxEntries cap, and handles corrupt archives safely", async () => {
+    const encoder = new TextEncoder();
+    const archiveBytes = zipSync({
+      "a.txt": encoder.encode("alpha"),
+      "b.txt": encoder.encode("beta"),
+      "c.txt": encoder.encode("gamma"),
+      "d.txt": encoder.encode("delta"),
+    });
+    const zipFile = new File([archiveBytes], "many.zip", { type: "application/zip" });
+
+    const capped = await inspectZipFile(zipFile, { maxEntries: 2 });
+    assert.equal(capped.status, "ok");
+    expect(capped.entries).toHaveLength(2);
+    expect(capped.totalEntries).toBe(4);
+    expect(capped.omittedEntries).toBe(2);
+
+    const tooLarge = await inspectZipFile(zipFile, { maxBytes: 10 });
+    expect(tooLarge.status).toBe("too-large");
+    if (tooLarge.status === "too-large") {
+      expect(tooLarge.message).toContain("too large");
+    }
+
+    const corrupt = await inspectZipFile(new File(["not a valid zip"], "broken.zip", { type: "application/zip" }));
+    expect(corrupt.status).toBe("error");
+  });
+
+  test("readFileTextPreview truncates oversized text files safely", async () => {
+    const small = new File(["hello world"], "note.txt", { type: "text/plain" });
+    const smallRes = await readFileTextPreview(small, 64);
+    expect(smallRes).toEqual({ text: "hello world", truncated: false, totalBytes: 11 });
+
+    const big = new File(["A".repeat(120)], "big.log", { type: "text/plain" });
+    const bigRes = await readFileTextPreview(big, 32);
+    expect(bigRes.truncated).toBe(true);
+    expect(bigRes.totalBytes).toBe(120);
+    expect(bigRes.text).toHaveLength(32);
   });
 });

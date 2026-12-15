@@ -108,6 +108,7 @@ type WorkbenchShellProps = HTMLAttributes<HTMLElement> & {
   options?: ReactNode;
   status?: ReactNode;
   statusMeta?: ReactNode;
+  statusTrailing?: ReactNode;
   toolbar: ReactNode;
   toolbarActions?: ReactNode;
   workspaceTitle?: string;
@@ -175,7 +176,7 @@ function WorkbenchAutoDock({ docked }: { docked: boolean }) {
     <div
       aria-hidden={!docked || undefined}
       className={cn(
-        "grid shrink-0 transition-[grid-template-columns,opacity,transform] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none print:hidden",
+        "hidden shrink-0 transition-[grid-template-columns,opacity,transform] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:grid print:hidden",
         docked
           ? "grid-cols-[1fr] translate-x-0 opacity-100"
           : "pointer-events-none grid-cols-[0fr] -translate-x-2 opacity-0 rtl:translate-x-2",
@@ -246,6 +247,7 @@ function WorkbenchShellContent({
   options,
   status,
   statusMeta,
+  statusTrailing,
   toolbar,
   toolbarActions,
   workspaceTitle,
@@ -289,10 +291,10 @@ function WorkbenchShellContent({
         <div
           data-slot="workbench-toolbar"
           className={cn(
-            "shrink-0 items-center gap-2 border-b border-border px-5 py-2",
+            "shrink-0 items-center gap-2 border-b border-border px-3 py-2 sm:px-5",
             focused
-              ? "grid grid-cols-2 min-[64rem]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
-              : "flex flex-wrap justify-between",
+              ? "grid grid-cols-[auto_minmax(0,1fr)] min-[64rem]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+              : "flex flex-wrap justify-between sm:flex-nowrap",
           )}
         >
           <div className="flex min-w-0 items-center">
@@ -311,7 +313,7 @@ function WorkbenchShellContent({
           ) : null}
           <div
             data-slot="workbench-toolbar-actions"
-            className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2"
+            className="ml-auto flex min-w-0 items-center justify-end gap-1.5 sm:gap-2"
           >
             {compactToolbarActions}
             <WorkbenchLayoutControl />
@@ -321,7 +323,7 @@ function WorkbenchShellContent({
         {options ? (
           <div
             data-slot="workbench-options"
-            className="flex h-12 shrink-0 items-center gap-6 border-b border-border bg-muted px-5"
+            className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-muted px-3 py-2 sm:gap-6 sm:px-5"
           >
             {options}
           </div>
@@ -329,17 +331,18 @@ function WorkbenchShellContent({
         <div data-slot="workbench-content" className="min-h-0 flex-1">
           {children}
         </div>
-        {status || (statusMeta !== undefined && statusMeta !== null) ? (
+        {status || (statusMeta !== undefined && statusMeta !== null) || statusTrailing ? (
           <div
             data-slot="workbench-status"
-            className="flex h-[42px] shrink-0 items-center justify-between border-t border-border px-4"
+            className="flex min-h-[42px] shrink-0 items-center justify-between gap-2 border-t border-border px-3 sm:px-4"
           >
             {status}
             {statusMeta !== undefined && statusMeta !== null ? (
-              <Caption className="ml-auto shrink-0 text-right text-muted-foreground max-[32rem]:hidden">
+              <Caption className="ml-auto shrink-0 text-right text-muted-foreground max-sm:hidden">
                 {statusMeta}
               </Caption>
             ) : null}
+            {statusTrailing ? <div className="ml-auto flex shrink-0 items-center sm:ml-3">{statusTrailing}</div> : null}
           </div>
         ) : null}
       </section>

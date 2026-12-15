@@ -440,7 +440,7 @@ export function SaveToolButton({
       disabled={saved.state.pending || saved.state.status !== "ready"}
       size={iconOnly ? "icon" : "sm"}
       variant={iconOnly ? "ghost" : "outline"}
-      className={cn(active && ACTIVE_SAVE_BUTTON_CLASS_NAME, className)}
+      className={cn(!iconOnly && "max-sm:w-8 max-sm:px-0", active && ACTIVE_SAVE_BUTTON_CLASS_NAME, className)}
       onClick={async () => {
         const success = await saved.store.change(tool.toolId, !active);
         setFailed(!success);
@@ -454,7 +454,11 @@ export function SaveToolButton({
       >
         <Bookmark aria-hidden="true" className={active ? "fill-current" : undefined} />
       </motion.span>
-      {!iconOnly && <AnimatedButtonLabel text={text} />}
+      {!iconOnly && (
+        <span className="max-sm:sr-only">
+          <AnimatedButtonLabel text={text} />
+        </span>
+      )}
     </Button>
   );
   return (

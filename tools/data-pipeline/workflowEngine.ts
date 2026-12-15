@@ -2,6 +2,7 @@ import { ArtifactStorageError, cleanupArtifactJobWithRetry } from "../../lib/too
 import { ToolError } from "../../lib/tool-framework/run.ts";
 import { detectValueSummary } from "./detect.ts";
 import { isFlowHandlerId, runFlowNativeNode } from "./flowHandlers.ts";
+import { buildMissingInputError, buildWrongKindError, formatNodeError, isLikelyBinaryFile } from "./nodeErrors.ts";
 import { getNodeDefinition } from "./nodeCatalog.ts";
 import {
   bytesValue,
@@ -158,64 +159,23 @@ function payloadToFile(payload: Extract<NodePayload, { kind: "text" }>, fallback
   return new File([toArrayBuffer(bytes)], name, { type: mime, lastModified: Date.now() });
 }
 
-function defaultRecoveryForErrorCode(code: string): string {
-  switch (code) {
-    case "no-files":
-    case "missing-input":
-    case "empty-input":
-      return "Add or connect an input file or text value, then run the workflow again.";
-    case "unsupported-type":
-    case "incompatible-input":
-    case "invalid-image":
-    case "invalid-pdf":
-      return "Check that the connected input matches this node's expected file type.";
-    case "file-too-large":
-    case "total-too-large":
-    case "output-too-large":
-      return "Use smaller files or process fewer files in one batch.";
-    case "too-many-files":
-      return "Split the input batch into fewer files and run again.";
-    case "password-required":
-    case "wrong-password":
-      return "Unlock the PDF first or check the password in this node's settings.";
-    case "worker-unavailable":
-    case "canvas-unavailable":
-      return "Run this workflow in a modern browser window.";
-    default:
-      return "Check this node's settings and upstream input, then run the workflow again.";
-  }
-}
-
-function extractNodeError(error: unknown): { readonly message: string; readonly recovery?: string } {
-  if (error instanceof PipelineOperationError) {
-    return { message: error.message, recovery: error.recovery };
-  }
-  if (error instanceof ToolError) {
-    return {
-      message: error.message,
-      recovery: error.recovery ?? defaultRecoveryForErrorCode(error.code),
-    };
-  }
-  if (error instanceof ArtifactStorageError) {
-    return {
-      message: error.message,
-      recovery:
-        error.code === "output-too-large"
-          ? "Reduce output size or process fewer files at once."
-          : "Free browser storage, keep this tab open, and run the workflow again.",
-    };
-  }
-  if (error instanceof Error) {
-    return {
-      message: error.message || "Node execution failed.",
-      recovery: "Check this node's settings and inspect the upstream node's output.",
-    };
-  }
-  return {
-    message: "Node execution failed unexpectedly.",
-    recovery: "Check this node's settings and inspect the upstream node's output.",
-  };
-}
+const BINARY_CAPABLE_DATA_OPS: ReadonlySet<string> = new Set([
+  "base64-encode",
+  "hex-encode",
+  "utf8-decode",
+  "gzip",
+  "gunzip",
+  "deflate",
+  "inflate",
+  "zlib-compress",
+  "zlib-decompress",
+  "sha256",
+  "sha512",
+  "sha1",
+  "md5",
+  "hmac-sha256",
+  "xor",
+]);
 
 function collectDownstreamIds(
   startNodeId: string,
@@ -295,8 +255,10 @@ function mergePayloadsForPreview(payloads: readonly NodePayload[]): NodePayload 
 
 function collectFilesFromPayloads(
   payloads: readonly NodePayload[],
-  nodeName: string,
+  nodeLabel: string,
   allowTextConversion = false,
+  definition?: WorkflowNodeDefinition,
+  portId?: string,
 ): File[] {
   const files: File[] = [];
   let textIndex = 0;
@@ -307,11 +269,13 @@ function collectFilesFromPayloads(
       files.push(payloadToFile(payload, textIndex));
       textIndex += 1;
     } else {
-      throw new ToolError(
-        "incompatible-input",
-        `"${nodeName}" expects file inputs, not text data.`,
-        "Connect a File Input or file-producing node to this node.",
-      );
+      throw buildWrongKindError({
+        definition,
+        nodeLabel,
+        portId,
+        expected: "files",
+        receivedPayload: payload,
+      });
     }
   }
   return files;
@@ -400,6 +364,7 @@ export async function cleanupWorkflowArtifacts(
 }
 
 async function executeToolNode(params: {
+  readonly nodeLabel: string;
   readonly definition: WorkflowNodeDefinition;
   readonly binding: Extract<NodeExecutionBinding, { kind: "tool-worker" | "tool-main" }>;
   readonly incomingEdges: readonly WorkflowEdgeRecord[];
@@ -407,12 +372,14 @@ async function executeToolNode(params: {
   readonly mergedSettings: Readonly<Record<string, unknown>>;
   readonly signal?: AbortSignal;
   readonly onProgress: (info: NodeProgressInfo) => void;
+  readonly onActiveInput?: (files: readonly File[], portId?: string) => void;
 }): Promise<{
   readonly inputPayload: NodePayload | undefined;
   readonly outputPayload: NodePayload;
   readonly opfsJobIds: readonly string[];
 }> {
-  const { definition, binding, incomingEdges, results, mergedSettings, signal, onProgress } = params;
+  const { nodeLabel, definition, binding, incomingEdges, results, mergedSettings, signal, onProgress, onActiveInput } =
+    params;
   const runner = binding.kind === "tool-worker" ? runWorkerToolStep : runMainThreadToolStep;
 
   if (binding.batchMode === "text" || binding.batchMode === "text-pair" || binding.batchMode === "generator") {
@@ -424,18 +391,24 @@ async function executeToolNode(params: {
       const incomingPayloads = gatherIncomingPayloads(incomingEdges, results);
       const isOptional = definition.inputs[0]?.optional === true;
       if (incomingPayloads.length === 0 && !isOptional) {
-        throw new ToolError(
-          "missing-input",
-          `"${definition.name}" needs a text or data input.`,
-          "Connect a Text Input or upstream data node to this node.",
-        );
+        throw buildMissingInputError(definition, definition.inputs[0]?.id, nodeLabel);
       }
       if (incomingPayloads.length > 0) {
         inputPayload = mergePayloadsForPreview(incomingPayloads);
         if (inputPayload?.kind === "text") {
           inputText = toText(inputPayload.value);
         } else if (inputPayload?.kind === "files" && inputPayload.files[0]) {
-          inputText = await inputPayload.files[0].text();
+          const firstFile = inputPayload.files[0];
+          if (isLikelyBinaryFile(firstFile)) {
+            throw buildWrongKindError({
+              definition,
+              nodeLabel,
+              portId: definition.inputs[0]?.id,
+              expected: "text",
+              receivedPayload: inputPayload,
+            });
+          }
+          inputText = await firstFile.text();
         }
       }
     } else if (binding.batchMode === "text-pair") {
@@ -443,12 +416,7 @@ async function executeToolNode(params: {
       const secondaryPayloads = gatherIncomingPayloads(incomingEdges, results, (handle) => handle === "secondary");
       const isPrimaryOptional = definition.inputs[0]?.optional === true;
       if (primaryPayloads.length === 0 && !isPrimaryOptional) {
-        const primaryLabel = definition.inputs[0]?.label ?? "Primary";
-        throw new ToolError(
-          "missing-input",
-          `"${definition.name}" needs a "${primaryLabel}" text input.`,
-          "Connect a Text Input or upstream data node to the primary input port.",
-        );
+        throw buildMissingInputError(definition, definition.inputs[0]?.id, nodeLabel);
       }
       if (primaryPayloads.length > 0) {
         const primaryMerged = mergePayloadsForPreview(primaryPayloads);
@@ -456,7 +424,17 @@ async function executeToolNode(params: {
         if (primaryMerged?.kind === "text") {
           inputText = toText(primaryMerged.value);
         } else if (primaryMerged?.kind === "files" && primaryMerged.files[0]) {
-          inputText = await primaryMerged.files[0].text();
+          const firstFile = primaryMerged.files[0];
+          if (isLikelyBinaryFile(firstFile)) {
+            throw buildWrongKindError({
+              definition,
+              nodeLabel,
+              portId: definition.inputs[0]?.id,
+              expected: "text",
+              receivedPayload: primaryMerged,
+            });
+          }
+          inputText = await firstFile.text();
         }
       }
       if (secondaryPayloads.length > 0) {
@@ -464,7 +442,17 @@ async function executeToolNode(params: {
         if (secondaryMerged?.kind === "text") {
           secondaryText = toText(secondaryMerged.value);
         } else if (secondaryMerged?.kind === "files" && secondaryMerged.files[0]) {
-          secondaryText = await secondaryMerged.files[0].text();
+          const firstFile = secondaryMerged.files[0];
+          if (isLikelyBinaryFile(firstFile)) {
+            throw buildWrongKindError({
+              definition,
+              nodeLabel,
+              portId: "secondary",
+              expected: "text",
+              receivedPayload: secondaryMerged,
+            });
+          }
+          secondaryText = await firstFile.text();
         }
       } else if (typeof mergedSettings.secondaryText === "string") {
         secondaryText = mergedSettings.secondaryText;
@@ -524,23 +512,19 @@ async function executeToolNode(params: {
   if (binding.batchMode === "watermark-pdf") {
     const primaryPayloads = gatherIncomingPayloads(incomingEdges, results, (handle) => handle !== "watermark");
     const watermarkPayloads = gatherIncomingPayloads(incomingEdges, results, (handle) => handle === "watermark");
-    const pdfFiles = collectFilesFromPayloads(primaryPayloads, definition.name);
+    const pdfFiles = collectFilesFromPayloads(primaryPayloads, nodeLabel, false, definition, "in");
     if (pdfFiles.length === 0) {
-      throw new ToolError(
-        "missing-input",
-        `"${definition.name}" has no PDF files to watermark.`,
-        "Connect a File Input or upstream PDF node to the primary input port.",
-      );
+      throw buildMissingInputError(definition, "in", nodeLabel);
     }
 
-    const watermarkFiles = collectFilesFromPayloads(watermarkPayloads, `${definition.name} watermark`);
+    const watermarkFiles = collectFilesFromPayloads(watermarkPayloads, nodeLabel, false, definition, "watermark");
     const isImageWatermark = mergedSettings.watermarkKind === "image";
     const watermarkImage = watermarkFiles[0];
     if (isImageWatermark && !watermarkImage) {
       throw new ToolError(
         "missing-watermark",
-        "Image watermark requires a watermark image.",
-        "Connect a PNG or JPEG image to the Watermark port, or switch Watermark type to Text.",
+        `"${nodeLabel}" is set to Image watermark, so it needs a JPG or PNG image on its "Image" port.`,
+        'Connect a JPG or PNG image to the "Image" port, or open the Configure tab and switch Watermark to "Text".',
       );
     }
 
@@ -560,23 +544,37 @@ async function executeToolNode(params: {
       });
 
       const batchFiles = isImageWatermark && watermarkImage ? [pdfFile, watermarkImage] : [pdfFile];
-      const stepResult = await runner({
-        definition,
-        binding,
-        files: batchFiles,
-        settings: mergedSettings,
-        signal,
-        onProgress: (stepProgress: ToolStepProgress) => {
-          onProgress({
-            completed: index,
-            total: pdfFiles.length,
-            label: pdfFiles.length > 1 ? `(${index + 1}/${pdfFiles.length}) ${stepProgress.stage}` : stepProgress.stage,
-          });
-        },
-      });
+      onActiveInput?.(batchFiles, "in");
+      try {
+        const stepResult = await runner({
+          definition,
+          binding,
+          files: batchFiles,
+          settings: mergedSettings,
+          signal,
+          onProgress: (stepProgress: ToolStepProgress) => {
+            onProgress({
+              completed: index,
+              total: pdfFiles.length,
+              label:
+                pdfFiles.length > 1 ? `(${index + 1}/${pdfFiles.length}) ${stepProgress.stage}` : stepProgress.stage,
+            });
+          },
+        });
 
-      outputFiles.push(...stepResult.files);
-      opfsJobIds.push(...stepResult.opfsJobIds);
+        outputFiles.push(...stepResult.files);
+        opfsJobIds.push(...stepResult.opfsJobIds);
+      } catch (error) {
+        if (
+          isImageWatermark &&
+          watermarkImage &&
+          error instanceof ToolError &&
+          error.details?.values?.fileName === watermarkImage.name
+        ) {
+          onActiveInput?.([watermarkImage], "watermark");
+        }
+        throw error;
+      }
     }
 
     const inputPayload: NodePayload = {
@@ -597,13 +595,9 @@ async function executeToolNode(params: {
   }
 
   const incomingPayloads = gatherIncomingPayloads(incomingEdges, results);
-  const inputFiles = collectFilesFromPayloads(incomingPayloads, definition.name);
+  const inputFiles = collectFilesFromPayloads(incomingPayloads, nodeLabel, false, definition, definition.inputs[0]?.id);
   if (inputFiles.length === 0) {
-    throw new ToolError(
-      "missing-input",
-      `"${definition.name}" has no input files.`,
-      "Connect a File Input or upstream file node with at least one file.",
-    );
+    throw buildMissingInputError(definition, definition.inputs[0]?.id, nodeLabel);
   }
 
   const inputPayload: NodePayload = {
@@ -613,6 +607,7 @@ async function executeToolNode(params: {
   };
 
   if (binding.batchMode === "collect") {
+    onActiveInput?.(inputFiles, definition.inputs[0]?.id);
     onProgress({
       completed: 0,
       total: inputFiles.length,
@@ -669,6 +664,7 @@ async function executeToolNode(params: {
   for (let index = 0; index < inputFiles.length; index += 1) {
     signal?.throwIfAborted();
     const file = inputFiles[index];
+    onActiveInput?.([file], definition.inputs[0]?.id);
     onProgress({
       completed: index,
       total: inputFiles.length,
@@ -944,6 +940,9 @@ export async function runWorkflow(options: WorkflowRunOptions): Promise<Workflow
     emit("running");
 
     const nodeStart = nowMs();
+    const nodeLabel = node.label?.trim() || definition.name;
+    let activeFiles: readonly File[] | undefined;
+    let activePortId: string | undefined;
 
     try {
       let inputPayload: NodePayload | undefined = incomingPreviewPayload;
@@ -966,8 +965,8 @@ export async function runWorkflow(options: WorkflowRunOptions): Promise<Workflow
         if (files.length === 0) {
           throw new ToolError(
             "no-files",
-            `No files selected for "${node.label || definition.name}".`,
-            "Drop or choose one or more files on this File Input node before running.",
+            `No files selected for "${nodeLabel}".`,
+            "Open the Configure tab (or Workflow results) to drop or choose one or more files, then run again.",
           );
         }
         inputPayload = undefined;
@@ -987,11 +986,7 @@ export async function runWorkflow(options: WorkflowRunOptions): Promise<Workflow
         }
         const incomingPayloads = gatherIncomingPayloads(incomingEdges, results);
         if (incomingPayloads.length === 0) {
-          throw new ToolError(
-            "missing-input",
-            `"${definition.name}" needs a text or data input.`,
-            "Connect a Text Input or upstream data node to this node.",
-          );
+          throw buildMissingInputError(definition, definition.inputs[0]?.id, nodeLabel);
         }
         inputPayload = mergePayloadsForPreview(incomingPayloads)!;
         let inputValue: PipelineValue;
@@ -1002,9 +997,18 @@ export async function runWorkflow(options: WorkflowRunOptions): Promise<Workflow
           if (!firstFile) {
             throw new ToolError(
               "empty-input",
-              `"${definition.name}" received an empty file batch.`,
-              "Provide a non-empty file or connect a Text Input node.",
+              `"${nodeLabel}" received an empty file batch on its "${definition.inputs[0]?.label ?? "Input"}" port.`,
+              "Provide a non-empty file or connect a Text / Data Input node.",
             );
+          }
+          if (!BINARY_CAPABLE_DATA_OPS.has(binding.opId) && isLikelyBinaryFile(firstFile)) {
+            throw buildWrongKindError({
+              definition,
+              nodeLabel,
+              portId: definition.inputs[0]?.id,
+              expected: "text",
+              receivedPayload: inputPayload,
+            });
           }
           inputValue = bytesValue(new Uint8Array(await firstFile.arrayBuffer()));
         }
@@ -1032,11 +1036,7 @@ export async function runWorkflow(options: WorkflowRunOptions): Promise<Workflow
           const primaryPayloads = gatherIncomingPayloads(incomingEdges, results, (handle) => handle !== "secondary");
           const secondaryPayloads = gatherIncomingPayloads(incomingEdges, results, (handle) => handle === "secondary");
           if (primaryPayloads.length === 0) {
-            throw new ToolError(
-              "missing-input",
-              `"${definition.name}" has no connected input.`,
-              "Connect an upstream node to this node's input port.",
-            );
+            throw buildMissingInputError(definition, definition.inputs[0]?.id, nodeLabel);
           }
           inputPayload = mergePayloadsForPreview([...primaryPayloads, ...secondaryPayloads])!;
           outputPayload = await runFlowNativeNode({
@@ -1049,23 +1049,28 @@ export async function runWorkflow(options: WorkflowRunOptions): Promise<Workflow
         } else {
           const incomingPayloads = gatherIncomingPayloads(incomingEdges, results);
           if (incomingPayloads.length === 0) {
-            throw new ToolError(
-              "missing-input",
-              `"${definition.name}" has no connected input.`,
-              "Connect an upstream node to this node's input port.",
-            );
+            throw buildMissingInputError(definition, definition.inputs[0]?.id, nodeLabel);
           }
           inputPayload = mergePayloadsForPreview(incomingPayloads)!;
+          if (inputPayload.kind === "files") {
+            activeFiles = inputPayload.files;
+            activePortId = definition.inputs[0]?.id;
+          }
           outputPayload = await runNativeNodeStep(binding.handlerId, inputPayload, mergedSettings, signal);
         }
       } else if (binding.kind === "tool-worker" || binding.kind === "tool-main") {
         const toolOutcome = await executeToolNode({
+          nodeLabel,
           definition,
           binding,
           incomingEdges,
           results,
           mergedSettings,
           signal,
+          onActiveInput: (files, portId) => {
+            activeFiles = files;
+            activePortId = portId;
+          },
           onProgress: (info) => {
             if (signal?.aborted) return;
             results[nodeId] = {
@@ -1080,13 +1085,9 @@ export async function runWorkflow(options: WorkflowRunOptions): Promise<Workflow
         opfsJobIds = toolOutcome.opfsJobIds;
       } else if (binding.kind === "output-zip") {
         const incomingPayloads = gatherIncomingPayloads(incomingEdges, results);
-        const filesToZip = collectFilesFromPayloads(incomingPayloads, definition.name, true);
+        const filesToZip = collectFilesFromPayloads(incomingPayloads, nodeLabel, true, definition, "in");
         if (filesToZip.length === 0) {
-          throw new ToolError(
-            "no-files",
-            "Bundle ZIP has no incoming files to archive.",
-            "Connect one or more file-producing nodes to Bundle ZIP.",
-          );
+          throw buildMissingInputError(definition, "in", nodeLabel);
         }
         inputPayload = {
           kind: "files",
@@ -1112,11 +1113,7 @@ export async function runWorkflow(options: WorkflowRunOptions): Promise<Workflow
         const incomingPayloads = gatherIncomingPayloads(incomingEdges, results);
         const merged = mergePayloadsForPreview(incomingPayloads);
         if (!merged) {
-          throw new ToolError(
-            "missing-input",
-            "Output Preview has no connected input.",
-            "Connect an upstream node to inspect or download its output.",
-          );
+          throw buildMissingInputError(definition, "in", nodeLabel);
         }
         inputPayload = merged;
         outputPayload = merged;
@@ -1167,6 +1164,7 @@ export async function runWorkflow(options: WorkflowRunOptions): Promise<Workflow
       failedNodeId ??= nodeId;
       const previousCached = cache?.get(nodeId);
       cache?.delete(nodeId);
+      const hasSecondaryConnection = incomingEdges.some((edge) => edge.targetHandle === "secondary");
 
       results[nodeId] = {
         nodeId,
@@ -1176,7 +1174,15 @@ export async function runWorkflow(options: WorkflowRunOptions): Promise<Workflow
         outputBytes: 0,
         inputSummary: summarizePayload(incomingPreviewPayload),
         inputPayload: incomingPreviewPayload,
-        error: extractNodeError(error),
+        error: formatNodeError(error, {
+          node,
+          definition,
+          incomingPayload: incomingPreviewPayload,
+          activeFiles,
+          activePortId,
+          mergedSettings,
+          hasSecondaryConnection,
+        }),
       };
 
       if (previousCached) {

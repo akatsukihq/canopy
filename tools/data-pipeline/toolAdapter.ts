@@ -20,6 +20,7 @@ import {
   createToolWorkerRequest,
   isToolWorkerResponse,
 } from "../../lib/tool-framework/workerProtocol.ts";
+import { describeFileFormat, describePayload } from "./nodeErrors.ts";
 import { textValue, toArrayBuffer, toText } from "./operations.ts";
 import type { NodeExecutionBinding, NodePayload, WorkflowNodeDefinition } from "./workflowTypes.ts";
 
@@ -1032,11 +1033,18 @@ export async function runNativeNodeStep(
   signal?.throwIfAborted();
 
   if (handlerId === "blur-image-full") {
-    if (payload.kind !== "files" || payload.files.length === 0) {
+    if (payload.kind !== "files") {
+      throw new ToolError(
+        "incompatible-input",
+        `"Blur Image" expects PNG, JPG, WebP, GIF, or AVIF image files on its "Images" port, but received ${describePayload(payload)}.`,
+        "Connect a File Input node with an image — or insert a Base64 to Image node if the text is a Base64 image.",
+      );
+    }
+    if (payload.files.length === 0) {
       throw new ToolError(
         "missing-input",
-        "Blur Image requires at least one image file.",
-        "Connect a File Input or upstream image node to Blur Image.",
+        '"Blur Image" needs at least one image file on its "Images" port.',
+        'Connect a File Input or upstream Image node to the "Images" port.',
       );
     }
     const radius = readBlurRadius(settings);
@@ -1045,8 +1053,29 @@ export async function runNativeNodeStep(
     const outputs: File[] = [];
     for (const file of payload.files) {
       signal?.throwIfAborted();
+      const fmt = describeFileFormat(file);
+      if (fmt.family !== "image" && fmt.family !== "svg") {
+        throw new ToolError(
+          "unsupported-type",
+          `"Blur Image" does not support ${fmt.label} files (received "${file.name}").`,
+          undefined,
+          { values: { fileName: file.name, fileMime: file.type } },
+        );
+      }
       const outputSpec = resolveBlurOutputSpec(requestedFormat, file.type);
-      outputs.push(await renderBlurredImageFile(file, radius, outputSpec, quality, signal));
+      try {
+        outputs.push(await renderBlurredImageFile(file, radius, outputSpec, quality, signal));
+      } catch (error) {
+        if (error instanceof ToolError || (error instanceof DOMException && error.name === "AbortError")) {
+          throw error;
+        }
+        throw new ToolError(
+          "decode-failed",
+          `Could not decode "${file.name}" (${fmt.label}) as an image.`,
+          "Check that the file is not corrupted and provide a valid PNG, JPG, WebP, GIF, or AVIF image.",
+          { values: { fileName: file.name, fileMime: file.type } },
+        );
+      }
     }
     return {
       kind: "files",
@@ -1056,11 +1085,18 @@ export async function runNativeNodeStep(
   }
 
   if (handlerId === "image-to-base64") {
-    if (payload.kind !== "files" || payload.files.length === 0) {
+    if (payload.kind !== "files") {
+      throw new ToolError(
+        "incompatible-input",
+        `"Image to Base64" expects an image file on its "Image" port, but received ${describePayload(payload)}.`,
+        "Connect a File Input or upstream Image node — or use the Base64 Encode data node for text.",
+      );
+    }
+    if (payload.files.length === 0) {
       throw new ToolError(
         "missing-input",
-        "Image to Base64 requires at least one image file.",
-        "Connect a File Input or upstream image node to Image to Base64.",
+        '"Image to Base64" needs at least one image file on its "Image" port.',
+        'Connect a File Input or upstream Image node to the "Image" port.',
       );
     }
     const includeDataUri = shouldIncludeDataUri(settings);
@@ -1091,8 +1127,8 @@ export async function runNativeNodeStep(
     if (payload.kind !== "text") {
       throw new ToolError(
         "incompatible-input",
-        "Base64 to Image expects a Base64 string or Data URI text input.",
-        "Connect a Text Input or data node containing Base64 image data.",
+        `"Base64 to Image" expects a Base64 string or Data URI on its "Base64" port, but received ${describePayload(payload)}.`,
+        "Connect a Text / Data Input node with Base64 image text, or insert a File → Text node if the file contains Base64 text.",
       );
     }
     const rawText = toText(payload.value);

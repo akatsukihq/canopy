@@ -604,7 +604,7 @@ function AppContent({ availableLocales = ["en"], account, componentKey, template
               status={storageFeedback}
               title={currentTool?.name ?? t("shared.app.invoiceGenerator")}
               actions={
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   {selectedTemplate.layoutFamily !== "advanced" ? (
                     <Button size="sm" variant="secondary" onClick={() => setActiveDialog("sample")}>
                       {t("shared.app.loadSample")}

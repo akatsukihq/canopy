@@ -718,8 +718,28 @@ export default function JsonViewerWorkspace(props: WorkspaceProps) {
           )}
         </div>
       ),
+      mobileOverflowActions: [
+        ...(!largeFile
+          ? [
+              {
+                id: "broken-example",
+                label: t("brokenExample"),
+                icon: <FileWarning aria-hidden="true" className="size-3.5" />,
+                disabled: props.disabled,
+                onSelect: loadBrokenExample,
+              },
+            ]
+          : []),
+        {
+          id: "clear-source",
+          label: t("clear"),
+          icon: <Trash2 aria-hidden="true" className="size-3.5" />,
+          disabled: props.disabled || props.input.text.length === 0,
+          onSelect: clearSource,
+        },
+      ],
       afterExample: (
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="hidden flex-wrap items-center justify-end gap-2 md:flex">
           {!largeFile ? (
             <>
               <Button

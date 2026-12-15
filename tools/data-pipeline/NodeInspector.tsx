@@ -9,19 +9,14 @@ import {
   Download,
   Eye,
   EyeOff,
-  File as FileIcon,
-  FileText,
   FileUp,
-  Image as ImageIcon,
   Layers,
   ListChecks,
   Loader2,
-  Music,
   Play,
   Plus,
   Trash2,
   Upload,
-  Video,
   X,
 } from "lucide-react";
 import { type ChangeEvent, type DragEvent, useEffect, useRef, useState } from "react";
@@ -42,19 +37,19 @@ import {
 } from "@/components/ui/index.tsx";
 import { cn } from "@/components/ui/lib/utils.ts";
 import { detectValueSummary } from "./detect.ts";
+import { FilesPayloadPreview, PreviewFileIcon, triggerDownload } from "./FilePayloadPreview.tsx";
+import { formatPreviewKindLabel } from "./filePreviewUtils.ts";
 import { getNodeDefinition } from "./nodeCatalog.ts";
 import { formatBytes, formatHexDump, toArrayBuffer, toBytes, toText } from "./operations.ts";
 import { buildBundleZip } from "./workflowEngine.ts";
 import { getIconBadgeTone, WorkflowNodeIcon } from "./WorkflowNode.tsx";
-import {
-  detectFilePortKind,
-  PORT_KIND_LABELS,
-  type NodeExecutionStatus,
-  type NodePayload,
-  type NodeRunResult,
-  type WorkflowGraph,
-  type WorkflowNodeRecord,
-  type WorkflowRunSnapshot,
+import type {
+  NodeExecutionStatus,
+  NodePayload,
+  NodeRunResult,
+  WorkflowGraph,
+  WorkflowNodeRecord,
+  WorkflowRunSnapshot,
 } from "./workflowTypes.ts";
 
 type InspectorTab = "configure" | "output";
@@ -89,15 +84,6 @@ function resolveFileInputAccept(node: WorkflowNodeRecord, fallbackAccept?: strin
   return fallbackAccept && fallbackAccept !== "*/*" ? fallbackAccept : undefined;
 }
 
-function triggerDownload(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = fileName;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 120);
-}
-
 function formatDuration(ms: number): string {
   if (ms < 1) return "<1 ms";
   if (ms < 1000) return `${Math.round(ms)} ms`;
@@ -117,24 +103,6 @@ function formatByteDelta(
   };
 }
 
-function useObjectUrls(files: readonly File[]): readonly string[] {
-  const [urls, setUrls] = useState<readonly string[]>([]);
-
-  useEffect(() => {
-    if (files.length === 0) {
-      setUrls([]);
-      return;
-    }
-    const created = files.map((file) => URL.createObjectURL(file));
-    setUrls(created);
-    return () => {
-      for (const url of created) URL.revokeObjectURL(url);
-    };
-  }, [files]);
-
-  return urls;
-}
-
 function StatusDot({ status, disabled }: { readonly status?: NodeExecutionStatus; readonly disabled?: boolean }) {
   if (disabled) return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-slate-300" />;
   if (status === "done") return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-emerald-500" />;
@@ -144,15 +112,6 @@ function StatusDot({ status, disabled }: { readonly status?: NodeExecutionStatus
     return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary animate-pulse" />;
   }
   return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-slate-300" />;
-}
-
-function FileKindIcon({ file }: { readonly file: File }) {
-  const kind = detectFilePortKind(file);
-  if (kind === "image") return <ImageIcon aria-hidden="true" className="size-3.5 shrink-0 text-slate-500" />;
-  if (kind === "video") return <Video aria-hidden="true" className="size-3.5 shrink-0 text-slate-500" />;
-  if (kind === "audio") return <Music aria-hidden="true" className="size-3.5 shrink-0 text-slate-500" />;
-  if (kind === "pdf") return <FileText aria-hidden="true" className="size-3.5 shrink-0 text-slate-500" />;
-  return <FileIcon aria-hidden="true" className="size-3.5 shrink-0 text-slate-500" />;
 }
 
 function FileDropInput({
@@ -238,34 +197,31 @@ function FileDropInput({
 
       {files.length > 0 ? (
         <div className="mt-3 divide-y divide-border/60 border-t border-b border-border/60">
-          {files.map((file, index) => {
-            const kind = detectFilePortKind(file);
-            return (
-              <div className="flex items-center gap-2 py-2" key={`${file.name}-${file.size}-${index}`}>
-                <FileKindIcon file={file} />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-medium text-slate-800">{file.name}</div>
-                  <div className="text-[11px] text-slate-400 tabular-nums">
-                    {PORT_KIND_LABELS[kind]} · {formatBytes(file.size)}
-                  </div>
+          {files.map((file, index) => (
+            <div className="flex items-center gap-2 py-2" key={`${file.name}-${file.size}-${index}`}>
+              <PreviewFileIcon file={file} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-xs font-medium text-slate-800">{file.name}</div>
+                <div className="text-[11px] text-slate-400 tabular-nums">
+                  {formatPreviewKindLabel(file)} · {formatBytes(file.size)}
                 </div>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      aria-label={`Remove ${file.name}`}
-                      disabled={disabled}
-                      onClick={() => removeAt(index)}
-                      size="icon-xs"
-                      variant="ghost"
-                    >
-                      <X aria-hidden="true" className="size-3.5 text-slate-400" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Remove file</TooltipContent>
-                </Tooltip>
               </div>
-            );
-          })}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    aria-label={`Remove ${file.name}`}
+                    disabled={disabled}
+                    onClick={() => removeAt(index)}
+                    size="icon-xs"
+                    variant="ghost"
+                  >
+                    <X aria-hidden="true" className="size-3.5 text-slate-400" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Remove file</TooltipContent>
+              </Tooltip>
+            </div>
+          ))}
         </div>
       ) : null}
 
@@ -275,197 +231,11 @@ function FileDropInput({
             {files.length} {files.length === 1 ? "file" : "files"} ·{" "}
             {formatBytes(files.reduce((sum, file) => sum + file.size, 0))}
           </span>
-          <div className="flex items-center gap-1">
-            <Button disabled={disabled} onClick={() => inputRef.current?.click()} size="xs" variant="outline">
-              <Plus aria-hidden="true" />
-              Add files
-            </Button>
-            <Button disabled={disabled} onClick={() => onFilesChange([])} size="xs" variant="ghost">
-              Clear
-            </Button>
-          </div>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function FilesPayloadPreview({
-  files,
-  fileKind,
-  archiveName,
-}: {
-  readonly files: readonly File[];
-  readonly fileKind: Exclude<NodePayload & { kind: "files" }, never>["fileKind"];
-  readonly archiveName?: string;
-}) {
-  const urls = useObjectUrls(files);
-  const [zipping, setZipping] = useState(false);
-
-  if (files.length === 0) {
-    return <p className="px-4 py-4 text-xs text-slate-500">No files produced.</p>;
-  }
-
-  const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
-  const allImages = fileKind === "image" || files.every((file) => detectFilePortKind(file) === "image");
-  const allVideos = fileKind === "video" || files.every((file) => detectFilePortKind(file) === "video");
-  const allAudio = fileKind === "audio" || files.every((file) => detectFilePortKind(file) === "audio");
-
-  async function handleDownloadZip() {
-    setZipping(true);
-    try {
-      const zipFile = await buildBundleZip(files, archiveName ?? "workflow-outputs.zip");
-      triggerDownload(zipFile, zipFile.name);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not create ZIP archive.");
-    } finally {
-      setZipping(false);
-    }
-  }
-
-  return (
-    <div className="flex flex-col">
-      {files.length > 1 ? (
-        <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-2">
-          <span className="text-[11px] text-slate-500 tabular-nums">
-            {files.length} files · {formatBytes(totalBytes)}
-          </span>
-          <Button disabled={zipping} onClick={() => void handleDownloadZip()} size="xs" variant="outline">
-            {zipping ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Archive aria-hidden="true" />}
-            Download ZIP
+          <Button className="!px-0" disabled={disabled} onClick={() => onFilesChange([])} size="xs" variant="link">
+            Clear
           </Button>
         </div>
       ) : null}
-
-      {allImages ? (
-        <div className={cn("grid gap-2.5 px-4 py-3", files.length === 1 ? "grid-cols-1" : "grid-cols-2")}>
-          {files.map((file, index) => (
-            <div className="flex flex-col gap-1.5" key={`${file.name}-${file.size}-${index}`}>
-              <div className="overflow-hidden rounded-lg border border-border/70 bg-slate-50">
-                {urls[index] ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    alt={file.name}
-                    className={cn("w-full object-contain", files.length === 1 ? "max-h-[210px]" : "aspect-[4/3]")}
-                    src={urls[index]}
-                  />
-                ) : (
-                  <div className="flex aspect-[4/3] items-center justify-center text-slate-300">
-                    <ImageIcon aria-hidden="true" className="size-5" />
-                  </div>
-                )}
-              </div>
-              <div className="flex items-center justify-between gap-1.5">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[11.5px] font-medium text-slate-800">{file.name}</div>
-                  <div className="text-[10.5px] text-slate-400 tabular-nums">{formatBytes(file.size)}</div>
-                </div>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      aria-label={`Download ${file.name}`}
-                      onClick={() => triggerDownload(file, file.name)}
-                      size="icon-xs"
-                      variant="ghost"
-                    >
-                      <Download aria-hidden="true" className="size-3.5 text-slate-500" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Download {file.name}</TooltipContent>
-                </Tooltip>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : allVideos ? (
-        <div className="flex flex-col gap-3 px-4 py-3">
-          {files.map((file, index) => (
-            <div className="flex flex-col gap-1.5" key={`${file.name}-${file.size}-${index}`}>
-              {urls[index] ? (
-                <video
-                  className="max-h-[210px] w-full rounded-lg bg-slate-950"
-                  controls
-                  preload="metadata"
-                  src={urls[index]}
-                />
-              ) : null}
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-medium text-slate-800">{file.name}</div>
-                  <div className="text-[11px] text-slate-400 tabular-nums">{formatBytes(file.size)}</div>
-                </div>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      aria-label={`Download ${file.name}`}
-                      onClick={() => triggerDownload(file, file.name)}
-                      size="icon-xs"
-                      variant="ghost"
-                    >
-                      <Download aria-hidden="true" className="size-3.5 text-slate-500" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Download {file.name}</TooltipContent>
-                </Tooltip>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : allAudio ? (
-        <div className="flex flex-col gap-3 px-4 py-3">
-          {files.map((file, index) => (
-            <div className="flex flex-col gap-1.5" key={`${file.name}-${file.size}-${index}`}>
-              {urls[index] ? <audio className="w-full" controls preload="metadata" src={urls[index]} /> : null}
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-medium text-slate-800">{file.name}</div>
-                  <div className="text-[11px] text-slate-400 tabular-nums">{formatBytes(file.size)}</div>
-                </div>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      aria-label={`Download ${file.name}`}
-                      onClick={() => triggerDownload(file, file.name)}
-                      size="icon-xs"
-                      variant="ghost"
-                    >
-                      <Download aria-hidden="true" className="size-3.5 text-slate-500" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Download {file.name}</TooltipContent>
-                </Tooltip>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="divide-y divide-border/60">
-          {files.map((file, index) => (
-            <div className="flex items-center gap-2.5 px-4 py-2.5" key={`${file.name}-${file.size}-${index}`}>
-              <FileKindIcon file={file} />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-medium text-slate-800">{file.name}</div>
-                <div className="text-[11px] text-slate-400 tabular-nums">
-                  {PORT_KIND_LABELS[detectFilePortKind(file)]} · {formatBytes(file.size)}
-                </div>
-              </div>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    aria-label={`Download ${file.name}`}
-                    onClick={() => triggerDownload(file, file.name)}
-                    size="icon-xs"
-                    variant="ghost"
-                  >
-                    <Download aria-hidden="true" className="size-3.5 text-slate-500" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Download {file.name}</TooltipContent>
-              </Tooltip>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -631,12 +401,16 @@ function PayloadPreview({
   compact = false,
   fillHeight = false,
   archiveName,
+  defaultPreview = true,
+  resetKey,
   headerTitle,
 }: {
   readonly payload: NodePayload;
   readonly compact?: boolean;
   readonly fillHeight?: boolean;
   readonly archiveName?: string;
+  readonly defaultPreview?: boolean;
+  readonly resetKey?: string;
   readonly headerTitle?: { readonly label: string; readonly onClick?: () => void };
 }) {
   if (payload.kind === "files") {
@@ -656,7 +430,12 @@ function PayloadPreview({
             </span>
           </div>
         ) : null}
-        <FilesPayloadPreview archiveName={archiveName} fileKind={payload.fileKind} files={payload.files} />
+        <FilesPayloadPreview
+          archiveName={archiveName}
+          defaultPreview={defaultPreview}
+          files={payload.files}
+          resetKey={resetKey}
+        />
       </div>
     );
   }
@@ -845,12 +624,12 @@ export function NodeInspector({
             </button>
           </div>
 
-          {/* Inline error band if node errored */}
-          {isError && selectedResult?.error ? (
+          {/* Inline error band while editing settings on the Configure tab */}
+          {activeTab === "configure" && isError && selectedResult?.error ? (
             <div className="border-b border-red-200/80 bg-red-50/70 px-4 py-2.5">
               <div className="flex items-start gap-2 text-xs font-medium text-red-700">
                 <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-                <span>{selectedResult.error.message}</span>
+                <span className="break-words">{selectedResult.error.message}</span>
               </div>
               {selectedResult.error.recovery ? (
                 <p className="mt-1 pl-[22px] text-[11px] leading-relaxed text-red-600/90">
@@ -949,6 +728,41 @@ export function NodeInspector({
                     This node was skipped because an upstream node failed or had no input.
                   </p>
                 </div>
+              ) : isError && selectedResult?.error ? (
+                <div className="flex flex-col gap-3 p-4">
+                  <div className="rounded-lg border border-red-200/80 bg-red-50/70 p-3.5">
+                    <div className="flex items-start gap-2 text-xs leading-relaxed font-medium text-red-700">
+                      <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                      <span className="break-words">{selectedResult.error.message}</span>
+                    </div>
+                    {selectedResult.error.recovery ? (
+                      <p className="mt-1.5 pl-[22px] text-[11.5px] leading-relaxed text-red-600/90">
+                        {selectedResult.error.recovery}
+                      </p>
+                    ) : null}
+                  </div>
+                  {selectedResult.inputSummary ? (
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                      <span>Received input</span>
+                      <span className="truncate font-mono text-slate-600 tabular-nums">
+                        {selectedResult.inputSummary}
+                      </span>
+                    </div>
+                  ) : null}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button disabled={running} onClick={onRunWorkflow} size="xs" variant="outline">
+                      <Play aria-hidden="true" />
+                      Re-run workflow
+                    </Button>
+                    {settingsFieldCount > 0 ||
+                    selectedDef?.binding.kind === "input-files" ||
+                    selectedDef?.binding.kind === "input-text" ? (
+                      <Button onClick={() => setActiveTab("configure")} size="xs" variant="ghost">
+                        Open Configure
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
               ) : selectedResult?.outputPayload ? (
                 <div className="divide-y divide-border/60">
                   {/* Metadata row */}
@@ -980,7 +794,9 @@ export function NodeInspector({
                   {/* Rich preview */}
                   <PayloadPreview
                     archiveName={`${title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "node"}-output.zip`}
+                    defaultPreview={selectedDef?.family === "output" || selectedNode.typeId.startsWith("output.")}
                     payload={selectedResult.outputPayload}
+                    resetKey={selectedNode.id}
                   />
                 </div>
               ) : (
@@ -1228,19 +1044,25 @@ export function NodeInspector({
             {outputEntries.length === 0 ? (
               <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 px-6 py-8 text-center">
                 <p className="text-xs font-medium text-slate-700">
-                  {missingFileInputs ? "Waiting for input files" : "No outputs yet"}
+                  {missingFileInputs
+                    ? "Waiting for input files"
+                    : snapshot.status === "error"
+                      ? "No outputs produced"
+                      : "No outputs yet"}
                 </p>
                 <p className="max-w-xs text-[11.5px] leading-relaxed text-slate-500">
                   {graph.nodes.length === 0
                     ? "Add nodes to your canvas or pick an example to run a workflow."
                     : missingFileInputs
                       ? "Attach files above, then click Run workflow to generate previews and downloads."
-                      : "Run the workflow to inspect each final output here with full preview, copy, and download controls."}
+                      : snapshot.status === "error"
+                        ? `Fix the error in ${failedLabel} above, then re-run the workflow.`
+                        : "Run the workflow to inspect each final output here with full preview, copy, and download controls."}
                 </p>
                 {!missingFileInputs && graph.nodes.length > 0 ? (
                   <Button disabled={running} onClick={onRunWorkflow} size="xs" variant="outline">
                     <Play aria-hidden="true" />
-                    Run workflow
+                    {snapshot.status === "error" ? "Re-run workflow" : "Run workflow"}
                   </Button>
                 ) : null}
               </div>
@@ -1274,6 +1096,7 @@ export function NodeInspector({
                 {activeOutputEntry?.result.outputPayload ? (
                   <PayloadPreview
                     archiveName={`${(activeOutputEntry.node.label?.trim() || activeOutputEntry.def?.name || "output").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.zip`}
+                    defaultPreview
                     fillHeight
                     headerTitle={{
                       label:
@@ -1283,6 +1106,7 @@ export function NodeInspector({
                       onClick: () => onSelectNode(activeOutputEntry.node.id),
                     }}
                     payload={activeOutputEntry.result.outputPayload}
+                    resetKey={activeOutputEntry.node.id}
                   />
                 ) : null}
               </>

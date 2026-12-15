@@ -193,6 +193,7 @@ function WorkflowCanvasInner({
       return {
         id: node.id,
         type: "workflowNode",
+        className: "[&.selected]:!z-[1002] hover:!z-[1003] focus-within:!z-[1003]",
         position: { x: node.position.x, y: node.position.y },
         selected: node.id === selectedNodeId,
         data: {
@@ -893,13 +894,14 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
             >
               <Button disabled={isRunning} size="xs" type="button" variant="outline">
                 <Plus aria-hidden="true" />
-                Add node
+                <span className="max-[420px]:sr-only">Add</span>
+                <span className="hidden sm:inline"> node</span>
               </Button>
             </NodePickerPopover>
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="inline-flex">
+                <span className="hidden md:inline-flex">
                   <Button
                     aria-label="Auto-layout workflow"
                     disabled={isRunning || !hasNodes}
@@ -917,7 +919,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="inline-flex">
+                <span className="hidden md:inline-flex">
                   <Button
                     aria-label="Import workflow JSON"
                     disabled={isRunning}
@@ -935,7 +937,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="inline-flex">
+                <span className="hidden md:inline-flex">
                   <Button
                     aria-label="Export workflow JSON"
                     disabled={!hasNodes}
@@ -953,15 +955,44 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
           </div>
         </TooltipProvider>
       ),
+      mobileOverflowActions: [
+        {
+          id: "auto-layout",
+          label: "Auto-layout",
+          icon: <LayoutGrid aria-hidden="true" className="size-3.5" />,
+          disabled: isRunning || !hasNodes,
+          onSelect: () => toolbarHandlersRef.current.autoLayout(),
+        },
+        {
+          id: "import-json",
+          label: "Import JSON",
+          icon: <Upload aria-hidden="true" className="size-3.5" />,
+          disabled: isRunning,
+          onSelect: () => importInputRef.current?.click(),
+        },
+        {
+          id: "export-json",
+          label: "Export JSON",
+          icon: <Download aria-hidden="true" className="size-3.5" />,
+          disabled: !hasNodes,
+          onSelect: () => toolbarHandlersRef.current.exportJson(),
+        },
+      ],
       exampleControl: (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button className="max-w-[220px]" disabled={isRunning} size="xs" type="button" variant="outline">
+            <Button
+              className="max-w-[104px] sm:max-w-[220px]"
+              disabled={isRunning}
+              size="xs"
+              type="button"
+              variant="outline"
+            >
               <span className="truncate">{activeTemplateName}</span>
               <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-[290px]" size="sm">
+          <DropdownMenuContent align="end" className="w-[290px] max-w-[calc(100vw-24px)]" size="sm">
             {WORKFLOW_TEMPLATES.map((tpl) => (
               <DropdownMenuItem
                 className="flex flex-col items-start gap-0.5 py-2"
@@ -989,7 +1020,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
           variant="default"
         >
           <Play aria-hidden="true" className="size-3 fill-current" />
-          Run workflow
+          Run<span className="hidden sm:inline"> workflow</span>
         </Button>
       ),
     });

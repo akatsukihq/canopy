@@ -538,9 +538,23 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
         setPreviewPage(1);
       },
       onReset: () => resetRef.current(),
+      mobileOverflowActions: [
+        {
+          id: "import-schema",
+          label: "Import Schema",
+          icon: <FileUp aria-hidden="true" className="size-3.5" />,
+          onSelect: () => setImportOpen(true),
+        },
+      ],
       afterExample: (
         <>
-          <Button onClick={() => setImportOpen(true)} size="xs" type="button" variant="outline">
+          <Button
+            className="hidden md:inline-flex"
+            onClick={() => setImportOpen(true)}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
             <FileUp aria-hidden="true" className="size-3.5" />
             Import Schema
           </Button>
