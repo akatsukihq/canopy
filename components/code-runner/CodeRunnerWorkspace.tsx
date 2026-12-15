@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, FolderArchive, Info, Moon, Plus, Sun, WandSparkles, X } from "lucide-react";
+import { Check, ChevronDown, FolderArchive, Info, Moon, Plus, Sun, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
@@ -592,25 +592,6 @@ function CodeRunner({ language, ...props }: WorkspaceProps & { language: CodeLan
   const canAddFile = !running && totalFiles < MAX_PROJECT_FILES;
   const editorToolbar = (
     <TooltipProvider>
-      {canFormat ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="inline-flex" tabIndex={!running && hasActiveContent ? undefined : 0}>
-              <Button
-                aria-label="Format code"
-                disabled={running || !hasActiveContent}
-                onClick={formatActiveFile}
-                size="icon-xs"
-                type="button"
-                variant="input-icon"
-              >
-                <WandSparkles aria-hidden="true" />
-              </Button>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>Format code</TooltipContent>
-        </Tooltip>
-      ) : null}
       <DropdownMenu>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -980,6 +961,8 @@ function CodeRunner({ language, ...props }: WorkspaceProps & { language: CodeLan
             language={activeEditorLanguage}
             maxLength={MAX_SOURCE_BYTES}
             onChange={setActiveFileContent}
+            onFormat={canFormat ? formatActiveFile : undefined}
+            showFormat={canFormat}
             showLineNumbers
             toolbar={editorToolbar}
             value={activeFileContent}

@@ -909,7 +909,7 @@ export function buildOpenApiSpec(params: {
     SkipParam: {
       name: "skip",
       in: "query",
-      description: "Number of rows to skip (DummyJSON-style offset pagination).",
+      description: "Number of rows to skip for offset pagination.",
       schema: { type: "integer", minimum: 0, default: 0 },
     },
     PageParam: {
@@ -1148,7 +1148,7 @@ export function buildOpenApiSpec(params: {
     paths[`/${encodedTable}/add`] = {
       post: {
         ...createOperation,
-        summary: `Simulate adding a ${table.name} record (DummyJSON alias)`,
+        summary: `Simulate adding a ${table.name} record`,
       },
     };
 

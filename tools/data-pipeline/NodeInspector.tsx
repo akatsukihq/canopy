@@ -931,22 +931,26 @@ export function NodeInspector({
               )}
             </div>
           ) : (
-            <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-border/60">
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
               {selectedResult?.status === "running" ? (
-                <div className="flex items-center gap-2.5 px-4 py-6 text-xs text-slate-600">
+                <div className="flex min-h-0 flex-1 items-center justify-center gap-2.5 px-6 py-8 text-center text-xs text-slate-600">
                   <Loader2 aria-hidden="true" className="size-3.5 animate-spin text-primary" />
                   <span>{selectedResult.progress?.label || "Processing…"}</span>
                 </div>
               ) : selectedResult?.status === "disabled" ? (
-                <p className="px-4 py-6 text-xs text-slate-500">
-                  This node is disabled and passes incoming data through unchanged.
-                </p>
+                <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-8 text-center">
+                  <p className="max-w-xs text-xs leading-relaxed text-slate-500">
+                    This node is disabled and passes incoming data through unchanged.
+                  </p>
+                </div>
               ) : selectedResult?.status === "skipped" ? (
-                <p className="px-4 py-6 text-xs text-slate-500">
-                  This node was skipped because an upstream node failed or had no input.
-                </p>
+                <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-8 text-center">
+                  <p className="max-w-xs text-xs leading-relaxed text-slate-500">
+                    This node was skipped because an upstream node failed or had no input.
+                  </p>
+                </div>
               ) : selectedResult?.outputPayload ? (
-                <>
+                <div className="divide-y divide-border/60">
                   {/* Metadata row */}
                   <div className="flex items-center justify-between gap-2 px-4 py-2.5 text-[11px] text-slate-500">
                     <div className="flex items-center gap-1.5 font-mono tabular-nums">
@@ -978,10 +982,12 @@ export function NodeInspector({
                     archiveName={`${title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "node"}-output.zip`}
                     payload={selectedResult.outputPayload}
                   />
-                </>
+                </div>
               ) : (
-                <div className="flex flex-col items-start gap-2.5 px-4 py-6">
-                  <p className="text-xs text-slate-500">Run the workflow to inspect this node&apos;s output.</p>
+                <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 px-6 py-8 text-center">
+                  <p className="max-w-xs text-xs leading-relaxed text-slate-500">
+                    Run the workflow to inspect this node&apos;s output.
+                  </p>
                   <Button disabled={running} onClick={onRunWorkflow} size="xs" variant="outline">
                     <Play aria-hidden="true" />
                     Run workflow
@@ -1220,22 +1226,19 @@ export function NodeInspector({
             ) : null}
 
             {outputEntries.length === 0 ? (
-              <div className="flex flex-1 flex-col items-start justify-center gap-2.5 px-5 py-8">
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 px-6 py-8 text-center">
                 <p className="text-xs font-medium text-slate-700">
                   {missingFileInputs ? "Waiting for input files" : "No outputs yet"}
                 </p>
-                <p className="text-[11.5px] leading-relaxed text-slate-500">
-                  {missingFileInputs
-                    ? "Attach files above, then click Run workflow to generate previews and downloads."
-                    : "Run the workflow to inspect each final output here with full preview, copy, and download controls."}
+                <p className="max-w-xs text-[11.5px] leading-relaxed text-slate-500">
+                  {graph.nodes.length === 0
+                    ? "Add nodes to your canvas or pick an example to run a workflow."
+                    : missingFileInputs
+                      ? "Attach files above, then click Run workflow to generate previews and downloads."
+                      : "Run the workflow to inspect each final output here with full preview, copy, and download controls."}
                 </p>
-                {!missingFileInputs ? (
-                  <Button
-                    disabled={running || graph.nodes.length === 0}
-                    onClick={onRunWorkflow}
-                    size="xs"
-                    variant="outline"
-                  >
+                {!missingFileInputs && graph.nodes.length > 0 ? (
+                  <Button disabled={running} onClick={onRunWorkflow} size="xs" variant="outline">
                     <Play aria-hidden="true" />
                     Run workflow
                   </Button>
@@ -1287,9 +1290,14 @@ export function NodeInspector({
           </div>
         ) : (
           /* Run Log Tab */
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             {traceNodeIds.length === 0 ? (
-              <p className="px-4 py-6 text-xs text-slate-500">Add a node to start building your workflow.</p>
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 px-6 py-8 text-center">
+                <p className="text-xs font-medium text-slate-700">No steps yet</p>
+                <p className="max-w-xs text-[11.5px] leading-relaxed text-slate-500">
+                  Add a node or pick an example to see each workflow step here.
+                </p>
+              </div>
             ) : (
               <div className="divide-y divide-border/50">
                 {traceNodeIds.map((nodeId, stepIndex) => {

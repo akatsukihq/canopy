@@ -88,7 +88,7 @@ import {
 import { createRandomSeed, generateDataset } from "./generator";
 import { importSchemaFromSource, type ImportFormat } from "./importSchema";
 import { LiveApiPanel } from "./LiveApiPanel";
-import { cloneSchema, getPresetById, SCHEMA_PRESETS, type PresetId } from "./presets";
+import { getPresetById, SCHEMA_PRESETS, type PresetId } from "./presets";
 import {
   clampNullPercent,
   clampRowCount,
@@ -288,7 +288,7 @@ function nextUniqueName(base: string, existing: readonly string[]): string {
   return `${base}_${counter}`;
 }
 
-function resolveInitialSchema(inputText: string, presetSetting: unknown, seedSetting: unknown): MockSchema {
+function resolveInitialSchema(inputText: string, seedSetting: unknown): MockSchema {
   const trimmed = inputText.trim();
   const seedOverride = typeof seedSetting === "string" && seedSetting.trim() ? seedSetting.trim() : undefined;
   if (trimmed) {
@@ -307,13 +307,15 @@ function resolveInitialSchema(inputText: string, presetSetting: unknown, seedSet
     const imported = importSchemaFromSource(trimmed, "auto");
     if (imported.ok) {
       return {
-        seed: seedOverride ?? "canopy-2026",
+        seed: seedOverride ?? "mock-2026",
         tables: imported.tables,
       };
     }
   }
-  const preset = cloneSchema(getPresetById(typeof presetSetting === "string" ? presetSetting : undefined).schema);
-  return seedOverride ? { ...preset, seed: seedOverride } : preset;
+  return {
+    seed: seedOverride ?? "mock-2026",
+    tables: [],
+  };
 }
 
 interface DraftColumnRow {
@@ -354,19 +356,10 @@ function createInitialDraftColumns(): DraftColumnRow[] {
 }
 
 export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
-  const {
-    input,
-    lifecycle,
-    saveContext,
-    settings,
-    onInputChange,
-    onSettingChange,
-    onToolbarActionsChange,
-    onSeedBaseline,
-  } = props;
+  const { input, lifecycle, saveContext, settings, onInputChange, onSettingChange, onToolbarActionsChange } = props;
 
   const initialSchema = useMemo(
-    () => resolveInitialSchema(input.text, settings.preset, settings.seed),
+    () => resolveInitialSchema(input.text, settings.seed),
     // Initialize once from incoming input/settings; subsequent edits are driven by studio state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -424,11 +417,10 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
   onSettingChangeRef.current = onSettingChange;
   const erExportRef = useRef<ErDiagramExportHandle | null>(null);
   const lastExternalInputRef = useRef(input.text);
-  const syncedBaselineRef = useRef(false);
   const resetRef = useRef<() => void>(() => {});
   resetRef.current = () => {
     const emptySchema: MockSchema = {
-      seed: schemaRef.current.seed || "canopy-2026",
+      seed: schemaRef.current.seed || "mock-2026",
       tables: [],
     };
     schemaRef.current = emptySchema;
@@ -445,27 +437,13 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
     onInputChangeRef.current({ ...inputRef.current, files: [], text: "" });
   };
 
-  // Seed baseline & input cleanly on initial load so Reset -> Undo restores the starter schema even before any edit
-  useEffect(() => {
-    if (!syncedBaselineRef.current) {
-      syncedBaselineRef.current = true;
-      const serialized = JSON.stringify(initialSchema, null, 2);
-      lastExternalInputRef.current = serialized;
-      onSeedBaseline?.({ ...input, text: serialized }, { ...settings, seed: initialSchema.seed });
-      if (!input.text.trim()) {
-        onInputChangeRef.current({ ...input, text: serialized });
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // Respond when an example/preset is chosen from the top toolbar or ToolPage's Undo restores props.input.text
   useEffect(() => {
     if (input.text === lastExternalInputRef.current) return;
     lastExternalInputRef.current = input.text;
     const trimmed = input.text.trim();
     if (!trimmed) return;
-    const resolved = resolveInitialSchema(trimmed, settings.preset, settings.seed ?? schemaRef.current.seed);
+    const resolved = resolveInitialSchema(trimmed, settings.seed ?? schemaRef.current.seed);
     schemaRef.current = resolved;
     setSchema(resolved);
     setSelectedTableId(resolved.tables[0]?.id ?? "");
@@ -532,7 +510,7 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
     const tableWord = schema.tables.length === 1 ? "table" : "tables";
     const seedDisplay = schema.seed.trim() || "default";
     const summaryText = isEmpty
-      ? "Workspace cleared — create a table, import a schema, or pick a preset"
+      ? "No tables yet — create a table, import a schema, or pick a preset"
       : `${schema.tables.length} ${tableWord} · ${dataset.totalRows.toLocaleString()} rows · seed ${seedDisplay}`;
     const exportStatusMeta =
       activeTab === "export" && exportPreview ? (
@@ -1487,24 +1465,24 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
             ) : null}
 
             {/* ================================================================= */}
-            {/* EMPTY WORKSPACE STATE (after Reset / 0 tables)                    */}
+            {/* EMPTY WORKSPACE STATE (0 tables)                                  */}
             {/* ================================================================= */}
             {schema.tables.length === 0 ? (
-              <div className="flex min-h-0 flex-1 items-center justify-center p-6">
-                <Empty className="max-w-md border-0 bg-transparent p-0">
-                  <EmptyHeader className="gap-2.5">
-                    <EmptyMedia className="size-11 rounded-lg bg-accent text-primary">
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center p-6 text-center">
+                <Empty className="mx-auto flex w-full max-w-md flex-none flex-col items-center justify-center border-0 bg-transparent p-0 text-center">
+                  <EmptyHeader className="flex w-full max-w-md flex-col items-center justify-center gap-2.5 text-center">
+                    <EmptyMedia className="mb-0 size-11 rounded-lg bg-accent text-primary">
                       <Database aria-hidden="true" className="size-5" />
                     </EmptyMedia>
-                    <EmptyTitle className="font-heading text-base font-semibold text-foreground">
+                    <EmptyTitle className="text-center font-heading text-base font-semibold text-foreground">
                       Start with an empty workspace
                     </EmptyTitle>
-                    <EmptyDescription className="text-xs leading-relaxed text-muted-foreground">
+                    <EmptyDescription className="text-center text-xs leading-relaxed text-muted-foreground">
                       Create a table from scratch, import SQL DDL, Prisma models, or JSON, or pick a starter schema from{" "}
                       <Strong className="text-foreground">Presets</Strong> above.
                     </EmptyDescription>
                   </EmptyHeader>
-                  <EmptyContent className="flex-row flex-wrap justify-center gap-2">
+                  <EmptyContent className="flex w-full max-w-md flex-row flex-wrap items-center justify-center gap-2">
                     <Button onClick={() => setShowNewTablePopover(true)} size="sm" type="button" variant="default">
                       <Plus aria-hidden="true" className="size-3.5" />
                       Create table

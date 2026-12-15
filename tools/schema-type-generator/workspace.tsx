@@ -1,16 +1,6 @@
 "use client";
 
-import {
-  AlertTriangle,
-  Check,
-  ClipboardPaste,
-  Copy,
-  Download,
-  FileCode2,
-  RotateCcw,
-  Sparkles,
-  Upload,
-} from "lucide-react";
+import { AlertTriangle, Check, ClipboardPaste, Copy, Download, FileCode2, RotateCcw, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 
 import { CodeEditor } from "@/components/content/CodeEditor";
@@ -44,7 +34,6 @@ import {
   getOutputTargetMeta,
   INPUT_FORMATS,
   OUTPUT_TARGETS,
-  STARTER_EXAMPLES,
   type DrizzleDialect,
   type GeneratorOptions,
   type InputFormatOption,
@@ -94,8 +83,6 @@ function countNonDefaultOptions(options: GeneratorOptions, target: OutputTarget)
 }
 
 export default function SchemaTypeGeneratorWorkspace(props: WorkspaceProps) {
-  const defaultStarter = STARTER_EXAMPLES[0];
-  const hasSeededRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [inputFormat, setInputFormat] = useState<InputFormatOption>(() =>
@@ -112,22 +99,6 @@ export default function SchemaTypeGeneratorWorkspace(props: WorkspaceProps) {
     setTarget(readTargetSetting(props.settings.target));
     setOptions(readOptionsFromSettings(props.settings));
   }, [props.settings]);
-
-  // Seed default rich JSON example on first open when empty
-  useEffect(() => {
-    if (hasSeededRef.current) return;
-    hasSeededRef.current = true;
-    if (!props.input.text.trim() && !props.hasSavedSnapshot) {
-      const seeded = { ...props.input, text: defaultStarter.source };
-      props.onInputChange(seeded);
-      props.onSeedBaseline?.(seeded);
-      if (!props.settings.rootName || props.settings.rootName === DEFAULT_GENERATOR_OPTIONS.rootName) {
-        setOptions((prev) => ({ ...prev, rootName: defaultStarter.rootName }));
-        props.onSettingChange("rootName", defaultStarter.rootName);
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     return () => {
@@ -163,10 +134,9 @@ export default function SchemaTypeGeneratorWorkspace(props: WorkspaceProps) {
   const warnings = parseResult?.ok ? parseResult.ir.warnings : [];
   const modifiedOptionsCount = countNonDefaultOptions(options, target);
 
-  // Stable reset handler so top toolbar Reset clears in place without remounting/re-seeding
+  // Stable reset handler so top toolbar Reset clears in place cleanly
   const resetHandlerRef = useRef<() => void>(() => {});
   resetHandlerRef.current = () => {
-    hasSeededRef.current = true;
     setCopied(false);
     if (copyTimeoutRef.current !== null) {
       window.clearTimeout(copyTimeoutRef.current);
@@ -369,22 +339,6 @@ export default function SchemaTypeGeneratorWorkspace(props: WorkspaceProps) {
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <Button
-                            disabled={!sourceText.trim()}
-                            onClick={handleFormatInput}
-                            size="xs"
-                            type="button"
-                            variant="ghost"
-                          >
-                            <Sparkles aria-hidden="true" className="size-3.5" />
-                            <span className="hidden sm:inline">Format</span>
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>Format input source</TooltipContent>
-                      </Tooltip>
-
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
                             aria-label="Paste from clipboard"
                             onClick={() => void handlePasteInput()}
                             size="icon-xs"
@@ -471,6 +425,7 @@ export default function SchemaTypeGeneratorWorkspace(props: WorkspaceProps) {
                     fadeToolbar
                     language={activeSyntaxLanguage}
                     onChange={(nextText) => props.onInputChange({ ...props.input, text: nextText })}
+                    onFormat={handleFormatInput}
                     placeholder="Paste JSON, OpenAPI, or SQL DDL…"
                     showLineNumbers
                     value={sourceText}
@@ -591,13 +546,34 @@ export default function SchemaTypeGeneratorWorkspace(props: WorkspaceProps) {
                       value={generatedOutput}
                     />
                   ) : (
-                    <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
-                      <FileCode2 aria-hidden="true" className="size-7 text-muted-foreground/60" />
-                      <Muted className="max-w-sm text-xs">
-                        {!sourceText.trim()
-                          ? "Paste JSON, JSON Schema, OpenAPI, or SQL DDL—or choose an example—to generate types."
-                          : "Fix the syntax issue in the input pane to regenerate output."}
-                      </Muted>
+                    <div className="flex h-full flex-col items-center justify-center gap-2.5 p-6 text-center">
+                      <span className="inline-flex size-10 items-center justify-center rounded-lg border border-border bg-muted/40 text-muted-foreground">
+                        <FileCode2 aria-hidden="true" className="size-5" />
+                      </span>
+                      <div className="flex max-w-sm flex-col items-center gap-1 text-center">
+                        <p className="text-sm font-medium text-foreground">
+                          {!sourceText.trim()
+                            ? `Ready to generate ${targetMeta.label}`
+                            : "Unable to parse schema input"}
+                        </p>
+                        <Muted className="text-center text-xs leading-relaxed">
+                          {!sourceText.trim()
+                            ? "Paste JSON, JSON Schema, OpenAPI, or SQL DDL in the editor—or pick an example from the toolbar."
+                            : "Fix the highlighted syntax issue in the input pane to regenerate output."}
+                        </Muted>
+                      </div>
+                      {!sourceText.trim() ? (
+                        <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+                          <Button onClick={() => void handlePasteInput()} size="xs" type="button" variant="outline">
+                            <ClipboardPaste aria-hidden="true" className="size-3.5" />
+                            <span>Paste schema</span>
+                          </Button>
+                          <Button onClick={handleUploadClick} size="xs" type="button" variant="outline">
+                            <Upload aria-hidden="true" className="size-3.5" />
+                            <span>Upload file</span>
+                          </Button>
+                        </div>
+                      ) : null}
                     </div>
                   )}
                 </div>

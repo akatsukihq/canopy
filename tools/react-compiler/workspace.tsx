@@ -31,15 +31,14 @@ import {
   Terminal,
   Trash2,
   TriangleAlert,
-  WandSparkles,
   Wind,
   X,
-  Zap,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type IframeHTMLAttributes, type KeyboardEvent, useEffect, useRef, useState } from "react";
 
+import { RunSplitButton } from "@/components/code-runner/RunSplitButton";
 import { CodeEditor } from "@/components/content/CodeEditor";
 import { downloadResultContent } from "@/components/ResultView";
 import { SplitStack } from "@/components/Stacks";
@@ -104,6 +103,9 @@ import {
 const PREVIEW_ACK_TIMEOUT_MS = 800;
 const AUTO_RUN_DEBOUNCE_MS = 400;
 const DRAWER_EASE = [0.22, 1, 0.36, 1] as const;
+const CREDENTIALLESS_IFRAME_PROPS = {
+  credentialless: "",
+} as unknown as IframeHTMLAttributes<HTMLIFrameElement>;
 
 type PreviewViewport = "full" | "tablet" | "mobile";
 type SidebarPanel = "files" | "packages" | null;
@@ -545,43 +547,21 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
     onToolbarActionsChange?.({
       primaryActionInWorkspace: true,
       before: (
-        <TooltipProvider>
-          <div className="flex items-center gap-1.5">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="inline-flex">
-                  <Button
-                    aria-pressed={autoRun}
-                    className={autoRun ? "border-primary/40 bg-accent text-accent-foreground" : undefined}
-                    onClick={() => setAutoRun((current) => !current)}
-                    size="xs"
-                    type="button"
-                    variant="outline"
-                  >
-                    <Zap aria-hidden="true" className={autoRun ? "text-primary" : "text-muted-foreground"} />
-                    Auto-run
-                  </Button>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>
-                {autoRun
-                  ? "Live preview is on (updates 400ms after edits)"
-                  : "Automatically update preview as you edit"}
-              </TooltipContent>
-            </Tooltip>
-
-            <Button disabled={!runnable} onClick={run} size="xs" type="button">
-              {props.spec.trigger.mode === "manual" ? props.spec.trigger.actionLabel : "Run"}
-            </Button>
-          </div>
-        </TooltipProvider>
+        <RunSplitButton
+          autoRun={autoRun}
+          disabled={!runnable}
+          onAutoRunChange={setAutoRun}
+          onRun={run}
+          runLabel={props.spec.trigger.mode === "manual" ? props.spec.trigger.actionLabel : "Run"}
+          running={Boolean(primaryAction?.running)}
+          shortcutHint="⌘↵"
+        />
       ),
     });
     return () => onToolbarActionsChange?.(null);
-  }, [autoRun, onToolbarActionsChange, props.spec.trigger, runnable]);
+  }, [autoRun, onToolbarActionsChange, primaryAction?.running, props.spec.trigger, runnable]);
 
   const activeViewport = PREVIEW_VIEWPORTS.find((entry) => entry.key === viewport) ?? PREVIEW_VIEWPORTS[0];
-  const canFormat = currentFile.content.trim().length > 0;
 
   const setEditorFontSize = (fontSize: EditorFontSize) => {
     const next: EditorPrefs = { ...editorPrefs, fontSize };
@@ -601,8 +581,7 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
   const formatCurrentFile = () => {
     const source = currentFile.content;
     if (source.trim().length === 0) return;
-    const formatLang = currentLanguage === "tsx" || currentLanguage === "jsx" ? "javascript" : currentLanguage;
-    const formatted = formatCodeSnippet(source, formatLang);
+    const formatted = formatCodeSnippet(source, currentLanguage);
     if (formatted === null) {
       toast.error("Could not format file — check for syntax errors.");
       return;
@@ -1392,26 +1371,10 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
                   ),
                 })
               }
+              onFormat={formatCurrentFile}
               showLineNumbers
               toolbar={
                 <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span className="inline-flex" tabIndex={canFormat ? undefined : 0}>
-                        <Button
-                          aria-label={`Format ${currentFile.name}`}
-                          disabled={!canFormat}
-                          onClick={formatCurrentFile}
-                          size="icon-xs"
-                          type="button"
-                          variant="input-icon"
-                        >
-                          <WandSparkles aria-hidden="true" />
-                        </Button>
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent>{`Format ${currentFile.name}`}</TooltipContent>
-                  </Tooltip>
                   <DropdownMenu>
                     <Tooltip>
                       <TooltipTrigger asChild>
@@ -1619,6 +1582,7 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
                 >
                   {previewOrigin ? (
                     <iframe
+                      {...CREDENTIALLESS_IFRAME_PROPS}
                       allow="fullscreen; clipboard-write"
                       allowFullScreen
                       className="h-full w-full flex-1 bg-white"

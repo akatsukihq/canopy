@@ -14,11 +14,10 @@ import {
   Sun,
   Tablet,
   Upload,
-  WandSparkles,
-  Zap,
 } from "lucide-react";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type IframeHTMLAttributes, type KeyboardEvent, useEffect, useRef, useState } from "react";
 
+import { RunSplitButton } from "@/components/code-runner/RunSplitButton";
 import { CodeEditor } from "@/components/content/CodeEditor";
 import { downloadResultContent } from "@/components/ResultView";
 import { SplitStack } from "@/components/Stacks";
@@ -66,6 +65,9 @@ import {
 const MAX_FILE_BYTES = 256 * 1024;
 const AUTO_RUN_DEBOUNCE_MS = 180;
 const PREVIEW_ACK_TIMEOUT_MS = 800;
+const CREDENTIALLESS_IFRAME_PROPS = {
+  credentialless: "",
+} as unknown as IframeHTMLAttributes<HTMLIFrameElement>;
 
 const EDITOR_TABS = [
   { key: "html", name: "index.html", language: "html" },
@@ -223,45 +225,27 @@ export default function TailwindPlaygroundWorkspace(props: WorkspaceProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [fullscreen]);
 
-  // Register top toolbar actions (Auto-run toggle, Run button). Examples live in the canonical toolbar Example menu.
+  // Register top toolbar Run split button (with Auto-run popover). Examples live in the canonical toolbar Example menu.
   useEffect(() => {
     onToolbarActionsChange?.({
       primaryActionInWorkspace: true,
       before: (
-        <TooltipProvider>
-          <div className="flex items-center gap-1.5">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="inline-flex">
-                  <Button
-                    aria-pressed={autoRun}
-                    onClick={() => setAutoRun((current) => !current)}
-                    size="xs"
-                    type="button"
-                    variant="outline"
-                  >
-                    <Zap aria-hidden="true" className={autoRun ? "text-primary" : "text-muted-foreground"} />
-                    Auto-run
-                  </Button>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>
-                {autoRun ? "Live preview is on" : "Automatically refresh preview while typing"}
-              </TooltipContent>
-            </Tooltip>
-            <Button disabled={!runnable} onClick={runPreview} size="xs" type="button">
-              Run
-            </Button>
-          </div>
-        </TooltipProvider>
+        <RunSplitButton
+          autoRun={autoRun}
+          disabled={!runnable}
+          onAutoRunChange={setAutoRun}
+          onRun={runPreview}
+          runLabel={props.spec.trigger.mode === "manual" ? props.spec.trigger.actionLabel : "Run"}
+          running={Boolean(primaryAction?.running)}
+          shortcutHint="⌘↵"
+        />
       ),
     });
     return () => onToolbarActionsChange?.(null);
-  }, [autoRun, onToolbarActionsChange, runnable]);
+  }, [autoRun, onToolbarActionsChange, primaryAction?.running, props.spec.trigger, runnable]);
 
   const currentTab = EDITOR_TABS.find((tab) => tab.key === activeTab) ?? EDITOR_TABS[0];
   const activeViewport = PREVIEW_VIEWPORTS.find((entry) => entry.key === viewport) ?? PREVIEW_VIEWPORTS[0];
-  const canFormat = files[activeTab].trim().length > 0;
 
   function setEditorFontSize(fontSize: EditorFontSize) {
     const next: EditorPrefs = { ...editorPrefs, fontSize };
@@ -459,26 +443,10 @@ export default function TailwindPlaygroundWorkspace(props: WorkspaceProps) {
             onChange={(text) =>
               onInputChange({ ...latestInput.current, text: stringifyTailwindFiles({ ...files, [activeTab]: text }) })
             }
+            onFormat={formatCurrentFile}
             showLineNumbers
             toolbar={
               <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="inline-flex" tabIndex={canFormat ? undefined : 0}>
-                      <Button
-                        aria-label={`Format ${currentTab.name}`}
-                        disabled={!canFormat}
-                        onClick={formatCurrentFile}
-                        size="icon-xs"
-                        type="button"
-                        variant="input-icon"
-                      >
-                        <WandSparkles aria-hidden="true" />
-                      </Button>
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>{`Format ${currentTab.name}`}</TooltipContent>
-                </Tooltip>
                 <DropdownMenu>
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -625,6 +593,7 @@ export default function TailwindPlaygroundWorkspace(props: WorkspaceProps) {
               >
                 {previewOrigin ? (
                   <iframe
+                    {...CREDENTIALLESS_IFRAME_PROPS}
                     className="h-full w-full flex-1 bg-white"
                     key={`${previewOrigin}:${frameNonce}`}
                     ref={frameRef}

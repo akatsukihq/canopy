@@ -497,7 +497,7 @@ export function LiveApiPanel({ schema, dataset, saveContext }: LiveApiPanelProps
               </Strong>
               <Caption className="block text-xs leading-relaxed text-muted-foreground">
                 {!isAuthenticated
-                  ? "Sign in and save this schema to get permanent JSONPlaceholder / DummyJSON-compatible REST endpoints with CORS enabled."
+                  ? "Sign in and save this schema to publish permanent REST API endpoints with filtering, sorting, pagination, OpenAPI 3.0 spec, and CORS enabled."
                   : `Saving creates a permanent public or unlisted URL for all ${schema.tables.length} ${schema.tables.length === 1 ? "table" : "tables"} plus an OpenAPI 3.0 spec.`}
               </Caption>
             </div>

@@ -12,7 +12,6 @@ import {
   Plus,
   Search,
   UnfoldHorizontal,
-  WandSparkles,
   X,
 } from "lucide-react";
 import { type MouseEvent, type WheelEvent, useEffect, useRef, useState } from "react";
@@ -409,21 +408,6 @@ export default function JsonVisualizerWorkspace(props: WorkspaceProps) {
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
-                      aria-label="Format JSON"
-                      disabled={!parsed || !parsed.ok}
-                      onClick={() => formatJson(true)}
-                      size="icon-xs"
-                      type="button"
-                      variant="ghost"
-                    >
-                      <WandSparkles aria-hidden="true" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Pretty-print JSON</TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
                       aria-label="Minify JSON"
                       disabled={!parsed || !parsed.ok}
                       onClick={() => formatJson(false)}
@@ -523,6 +507,7 @@ export default function JsonVisualizerWorkspace(props: WorkspaceProps) {
                 language="json"
                 maxLength={maxBytes}
                 onChange={(text) => onInputChange({ ...latestInput.current, files: [], text })}
+                onFormat={() => formatJson(true)}
                 showLineNumbers
                 value={input.text}
               />

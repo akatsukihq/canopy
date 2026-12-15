@@ -21,6 +21,15 @@ if (rawMediaVendorOrigin) {
     mediaVendorOrigin = "";
   }
 }
+const rawHtmlPreviewOrigin = (publicConfig.htmlPreviewOrigin ?? "").trim();
+let htmlPreviewOrigin = "";
+if (rawHtmlPreviewOrigin) {
+  try {
+    htmlPreviewOrigin = new URL(rawHtmlPreviewOrigin).origin;
+  } catch {
+    htmlPreviewOrigin = "";
+  }
+}
 const extraMediaConnectOrigins = mediaVendorOrigin
   ? ` ${mediaVendorOrigin}`
   : " https://staticimgly.com https://cdn.jsdelivr.net";
@@ -34,6 +43,7 @@ const contentSecurityPolicy = [
   "font-src 'self'",
   `connect-src 'self' blob: data: https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com${extraMediaConnectOrigins}${sentryOrigin ? ` ${sentryOrigin}` : ""}${development ? " ws: http:" : ""}`,
   "worker-src 'self' blob:",
+  `frame-src 'self' blob:${htmlPreviewOrigin ? ` ${htmlPreviewOrigin}` : ""}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

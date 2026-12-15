@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 
 import {
   browserPrefsStorage,
+  canFormatCodeLanguage,
   canFormatLanguage,
   DEFAULT_EDITOR_PREFS,
   EDITOR_FONT_SIZES,
@@ -83,12 +84,28 @@ describe("editorPrefs", () => {
   });
 });
 
-describe("canFormatLanguage and formatCodeSnippet", () => {
+describe("canFormatCodeLanguage and formatCodeSnippet", () => {
   test("reports supported and unsupported languages accurately", () => {
-    for (const lang of ["html", "HTML", " css ", "javascript", "js", "typescript", "ts", "json"]) {
+    for (const lang of [
+      "html",
+      "HTML",
+      " css ",
+      "javascript",
+      "js",
+      "jsx",
+      "typescript",
+      "ts",
+      "tsx",
+      "json",
+      "xml",
+      "svg",
+      "sql",
+    ]) {
+      expect(canFormatCodeLanguage(lang)).toBe(true);
       expect(canFormatLanguage(lang)).toBe(true);
     }
-    for (const lang of ["python", "ruby", "bash", "sql", "plaintext", "c", "cpp", "rust", "go", ""]) {
+    for (const lang of ["python", "ruby", "bash", "plaintext", "c", "cpp", "rust", "go", ""]) {
+      expect(canFormatCodeLanguage(lang)).toBe(false);
       expect(canFormatLanguage(lang)).toBe(false);
     }
   });
@@ -97,13 +114,15 @@ describe("canFormatLanguage and formatCodeSnippet", () => {
     expect(formatCodeSnippet("print(1)", "python")).toBeNull();
     expect(formatCodeSnippet("puts 'hi'", "ruby")).toBeNull();
     expect(formatCodeSnippet("echo hi", "bash")).toBeNull();
-    expect(formatCodeSnippet("SELECT 1;", "sql")).toBeNull();
     expect(formatCodeSnippet("hello", "plaintext")).toBeNull();
     expect(formatCodeSnippet("hello", "")).toBeNull();
     expect(formatCodeSnippet("", "json")).toBeNull();
     expect(formatCodeSnippet("   \n\t  ", "javascript")).toBeNull();
     expect(formatCodeSnippet("   ", "html")).toBeNull();
     expect(formatCodeSnippet("   ", "css")).toBeNull();
+    expect(formatCodeSnippet("   ", "sql")).toBeNull();
+    expect(formatCodeSnippet("   ", "xml")).toBeNull();
+    expect(formatCodeSnippet("   ", "tsx")).toBeNull();
   });
 
   test("formats valid JSON and returns null on invalid JSON without throwing", () => {
@@ -183,6 +202,106 @@ describe("canFormatLanguage and formatCodeSnippet", () => {
     expect(formatted).toContain("`Hi ${u.name};`");
 
     expect(formatCodeSnippet("interface {{{ broken", "typescript")).toBeNull();
+  });
+
+  test("formats JSX and TSX with components, inline expressions, and type annotations", () => {
+    const jsxInput =
+      'import { useState } from "react";export default function Counter({ initial }){const [n, setN] = useState(initial);return (<div className="box"><h1>Count: {n}</h1><button onClick={() => setN(n + 1)}>Add</button></div>);}';
+    const jsxFormatted = formatCodeSnippet(jsxInput, "jsx");
+    expect(jsxFormatted).not.toBeNull();
+    expect(jsxFormatted).toContain('import { useState } from "react";');
+    expect(jsxFormatted).toContain('<div className="box">');
+    expect(jsxFormatted).toContain("<h1>Count: {n}</h1>");
+    expect(jsxFormatted).toContain("<button onClick={() => setN(n + 1)}>Add</button>");
+    expect(formatCodeSnippet(jsxFormatted, "jsx")).toBe(jsxFormatted);
+
+    const tsxInput =
+      "interface Props{title: string;count: number;}export function Card({ title, count }: Props){return (<section><header>{title}</header><p>Total: {count}</p></section>);}";
+    const tsxFormatted = formatCodeSnippet(tsxInput, "tsx");
+    expect(tsxFormatted).not.toBeNull();
+    expect(tsxFormatted).toContain("interface Props {");
+    expect(tsxFormatted).toContain("  title: string;");
+    expect(tsxFormatted).toContain("<section>");
+    expect(tsxFormatted).toContain("<header>{title}</header>");
+    expect(tsxFormatted).toContain("<p>Total: {count}</p>");
+    expect(formatCodeSnippet(tsxFormatted, "tsx")).toBe(tsxFormatted);
+
+    // Syntax errors return null rather than corrupting JSX/TSX.
+    expect(formatCodeSnippet("export function Broken() { return <div><span></div>; }", "jsx")).toBeNull();
+    expect(formatCodeSnippet("export function Broken(: string) { return <div />; }", "tsx")).toBeNull();
+  });
+
+  test("formats XML and SVG cleanly and returns null on malformed markup", () => {
+    const xmlInput =
+      '<?xml version="1.0" encoding="UTF-8"?><catalog><!-- items --><book id="1"><title>Canopy</title><meta empty=""/><notes><![CDATA[a < b & c]]></notes></book></catalog>';
+    const xmlFormatted = formatCodeSnippet(xmlInput, "xml");
+    expect(xmlFormatted).toBe(
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        "<catalog>",
+        "  <!-- items -->",
+        '  <book id="1">',
+        "    <title>Canopy</title>",
+        '    <meta empty=""/>',
+        "    <notes>",
+        "      <![CDATA[a < b & c]]>",
+        "    </notes>",
+        "  </book>",
+        "</catalog>",
+      ].join("\n"),
+    );
+    expect(formatCodeSnippet(xmlFormatted, "xml")).toBe(xmlFormatted);
+
+    const svgInput =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g><circle cx="12" cy="12" r="8" /><text x="2" y="10">Hi</text></g></svg>';
+    const svgFormatted = formatCodeSnippet(svgInput, "svg");
+    expect(svgFormatted).toContain(
+      '  <g>\n    <circle cx="12" cy="12" r="8" />\n    <text x="2" y="10">Hi</text>\n  </g>',
+    );
+
+    // Malformed XML/SVG returns null safely.
+    expect(formatCodeSnippet("<root><child></root>", "xml")).toBeNull();
+    expect(formatCodeSnippet("<root><unclosed>", "xml")).toBeNull();
+    expect(formatCodeSnippet('<svg viewBox="0 0 10 10>', "svg")).toBeNull();
+    expect(formatCodeSnippet("<!-- unclosed comment", "xml")).toBeNull();
+    expect(formatCodeSnippet("plain text without tags", "xml")).toBeNull();
+  });
+
+  test("formats SQL queries and DDL cleanly and returns null on syntax errors", () => {
+    const query =
+      "select u.id, u.name, count(o.id) as orders from users u left join orders o on o.user_id = u.id where u.active = true and u.age between 18 and 65 group by u.id, u.name order by orders desc limit 10;";
+    const formatted = formatCodeSnippet(query, "sql");
+    expect(formatted).toBe(
+      [
+        "SELECT u.id,",
+        "  u.name,",
+        "  count(o.id) AS orders",
+        "FROM users u",
+        "LEFT JOIN orders o ON o.user_id = u.id",
+        "WHERE u.active = TRUE",
+        "  AND u.age BETWEEN 18 AND 65",
+        "GROUP BY u.id, u.name",
+        "ORDER BY orders DESC",
+        "LIMIT 10;",
+      ].join("\n"),
+    );
+    // Formatting is idempotent.
+    expect(formatCodeSnippet(formatted, "sql")).toBe(formatted);
+
+    // DDL formatting preserves precision types like DECIMAL(10, 2) inline while expanding columns.
+    const ddl =
+      "create table invoices (id integer primary key, total decimal(10, 2) not null, note text default 'n/a');";
+    const formattedDdl = formatCodeSnippet(ddl, "sql");
+    expect(formattedDdl).toContain("CREATE TABLE invoices (");
+    expect(formattedDdl).toContain("  id integer PRIMARY KEY,");
+    expect(formattedDdl).toContain("  total decimal(10, 2) NOT NULL,");
+    expect(formattedDdl).toContain("  note text DEFAULT 'n/a'");
+
+    // Unterminated strings/comments and unbalanced parentheses return null.
+    expect(formatCodeSnippet("SELECT 'unterminated", "sql")).toBeNull();
+    expect(formatCodeSnippet("SELECT /* unclosed", "sql")).toBeNull();
+    expect(formatCodeSnippet("SELECT (1 + 2", "sql")).toBeNull();
+    expect(formatCodeSnippet("SELECT 1 + 2)", "sql")).toBeNull();
   });
 });
 

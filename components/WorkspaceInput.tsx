@@ -10,7 +10,6 @@ import {
   AlertDescription,
   AlertTitle,
   Button,
-  Card,
   ToolActionButton,
   Input,
   FileChip,
@@ -116,15 +115,19 @@ function sourceMeta(value: string, codeShaped: boolean, t: ReturnType<typeof use
   return t(codeShaped ? "bytes" : "characters", { count });
 }
 
+const SOURCE_CARD_SURFACE_CLASS =
+  "rounded-lg border border-input bg-card font-sans text-card-foreground has-[:focus-visible]:border-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/20";
+
 export function SourceTextarea(props: SourceTextareaProps) {
   if (!props.language || props.highlightedValue) return <PlainSourceTextarea {...props} />;
-  const Container = props.surface === "card" ? Card : "div";
+  const isCard = props.surface === "card";
   return (
-    <Container
+    <div
+      data-slot={isCard ? "card" : undefined}
       className={cn(
         "flex min-w-0 overflow-hidden",
-        props.surface === "card"
-          ? "gap-0 rounded-lg border-input p-0 shadow-none has-[:focus-visible]:border-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/20"
+        isCard
+          ? `flex-col ${SOURCE_CARD_SURFACE_CLASS}`
           : `${props.transparent ? "bg-transparent" : "bg-background"} has-[:focus-visible]:bg-muted/40`,
         props.className,
       )}
@@ -151,7 +154,7 @@ export function SourceTextarea(props: SourceTextareaProps) {
         value={props.value}
         wrap={props.wrap === "off" ? "off" : props.wrap ? "soft" : undefined}
       />
-    </Container>
+    </div>
   );
 }
 
@@ -181,7 +184,7 @@ function PlainSourceTextarea({
 }: SourceTextareaProps) {
   const gutterRef = useRef<HTMLPreElement>(null);
   const highlightRef = useRef<HTMLPreElement>(null);
-  const Container = surface === "card" ? Card : "div";
+  const isCard = surface === "card";
   const [focused, setFocused] = useState(false);
   const resolvedWrap = wrap ?? "soft";
   const showHighlight = Boolean(highlightedValue && (highlightMode === "persistent" || !focused));
@@ -200,11 +203,12 @@ function PlainSourceTextarea({
   }, [value]);
 
   return (
-    <Container
+    <div
+      data-slot={isCard ? "card" : undefined}
       className={cn(
         "flex min-w-0 overflow-hidden pl-4",
-        surface === "card"
-          ? "flex-row gap-0 rounded-lg border-input py-0 pr-0 shadow-none has-[:focus-visible]:border-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/20"
+        isCard
+          ? SOURCE_CARD_SURFACE_CLASS
           : `${transparent ? "bg-transparent" : "bg-background"} has-[:focus-visible]:bg-muted/40`,
         className,
       )}
@@ -276,7 +280,7 @@ function PlainSourceTextarea({
           wrap={resolvedWrap}
         />
       </div>
-    </Container>
+    </div>
   );
 }
 export function WorkspaceInputSurface({

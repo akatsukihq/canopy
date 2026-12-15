@@ -232,18 +232,15 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
   const dragDepthRef = useRef(0);
   const fileIdCounterRef = useRef(1);
   const handledExternalFilesRef = useRef<readonly File[] | null>(null);
+  const handledExternalTextRef = useRef<string>("");
   const sqlTextRef = useRef("");
   const toolbarHandlersRef = useRef<{ clearAll: () => void }>({ clearAll: () => {} });
 
-  // Initialize immediately with the flagship Production API Incident multi-file dataset
-  const initialStarter = useMemo(() => parseStarterDatasets(STARTER_DATASETS[0].id), []);
-
-  const [activeDatasetId, setActiveDatasetId] = useState<string>(STARTER_DATASETS[0].id);
-  const [datasets, setDatasets] = useState<ParsedFileDataset[]>(initialStarter.datasets);
-  const [presetQueries, setPresetQueries] = useState<readonly SqlPresetQuery[]>(initialStarter.presetQueries);
-  const [selectedFileSchemaId, setSelectedFileSchemaId] = useState<string | null>(
-    initialStarter.datasets[0]?.id ?? null,
-  );
+  // Start empty by default; users can upload/drop/paste logs or pick a sample dataset in 1 click
+  const [activeDatasetId, setActiveDatasetId] = useState<string>("empty");
+  const [datasets, setDatasets] = useState<ParsedFileDataset[]>([]);
+  const [presetQueries, setPresetQueries] = useState<readonly SqlPresetQuery[]>([]);
+  const [selectedFileSchemaId, setSelectedFileSchemaId] = useState<string | null>(null);
   const [showTimeline, setShowTimeline] = useState(true);
   const [dragActive, setDragActive] = useState(false);
   const [ingesting, setIngesting] = useState(false);
@@ -271,7 +268,7 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
   const [groupSort, setGroupSort] = useState<"count" | "recent">("count");
 
   // SQL Query state
-  const [sqlText, setSqlText] = useState<string>(initialStarter.defaultSql);
+  const [sqlText, setSqlText] = useState<string>("");
   sqlTextRef.current = sqlText;
   const [sqlSyncing, setSqlSyncing] = useState(false);
   const [sqlSyncedKey, setSqlSyncedKey] = useState("");
@@ -480,6 +477,7 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
     clientRef.current?.dispose();
     clientRef.current = null;
     handledExternalFilesRef.current = null;
+    handledExternalTextRef.current = "";
     setActiveDatasetId("empty");
     setDatasets([]);
     setPresetQueries([]);
@@ -652,13 +650,44 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
     toast.success(`Loaded ${parsed.fileName} (${parsed.rowCount.toLocaleString()} rows)`);
   }, [pasteFileName, pasteText]);
 
-  // Sync files handed in via parent workbench input
+  // Sync files or text handed in via parent workbench input (e.g. saved snapshots or shared links)
   useEffect(() => {
     if (input.files.length > 0 && input.files !== handledExternalFilesRef.current) {
       handledExternalFilesRef.current = input.files;
       void ingestFiles(input.files, true);
+      return;
     }
-  }, [input.files, ingestFiles]);
+    const trimmed = input.text.trim();
+    if (input.files.length === 0 && trimmed.length > 0 && input.text !== handledExternalTextRef.current) {
+      handledExternalTextRef.current = input.text;
+      const id = `input_${fileIdCounterRef.current++}`;
+      const parsed = parseLogFile({
+        id,
+        fileName: "input-logs.log",
+        content: trimmed,
+        sizeBytes: new TextEncoder().encode(trimmed).byteLength,
+        existingTableNames: new Set<string>(),
+      });
+      const nextDatasets = [parsed];
+      const generatedPresets = formatSqlFallbackQueries(nextDatasets);
+      setActiveDatasetId("custom");
+      setDatasets(nextDatasets);
+      setPresetQueries(generatedPresets);
+      setSelectedFileSchemaId(parsed.id);
+      setFileFilterId("all");
+      setActiveLevels([...LOG_LEVELS]);
+      setSearchInput("");
+      setTimeWindow(null);
+      setFingerprintFilter(null);
+      setSelectedRowId(null);
+      setLogPage(1);
+      setExpandedGroupIds(new Set());
+      const nextSql = generatedPresets[0]?.sql ?? `SELECT * FROM ${quoteIdent(parsed.tableName)} LIMIT 50;`;
+      sqlTextRef.current = nextSql;
+      setSqlText(nextSql);
+      setShowPasteBox(false);
+    }
+  }, [input.files, input.text, ingestFiles]);
 
   const handleRemoveFile = useCallback(
     (fileId: string) => {
@@ -1149,9 +1178,9 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
         }
       >
         {datasets.length === 0 ? (
-          <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-6">
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-6 text-center">
             {showPasteBox ? (
-              <div className="flex w-full max-w-2xl flex-col gap-3 rounded-lg border border-border bg-card p-5">
+              <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 rounded-lg border border-border bg-card p-5 text-left">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <ClipboardPaste aria-hidden="true" className="size-4 text-primary" />
@@ -1202,13 +1231,13 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                 </div>
               </div>
             ) : (
-              <div className="flex w-full max-w-xl flex-col items-center gap-4 rounded-lg border border-dashed border-border bg-muted/15 px-6 py-10 text-center">
+              <div className="mx-auto flex w-full max-w-xl flex-col items-center justify-center gap-4 rounded-lg border border-dashed border-border bg-muted/15 px-6 py-10 text-center">
                 <div className="grid size-12 place-items-center rounded-lg border border-border bg-card text-primary">
                   <FileUp aria-hidden="true" className="size-6" />
                 </div>
-                <div className="max-w-md space-y-1">
-                  <H3>Drop .jsonl, .ndjson, .log, or .csv files here</H3>
-                  <Muted>
+                <div className="flex max-w-md flex-col items-center space-y-1.5 text-center">
+                  <H3 className="text-center">Drop .jsonl, .ndjson, .log, or .csv files here</H3>
+                  <Muted className="text-center">
                     Inspect JSONL, Nginx/Apache, Syslog, key=value, or CSV/TSV logs locally — filter by regex, cluster
                     errors, and run cross-file SQL queries.
                   </Muted>
@@ -1877,10 +1906,10 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
           <div className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-border">
               {errorGroups.length === 0 ? (
-                <div className="flex h-64 flex-col items-center justify-center gap-2 p-6 text-center">
+                <div className="flex h-full min-h-64 flex-col items-center justify-center gap-2 p-6 text-center">
                   <AlertTriangle aria-hidden="true" className="size-7 text-muted-foreground/50" />
-                  <Strong className="text-sm">No ERROR or WARN events detected</Strong>
-                  <Muted className="text-xs">All loaded events are INFO or DEBUG severity.</Muted>
+                  <Strong className="text-center text-sm">No ERROR or WARN events detected</Strong>
+                  <Muted className="text-center text-xs">All loaded events are INFO or DEBUG severity.</Muted>
                 </div>
               ) : (
                 errorGroups.map((group) => {
@@ -2132,8 +2161,8 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                     tabIndex={0}
                   >
                     {!queryOutcome && !queryError ? (
-                      <div className="flex h-full items-center justify-center p-6 text-center">
-                        <Muted>
+                      <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+                        <Muted className="text-center">
                           {sqlSyncedKey
                             ? "Write a SQL query above and click Run SQL (Ctrl/⌘ + Enter) to see results."
                             : "Preparing SQL tables from your loaded files…"}
@@ -2373,11 +2402,24 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
           >
             <div className="flex min-h-0 flex-1 flex-col">
               {/* Loaded File List — sizes to content so active table schema starts immediately below */}
-              <div className="max-h-[42%] shrink-0 overflow-y-auto divide-y divide-border">
-                {datasets.length === 0 ? (
-                  <div className="p-4 text-center text-xs text-muted-foreground">No files loaded yet.</div>
-                ) : (
-                  datasets.map((ds) => {
+              {datasets.length === 0 ? (
+                <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 p-4 text-center">
+                  <Database aria-hidden="true" className="size-5 text-muted-foreground/60" />
+                  <Muted className="text-center text-xs">No files loaded yet.</Muted>
+                  <Button
+                    disabled={ingesting}
+                    onClick={() => fileInputRef.current?.click()}
+                    size="xs"
+                    type="button"
+                    variant="outline"
+                  >
+                    <Plus aria-hidden="true" className="size-3.5" />
+                    Add files
+                  </Button>
+                </div>
+              ) : (
+                <div className="max-h-[42%] shrink-0 overflow-y-auto divide-y divide-border">
+                  {datasets.map((ds) => {
                     const active = selectedFileSchema?.id === ds.id;
                     return (
                       <div
@@ -2430,9 +2472,9 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                         </div>
                       </div>
                     );
-                  })
-                )}
-              </div>
+                  })}
+                </div>
+              )}
 
               {/* Selected Table Column Schema Inspector — flat rows starting immediately below file list */}
               {selectedFileSchema ? (

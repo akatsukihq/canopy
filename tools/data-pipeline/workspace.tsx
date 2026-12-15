@@ -45,7 +45,7 @@ import { cn } from "@/components/ui/lib/utils.ts";
 import { createWorkflowNode, getNodeDefinition, summarizeNode } from "./nodeCatalog.ts";
 import { NodeInspector } from "./NodeInspector.tsx";
 import { NodePickerPopover } from "./NodePickerPopover.tsx";
-import { DEFAULT_WORKFLOW_TEMPLATE_ID, WORKFLOW_TEMPLATES, type WorkflowTemplate } from "./templates.ts";
+import { WORKFLOW_TEMPLATES, type WorkflowTemplate } from "./templates.ts";
 import { cleanupWorkflowArtifacts, createIdleSnapshot, runWorkflow, type WorkflowCache } from "./workflowEngine.ts";
 import { WorkflowNode, type WorkflowCanvasNode } from "./WorkflowNode.tsx";
 import {
@@ -156,7 +156,6 @@ interface WorkflowCanvasInnerProps {
     anchorElement: HTMLElement,
   ) => void;
   readonly onOpenAddPicker: () => void;
-  readonly onLoadTemplate: (template: WorkflowTemplate) => void;
 }
 
 function WorkflowCanvasInner({
@@ -174,7 +173,6 @@ function WorkflowCanvasInner({
   onAutoLayout,
   onQuickAddFromNode,
   onOpenAddPicker,
-  onLoadTemplate,
 }: WorkflowCanvasInnerProps) {
   const reactFlow = useReactFlow();
   const { zoom } = useViewport();
@@ -332,18 +330,13 @@ function WorkflowCanvasInner({
         <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
           <div className="text-sm font-medium text-slate-900">Start a visual workflow</div>
           <p className="max-w-xs text-xs leading-relaxed text-slate-500">
-            Add nodes to chain local image, PDF, video, and data transforms, or load a starter template.
+            Add a node to chain local data, image, PDF, or video transforms, or pick a starter from Examples.
           </p>
-          <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+          <div className="mt-1 flex items-center justify-center">
             <Button onClick={onOpenAddPicker} size="sm" variant="outline">
               <Plus aria-hidden="true" />
               Add node
             </Button>
-            {WORKFLOW_TEMPLATES.slice(0, 2).map((tpl) => (
-              <Button key={tpl.id} onClick={() => onLoadTemplate(tpl)} size="sm" variant="ghost">
-                {tpl.name}
-              </Button>
-            ))}
           </div>
         </div>
       ) : (
@@ -429,9 +422,6 @@ function WorkflowCanvasInner({
 }
 
 export default function DataPipelineWorkspace(props: WorkspaceProps) {
-  const defaultTemplate =
-    WORKFLOW_TEMPLATES.find((tpl) => tpl.id === DEFAULT_WORKFLOW_TEMPLATE_ID) ?? WORKFLOW_TEMPLATES[0];
-
   const [graph, setGraph] = useState<WorkflowGraph>(() => {
     const raw = props.settings.recipeJson ?? props.settings.workflowJson;
     if (typeof raw === "string" && raw.trim() && raw.trim() !== "[]") {
@@ -440,7 +430,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
         return parsed.graph;
       }
     }
-    return defaultTemplate ? defaultTemplate.graph : { version: 2, nodes: [], edges: [] };
+    return { version: 2, nodes: [], edges: [] };
   });
 
   const [activeTemplateId, setActiveTemplateId] = useState<string | null>(() => {
@@ -449,7 +439,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
       const matched = WORKFLOW_TEMPLATES.find((tpl) => serializeWorkflow(tpl.graph) === raw.trim());
       return matched?.id ?? null;
     }
-    return defaultTemplate?.id ?? null;
+    return null;
   });
 
   const [snapshot, setSnapshot] = useState<WorkflowRunSnapshot>(() => createIdleSnapshot(graph));
@@ -472,7 +462,6 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
   inputFilesRef.current = inputFilesByNode;
   const lastSyncedJsonRef = useRef<string | null>(null);
   const prevExternalRecipeRef = useRef<unknown>(props.settings.recipeJson ?? props.settings.workflowJson);
-  const initializedRef = useRef(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const isRunning = snapshot.status === "running";
@@ -542,24 +531,9 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
     abortRef.current?.abort();
   }
 
-  // Initial mount: sync default template to settings & auto-run once for pure data graphs
+  // Initial mount: auto-run once only when hydrated with an existing pure-data workflow
   useEffect(() => {
-    const raw = props.settings.recipeJson ?? props.settings.workflowJson;
-    const isEmpty = typeof raw !== "string" || !raw.trim() || raw.trim() === "[]";
-
-    if (isEmpty && !props.hasSavedSnapshot && defaultTemplate) {
-      const serialized = serializeWorkflow(defaultTemplate.graph);
-      if (!initializedRef.current) {
-        initializedRef.current = true;
-        lastSyncedJsonRef.current = serialized;
-        props.onSettingChange("recipeJson", serialized);
-        props.onSeedBaseline?.(props.input, { recipeJson: serialized });
-      }
-      if (!hasFileInputNodes(defaultTemplate.graph)) {
-        void executeGraph(defaultTemplate.graph);
-      }
-    } else if (!hasFileInputNodes(graphRef.current) && graphRef.current.nodes.length > 0) {
-      initializedRef.current = true;
+    if (graphRef.current.nodes.length > 0 && !hasFileInputNodes(graphRef.current)) {
       void executeGraph(graphRef.current);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -601,6 +575,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
     setSelectedEdgeId(null);
     setActiveTemplateId(null);
     setGraph(parsed.graph);
+    graphRef.current = parsed.graph;
     setSnapshot(createIdleSnapshot(parsed.graph));
     setLayoutVersion((v) => v + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1055,7 +1030,6 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
                   layoutVersion={layoutVersion}
                   onAutoLayout={handleAutoLayout}
                   onConnectEdge={handleConnectEdge}
-                  onLoadTemplate={handleLoadTemplate}
                   onNodePositionCommit={handleNodePositionCommit}
                   onOpenAddPicker={() => setToolbarPickerOpen(true)}
                   onQuickAddFromNode={(nodeId, sourceHandle, sourceKind, anchorEl) => {

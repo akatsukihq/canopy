@@ -144,6 +144,8 @@ async function loadMainThreadRun(key: string): Promise<LoadedRun | null> {
   return typeof run === "function" ? (run as LoadedRun) : null;
 }
 
+const resolvedWorkspaces = new Map<string, ComponentType<WorkspaceProps>>();
+
 /**
  * The tool's own workspace when it ships one, otherwise the shared workspace.
  *
@@ -151,20 +153,25 @@ async function loadMainThreadRun(key: string): Promise<LoadedRun | null> {
  * rather than throwing — most tools ship no `workspace.tsx` at all.
  */
 function resolveWorkspace(key: string): ComponentType<WorkspaceProps> {
+  const cached = resolvedWorkspaces.get(key);
+  if (cached) return cached;
   const fallback: { default: ComponentType<WorkspaceProps> } = {
     default: ToolWorkspace,
   };
-  return lazy(async () => {
+  const component = lazy(async () => {
     let module: unknown;
     try {
       module = await import(`../tools/${key}/workspace`);
     } catch (error: unknown) {
       if (isMissingModule(error)) return fallback;
+      resolvedWorkspaces.delete(key);
       throw error;
     }
     const workspace = readExport(module, "default");
     return typeof workspace === "function" ? { default: workspace as ComponentType<WorkspaceProps> } : fallback;
   });
+  resolvedWorkspaces.set(key, component);
+  return component;
 }
 
 // ---------------------------------------------------------------------------
@@ -1075,7 +1082,10 @@ function ToolPageState({
         }
         completedShare.current = null;
         setValidationReason(null);
-        setWorkspaceKey((current) => current + 1);
+        // Only remount the workspace on subsequent hash/history navigation, not initial mount hydration.
+        if (shareInitialized) {
+          setWorkspaceKey((current) => current + 1);
+        }
       }
       setShareInitialized(true);
     },
@@ -1199,7 +1209,7 @@ function ToolPageState({
     [execute, initialInput, settings, shareInitialized, spec],
   );
 
-  const Workspace = useMemo(() => resolveWorkspace(definitionKey), [definitionKey]);
+  const Workspace = resolveWorkspace(definitionKey);
 
   const chrome = useMemo<ToolChrome>(
     () => ({

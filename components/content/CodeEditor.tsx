@@ -1,12 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { WrapText } from "lucide-react";
+import { WandSparkles, WrapText } from "lucide-react";
 import { useState, type AriaAttributes, type CSSProperties, type ReactNode, type Ref } from "react";
 
 import { Button } from "@/components/ui/components/button.tsx";
+import { toast } from "@/components/ui/components/toast.tsx";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/components/tooltip.tsx";
 import { cn } from "@/components/ui/lib/utils.ts";
+import { canFormatCodeLanguage, formatCodeSnippet } from "@/lib/code-execution/editorPrefs";
 
 export interface CodeEditorHandle {
   focus(): void;
@@ -63,6 +65,10 @@ export interface CodeEditorProps extends Pick<
   toolbar?: ReactNode;
   /** Softly fade scrolled content behind the top-right toolbar so text never collides with controls. */
   fadeToolbar?: boolean;
+  /** Optional custom formatter callback (overrides built-in language formatting). */
+  onFormat?: () => void;
+  /** Show the built-in inline Format button when editable and formattable (default: true). */
+  showFormat?: boolean;
   editorRef?: Ref<CodeEditorHandle>;
   scrollRef?: Ref<HTMLElement>;
   searchQuery?: string;
@@ -96,6 +102,8 @@ export function CodeEditor({
   editorTheme,
   fontSize,
   errorLine,
+  onFormat,
+  showFormat,
   ...props
 }: CodeEditorProps) {
   const [wrapOverride, setWrapOverride] = useState<boolean | null>(null);
@@ -113,6 +121,32 @@ export function CodeEditor({
       : null;
   const wrapperStyle =
     clampedFontSize !== null ? ({ "--text-code": `${clampedFontSize}px` } as CSSProperties) : undefined;
+  const shouldShowFormat =
+    !props.readOnly &&
+    !props.disabled &&
+    showFormat !== false &&
+    (Boolean(onFormat) || (Boolean(props.onChange) && canFormatCodeLanguage(language)));
+  const canTriggerFormat = props.value.trim().length > 0;
+
+  function handleFormat() {
+    if (!canTriggerFormat) return;
+    if (onFormat) {
+      onFormat();
+      return;
+    }
+    const formatted = formatCodeSnippet(props.value, language);
+    if (formatted === null) {
+      toast.error("Fix syntax errors before formatting");
+      return;
+    }
+    if (formatted !== props.value) {
+      props.onChange?.(formatted);
+      toast.success("Formatted");
+    } else {
+      toast.info("Already formatted");
+    }
+  }
+
   return (
     <div
       className={cn(
@@ -141,8 +175,32 @@ export function CodeEditor({
             fadeToolbar && "pointer-events-auto",
           )}
         >
-          {toolbar}
           <TooltipProvider>
+            {shouldShowFormat ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex" tabIndex={canTriggerFormat ? undefined : 0}>
+                    <Button
+                      aria-label="Format code"
+                      className={
+                        fadeToolbar
+                          ? "rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                          : undefined
+                      }
+                      disabled={!canTriggerFormat}
+                      onClick={handleFormat}
+                      size="icon-xs"
+                      type="button"
+                      variant="input-icon"
+                    >
+                      <WandSparkles aria-hidden="true" />
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>Format code</TooltipContent>
+              </Tooltip>
+            ) : null}
+            {toolbar}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -155,6 +213,7 @@ export function CodeEditor({
                   }
                   onClick={() => setWrapOverride(!wrapped)}
                   size="icon-xs"
+                  type="button"
                   variant="input-icon"
                 >
                   <WrapText aria-hidden="true" />
