@@ -1,10 +1,3 @@
-import { parseToolSpec } from "../../lib/tool-framework/specSchema.ts";
-import {
-  extractToolMessages,
-  overlayEnglishLists,
-  validateToolTranslation,
-} from "../../lib/tool-framework/translations.ts";
-
 export const scope = "global";
 export const summary =
   "Optimize English seoTitle and seoDescription across all 212 framework tools and remove internal-engine/brand keyword leaks while preserving published non-English translations.";
@@ -1094,7 +1087,7 @@ function cleanKeyword(toolId, value) {
   return value;
 }
 
-export async function up({ tx }) {
+export async function up({ tx, helpers }) {
   const toolIds = Object.keys(TOOL_SEO_METADATA);
   const { rows } = await tx.query(
     `SELECT tool_id, app, name, description, spec, translations, enabled
@@ -1136,6 +1129,9 @@ export async function up({ tx }) {
     };
 
     const nextSpec = structuredClone(row.spec);
+    if (nextSpec.toolId !== row.tool_id || nextSpec.app !== row.app) {
+      throw new Error(`Spec identity mismatch for ${row.tool_id}.`);
+    }
     if (nextSpec.content && typeof nextSpec.content === "object" && !Array.isArray(nextSpec.content)) {
       nextSpec.content.seoTitle = meta.seoTitle;
     }
@@ -1143,33 +1139,14 @@ export async function up({ tx }) {
       nextSpec.keywords = nextSpec.keywords.map((kw) => cleanKeyword(row.tool_id, kw));
     }
 
-    const parsedSpec = parseToolSpec(nextSpec);
-    if (!parsedSpec.ok) {
-      throw new Error(`Invalid spec for ${row.tool_id}: ${parsedSpec.issues.join("; ")}`);
-    }
-    if (parsedSpec.spec.toolId !== row.tool_id || parsedSpec.spec.app !== row.app) {
-      throw new Error(`Spec identity mismatch for ${row.tool_id}.`);
-    }
-
-    const requiredEnglish = extractToolMessages(
-      overlayEnglishLists({ ...parsedSpec.spec, name: row.name, description: row.description }, nextEnMessages),
-    );
-    const issues = validateToolTranslation("en", nextEnMessages, requiredEnglish, {
-      publish: Boolean(row.enabled) || en.status === "published",
-    });
-    if (issues.length > 0) {
-      throw new Error(
-        `Invalid English translations for ${row.tool_id}: ${issues.map((i) => `${i.key}: ${i.message}`).join("; ")}`,
-      );
-    }
-
     await tx.query(
       `UPDATE managed_tools
        SET spec = $1::json,
-           translations = $2::jsonb,
            updated_at = now()
-       WHERE tool_id = $3`,
-      [JSON.stringify(nextSpec), JSON.stringify(nextTranslations), row.tool_id],
+       WHERE tool_id = $2`,
+      [JSON.stringify(nextSpec), row.tool_id],
     );
+
+    await helpers.saveValidatedTranslations(row.tool_id, nextTranslations, ["en"]);
   }
 }
