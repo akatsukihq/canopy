@@ -12,10 +12,12 @@ import {
 } from "@/components/ui/index.tsx";
 import styles from "./codeHighlight.module.css";
 
-export function CopyCode({ code }: { code: string }) {
+export function CopyCode({ code, variant = "floating" }: { code: string; variant?: "floating" | "inline" }) {
   const [feedback, setFeedback] = useState<{ code: string; status: "copied" | "failed" } | null>(null);
   const status = feedback?.code === code ? feedback.status : null;
   const label = status === "copied" ? "Copied" : status === "failed" ? "Retry copying code" : "Copy code";
+  const inline = variant === "inline";
+  const inlineLabel = status === "copied" ? "Copied" : status === "failed" ? "Retry" : "Copy";
 
   async function copy() {
     setFeedback(null);
@@ -29,14 +31,18 @@ export function CopyCode({ code }: { code: string }) {
   }
 
   return (
-    <div className={styles.copyControl} contentEditable={false} data-feedback={status ?? undefined}>
+    <div
+      className={inline ? styles.copyControlInline : styles.copyControl}
+      contentEditable={false}
+      data-feedback={status ?? undefined}
+    >
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
             <ToolActionButton
               action="copy"
-              iconOnly
-              className="bg-muted"
+              iconOnly={!inline}
+              className={inline ? "text-muted-foreground" : "bg-muted"}
               type="button"
               aria-label={label}
               icon={
@@ -48,7 +54,7 @@ export function CopyCode({ code }: { code: string }) {
               }
               onClick={() => void copy()}
             >
-              {label}
+              {inline ? inlineLabel : label}
             </ToolActionButton>
           </TooltipTrigger>
           <TooltipContent>{label}</TooltipContent>

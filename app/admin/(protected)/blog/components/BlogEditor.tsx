@@ -50,6 +50,7 @@ import { BlogBlockControls } from "./BlogBlockControls";
 import { BlogImageView } from "./BlogImageView";
 import { BlogTaskItemView } from "./BlogTaskItemView";
 import { BlogCodeBlockView } from "./BlogCodeBlockView";
+import { BlogWorkflowRecipeNode } from "./BlogWorkflowView";
 import { BlogImageCropDialog } from "./BlogImageCropDialog";
 import { mediaUrl } from "@/lib/media";
 import { BlogImageNode as BaseBlogImageNode, blogEditorImageSource as imageSource } from "../lib/imageNode";
@@ -67,6 +68,10 @@ import contentStyles from "@/components/content/content.module.css";
 
 function bodyImages(node: JSONContent): JSONContent[] {
   return node.type === "image" ? [node] : (node.content ?? []).flatMap(bodyImages);
+}
+
+function bodyWorkflowRecipes(node: JSONContent): JSONContent[] {
+  return node.type === "workflowRecipe" ? [node] : (node.content ?? []).flatMap(bodyWorkflowRecipes);
 }
 
 const BlogImageNode = BaseBlogImageNode.extend({
@@ -292,6 +297,7 @@ export function BlogEditor({
       BlogTableCell,
       BlogTableHeader,
       BlogImageNode.configure({ onUploadImage: uploadInlineImage }),
+      BlogWorkflowRecipeNode,
     ],
     content: document.body,
     enablePasteRules: false,
@@ -693,7 +699,11 @@ export function BlogEditor({
                 label: "Article body",
                 valid:
                   !!editor?.getText().trim() ||
-                  bodyImages(document.body).some((node) => !!String(node.attrs?.alt ?? "").trim()),
+                  bodyImages(document.body).some((node) => !!String(node.attrs?.alt ?? "").trim()) ||
+                  bodyWorkflowRecipes(document.body).some(
+                    (node) =>
+                      !!String(node.attrs?.title ?? "").trim() || !!String(node.attrs?.description ?? "").trim(),
+                  ),
               },
               {
                 id: "author",

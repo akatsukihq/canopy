@@ -1520,3 +1520,198 @@ describe("Workflow Studio — missing input detection (findMissingWorkflowInputs
     ]);
   });
 });
+
+import {
+  buildWorkflowStudioHref,
+  decodeWorkflowHash,
+  encodeWorkflowHash,
+  extractWorkflowHashToken,
+  MAX_ENCODED_WORKFLOW_HASH_CHARS,
+  MAX_SHARED_WORKFLOW_NODES,
+  summarizeWorkflowGraph,
+  WORKFLOW_HASH_PREFIX,
+  WORKFLOW_STUDIO_PATH,
+  WORKFLOW_TEMPLATE_PARAM,
+} from "../tools/data-pipeline/workflowShare.ts";
+
+describe("Workflow Studio — 1-click URL sharing & Visa/Mortgage PDF template", () => {
+  test("visa-mortgage-pdf built-in template has 10 nodes, 9 edges, disabled unlock-bank, and validates cleanly", async () => {
+    const { parseSettings } = await import("../lib/tool-framework/settings.ts");
+    const template = WORKFLOW_TEMPLATES.find((tpl) => tpl.id === "visa-mortgage-pdf");
+    assert.ok(template, "Expected visa-mortgage-pdf template in WORKFLOW_TEMPLATES");
+
+    expect(template.name).toBe("Visa & Mortgage PDF (< 2 MB)");
+    expect(template.family).toBe("pdf");
+    expect(template.graph.nodes).toHaveLength(10);
+    expect(template.graph.edges).toHaveLength(9);
+
+    const byId = new Map(template.graph.nodes.map((node) => [node.id, node]));
+    expect([...byId.keys()]).toEqual([
+      "photos-in",
+      "strip-exif",
+      "resize-scans",
+      "photos-to-pdf",
+      "pdfs-in",
+      "unlock-bank",
+      "merge-packet",
+      "page-nums",
+      "compress-2mb",
+      "final-packet",
+    ]);
+    expect(byId.get("unlock-bank")?.disabled).toBe(true);
+    expect(byId.get("photos-in")?.disabled).toBeUndefined();
+
+    // Every node exists in catalog and has valid settings
+    for (const node of template.graph.nodes) {
+      const def = getNodeDefinition(node.typeId);
+      assert.ok(def, `Missing catalog definition for ${node.typeId}`);
+      expect(parseSettings(def.settingsSpec, node.settings)).toBeTypeOf("object");
+    }
+
+    // Every edge connects valid nodes with compatible ports
+    for (const edge of template.graph.edges) {
+      const sourceNode = byId.get(edge.source);
+      const targetNode = byId.get(edge.target);
+      assert.ok(sourceNode && targetNode, `Invalid edge endpoints: ${edge.source} -> ${edge.target}`);
+      const sourceDef = getNodeDefinition(sourceNode.typeId);
+      const targetDef = getNodeDefinition(targetNode.typeId);
+      const sourcePort = sourceDef?.outputs.find((p) => p.id === edge.sourceHandle);
+      const targetPort = targetDef?.inputs.find((p) => p.id === edge.targetHandle);
+      assert.ok(sourcePort && targetPort, `Invalid handles on edge ${edge.id}`);
+      expect(arePortsCompatible(sourcePort.kind, targetPort.kind)).toBe(true);
+    }
+
+    // Acyclic DAG & lossless JSON roundtrip
+    const sorted = topologicalSort(template.graph.nodes, template.graph.edges);
+    assert.equal(sorted.ok, true);
+    expect(sorted.order).toHaveLength(10);
+
+    const reparsed = parseWorkflowJson(serializeWorkflow(template.graph));
+    assert.equal(reparsed.ok, true);
+    expect(serializeWorkflow(reparsed.graph)).toBe(serializeWorkflow(template.graph));
+  });
+
+  test("encodeWorkflowHash and decodeWorkflowHash roundtrip the 10-node visa-mortgage-pdf template", () => {
+    const template = WORKFLOW_TEMPLATES.find((tpl) => tpl.id === "visa-mortgage-pdf");
+    assert.ok(template);
+
+    const token = encodeWorkflowHash(template.graph);
+    expect(token.length).toBeGreaterThan(20);
+    // Base64url characters only (URL-safe without percent encoding)
+    expect(/^[A-Za-z0-9_-]+$/.test(token)).toBe(true);
+
+    const decodedFromToken = decodeWorkflowHash(token);
+    assert.equal(decodedFromToken.ok, true);
+    expect(serializeWorkflow(decodedFromToken.graph)).toBe(serializeWorkflow(template.graph));
+    expect(decodedFromToken.graph.nodes.find((n) => n.id === "unlock-bank")?.disabled).toBe(true);
+
+    const decodedFromHash = decodeWorkflowHash(`${WORKFLOW_HASH_PREFIX}${token}`);
+    assert.equal(decodedFromHash.ok, true);
+    expect(serializeWorkflow(decodedFromHash.graph)).toBe(serializeWorkflow(template.graph));
+  });
+
+  test("extractWorkflowHashToken parses single-key, multi-key, and empty hashes", () => {
+    expect(extractWorkflowHashToken("#workflow=abc123_DEF-456")).toBe("abc123_DEF-456");
+    expect(extractWorkflowHashToken("#foo=1&workflow=tok_99")).toBe("tok_99");
+    expect(extractWorkflowHashToken("#workflow=tok_first&bar=2")).toBe("tok_first");
+    expect(extractWorkflowHashToken("workflow=no_leading_hash")).toBe("no_leading_hash");
+    expect(extractWorkflowHashToken("")).toBeNull();
+    expect(extractWorkflowHashToken("#")).toBeNull();
+    expect(extractWorkflowHashToken("#workflow=")).toBeNull();
+    expect(extractWorkflowHashToken("#section=intro")).toBeNull();
+  });
+
+  test("decodeWorkflowHash rejects empty, invalid base64, corrupt deflate, oversized, empty-nodes, and oversized-node-count payloads", () => {
+    expect(decodeWorkflowHash("").ok).toBe(false);
+    expect(decodeWorkflowHash("#workflow=").ok).toBe(false);
+
+    const badBase64 = decodeWorkflowHash("!!!not-valid-base64!!!");
+    assert.equal(badBase64.ok, false);
+    expect(badBase64.error).toMatch(/invalid|truncated/i);
+
+    const corruptDeflate = decodeWorkflowHash("AAAA");
+    assert.equal(corruptDeflate.ok, false);
+    expect(corruptDeflate.error).toMatch(/decompress/i);
+
+    const oversized = decodeWorkflowHash("A".repeat(MAX_ENCODED_WORKFLOW_HASH_CHARS + 1));
+    assert.equal(oversized.ok, false);
+    expect(oversized.error).toMatch(/too large/i);
+
+    const emptyGraphToken = encodeWorkflowHash({ version: 2, nodes: [], edges: [] });
+    const emptyGraph = decodeWorkflowHash(emptyGraphToken);
+    assert.equal(emptyGraph.ok, false);
+    expect(emptyGraph.error).toMatch(/no nodes/i);
+
+    const tooManyNodes = Array.from({ length: MAX_SHARED_WORKFLOW_NODES + 1 }, (_, index) =>
+      createWorkflowNode("input.text", { x: index * 10, y: 0 }, {}, { id: `n-${index}` }),
+    );
+    const tooManyToken = encodeWorkflowHash({ version: 2, nodes: tooManyNodes, edges: [] });
+    const tooManyResult = decodeWorkflowHash(tooManyToken);
+    assert.equal(tooManyResult.ok, false);
+    expect(tooManyResult.error).toMatch(/too many nodes/i);
+  });
+
+  test("buildWorkflowStudioHref generates ?template= links for templateId and #workflow= links for custom graphs", () => {
+    const templateHref = buildWorkflowStudioHref({ templateId: "visa-mortgage-pdf" });
+    expect(templateHref).toBe(`${WORKFLOW_STUDIO_PATH}?${WORKFLOW_TEMPLATE_PARAM}=visa-mortgage-pdf`);
+
+    const customBaseTemplateHref = buildWorkflowStudioHref({
+      templateId: "csv-fanout",
+      basePath: "/es/devtools/data-pipeline",
+    });
+    expect(customBaseTemplateHref).toBe(`/es/devtools/data-pipeline?${WORKFLOW_TEMPLATE_PARAM}=csv-fanout`);
+
+    const customGraph = {
+      version: 2,
+      nodes: [
+        createWorkflowNode("input.text", { x: 0, y: 0 }, { text: "hi" }, { id: "in-1" }),
+        createWorkflowNode("output.preview", { x: 300, y: 0 }, {}, { id: "out-1" }),
+      ],
+      edges: [{ id: "e1", source: "in-1", sourceHandle: "out", target: "out-1", targetHandle: "in" }],
+    };
+    const graphHref = buildWorkflowStudioHref({ graph: customGraph });
+    expect(graphHref.startsWith(`${WORKFLOW_STUDIO_PATH}${WORKFLOW_HASH_PREFIX}`)).toBe(true);
+    const decoded = decodeWorkflowHash(graphHref.slice(WORKFLOW_STUDIO_PATH.length));
+    assert.equal(decoded.ok, true);
+    expect(serializeWorkflow(decoded.graph)).toBe(serializeWorkflow(customGraph));
+
+    // Empty graph without templateId falls back to base path
+    expect(buildWorkflowStudioHref({ graph: { version: 2, nodes: [], edges: [] } })).toBe(WORKFLOW_STUDIO_PATH);
+  });
+
+  test("summarizeWorkflowGraph returns topological step order, input/output/branch counts, and disabled flags", () => {
+    const template = WORKFLOW_TEMPLATES.find((tpl) => tpl.id === "visa-mortgage-pdf");
+    assert.ok(template);
+
+    const summary = summarizeWorkflowGraph(template.graph);
+    expect(summary.nodeCount).toBe(10);
+    expect(summary.edgeCount).toBe(9);
+    expect(summary.inputCount).toBe(2);
+    expect(summary.outputCount).toBe(1);
+    expect(summary.branchCount).toBe(2);
+    expect(summary.steps).toHaveLength(10);
+
+    // Topological ordering: every edge's source appears before its target
+    const indexById = new Map(summary.steps.map((step, idx) => [step.id, idx]));
+    for (const edge of template.graph.edges) {
+      expect(indexById.get(edge.source)).toBeLessThan(indexById.get(edge.target));
+    }
+
+    const unlockStep = summary.steps.find((step) => step.id === "unlock-bank");
+    expect(unlockStep).toEqual({
+      id: "unlock-bank",
+      typeId: "pdf.unlock",
+      label: "Unlock Statement",
+      kind: "transform",
+      disabled: true,
+    });
+
+    const photosInStep = summary.steps.find((step) => step.id === "photos-in");
+    expect(photosInStep?.kind).toBe("input");
+    expect(photosInStep?.disabled).toBe(false);
+
+    const finalStep = summary.steps.find((step) => step.id === "final-packet");
+    expect(finalStep?.kind).toBe("output");
+    expect(finalStep?.label).toBe("Portal-Ready PDF");
+  });
+});

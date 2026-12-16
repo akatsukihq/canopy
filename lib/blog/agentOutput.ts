@@ -18,7 +18,7 @@ const MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
 function preservedNodes(node: BlogNode): string[] {
   const result: string[] = [];
   const visit = (value: BlogNode) => {
-    if (["image", "table", "codeBlock", "inlineMath", "blockMath"].includes(value.type)) {
+    if (["image", "table", "codeBlock", "inlineMath", "blockMath", "workflowRecipe"].includes(value.type)) {
       result.push(serializeAgentValue(value));
       return;
     }

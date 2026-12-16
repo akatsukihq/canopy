@@ -6,6 +6,10 @@ import { MAX_MATH_LENGTH, renderMath } from "../markdown/math.ts";
 import { BLOG_IMAGE_PUBLIC_ID, BLOG_TITLE_WORD_LIMIT, blogTitleWordCount, blogImageDelivery } from "./utils.ts";
 import { safeLink as validateLink } from "../content/links.ts";
 import { mediaRef, mediaUrl, type MediaRef } from "../media/index.ts";
+import { parseWorkflowJson, serializeWorkflow } from "../../tools/data-pipeline/workflowTypes.ts";
+import { buildWorkflowStudioHref } from "../../tools/data-pipeline/workflowShare.ts";
+
+export const MAX_WORKFLOW_RECIPE_JSON_LENGTH = 65_536;
 
 export interface BlogImage {
   media: MediaRef;
@@ -41,7 +45,8 @@ type NodeType =
   | "codeBlock"
   | "inlineMath"
   | "blockMath"
-  | "image";
+  | "image"
+  | "workflowRecipe";
 export interface BlogNode {
   type: NodeType;
   attrs?: Record<string, string | number | number[] | boolean | null | MediaRef>;
@@ -174,9 +179,7 @@ export function validateBlogImage(input: unknown): BlogImage {
     );
   }
   const media = parsed.data;
-  if (
-    !BLOG_IMAGE_PUBLIC_ID.test(media.entry.publicId)
-  )
+  if (!BLOG_IMAGE_PUBLIC_ID.test(media.entry.publicId))
     fail("Image public ID must identify an uploaded immutable blog asset.");
   const image: BlogImage = {
     media,
@@ -248,6 +251,7 @@ const BLOCKS: NodeType[] = [
   "codeBlock",
   "blockMath",
   "image",
+  "workflowRecipe",
 ];
 const CHILDREN: Partial<Record<NodeType, readonly NodeType[]>> = {
   doc: BLOCKS,
@@ -390,6 +394,31 @@ function validateBody(input: unknown): BlogNode {
         displayWidth: displayWidth == null ? 100 : integer(displayWidth, "Image display width", 10, 100),
         alignment: alignment == null ? "center" : (alignment as string),
       };
+    } else if (type === "workflowRecipe") {
+      keys(attrs, ["workflowJson", "title", "description", "templateId", "filename"], "Workflow recipe attributes");
+      const rawJson = string(attrs.workflowJson, "Workflow JSON", MAX_WORKFLOW_RECIPE_JSON_LENGTH, false).trim();
+      if (!rawJson) fail("Workflow JSON must not be empty.");
+      const parsed = parseWorkflowJson(rawJson);
+      if (!parsed.ok) fail(parsed.error);
+      if (parsed.graph.nodes.length === 0) fail("Workflow recipe must include at least one node.");
+      const canonicalJson = serializeWorkflow(parsed.graph);
+      if (canonicalJson.length > MAX_WORKFLOW_RECIPE_JSON_LENGTH)
+        fail(`Workflow JSON must be at most ${MAX_WORKFLOW_RECIPE_JSON_LENGTH} characters.`);
+      const title = attrs.title == null ? null : string(attrs.title, "Workflow title", 140) || null;
+      const description =
+        attrs.description == null ? null : string(attrs.description, "Workflow description", 300) || null;
+      const templateId = attrs.templateId == null ? null : string(attrs.templateId, "Workflow template ID", 80) || null;
+      if (templateId && !/^[a-z0-9-]+$/.test(templateId)) fail("Workflow template ID must be a valid slug.");
+      const filename = attrs.filename == null ? null : string(attrs.filename, "Workflow filename", 120) || null;
+      if (filename && (!/^[a-zA-Z0-9][a-zA-Z0-9._ -]*$/.test(filename) || filename.includes("..")))
+        fail("Workflow filename must be a safe file name.");
+      node.attrs = {
+        workflowJson: canonicalJson,
+        title,
+        description,
+        templateId,
+        filename,
+      };
     } else if (type === "tableCell" || type === "tableHeader") {
       keys(attrs, ["colspan", "rowspan", "colwidth", "align", "backgroundColor"], "Table cell attributes");
       const colspan = attrs.colspan === undefined ? 1 : integer(attrs.colspan, "Column span", 1, 100);
@@ -512,6 +541,10 @@ function nodeText(node: BlogNode): string {
   if (node.type === "text") return node.text ?? "";
   if (node.type === "inlineMath" || node.type === "blockMath") return String(node.attrs?.latex ?? "");
   if (node.type === "image") return [node.attrs?.alt, node.attrs?.caption].filter(Boolean).join(" ");
+  if (node.type === "workflowRecipe") {
+    const text = [node.attrs?.title, node.attrs?.description].filter(Boolean).join(" ");
+    return text ? `${text}\n` : "";
+  }
   if (node.type === "hardBreak" || node.type === "horizontalRule") return "\n";
   const text = (node.content ?? []).map(nodeText).join("");
   return ["doc", "paragraph", "heading", "codeBlock", "tableCell", "tableHeader"].includes(node.type)
@@ -676,6 +709,30 @@ export function renderBlogDocument(input: BlogDocument): {
         const sizes = `auto, (min-width: 1440px) ${Math.round((1015 * Number(displayWidth)) / 100)}px, ${displayWidth}vw`;
         return `<figure style="${layout}"><img src="${escapeHtml(delivery.src)}" srcset="${escapeHtml(delivery.srcSet)}" sizes="${sizes}" alt="${escapeHtml(image.alt)}" width="${image.media.width}" height="${image.media.height}" style="width:100%;height:auto" loading="lazy" decoding="async">${image.caption ? `<figcaption>${escapeHtml(image.caption)}</figcaption>` : ""}</figure>`;
       }
+      case "workflowRecipe": {
+        const rawJson = String(node.attrs?.workflowJson ?? "");
+        let prettyJson = rawJson;
+        try {
+          prettyJson = JSON.stringify(JSON.parse(rawJson), null, 2);
+        } catch {
+          // Validated workflowJson always parses; keep raw fallback if ever bypassed.
+        }
+        const title = typeof node.attrs?.title === "string" && node.attrs.title ? node.attrs.title : null;
+        const description =
+          typeof node.attrs?.description === "string" && node.attrs.description ? node.attrs.description : null;
+        const templateId =
+          typeof node.attrs?.templateId === "string" && node.attrs.templateId ? node.attrs.templateId : null;
+        const filename = typeof node.attrs?.filename === "string" && node.attrs.filename ? node.attrs.filename : null;
+        const attrs = [
+          'class="workflow-recipe"',
+          'data-workflow-recipe="true"',
+          ...(title ? [`data-workflow-title="${escapeHtml(title)}"`] : []),
+          ...(description ? [`data-workflow-description="${escapeHtml(description)}"`] : []),
+          ...(templateId ? [`data-workflow-template="${escapeHtml(templateId)}"`] : []),
+          ...(filename ? [`data-workflow-filename="${escapeHtml(filename)}"`] : []),
+        ].join(" ");
+        return `<section ${attrs}><pre><code class="language-workflow">${escapeHtml(prettyJson)}</code></pre></section>`;
+      }
     }
   }
   const html = render(normalizeBlogMath(document.body));
@@ -774,10 +831,7 @@ function renderMarkdownBlocks(nodes: readonly BlogNode[] | undefined): string {
 function renderMarkdownListItem(node: BlogNode, marker: string): string {
   const children = node.content ?? [];
   const first = children[0] ? renderMarkdownBlock(children[0]) : "";
-  const rest = children
-    .slice(1)
-    .map(renderMarkdownBlock)
-    .filter(Boolean);
+  const rest = children.slice(1).map(renderMarkdownBlock).filter(Boolean);
   const continuationIndent = " ".repeat(marker.length);
   const firstLines = first.split("\n");
   const head = `${marker}${firstLines[0] ?? ""}`;
@@ -893,6 +947,34 @@ function renderMarkdownBlock(node: BlogNode): string {
       const line = `![${alt}](${formatLinkDestination(blogImageUrl(image))})`;
       const caption = image.caption.replace(/\s+/g, " ").trim();
       return caption ? `${line}\n*${caption}*` : line;
+    }
+    case "workflowRecipe": {
+      const rawJson = String(node.attrs?.workflowJson ?? "");
+      const parsed = parseWorkflowJson(rawJson);
+      let prettyJson = rawJson;
+      try {
+        prettyJson = JSON.stringify(JSON.parse(rawJson), null, 2);
+      } catch {
+        // Keep raw string if parsing fails.
+      }
+      const title = typeof node.attrs?.title === "string" ? node.attrs.title.trim() : "";
+      const description = typeof node.attrs?.description === "string" ? node.attrs.description.trim() : "";
+      const templateId = typeof node.attrs?.templateId === "string" ? node.attrs.templateId.trim() || null : null;
+      const href = buildWorkflowStudioHref({
+        graph: parsed.ok ? parsed.graph : undefined,
+        templateId,
+      });
+      let maxRun = 0;
+      for (const match of prettyJson.matchAll(/`+/g)) {
+        if (match[0].length > maxRun) maxRun = match[0].length;
+      }
+      const fence = "`".repeat(Math.max(3, maxRun + 1));
+      const parts: string[] = [];
+      if (title) parts.push(`**${title}**`);
+      if (description) parts.push(description);
+      parts.push(`${fence}workflow\n${prettyJson}\n${fence}`);
+      parts.push(`[Open in Workflow Studio](${formatLinkDestination(href)})`);
+      return parts.join("\n\n");
     }
     default:
       return "";

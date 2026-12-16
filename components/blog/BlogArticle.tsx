@@ -150,7 +150,7 @@ export function BlogArticle({ document, publication }: Props) {
           )}
           <div className={styles.main}>
             <div dir="auto">
-              <RichContent showToaster html={html} />
+              <RichContent showToaster html={html} collapsibleCodeBlocks />
             </div>
             {relatedToolLinks.length > 0 && (
               <Card className={styles.toolHandoff}>

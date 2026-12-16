@@ -67,3 +67,36 @@ test("code copy preserves source, reports success, resets for edits, and recover
   await setImmediate();
   expect(status(render(source))).toBe("Code copied to clipboard.");
 });
+
+test("inline CopyCode variant renders visible text label and preserves copy behavior", async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const copied = [];
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: {
+      clipboard: {
+        async writeText(code) {
+          copied.push(code);
+        },
+      },
+    },
+  });
+  onTestFinished(() => {
+    if (original) Object.defineProperty(globalThis, "navigator", original);
+    else delete globalThis.navigator;
+  });
+
+  state.value = null;
+  const source = "line 1\nline 2\n";
+  const initialButton = button(walk(CopyCode({ code: source, variant: "inline" })));
+  expect(initialButton.iconOnly).toBe(false);
+  expect(initialButton["aria-label"]).toBe("Copy code");
+  expect(initialButton.children).toBe("Copy");
+
+  initialButton.onClick();
+  await setImmediate();
+  expect(copied).toEqual([source]);
+  const copiedButton = button(walk(CopyCode({ code: source, variant: "inline" })));
+  expect(copiedButton.children).toBe("Copied");
+  expect(copiedButton["aria-label"]).toBe("Copied");
+});

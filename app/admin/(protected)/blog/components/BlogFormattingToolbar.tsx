@@ -39,6 +39,7 @@ import {
   Underline,
   Undo2,
   Upload,
+  Workflow,
   X,
 } from "lucide-react";
 import type { BlogImage } from "@/lib/blog/document";
@@ -60,6 +61,7 @@ import styles from "./BlogEditor.module.css";
 import { BlogEditorLinkForm } from "./BlogLinkForm";
 import { BlogHeadingMenuItems } from "./BlogHeadingMenuItems";
 import { BlogColorPalette, BLOG_HIGHLIGHT_COLORS } from "./BlogColorPalette";
+import { WorkflowRecipeForm } from "./BlogWorkflowView";
 
 type Props = {
   editor: Editor | null;
@@ -260,6 +262,7 @@ export function BlogBlockMenu({
   const [imageMode, setImageMode] = useState(false);
   const [tableMode, setTableMode] = useState(false);
   const [linkMode, setLinkMode] = useState(false);
+  const [workflowMode, setWorkflowMode] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [uploadedImage, setUploadedImage] = useState<BlogImage | null>(null);
@@ -386,6 +389,7 @@ export function BlogBlockMenu({
       setImageMode(false);
       setTableMode(false);
       setLinkMode(false);
+      setWorkflowMode(false);
       requestAnimationFrame(() => menu.current?.querySelector<HTMLButtonElement>("button")?.focus());
     } else {
       changeOpen(false);
@@ -395,6 +399,7 @@ export function BlogBlockMenu({
     setImageMode(false);
     setTableMode(false);
     setLinkMode(false);
+    setWorkflowMode(false);
     setError("");
     requestAnimationFrame(() => menu.current?.querySelector<HTMLButtonElement>("button")?.focus());
   }
@@ -410,6 +415,7 @@ export function BlogBlockMenu({
     setImageMode(true);
     setTableMode(false);
     setLinkMode(false);
+    setWorkflowMode(false);
     setOpen(true);
     onImageRequestHandled?.();
   }, [imageRequest, editor, onImageRequestHandled]);
@@ -482,6 +488,7 @@ export function BlogBlockMenu({
           setImageMode(false);
           setTableMode(false);
           setLinkMode(false);
+          setWorkflowMode(false);
           setError("");
         }
       }}
@@ -515,21 +522,39 @@ export function BlogBlockMenu({
               ? `${menuClass} w-60 max-w-[calc(100vw-32px)] p-2.5`
               : imageMode
                 ? `${menuClass} w-[360px] max-w-[calc(100vw-32px)] p-4`
-                : linkMode
-                  ? `${menuClass} w-80 max-w-[calc(100vw-32px)] space-y-3 p-3`
-                  : `${menuClass} w-48 max-w-[calc(100vw-32px)]`
+                : workflowMode
+                  ? "z-50 flex max-h-[min(76vh,var(--radix-popover-content-available-height))] w-[400px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-lg"
+                  : linkMode
+                    ? `${menuClass} w-80 max-w-[calc(100vw-32px)] space-y-3 p-3`
+                    : `${menuClass} w-48 max-w-[calc(100vw-32px)]`
           }
           onInteractOutside={(event) => {
-            if (hasPendingImage || busy) event.preventDefault();
+            if (
+              hasPendingImage ||
+              busy ||
+              (workflowMode &&
+                event.target instanceof Element &&
+                Boolean(event.target.closest('[data-slot="select-content"]')))
+            ) {
+              event.preventDefault();
+            }
           }}
           onPointerDownOutside={(event) => {
-            if (hasPendingImage || busy) event.preventDefault();
+            if (
+              hasPendingImage ||
+              busy ||
+              (workflowMode &&
+                event.target instanceof Element &&
+                Boolean(event.target.closest('[data-slot="select-content"]')))
+            ) {
+              event.preventDefault();
+            }
           }}
           onEscapeKeyDown={(event) => {
             if (hasPendingImage || busy) event.preventDefault();
           }}
           onFocusOutside={(event) => {
-            if (imageMode || tableMode || linkMode) event.preventDefault();
+            if (imageMode || tableMode || linkMode || workflowMode) event.preventDefault();
           }}
           onCloseAutoFocus={(event) => {
             if (keepEditorFocus.current) {
@@ -576,6 +601,61 @@ export function BlogBlockMenu({
               onInsert={insertTable}
               onBack={backToBlocks}
             />
+          ) : workflowMode ? (
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+                <div className="flex items-center gap-1.5">
+                  <BackButton label="Back to blocks" onClick={backToBlocks} className="-ml-1.5" />
+                  <p className="text-sm font-semibold text-foreground">Insert workflow recipe</p>
+                </div>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      size="icon-xs"
+                      variant="ghost"
+                      className="-mr-1 text-muted-foreground"
+                      aria-label="Close"
+                      onClick={() => changeOpen(false)}
+                    >
+                      <X aria-hidden="true" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Close</TooltipContent>
+                </Tooltip>
+              </div>
+              {error && (
+                <p
+                  role="alert"
+                  className="shrink-0 border-b border-border bg-destructive/5 px-4 py-2 text-xs text-destructive"
+                >
+                  {error}
+                </p>
+              )}
+              <WorkflowRecipeForm
+                compact
+                submitLabel="Insert workflow"
+                disabled={disabled || !editor?.isEditable}
+                onCancel={() => changeOpen(false)}
+                onSubmit={(value) => {
+                  if (!editor || editor.isDestroyed || !editor.isEditable || disabled) return;
+                  setError("");
+                  const insertion = pendingInsertion.current ?? captureBlogInsertion(editor, atEnd, blockPosition);
+                  pendingInsertion.current = insertion;
+                  const inserted = insertion.insert({
+                    type: "workflowRecipe",
+                    attrs: value,
+                  });
+                  if (!inserted) {
+                    setError("Couldn’t insert the workflow recipe. Select a place in the article and try again.");
+                    return;
+                  }
+                  keepEditorFocus.current = true;
+                  editor.commands.focus();
+                  changeOpen(false);
+                }}
+              />
+            </div>
           ) : imageMode ? (
             <div className="space-y-3.5">
               <div className="flex items-center justify-between gap-2 border-b border-border pb-2.5">
@@ -888,6 +968,17 @@ export function BlogBlockMenu({
                     {label}
                   </EditorMenuItem>
                 ))}
+                <EditorMenuItem
+                  aria-label="Insert workflow recipe"
+                  onClick={() => {
+                    if (editor) pendingInsertion.current ??= captureBlogInsertion(editor, atEnd, blockPosition);
+                    setError("");
+                    setWorkflowMode(true);
+                  }}
+                >
+                  <Workflow aria-hidden="true" />
+                  Workflow recipe
+                </EditorMenuItem>
               </div>
               <Separator className="my-2" />
               <div role="group" aria-label="Upload" className="flex flex-col">

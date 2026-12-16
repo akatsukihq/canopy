@@ -15,7 +15,7 @@ import {
   type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { ChevronDown, Download, LayoutGrid, Play, Plus, Square, Upload, X } from "lucide-react";
+import { ChevronDown, Download, LayoutGrid, Link2, Play, Plus, Square, Upload, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { type ChangeEvent, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -53,6 +53,12 @@ import { WORKFLOW_TEMPLATES, type WorkflowTemplate } from "./templates.ts";
 import { cleanupWorkflowArtifacts, createIdleSnapshot, runWorkflow, type WorkflowCache } from "./workflowEngine.ts";
 import { findMissingWorkflowInputs, type MissingWorkflowInput } from "./workflowInputs.ts";
 import { getIconBadgeTone, WorkflowNode, WorkflowNodeIcon, type WorkflowCanvasNode } from "./WorkflowNode.tsx";
+import {
+  buildWorkflowStudioHref,
+  decodeWorkflowHash,
+  extractWorkflowHashToken,
+  WORKFLOW_TEMPLATE_PARAM,
+} from "./workflowShare.ts";
 import {
   arePortsCompatible,
   autoLayoutWorkflow,
@@ -514,6 +520,11 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
   snapshotRef.current = snapshot;
   const graphRef = useRef<WorkflowGraph>(graph);
   graphRef.current = graph;
+  const activeTemplateIdRef = useRef<string | null>(activeTemplateId);
+  activeTemplateIdRef.current = activeTemplateId;
+  const didHandleMountHashRef = useRef(false);
+  const didLoadValidHashRef = useRef(false);
+  const didLoadTemplateParamRef = useRef(false);
   const inputFilesRef = useRef<Record<string, readonly File[]>>(inputFilesByNode);
   inputFilesRef.current = inputFilesByNode;
   const inputDialogNodeIdsRef = useRef<readonly string[] | null>(inputDialogNodeIds);
@@ -539,6 +550,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
     addNode: (_typeId: string) => {},
     autoLayout: () => {},
     exportJson: () => {},
+    copyShareLink: () => {},
     clearCanvas: () => {},
     runWorkflow: () => {},
     cancelRun: () => {},
@@ -549,6 +561,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
     graphRef.current = nextGraph;
     if (options?.clearTemplate !== false) {
       setActiveTemplateId(null);
+      activeTemplateIdRef.current = null;
     }
     const serialized = serializeWorkflow(nextGraph);
     lastSyncedJsonRef.current = serialized;
@@ -589,12 +602,106 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
     abortRef.current?.abort();
   }
 
-  // Initial mount: auto-run once only when hydrated with an existing pure-data workflow
+  function loadWorkflowFromHash(hash: string): boolean {
+    const token = extractWorkflowHashToken(hash);
+    if (!token) return false;
+    const parsed = decodeWorkflowHash(token);
+    if (!parsed.ok) {
+      toast.error(parsed.error);
+      return false;
+    }
+
+    const previousGraph = graphRef.current;
+    const previousTemplateId = activeTemplateIdRef.current;
+    const canRestore =
+      previousGraph.nodes.length > 0 && serializeWorkflow(previousGraph) !== serializeWorkflow(parsed.graph);
+
+    abortRef.current?.abort();
+    void cleanupWorkflowArtifacts(snapshotRef.current, cacheRef.current);
+    cacheRef.current.clear();
+    inputFilesRef.current = {};
+    setInputFilesByNode({});
+    setInputDialogNodeIds(null);
+    setSelectedNodeId(null);
+    setSelectedEdgeId(null);
+    setSnapshot(createIdleSnapshot(parsed.graph));
+    commitGraph(parsed.graph);
+    setLayoutVersion((v) => v + 1);
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+
+    const nodeCount = parsed.graph.nodes.length;
+    toast.success(`Loaded shared workflow (${nodeCount} ${nodeCount === 1 ? "node" : "nodes"}).`, {
+      ...(canRestore
+        ? {
+            action: {
+              label: "Restore previous",
+              onClick: () => {
+                abortRef.current?.abort();
+                void cleanupWorkflowArtifacts(snapshotRef.current, cacheRef.current);
+                cacheRef.current.clear();
+                inputFilesRef.current = {};
+                setInputFilesByNode({});
+                setInputDialogNodeIds(null);
+                setSelectedNodeId(null);
+                setSelectedEdgeId(null);
+                setActiveTemplateId(previousTemplateId);
+                activeTemplateIdRef.current = previousTemplateId;
+                setSnapshot(createIdleSnapshot(previousGraph));
+                commitGraph(previousGraph, { clearTemplate: false });
+                setLayoutVersion((v) => v + 1);
+              },
+            },
+          }
+        : {}),
+    });
+    return true;
+  }
+
+  const loadWorkflowFromHashRef = useRef(loadWorkflowFromHash);
+  loadWorkflowFromHashRef.current = loadWorkflowFromHash;
+
+  // Initial mount: load `#workflow=` or `?template=` if present, else auto-run hydrated pure-data workflow
   useEffect(() => {
-    if (graphRef.current.nodes.length > 0 && !hasFileInputNodes(graphRef.current)) {
+    const hashToken = extractWorkflowHashToken(window.location.hash);
+    if (hashToken !== null) {
+      if (!didHandleMountHashRef.current) {
+        didHandleMountHashRef.current = true;
+        if (loadWorkflowFromHashRef.current(window.location.hash)) {
+          didLoadValidHashRef.current = true;
+        }
+      }
+      return;
+    }
+
+    if (!didLoadTemplateParamRef.current) {
+      const templateId = new URLSearchParams(window.location.search).get(WORKFLOW_TEMPLATE_PARAM)?.trim();
+      if (templateId) {
+        didLoadTemplateParamRef.current = true;
+        const matched = WORKFLOW_TEMPLATES.find((tpl) => tpl.id === templateId);
+        if (matched) {
+          handleLoadTemplate(matched);
+          toast.success(`Loaded template "${matched.name}".`);
+          return;
+        }
+        toast.error("Unknown workflow template.");
+      }
+    }
+
+    if (!didLoadValidHashRef.current && graphRef.current.nodes.length > 0 && !hasFileInputNodes(graphRef.current)) {
       void executeGraph(graphRef.current);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Listen for `#workflow=` hash changes after mount
+  useEffect(() => {
+    function handleHashChange() {
+      if (extractWorkflowHashToken(window.location.hash) !== null) {
+        loadWorkflowFromHashRef.current(window.location.hash);
+      }
+    }
+    window.addEventListener("hashchange", handleHashChange);
+    return () => window.removeEventListener("hashchange", handleHashChange);
   }, []);
 
   // Sync external changes to props.settings.recipeJson (e.g. Canopy Reset / Undo / Saved snapshot)
@@ -693,6 +800,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
     setSelectedNodeId(null);
     setSelectedEdgeId(null);
     setActiveTemplateId(template.id);
+    activeTemplateIdRef.current = template.id;
     setSnapshot(createIdleSnapshot(template.graph));
     commitGraph(template.graph, { clearTemplate: false });
     setLayoutVersion((v) => v + 1);
@@ -958,6 +1066,30 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
     triggerJsonDownload(formatted, "canopy-workflow.json");
   }
 
+  async function handleCopyShareLink() {
+    const currentGraph = graphRef.current;
+    if (currentGraph.nodes.length === 0) {
+      toast.error("Add at least one node before sharing a workflow link.");
+      return;
+    }
+    try {
+      const currentTemplateId = activeTemplateIdRef.current;
+      const matchedTemplate = currentTemplateId
+        ? WORKFLOW_TEMPLATES.find((tpl) => tpl.id === currentTemplateId)
+        : undefined;
+      const isUnmodifiedTemplate =
+        Boolean(matchedTemplate) && serializeWorkflow(matchedTemplate!.graph) === serializeWorkflow(currentGraph);
+      const href = isUnmodifiedTemplate
+        ? buildWorkflowStudioHref({ templateId: currentTemplateId, basePath: window.location.pathname })
+        : buildWorkflowStudioHref({ graph: currentGraph, basePath: window.location.pathname });
+      const shareUrl = new URL(href, window.location.origin).href;
+      await navigator.clipboard.writeText(shareUrl);
+      toast.success("Share link copied — workflow stays 100% local in the URL.");
+    } catch {
+      toast.error("Could not copy share link to clipboard.");
+    }
+  }
+
   async function handleImportJson(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
@@ -1022,6 +1154,9 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
     addNode: handleAddNodeFromToolbar,
     autoLayout: handleAutoLayout,
     exportJson: handleExportJson,
+    copyShareLink: () => {
+      void handleCopyShareLink();
+    },
     clearCanvas: handleClearCanvas,
     runWorkflow: handleRequestRunWorkflow,
     cancelRun: handleCancelRun,
@@ -1185,6 +1320,24 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
               </TooltipTrigger>
               <TooltipContent>Export JSON</TooltipContent>
             </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="hidden md:inline-flex">
+                  <Button
+                    aria-label="Copy share link"
+                    disabled={!hasNodes}
+                    onClick={() => toolbarHandlersRef.current.copyShareLink()}
+                    size="icon-xs"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <Link2 aria-hidden="true" className="text-muted-foreground" />
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>Copy share link</TooltipContent>
+            </Tooltip>
           </div>
         </TooltipProvider>
       ),
@@ -1209,6 +1362,13 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
           icon: <Download aria-hidden="true" className="size-3.5" />,
           disabled: !hasNodes,
           onSelect: () => toolbarHandlersRef.current.exportJson(),
+        },
+        {
+          id: "copy-share-link",
+          label: "Copy share link",
+          icon: <Link2 aria-hidden="true" className="size-3.5" />,
+          disabled: !hasNodes,
+          onSelect: () => toolbarHandlersRef.current.copyShareLink(),
         },
       ],
       exampleControl: (
