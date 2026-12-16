@@ -9,6 +9,7 @@ import { AuthorizationError, requirePermission } from "@/lib/admin/index.ts";
 import { activateProvider, RuntimeSettingValueError, saveSettings } from "@/lib/admin/runtimeSettings.ts";
 import { AIError } from "@/lib/ai/errors.ts";
 import { AI_PROVIDERS, listModels, type AIProviderName } from "@/lib/ai/models.ts";
+import { cloudflareAIBaseUrl, isValidCloudflareGatewayId } from "@/lib/ai/providers/cloudflare.ts";
 import { accountsFromAddress, aiCredentials, emailConfig } from "@/lib/config/integrations.ts";
 import { loadRuntimeSettings } from "@/lib/config/runtimeSettings.ts";
 import { createEmailSender, EMAIL_PROVIDERS, type EmailProvider } from "@/lib/email/sender.ts";
@@ -95,6 +96,50 @@ export async function activateProviderAction(setting: string, provider: string):
   });
 }
 
+async function verifyCloudflareGateway(
+  accountId: string,
+  apiToken: string,
+  gatewayId: string,
+  gatewayToken: string,
+  model: string,
+): Promise<string | null> {
+  const headers: Record<string, string> = {
+    authorization: `Bearer ${apiToken}`,
+    "content-type": "application/json",
+  };
+  if (gatewayToken) headers["cf-aig-authorization"] = `Bearer ${gatewayToken}`;
+  let response: Response;
+  try {
+    response = await fetch(`${cloudflareAIBaseUrl(accountId, gatewayId)}/chat/completions`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ model, messages: [{ role: "user", content: "hi" }], max_tokens: 1 }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    return "Could not reach Cloudflare AI Gateway. Try again.";
+  }
+  if (response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    if (body && typeof body === "object" && "success" in body && body.success === false) {
+      return "Cloudflare AI Gateway rejected the request. Check the AI Gateway ID and token.";
+    }
+    return null;
+  }
+  if (response.status === 401 || response.status === 403) {
+    return gatewayToken
+      ? "Cloudflare AI Gateway rejected the gateway token or API token."
+      : "Cloudflare AI Gateway requires authentication. Add an AI Gateway token.";
+  }
+  if (response.status === 400 || response.status === 404) {
+    return "Cloudflare AI Gateway was not found or rejected the request. Check the AI Gateway ID.";
+  }
+  if (response.status === 429) {
+    return "Cloudflare AI Gateway is rate-limited. Try again shortly.";
+  }
+  return "Cloudflare AI Gateway returned an error. Check your gateway settings and try again.";
+}
+
 /**
  * Lists the models a key can use. `apiKey` is the unsaved key typed in the form;
  * empty uses the saved one. Doubles as the AI connection test.
@@ -104,6 +149,8 @@ export async function listModelsAction(
   apiKey: string,
   baseUrl = "",
   accountId = "",
+  gatewayId?: string,
+  gatewayToken = "",
 ): Promise<ProviderActionState> {
   return measureServerAction<ProviderActionState>("admin.settings.listModelsAction", async () => {
     try {
@@ -112,8 +159,10 @@ export async function listModelsAction(
       const aiProvider = provider as AIProviderName;
       const saved = aiCredentials(await loadRuntimeSettings(), aiProvider);
       const key = apiKey.trim() || saved.apiKey;
-      const url = baseUrl.trim() || ("baseUrl" in saved ? saved.baseUrl : "");
-      const cfAccountId = accountId.trim() || ("accountId" in saved ? saved.accountId : "");
+      const url = baseUrl.trim() || ("baseUrl" in saved ? (saved.baseUrl ?? "") : "");
+      const cfAccountId = accountId.trim() || ("accountId" in saved ? (saved.accountId ?? "") : "");
+      const cfGatewayId = gatewayId !== undefined ? gatewayId.trim() : "";
+      const cfGatewayToken = gatewayToken.trim() || ("gatewayToken" in saved ? (saved.gatewayToken ?? "") : "");
       if (aiProvider === "compatible") {
         // Same check the setting applies on save; the draft has not been validated yet.
         if (!url || !/^https?:\/\/\S+$/.test(url) || !URL.canParse(url))
@@ -122,8 +171,32 @@ export async function listModelsAction(
         if (!cfAccountId || !/^[a-zA-Z0-9]+$/.test(cfAccountId))
           return { status: "error", message: "Add a Cloudflare Account ID first." };
         if (!key) return { status: "error", message: "Add an API token first." };
+        if (cfGatewayId && !isValidCloudflareGatewayId(cfGatewayId)) {
+          return {
+            status: "error",
+            message: "AI Gateway ID may contain only letters, digits, hyphens, and underscores (up to 64 characters).",
+          };
+        }
       } else if (!key) return { status: "error", message: "Add an API key first." };
       const models = await listModels(aiProvider, key, undefined, url, cfAccountId);
+      if (aiProvider === "cloudflare" && cfGatewayId) {
+        const probeModel =
+          (saved.titleModel && models.includes(saved.titleModel) ? saved.titleModel : "") ||
+          (saved.chatModel && models.includes(saved.chatModel) ? saved.chatModel : "") ||
+          models[0] ||
+          saved.titleModel ||
+          saved.chatModel ||
+          "@cf/meta/llama-3.1-8b-instruct-fast";
+        const gatewayError = await verifyCloudflareGateway(cfAccountId, key, cfGatewayId, cfGatewayToken, probeModel);
+        if (gatewayError) return { status: "error", message: gatewayError, models };
+        return {
+          status: "success",
+          message: models.length
+            ? `Key and AI Gateway work. ${models.length} models available.`
+            : "Key and AI Gateway work, but it lists no chat models.",
+          models,
+        };
+      }
       return {
         status: "success",
         message: models.length

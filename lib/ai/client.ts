@@ -13,7 +13,8 @@ const providers: Record<AIProviderName, (options: AIClientOptions) => AIProvider
   openai: (options) => new OpenAIProvider(options.model, options.apiKey),
   anthropic: (options) => new AnthropicProvider(options.model, options.apiKey),
   gemini: (options) => new GeminiProvider(options.model, options.apiKey),
-  cloudflare: (options) => new CloudflareProvider(options.model, options.apiKey, options.accountId),
+  cloudflare: (options) =>
+    new CloudflareProvider(options.model, options.apiKey, options.accountId, options.gatewayId, options.gatewayToken),
   compatible: (options) => new CompatibleProvider(options.model, options.apiKey, options.baseUrl),
 };
 /** Omitted values fall back to the provider's environment configuration. */
@@ -24,6 +25,10 @@ export type AIClientOptions = {
   baseUrl?: string;
   /** `cloudflare` only. */
   accountId?: string;
+  /** `cloudflare` only. */
+  gatewayId?: string;
+  /** `cloudflare` only. */
+  gatewayToken?: string;
 };
 const content = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), text: z.string() }),

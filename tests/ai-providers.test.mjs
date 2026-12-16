@@ -8,6 +8,7 @@ vi.mock("server-only", () => ({}));
 import { AIClient } from "@/lib/ai/client.ts";
 import { AIError } from "@/lib/ai/errors.ts";
 import { AI_PROVIDERS, effortLevels, listModelEntries, listModels, pickerModels } from "@/lib/ai/models.ts";
+import { cloudflareAIBaseUrl, normalizeCloudflareRequestBody } from "@/lib/ai/providers/cloudflare.ts";
 import { sizeToAspectRatio } from "@/lib/ai/providers/gemini.ts";
 import { resultFromSteps, sdkOptions, streamEvents } from "@/lib/ai/providers/sdk.ts";
 
@@ -19,6 +20,12 @@ const ENV = [
   "GEMINI_API_KEY",
   "GEMINI_MODEL",
   "GEMINI_IMAGE_MODEL",
+  "CLOUDFLARE_AI_ACCOUNT_ID",
+  "CLOUDFLARE_ACCOUNT_ID",
+  "CLOUDFLARE_AI_API_TOKEN",
+  "CLOUDFLARE_AI_MODEL",
+  "CLOUDFLARE_AI_GATEWAY_ID",
+  "CLOUDFLARE_AI_GATEWAY_TOKEN",
 ];
 const saved = Object.fromEntries(ENV.map((name) => [name, process.env[name]]));
 const json = (body, status = 200) =>
@@ -267,7 +274,567 @@ test("Cloudflare Workers AI requires account ID, API token, and model, and gener
   expect(calls[0].url).toBe("https://api.cloudflare.com/client/v4/accounts/acc123/ai/v1/chat/completions");
   const headers = new Headers(calls[0].options.headers);
   expect(headers.get("authorization")).toBe(`Bearer ${KEY}`);
+  expect(headers.get("cf-aig-authorization")).toBeNull();
   expect(JSON.parse(calls[0].options.body).model).toBe("@cf/meta/llama-3.3-70b-instruct-fp8-fast");
+});
+
+test("Cloudflare AI Gateway base URL and routing send cf-aig-authorization only when gateway is active and reject malformed IDs", async () => {
+  expect(cloudflareAIBaseUrl("acc123")).toBe("https://api.cloudflare.com/client/v4/accounts/acc123/ai/v1");
+  expect(cloudflareAIBaseUrl("acc123", "")).toBe("https://api.cloudflare.com/client/v4/accounts/acc123/ai/v1");
+  expect(cloudflareAIBaseUrl("acc123", "  ")).toBe("https://api.cloudflare.com/client/v4/accounts/acc123/ai/v1");
+  expect(cloudflareAIBaseUrl("acc123", "canopy_prod-1")).toBe(
+    "https://gateway.ai.cloudflare.com/v1/acc123/canopy_prod-1/workers-ai/v1",
+  );
+  // Malformed gateway IDs never interpolate into the AI Gateway URL.
+  expect(cloudflareAIBaseUrl("acc123", "../evil")).toBe("https://api.cloudflare.com/client/v4/accounts/acc123/ai/v1");
+  expect(cloudflareAIBaseUrl("acc123", "a".repeat(65))).toBe(
+    "https://api.cloudflare.com/client/v4/accounts/acc123/ai/v1",
+  );
+
+  const okChat = () =>
+    json({
+      id: "chatcmpl-cf-gw",
+      object: "chat.completion",
+      created: 1,
+      model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      choices: [{ index: 0, message: { role: "assistant", content: "Via gateway" }, finish_reason: "stop" }],
+      usage: { prompt_tokens: 2, completion_tokens: 2, total_tokens: 4 },
+    });
+
+  // 1. Gateway ID + Gateway Token: routes through AI Gateway and includes cf-aig-authorization.
+  mockFetch(okChat);
+  const authenticated = new AIClient("cloudflare", {
+    accountId: "acc123",
+    apiKey: KEY,
+    model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    gatewayId: "my-gw_01",
+    gatewayToken: "gw-secret-token",
+  });
+  const resAuth = await authenticated.generate({ messages: [{ role: "user", content: "Hi" }] });
+  expect(resAuth.text).toBe("Via gateway");
+  expect(calls[0].url).toBe("https://gateway.ai.cloudflare.com/v1/acc123/my-gw_01/workers-ai/v1/chat/completions");
+  const authHeaders = new Headers(calls[0].options.headers);
+  expect(authHeaders.get("authorization")).toBe(`Bearer ${KEY}`);
+  expect(authHeaders.get("cf-aig-authorization")).toBe("Bearer gw-secret-token");
+
+  // 2. Gateway ID without token: routes through AI Gateway without cf-aig-authorization.
+  mockFetch(okChat);
+  const unauthenticated = new AIClient("cloudflare", {
+    accountId: "acc123",
+    apiKey: KEY,
+    model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    gatewayId: "my-gw_01",
+  });
+  await unauthenticated.generate({ messages: [{ role: "user", content: "Hi" }] });
+  expect(calls[0].url).toBe("https://gateway.ai.cloudflare.com/v1/acc123/my-gw_01/workers-ai/v1/chat/completions");
+  expect(new Headers(calls[0].options.headers).get("cf-aig-authorization")).toBeNull();
+
+  // 3. Gateway token without gateway ID: routes directly to api.cloudflare.com and NEVER sends cf-aig-authorization.
+  mockFetch(okChat);
+  const directWithDanglingToken = new AIClient("cloudflare", {
+    accountId: "acc123",
+    apiKey: KEY,
+    model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    gatewayId: "",
+    gatewayToken: "gw-secret-token",
+  });
+  await directWithDanglingToken.generate({ messages: [{ role: "user", content: "Hi" }] });
+  expect(calls[0].url).toBe("https://api.cloudflare.com/client/v4/accounts/acc123/ai/v1/chat/completions");
+  expect(new Headers(calls[0].options.headers).get("cf-aig-authorization")).toBeNull();
+
+  // 4. Env fallback + explicit empty string overriding env.
+  process.env.CLOUDFLARE_AI_GATEWAY_ID = "env-gw";
+  process.env.CLOUDFLARE_AI_GATEWAY_TOKEN = "env-gw-token";
+  mockFetch(okChat);
+  await new AIClient("cloudflare", {
+    accountId: "acc123",
+    apiKey: KEY,
+    model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  }).generate({ messages: [{ role: "user", content: "Hi" }] });
+  expect(calls[0].url).toBe("https://gateway.ai.cloudflare.com/v1/acc123/env-gw/workers-ai/v1/chat/completions");
+  expect(new Headers(calls[0].options.headers).get("cf-aig-authorization")).toBe("Bearer env-gw-token");
+
+  mockFetch(okChat);
+  await new AIClient("cloudflare", {
+    accountId: "acc123",
+    apiKey: KEY,
+    model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    gatewayId: "",
+    gatewayToken: "",
+  }).generate({ messages: [{ role: "user", content: "Hi" }] });
+  expect(calls[0].url).toBe("https://api.cloudflare.com/client/v4/accounts/acc123/ai/v1/chat/completions");
+  expect(new Headers(calls[0].options.headers).get("cf-aig-authorization")).toBeNull();
+
+  // 5. Malformed gateway IDs fail cleanly with VALIDATION before any network request.
+  for (const badId of ["../evil", "a/b", "gw?x=1", "gw#frag", "my gw", "a".repeat(65)]) {
+    mockFetch(okChat);
+    const badClient = new AIClient("cloudflare", {
+      accountId: "acc123",
+      apiKey: KEY,
+      model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      gatewayId: badId,
+    });
+    const error = await badClient.generate({ messages: [{ role: "user", content: "Hi" }] }).catch((err) => err);
+    expect(error).toBeInstanceOf(AIError);
+    expect(error).toMatchObject({ code: "VALIDATION", status: 400 });
+    expect(calls).toHaveLength(0);
+  }
+});
+
+test("Cloudflare Workers AI multi-step generate normalizes tool schemas, object/double-encoded arguments, assistant content, and tool names", async () => {
+  const client = new AIClient("cloudflare", {
+    accountId: "acc123",
+    apiKey: KEY,
+    model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  });
+  let executedInput = null;
+  mockFetch(() => {
+    if (calls.length === 1) {
+      // Workers AI may omit `type: "function"` and return object arguments on non-streaming tool calls.
+      return json({
+        id: "chatcmpl-cf-step-1",
+        object: "chat.completion",
+        created: 1,
+        model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        choices: [
+          {
+            index: 0,
+            message: {
+              role: "assistant",
+              content: null,
+              tool_calls: [{ id: "call_cf_1", function: { name: "searchAdmin", arguments: { query: "blog" } } }],
+            },
+            finish_reason: "tool_calls",
+          },
+        ],
+        usage: { prompt_tokens: 10, completion_tokens: 6, total_tokens: 16 },
+      });
+    }
+    return json({
+      id: "chatcmpl-cf-step-2",
+      object: "chat.completion",
+      created: 2,
+      model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      choices: [
+        {
+          index: 0,
+          message: { role: "assistant", content: "Found 2 blog posts." },
+          finish_reason: "stop",
+        },
+      ],
+      usage: { prompt_tokens: 20, completion_tokens: 8, total_tokens: 28 },
+    });
+  });
+
+  const result = await client.generate({
+    messages: [
+      { role: "system", content: "Be concise." },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Search admin" },
+          { type: "text", text: "for blog posts." },
+        ],
+      },
+    ],
+    tools: {
+      searchAdmin: {
+        description: "Search admin records",
+        inputSchema: z.object({ query: z.string().min(1) }).strict(),
+        execute: async (input) => {
+          executedInput = input;
+          return { ok: true, count: 2 };
+        },
+      },
+    },
+  });
+
+  expect(executedInput).toEqual({ query: "blog" });
+  expect(result.status).toBe("completed");
+  expect(result.text).toBe("Found 2 blog posts.");
+  expect(result.toolCalls).toEqual([
+    { id: "call_cf_1", name: "searchAdmin", input: { query: "blog" }, output: { ok: true, count: 2 } },
+  ]);
+  expect(result.usage).toEqual({ inputTokens: 30, outputTokens: 14, totalTokens: 44 });
+
+  // Step 1 request: $schema stripped from tool parameters, multi-part user text flattened to string.
+  const step1Body = JSON.parse(calls[0].options.body);
+  expect(step1Body.messages[1]).toEqual({ role: "user", content: "Search admin\nfor blog posts." });
+  expect(step1Body.tools[0].function.parameters.$schema).toBeUndefined();
+  expect(step1Body.tools[0].function.strict).toBeUndefined();
+
+  // Step 2 request: replayed assistant message uses content: "" (never null) and tool message includes name.
+  const step2Body = JSON.parse(calls[1].options.body);
+  const assistantTurn = step2Body.messages.find((m) => m.role === "assistant");
+  const toolTurn = step2Body.messages.find((m) => m.role === "tool");
+  expect(assistantTurn.content).toBe("");
+  expect(assistantTurn.tool_calls[0]).toMatchObject({
+    id: "call_cf_1",
+    type: "function",
+    function: { name: "searchAdmin", arguments: '{"query":"blog"}' },
+  });
+  expect(toolTurn).toEqual({
+    role: "tool",
+    tool_call_id: "call_cf_1",
+    name: "searchAdmin",
+    content: '{"ok":true,"count":2}',
+  });
+});
+
+test("Cloudflare Workers AI multi-step stream handles tool-call sentinels, missing IDs, numeric tokens, and native usage tails", async () => {
+  const client = new AIClient("cloudflare", {
+    accountId: "acc123",
+    apiKey: KEY,
+    model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  });
+  mockFetch(() => {
+    if (calls.length === 1) {
+      const sse = [
+        // Initial tool-call chunk without id or type
+        {
+          id: "chatcmpl-stream-1",
+          object: "chat.completion.chunk",
+          created: 1,
+          model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          choices: [
+            {
+              index: 0,
+              delta: {
+                role: "assistant",
+                tool_calls: [{ index: 0, function: { name: "lookupCount", arguments: "" } }],
+              },
+              finish_reason: null,
+            },
+          ],
+        },
+        // Indexed continuation delta with empty arguments (must NOT terminate the call early)
+        {
+          id: "chatcmpl-stream-1",
+          object: "chat.completion.chunk",
+          created: 1,
+          model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          choices: [
+            {
+              index: 0,
+              delta: { tool_calls: [{ index: 0, id: null, function: { arguments: "" } }] },
+              finish_reason: null,
+            },
+          ],
+        },
+        // Actual argument fragments
+        {
+          id: "chatcmpl-stream-1",
+          object: "chat.completion.chunk",
+          created: 1,
+          model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          choices: [
+            {
+              index: 0,
+              delta: { tool_calls: [{ index: 0, id: null, function: { arguments: '{"scope":' } }] },
+              finish_reason: null,
+            },
+          ],
+        },
+        {
+          id: "chatcmpl-stream-1",
+          object: "chat.completion.chunk",
+          created: 1,
+          model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          choices: [
+            {
+              index: 0,
+              delta: { tool_calls: [{ index: 0, id: null, function: { arguments: '"tools"}' } }] },
+              finish_reason: null,
+            },
+          ],
+        },
+        // Workers AI null-finalization sentinel without `index`
+        {
+          id: "chatcmpl-stream-1",
+          object: "chat.completion.chunk",
+          created: 1,
+          model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          choices: [
+            {
+              index: 0,
+              delta: { tool_calls: [{ id: null, type: null, function: { name: null, arguments: "" } }] },
+              finish_reason: "tool_calls",
+            },
+          ],
+        },
+        // Native Workers AI cumulative usage tail without `choices`
+        { response: "", usage: { prompt_tokens: 12, completion_tokens: 4, total_tokens: 16 } },
+      ]
+        .map((frame) => `data: ${JSON.stringify(frame)}\n\n`)
+        .join("")
+        .concat("data: [DONE]\n\n");
+      return new Response(sse, { headers: { "content-type": "text/event-stream" } });
+    }
+
+    const sse = [
+      {
+        id: "chatcmpl-stream-2",
+        object: "chat.completion.chunk",
+        created: 2,
+        model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        choices: [{ index: 0, delta: { role: "assistant", content: "Count is " }, finish_reason: null }],
+      },
+      // Workers AI numeric-token quirk (cloudflare/ai#651): delta.content arrives as JSON number 6
+      {
+        id: "chatcmpl-stream-2",
+        object: "chat.completion.chunk",
+        created: 2,
+        model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        choices: [{ index: 0, delta: { content: 6 }, finish_reason: null }],
+      },
+      {
+        id: "chatcmpl-stream-2",
+        object: "chat.completion.chunk",
+        created: 2,
+        model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        choices: [{ index: 0, delta: { content: "." }, finish_reason: "stop" }],
+      },
+      { response: "", usage: { prompt_tokens: 18, completion_tokens: 5, total_tokens: 23 } },
+    ]
+      .map((frame) => `data: ${JSON.stringify(frame)}\n\n`)
+      .join("")
+      .concat("data: [DONE]\n\n");
+    return new Response(sse, { headers: { "content-type": "text/event-stream" } });
+  });
+
+  const events = [];
+  for await (const event of client.stream({
+    messages: [{ role: "user", content: "How many tools?" }],
+    tools: {
+      lookupCount: {
+        description: "Count items by scope",
+        inputSchema: z.object({ scope: z.string() }).strict(),
+        execute: async ({ scope }) => ({ scope, count: 6 }),
+      },
+    },
+  })) {
+    events.push(event);
+  }
+
+  expect(events[0]).toEqual({
+    type: "response",
+    response: {
+      id: "chatcmpl-stream-1",
+      provider: "cloudflare",
+      model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      status: "running",
+    },
+  });
+  expect(events.find((e) => e.type === "tool-call")?.call).toMatchObject({
+    name: "lookupCount",
+    input: { scope: "tools" },
+  });
+  expect(events.find((e) => e.type === "tool-result")?.call).toMatchObject({
+    name: "lookupCount",
+    output: { scope: "tools", count: 6 },
+  });
+  expect(
+    events
+      .filter((e) => e.type === "text-delta")
+      .map((e) => e.text)
+      .join(""),
+  ).toBe("Count is 6.");
+  expect(events.at(-1)).toMatchObject({
+    type: "completed",
+    result: {
+      status: "completed",
+      text: "Count is 6.",
+      usage: { inputTokens: 30, outputTokens: 9, totalTokens: 39 },
+    },
+  });
+
+  // Step 2 replayed assistant turn must have empty-string content (not null) and named tool result.
+  const step2Body = JSON.parse(calls[1].options.body);
+  expect(step2Body.messages[1].content).toBe("");
+  expect(step2Body.messages[2]).toMatchObject({ role: "tool", name: "lookupCount" });
+});
+
+test("Cloudflare Workers AI strips strict/meta schema fields and applies model-specific tool quirks", async () => {
+  // Structured output strips OpenAI-only strict flag and $schema
+  mockFetch(() =>
+    json({
+      id: "chatcmpl-cf-struct",
+      object: "chat.completion",
+      created: 1,
+      model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      choices: [{ index: 0, message: { role: "assistant", content: '{"summary":"Ready"}' }, finish_reason: "stop" }],
+      usage: { prompt_tokens: 3, completion_tokens: 4, total_tokens: 7 },
+    }),
+  );
+  const llama = new AIClient("cloudflare", {
+    accountId: "acc123",
+    apiKey: KEY,
+    model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  });
+  const structured = await llama.generate({
+    messages: [{ role: "user", content: "Summarize" }],
+    schema: z.object({ summary: z.string() }),
+  });
+  expect(structured.output).toEqual({ summary: "Ready" });
+  const structBody = JSON.parse(calls[0].options.body);
+  expect(structBody.response_format.json_schema.strict).toBeUndefined();
+  expect(structBody.response_format.json_schema.schema.$schema).toBeUndefined();
+
+  // Granite strips title/additionalProperties and unwraps double-encoded JSON arguments
+  mockFetch(() =>
+    json({
+      id: "chatcmpl-granite",
+      object: "chat.completion",
+      created: 1,
+      model: "@cf/ibm-granite/granite-4.0-h-micro",
+      choices: [
+        {
+          index: 0,
+          message: {
+            role: "assistant",
+            content: "",
+            tool_calls: [
+              {
+                id: "call_g1",
+                type: "function",
+                function: { name: "lookupOrder", arguments: JSON.stringify('{"orderId":"A100"}') },
+              },
+            ],
+          },
+          finish_reason: "tool_calls",
+        },
+      ],
+      usage: { prompt_tokens: 3, completion_tokens: 4, total_tokens: 7 },
+    }),
+  );
+  const granite = new AIClient("cloudflare", {
+    accountId: "acc123",
+    apiKey: KEY,
+    model: "@cf/ibm-granite/granite-4.0-h-micro",
+  });
+  const graniteRes = await granite.generate({
+    messages: [{ role: "user", content: "Look up A100" }],
+    tools: {
+      lookupOrder: {
+        description: "Look up an order",
+        inputSchema: z.object({ orderId: z.string() }).strict(),
+      },
+    },
+  });
+  expect(graniteRes.clientAction?.calls).toEqual([
+    { toolCallId: "call_g1", toolName: "lookupOrder", input: { orderId: "A100" } },
+  ]);
+  const graniteBody = JSON.parse(calls[0].options.body);
+  expect(graniteBody.tools[0].function.parameters.additionalProperties).toBeUndefined();
+  expect(graniteBody.tools[0].function.parameters.title).toBeUndefined();
+
+  // Mistral: 9-char alphanumeric tool_call_id rewriting + assistant turn between tool and user
+  const mistralBody = normalizeCloudflareRequestBody(
+    {
+      model: "@cf/mistralai/mistral-small-3.1-24b-instruct",
+      messages: [
+        { role: "user", content: "Check order" },
+        {
+          role: "assistant",
+          content: null,
+          tool_calls: [{ id: "call_long_id_1", type: "function", function: { name: "lookupOrder", arguments: "{}" } }],
+        },
+        { role: "tool", tool_call_id: "call_long_id_1", content: '{"ok":true}' },
+        { role: "user", content: "Thanks, check another" },
+      ],
+    },
+    "@cf/mistralai/mistral-small-3.1-24b-instruct",
+  );
+  const rewrittenId = mistralBody.messages[1].tool_calls[0].id;
+  expect(rewrittenId).toMatch(/^[0-9A-Za-z]{9}$/);
+  expect(mistralBody.messages[2].tool_call_id).toBe(rewrittenId);
+  expect(mistralBody.messages[2].name).toBe("lookupOrder");
+  expect(mistralBody.messages[3]).toEqual({ role: "assistant", content: "" });
+  expect(mistralBody.messages[4]).toEqual({ role: "user", content: "Thanks, check another" });
+
+  // GLM-4.7-Flash: rewrites tool_choice: "required" to named function (1 tool) or drops it (>1 tools)
+  const glmSingle = normalizeCloudflareRequestBody(
+    {
+      model: "@cf/zai-org/glm-4.7-flash",
+      tool_choice: "required",
+      tools: [{ type: "function", function: { name: "onlyTool", parameters: { type: "object", properties: {} } } }],
+    },
+    "@cf/zai-org/glm-4.7-flash",
+  );
+  expect(glmSingle.tool_choice).toEqual({ type: "function", function: { name: "onlyTool" } });
+  const glmMulti = normalizeCloudflareRequestBody(
+    {
+      model: "@cf/zai-org/glm-4.7-flash",
+      tool_choice: "required",
+      tools: [
+        { type: "function", function: { name: "toolA", parameters: { type: "object", properties: {} } } },
+        { type: "function", function: { name: "toolB", parameters: { type: "object", properties: {} } } },
+      ],
+    },
+    "@cf/zai-org/glm-4.7-flash",
+  );
+  expect(glmMulti.tool_choice).toBeUndefined();
+});
+
+test("Cloudflare Workers AI preserves real upstream error messages instead of falling back to empty statusText", async () => {
+  const client = new AIClient("cloudflare", {
+    accountId: "acc123",
+    apiKey: KEY,
+    model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  });
+
+  // HTTP/2 400 with empty statusText and Cloudflare v4 `{ errors: [...] }` envelope
+  mockFetch(
+    () =>
+      new Response(
+        JSON.stringify({
+          success: false,
+          result: {},
+          messages: [],
+          errors: [
+            { code: 5006, message: "AiError: Bad input: required properties at '/messages/1' are 'role,content'" },
+          ],
+        }),
+        { status: 400, statusText: "", headers: { "content-type": "application/json" } },
+      ),
+  );
+  const badRequest = await client.generate({ messages: [{ role: "user", content: "Hi" }] }).catch((err) => err);
+  expect(badRequest).toBeInstanceOf(AIError);
+  expect(badRequest).toMatchObject({ code: "VALIDATION", status: 400 });
+  expect(badRequest.cause?.message).toBe(
+    "5006: AiError: Bad input: required properties at '/messages/1' are 'role,content'",
+  );
+
+  // HTTP 200 Cloudflare failure envelope with Workers AI capacity code 3040 maps to RATE_LIMIT
+  mockFetch(() =>
+    json({
+      success: false,
+      errors: [{ code: 3040, message: "Capacity temporarily exceeded" }],
+    }),
+  );
+  const overloaded = await client.generate({ messages: [{ role: "user", content: "Hi" }] }).catch((err) => err);
+  expect(overloaded).toBeInstanceOf(AIError);
+  expect(overloaded).toMatchObject({ code: "RATE_LIMIT", status: 429, retryable: true });
+  expect(overloaded.cause?.message).toBe("3040: Capacity temporarily exceeded");
+
+  // Streaming HTTP/2 400 also preserves the Cloudflare error message on the AIError cause
+  mockFetch(
+    () =>
+      new Response(
+        JSON.stringify({
+          error: [{ code: 5004, message: "Invalid data in tool schema" }],
+        }),
+        { status: 400, statusText: "", headers: { "content-type": "application/json" } },
+      ),
+  );
+  const streamError = await (async () => {
+    for await (const _event of client.stream({ messages: [{ role: "user", content: "Hi" }] })) {
+      // consume stream
+    }
+  })().catch((err) => err);
+  expect(streamError).toBeInstanceOf(AIError);
+  expect(streamError).toMatchObject({ code: "VALIDATION", status: 400 });
+  expect(streamError.cause?.message).toBe("5004: Invalid data in tool schema");
 });
 
 test("each model offers only the efforts it accepts", () => {

@@ -62,7 +62,14 @@ export const SETTINGS_SECTIONS = [
       {
         title: "Cloudflare Workers AI",
         description: "Cloudflare Workers AI models via your account ID and API token. Text and tools only.",
-        keys: ["ai.cloudflare.accountId", "ai.cloudflare.apiToken", "ai.cloudflareModel", "ai.cloudflareTitleModel"],
+        keys: [
+          "ai.cloudflare.accountId",
+          "ai.cloudflare.apiToken",
+          "ai.cloudflareModel",
+          "ai.cloudflareTitleModel",
+          "ai.cloudflare.gatewayId",
+          "ai.cloudflare.gatewayToken",
+        ],
         provider: { setting: "ai.provider", value: "cloudflare" },
         test: "ai",
       },

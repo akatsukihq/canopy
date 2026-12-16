@@ -340,9 +340,13 @@ export function SettingsForm({
         {groups.map((group) => {
           const provider = group.provider;
           const hint = provider ? providerHint(provider, dirty.length > 0, group.test) : null;
-          const apiKeyField = group.fields.find((field) => field.kind === "secret");
+          const apiKeyField = group.fields.find(
+            (field) => field.kind === "secret" && !field.key.endsWith(".gatewayToken"),
+          );
           const baseUrlField = group.fields.find((field) => field.key.endsWith(".baseUrl"));
           const accountIdField = group.fields.find((field) => field.key.endsWith(".accountId"));
+          const gatewayIdField = group.fields.find((field) => field.key.endsWith(".gatewayId"));
+          const gatewayTokenField = group.fields.find((field) => field.key.endsWith(".gatewayToken"));
           // A lone on/off setting needs no row: its switch lives in the card header.
           const toggle = group.fields.length === 1 && group.fields[0].kind === "boolean" ? group.fields[0] : null;
           if (toggle)
@@ -371,6 +375,10 @@ export function SettingsForm({
                     draftAccountId={accountIdField ? (drafts[accountIdField.key] ?? "") : undefined}
                     draftApiKey={apiKeyField ? (drafts[apiKeyField.key] ?? "") : undefined}
                     draftBaseUrl={baseUrlField ? (drafts[baseUrlField.key] ?? "") : undefined}
+                    draftGatewayId={
+                      gatewayIdField ? (drafts[gatewayIdField.key] ?? gatewayIdField.defaultValue ?? "") : undefined
+                    }
+                    draftGatewayToken={gatewayTokenField ? (drafts[gatewayTokenField.key] ?? "") : undefined}
                     onModels={(list) => setModels((current) => ({ ...current, [provider.value]: list }))}
                     provider={provider}
                     test={group.test}

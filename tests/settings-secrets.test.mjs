@@ -36,3 +36,21 @@ test("a stored key overrides env, and a provider is ready only when all its sett
   expect(settings["ai.anthropic.apiKey"]).toMatchObject({ value: "sk-ant-1", source: "admin" });
   expect(missingProviderSettings(settings, "ai.provider", "anthropic")).toEqual([]);
 });
+
+test("cloudflare AI Gateway token encrypts as a secret and stays optional for provider readiness", () => {
+  process.env.SETTINGS_ENCRYPTION_KEY = KEY;
+  process.env.CLOUDFLARE_AI_ACCOUNT_ID = "acc123";
+  process.env.CLOUDFLARE_AI_API_TOKEN = "cf-token";
+  delete process.env.CLOUDFLARE_AI_GATEWAY_TOKEN;
+
+  const withoutGateway = resolveRuntimeSettings(new Map());
+  expect(missingProviderSettings(withoutGateway, "ai.provider", "cloudflare")).toEqual([]);
+
+  const stored = encryptSecret("cf-aig-secret-1", "ai.cloudflare.gatewayToken");
+  expect(JSON.stringify(stored)).not.toContain("cf-aig-secret-1");
+  expect(decryptSecret(stored, "ai.cloudflare.gatewayToken")).toBe("cf-aig-secret-1");
+  expect(decryptSecret(stored, "ai.cloudflare.apiToken")).toBeNull();
+
+  const withGateway = resolveRuntimeSettings(new Map([["ai.cloudflare.gatewayToken", stored]]));
+  expect(withGateway["ai.cloudflare.gatewayToken"]).toMatchObject({ value: "cf-aig-secret-1", source: "admin" });
+});

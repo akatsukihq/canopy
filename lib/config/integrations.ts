@@ -21,6 +21,8 @@ export function aiCredentials(settings: RuntimeSettings, provider: AIProviderNam
     return {
       apiKey: text(settings, "ai.cloudflare.apiToken"),
       accountId: text(settings, "ai.cloudflare.accountId"),
+      gatewayId: text(settings, "ai.cloudflare.gatewayId"),
+      gatewayToken: text(settings, "ai.cloudflare.gatewayToken"),
       chatModel: text(settings, "ai.cloudflareModel"),
       titleModel: text(settings, "ai.cloudflareTitleModel"),
     };
@@ -72,6 +74,8 @@ export async function createAIClient(provider?: string, purpose: "chat" | "title
     model: purpose === "title" ? credentials.titleModel : credentials.chatModel,
     baseUrl: "baseUrl" in credentials ? credentials.baseUrl : undefined,
     accountId: "accountId" in credentials ? credentials.accountId : undefined,
+    gatewayId: "gatewayId" in credentials ? credentials.gatewayId : undefined,
+    gatewayToken: "gatewayToken" in credentials ? credentials.gatewayToken : undefined,
   });
 }
 

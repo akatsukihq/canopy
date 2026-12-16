@@ -162,6 +162,28 @@ export const RUNTIME_SETTINGS = {
     schema: secretSchema,
     env: () => env("CLOUDFLARE_AI_API_TOKEN"),
   },
+  "ai.cloudflare.gatewayId": {
+    group: "ai",
+    kind: "text",
+    format: "plain",
+    label: "AI Gateway ID",
+    description:
+      "Optional. Route Workers AI requests through Cloudflare AI Gateway for logs, caching, and rate limiting. Leave blank for direct Workers AI.",
+    schema: z
+      .string()
+      .trim()
+      .regex(/^[a-zA-Z0-9_-]{0,64}$/, "Use up to 64 letters, digits, hyphens, and underscores."),
+    env: () => env("CLOUDFLARE_AI_GATEWAY_ID"),
+  },
+  "ai.cloudflare.gatewayToken": {
+    group: "ai",
+    kind: "secret",
+    label: "AI Gateway token",
+    description:
+      "Optional. Sent as cf-aig-authorization for Authenticated AI Gateways. Ignored when AI Gateway ID is blank.",
+    schema: secretSchema,
+    env: () => env("CLOUDFLARE_AI_GATEWAY_TOKEN"),
+  },
   "ai.cloudflareModel": {
     group: "ai",
     kind: "model",

@@ -34,6 +34,8 @@ export function ProviderActions({
   draftAccountId,
   draftApiKey,
   draftBaseUrl,
+  draftGatewayId,
+  draftGatewayToken,
   onModels,
   provider,
   test,
@@ -47,6 +49,10 @@ export function ProviderActions({
   draftApiKey?: string;
   /** OpenAI-compatible only: the unsaved base URL. */
   draftBaseUrl?: string;
+  /** Cloudflare AI only: the unsaved AI Gateway ID. */
+  draftGatewayId?: string;
+  /** Cloudflare AI only: the unsaved AI Gateway token, tried before the saved one. */
+  draftGatewayToken?: string;
   onModels: (models: string[]) => void;
   provider: ProviderState;
   test?: GroupTest;
@@ -59,7 +65,14 @@ export function ProviderActions({
     startTest(async () => {
       const result =
         test === "ai"
-          ? await listModelsAction(provider.value, draftApiKey ?? "", draftBaseUrl ?? "", draftAccountId ?? "")
+          ? await listModelsAction(
+              provider.value,
+              draftApiKey ?? "",
+              draftBaseUrl ?? "",
+              draftAccountId ?? "",
+              draftGatewayId,
+              draftGatewayToken ?? "",
+            )
           : await testEmailAction(provider.value);
       if (result.models) onModels(result.models);
       report(result);

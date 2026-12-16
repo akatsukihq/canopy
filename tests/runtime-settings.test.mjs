@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { db } from "../db/index.ts";
 import { RuntimeSettingValueError, saveSettings, updateRuntimeSetting } from "../lib/admin/runtimeSettings.ts";
+import { aiCredentials } from "../lib/config/integrations.ts";
 import { missingProviderSettings, resolveRuntimeSettings } from "../lib/config/runtimeSettings.ts";
 
 const saved = { ...process.env };
@@ -197,4 +198,57 @@ test("gemini provider settings resolve from env and overrides and require apiKey
   expect(ready["ai.provider"]).toMatchObject({ value: "gemini", source: "admin" });
   expect(ready["ai.geminiModel"]).toMatchObject({ value: "gemini-3.8-flash", source: "admin" });
   expect(missingProviderSettings(ready, "ai.provider", "gemini")).toEqual([]);
+});
+
+test("cloudflare AI Gateway settings are optional, resolve from env and overrides, and reject malformed gateway IDs", async () => {
+  process.env.CLOUDFLARE_AI_ACCOUNT_ID = "acc123";
+  process.env.CLOUDFLARE_AI_API_TOKEN = "cf-api-token";
+  delete process.env.CLOUDFLARE_AI_GATEWAY_ID;
+  delete process.env.CLOUDFLARE_AI_GATEWAY_TOKEN;
+
+  const direct = resolveRuntimeSettings(new Map());
+  expect(direct["ai.cloudflare.gatewayId"]).toMatchObject({ value: "", source: "env" });
+  expect(direct["ai.cloudflare.gatewayToken"]).toMatchObject({ value: "", source: "env" });
+  expect(missingProviderSettings(direct, "ai.provider", "cloudflare")).toEqual([]);
+  expect(aiCredentials(direct, "cloudflare")).toMatchObject({
+    accountId: "acc123",
+    apiKey: "cf-api-token",
+    gatewayId: "",
+    gatewayToken: "",
+  });
+
+  process.env.CLOUDFLARE_AI_GATEWAY_ID = "env-gateway_1";
+  process.env.CLOUDFLARE_AI_GATEWAY_TOKEN = "env-gw-token";
+  const fromEnv = resolveRuntimeSettings(new Map());
+  expect(fromEnv["ai.cloudflare.gatewayId"]).toMatchObject({ value: "env-gateway_1", source: "env" });
+  expect(fromEnv["ai.cloudflare.gatewayToken"]).toMatchObject({ value: "env-gw-token", source: "env" });
+  expect(aiCredentials(fromEnv, "cloudflare")).toMatchObject({
+    gatewayId: "env-gateway_1",
+    gatewayToken: "env-gw-token",
+  });
+
+  // Invalid stored gateway ID falls back to env; valid override wins (including empty string to disable).
+  const overridden = resolveRuntimeSettings(new Map([["ai.cloudflare.gatewayId", "admin-gw-2"]]));
+  expect(overridden["ai.cloudflare.gatewayId"]).toMatchObject({ value: "admin-gw-2", source: "admin" });
+  const cleared = resolveRuntimeSettings(new Map([["ai.cloudflare.gatewayId", ""]]));
+  expect(cleared["ai.cloudflare.gatewayId"]).toMatchObject({ value: "", source: "admin" });
+  const corrupted = resolveRuntimeSettings(new Map([["ai.cloudflare.gatewayId", "../escape"]]));
+  expect(corrupted["ai.cloudflare.gatewayId"]).toMatchObject({ value: "env-gateway_1", source: "env" });
+
+  await withDatabase(async (writes) => {
+    await updateRuntimeSetting("u1", "ai.cloudflare.gatewayId", "  my-gw_01 ");
+    expect(writes.find((w) => w.kind === "insert").values).toMatchObject({ value: "my-gw_01" });
+  });
+  await withDatabase(async (writes) => {
+    await updateRuntimeSetting("u1", "ai.cloudflare.gatewayId", "");
+    expect(writes.find((w) => w.kind === "insert").values).toMatchObject({ value: "" });
+  });
+  for (const bad of ["../evil", "foo/bar", "bad gateway", "a".repeat(65)]) {
+    await withDatabase(async (writes) => {
+      await expect(updateRuntimeSetting("u1", "ai.cloudflare.gatewayId", bad)).rejects.toBeInstanceOf(
+        RuntimeSettingValueError,
+      );
+      expect(writes).toEqual([]);
+    });
+  }
 });
