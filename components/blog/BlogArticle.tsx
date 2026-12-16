@@ -1,6 +1,6 @@
 import { useLocale, useTranslations } from "next-intl";
 import { localizeHref, type Locale } from "@/lib/i18n/config";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Tag } from "lucide-react";
 import "katex/dist/katex.min.css";
 import {
   Avatar,
@@ -168,12 +168,32 @@ export function BlogArticle({ document, publication }: Props) {
               </Card>
             )}
             {tags.length > 0 && (
-              <nav aria-label={t("articleTags")} className="my-6 flex flex-wrap gap-3">
-                {tags.map((tag) => (
-                  <Button asChild key={tag.id} variant="outline" size="sm" className="max-w-full whitespace-normal">
-                    <a href={localizeHref(`/blog?tag=${encodeURIComponent(tag.slug)}`, locale)}>{tag.label}</a>
-                  </Button>
-                ))}
+              <nav
+                aria-label={t("articleTags")}
+                className="mt-8 flex flex-wrap items-center gap-x-2.5 gap-y-2 border-t border-border pt-5"
+              >
+                <span className="me-1 inline-flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  <Tag aria-hidden="true" className="size-3.5 text-muted-foreground/80" />
+                  {t("articleTags")}
+                </span>
+                <ul className="flex flex-wrap items-center gap-2">
+                  {tags.map((tag) => (
+                    <li key={tag.id}>
+                      <a
+                        href={localizeHref(`/blog?tag=${encodeURIComponent(tag.slug)}`, locale)}
+                        className="group inline-flex max-w-full items-center gap-1 rounded-full border border-border/80 bg-muted/50 px-3 py-1 text-[13px] font-medium whitespace-normal text-foreground/85 transition-colors hover:border-primary/40 hover:bg-accent hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="text-muted-foreground/70 transition-colors group-hover:text-primary/70"
+                        >
+                          #
+                        </span>
+                        <span>{tag.label}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
               </nav>
             )}
           </div>

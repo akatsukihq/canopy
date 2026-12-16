@@ -38,6 +38,7 @@ import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
+  Textarea,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -46,11 +47,12 @@ import {
 } from "@/components/ui/index.tsx";
 import { cn } from "@/components/ui/lib/utils.ts";
 import { createWorkflowNode, getNodeDefinition, summarizeNode } from "./nodeCatalog.ts";
-import { NodeInspector } from "./NodeInspector.tsx";
+import { FileDropInput, NodeInspector, resolveFileInputAccept } from "./NodeInspector.tsx";
 import { NodePickerContent, NodePickerPopover } from "./NodePickerPopover.tsx";
 import { WORKFLOW_TEMPLATES, type WorkflowTemplate } from "./templates.ts";
 import { cleanupWorkflowArtifacts, createIdleSnapshot, runWorkflow, type WorkflowCache } from "./workflowEngine.ts";
-import { WorkflowNode, type WorkflowCanvasNode } from "./WorkflowNode.tsx";
+import { findMissingWorkflowInputs, type MissingWorkflowInput } from "./workflowInputs.ts";
+import { getIconBadgeTone, WorkflowNode, WorkflowNodeIcon, type WorkflowCanvasNode } from "./WorkflowNode.tsx";
 import {
   arePortsCompatible,
   autoLayoutWorkflow,
@@ -145,6 +147,7 @@ interface WorkflowCanvasInnerProps {
   readonly selectedNodeId: string | null;
   readonly selectedEdgeId: string | null;
   readonly inputFilesByNode: Readonly<Record<string, readonly File[]>>;
+  readonly missingInputs: readonly MissingWorkflowInput[];
   readonly layoutVersion: number;
   readonly focusRequest: { readonly nodeId: string; readonly nonce: number } | null;
   readonly onSelectNode: (nodeId: string | null) => void;
@@ -158,6 +161,8 @@ interface WorkflowCanvasInnerProps {
     sourceKind: PortKind,
     anchorElement: HTMLElement,
   ) => void;
+  readonly onDropFilesOnNode: (nodeId: string, files: readonly File[]) => void;
+  readonly onMissingInputClick: () => void;
   readonly onOpenAddPicker: () => void;
   readonly isRunning?: boolean;
 }
@@ -168,6 +173,7 @@ function WorkflowCanvasInner({
   selectedNodeId,
   selectedEdgeId,
   inputFilesByNode,
+  missingInputs,
   layoutVersion,
   focusRequest,
   onSelectNode,
@@ -176,6 +182,8 @@ function WorkflowCanvasInner({
   onConnectEdge,
   onAutoLayout,
   onQuickAddFromNode,
+  onDropFilesOnNode,
+  onMissingInputClick,
   onOpenAddPicker,
   isRunning = false,
 }: WorkflowCanvasInnerProps) {
@@ -188,6 +196,11 @@ function WorkflowCanvasInner({
 
   const quickAddRef = useRef(onQuickAddFromNode);
   quickAddRef.current = onQuickAddFromNode;
+  const dropFilesRef = useRef(onDropFilesOnNode);
+  dropFilesRef.current = onDropFilesOnNode;
+
+  const missingNodeIds = new Set(missingInputs.map((item) => item.nodeId));
+  const missingInputCount = missingInputs.length;
 
   // Keep ReactFlow nodes & edges cleanly synchronized with WorkflowGraph + run snapshot
   useEffect(() => {
@@ -206,9 +219,14 @@ function WorkflowCanvasInner({
           definition: def,
           summary: summarizeNode(node),
           runResult: snapshot.results[node.id],
+          needsInput: missingNodeIds.has(node.id),
           attachedFilesCount: files.length,
           attachedFilesBytes,
           onQuickAdd: (nId, handle, kind, el) => quickAddRef.current(nId, handle, kind, el),
+          onDropFiles:
+            def?.binding.kind === "input-files" && !isRunning
+              ? (nId, dropped) => dropFilesRef.current(nId, dropped)
+              : undefined,
         },
       };
     });
@@ -251,7 +269,7 @@ function WorkflowCanvasInner({
     setNodes(nextNodes);
     setEdges(nextEdges);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [graph, snapshot, selectedNodeId, selectedEdgeId, inputFilesByNode]);
+  }, [graph, snapshot, selectedNodeId, selectedEdgeId, inputFilesByNode, missingInputs, isRunning]);
 
   // Fit view smoothly when template changes or Auto-layout is triggered
   useEffect(() => {
@@ -384,6 +402,7 @@ function WorkflowCanvasInner({
                 const status = snapshot.results[node.id]?.status;
                 if (status === "error") return "#ef4444";
                 if (status === "running") return "#2563eb";
+                if (missingNodeIds.has(node.id)) return "#f59e0b";
                 if (status === "done") return "#10b981";
                 return "#cbd5e1";
               }}
@@ -411,15 +430,27 @@ function WorkflowCanvasInner({
         onFullscreenChange={setFullscreen}
         summary={
           <span className="inline-flex items-center gap-2 tabular-nums">
-            <span>{summaryText}</span>
+            <span className={missingInputCount > 0 ? "hidden sm:inline" : undefined}>{summaryText}</span>
             {snapshot.status === "running" ? (
               <span className="inline-flex items-center gap-1 font-medium text-primary">
                 <span aria-hidden="true" className="size-1.5 rounded-full bg-primary animate-pulse" />
                 Running
               </span>
-            ) : snapshot.status === "error" ? (
-              <span className="font-medium text-red-600">Error</span>
-            ) : null}
+            ) : (
+              <>
+                {snapshot.status === "error" ? <span className="font-medium text-red-600">Error</span> : null}
+                {missingInputCount > 0 ? (
+                  <button
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning transition-colors hover:bg-amber-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={onMissingInputClick}
+                    type="button"
+                  >
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-500" />
+                    <span>{`Waiting for input (${missingInputCount})`}</span>
+                  </button>
+                ) : null}
+              </>
+            )}
           </span>
         }
       />
@@ -465,6 +496,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [inputFilesByNode, setInputFilesByNode] = useState<Record<string, readonly File[]>>({});
+  const [inputDialogNodeIds, setInputDialogNodeIds] = useState<readonly string[] | null>(null);
   const [toolbarPickerOpen, setToolbarPickerOpen] = useState(false);
   const [mobilePickerOpen, setMobilePickerOpen] = useState(false);
   const [quickAdd, setQuickAdd] = useState<QuickAddState | null>(null);
@@ -484,6 +516,8 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
   graphRef.current = graph;
   const inputFilesRef = useRef<Record<string, readonly File[]>>(inputFilesByNode);
   inputFilesRef.current = inputFilesByNode;
+  const inputDialogNodeIdsRef = useRef<readonly string[] | null>(inputDialogNodeIds);
+  inputDialogNodeIdsRef.current = inputDialogNodeIds;
   const lastSyncedJsonRef = useRef<string | null>(null);
   const prevExternalRecipeRef = useRef<unknown>(props.settings.recipeJson ?? props.settings.workflowJson);
   const importInputRef = useRef<HTMLInputElement | null>(null);
@@ -578,7 +612,9 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
       cacheRef.current.clear();
       const empty: WorkflowGraph = { version: 2, nodes: [], edges: [] };
       lastSyncedJsonRef.current = trimmed || "[]";
+      inputFilesRef.current = {};
       setInputFilesByNode({});
+      setInputDialogNodeIds(null);
       setSelectedNodeId(null);
       setSelectedEdgeId(null);
       setActiveTemplateId(null);
@@ -597,6 +633,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
     cacheRef.current.clear();
     setSelectedNodeId(null);
     setSelectedEdgeId(null);
+    setInputDialogNodeIds(null);
     setActiveTemplateId(null);
     setGraph(parsed.graph);
     graphRef.current = parsed.graph;
@@ -620,6 +657,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
       if (event.key !== "Delete" && event.key !== "Backspace") return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (isEditableElement(event.target)) return;
+      if (inputDialogNodeIdsRef.current !== null) return;
       if (snapshotRef.current.status === "running") return;
 
       if (selectedEdgeId) {
@@ -649,7 +687,9 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
     abortRef.current?.abort();
     void cleanupWorkflowArtifacts(snapshotRef.current, cacheRef.current);
     cacheRef.current.clear();
+    inputFilesRef.current = {};
     setInputFilesByNode({});
+    setInputDialogNodeIds(null);
     setSelectedNodeId(null);
     setSelectedEdgeId(null);
     setActiveTemplateId(template.id);
@@ -799,10 +839,82 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
   }
 
   function handleUpdateNodeFiles(nodeId: string, files: readonly File[]) {
-    setInputFilesByNode((prev) => ({
-      ...prev,
-      [nodeId]: files,
-    }));
+    setInputFilesByNode((prev) => {
+      const next = { ...prev, [nodeId]: files };
+      inputFilesRef.current = next;
+      return next;
+    });
+  }
+
+  function handleDropFilesOnNode(nodeId: string, droppedFiles: readonly File[]) {
+    if (snapshotRef.current.status === "running" || droppedFiles.length === 0) return;
+    const node = graphRef.current.nodes.find((entry) => entry.id === nodeId);
+    const def = node ? getNodeDefinition(node.typeId) : undefined;
+    if (!node || def?.binding.kind !== "input-files") return;
+
+    const existing = inputFilesRef.current[nodeId] ?? [];
+    const nextFiles = [...existing, ...droppedFiles];
+    handleUpdateNodeFiles(nodeId, nextFiles);
+
+    const nodeLabel = node.label?.trim() || def.name;
+    const fileDesc = droppedFiles.length === 1 ? droppedFiles[0].name : `${droppedFiles.length} files`;
+    toast.success(`Added ${fileDesc} to ${nodeLabel}.`);
+  }
+
+  function handleOpenMissingInputs(
+    missing: readonly MissingWorkflowInput[] = findMissingWorkflowInputs(
+      graphRef.current,
+      inputFilesRef.current,
+      props.input.text,
+    ),
+  ): boolean {
+    const promptable = missing.filter((item) => item.kind === "files" || item.kind === "text");
+    if (promptable.length > 0) {
+      setInputDialogNodeIds(promptable.map((item) => item.nodeId));
+      return true;
+    }
+
+    const firstUnconnected = missing.find((item) => item.kind === "unconnected");
+    if (firstUnconnected) {
+      setSelectedEdgeId(null);
+      setSelectedNodeId(firstUnconnected.nodeId);
+      setFocusRequest((prev) => ({ nodeId: firstUnconnected.nodeId, nonce: (prev?.nonce ?? 0) + 1 }));
+      if (isMobileDock) {
+        mobileDock?.openSheet("sidebar");
+      }
+      toast.error(`Connect an input to "${firstUnconnected.label}" before running.`);
+      return true;
+    }
+
+    return false;
+  }
+
+  function handleRequestRunWorkflow() {
+    if (graphRef.current.nodes.length === 0) {
+      toast.error("Add at least one node before running the workflow.");
+      return;
+    }
+    if (handleOpenMissingInputs()) {
+      return;
+    }
+    void executeGraph(graphRef.current);
+  }
+
+  function handleConfirmInputDialogRun() {
+    setInputDialogNodeIds(null);
+    const remainingMissing = findMissingWorkflowInputs(graphRef.current, inputFilesRef.current, props.input.text);
+    const firstUnconnected = remainingMissing.find((item) => item.kind === "unconnected");
+    if (firstUnconnected) {
+      setSelectedEdgeId(null);
+      setSelectedNodeId(firstUnconnected.nodeId);
+      setFocusRequest((prev) => ({ nodeId: firstUnconnected.nodeId, nonce: (prev?.nonce ?? 0) + 1 }));
+      if (isMobileDock) {
+        mobileDock?.openSheet("sidebar");
+      }
+      toast.error(`Connect an input to "${firstUnconnected.label}" before running.`);
+      return;
+    }
+    void executeGraph(graphRef.current);
   }
 
   function handleToggleNodeDisabled(nodeId: string) {
@@ -827,6 +939,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
       if (!(nodeId in prev)) return prev;
       const next = { ...prev };
       delete next[nodeId];
+      inputFilesRef.current = next;
       return next;
     });
     if (selectedNodeId === nodeId) setSelectedNodeId(null);
@@ -859,7 +972,9 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
       abortRef.current?.abort();
       void cleanupWorkflowArtifacts(snapshotRef.current, cacheRef.current);
       cacheRef.current.clear();
+      inputFilesRef.current = {};
       setInputFilesByNode({});
+      setInputDialogNodeIds(null);
       setSelectedNodeId(null);
       setSelectedEdgeId(null);
       setSnapshot(createIdleSnapshot(parsed.graph));
@@ -876,7 +991,9 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
     void cleanupWorkflowArtifacts(snapshotRef.current, cacheRef.current);
     cacheRef.current.clear();
     const empty: WorkflowGraph = { version: 2, nodes: [], edges: [] };
+    inputFilesRef.current = {};
     setInputFilesByNode({});
+    setInputDialogNodeIds(null);
     setSelectedNodeId(null);
     setSelectedEdgeId(null);
     setActiveTemplateId(null);
@@ -890,6 +1007,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
 
   const activeTemplateName = WORKFLOW_TEMPLATES.find((tpl) => tpl.id === activeTemplateId)?.name ?? "Examples";
   const hasNodes = graph.nodes.length > 0;
+  const missingInputs = findMissingWorkflowInputs(graph, inputFilesByNode, props.input.text);
   const onToolbarActionsChange = props.onToolbarActionsChange;
   const selectedNodeRecord = selectedNodeId ? graph.nodes.find((node) => node.id === selectedNodeId) : undefined;
   const selectedNodeTitle = selectedNodeRecord
@@ -905,7 +1023,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
     autoLayout: handleAutoLayout,
     exportJson: handleExportJson,
     clearCanvas: handleClearCanvas,
-    runWorkflow: () => void executeGraph(graphRef.current),
+    runWorkflow: handleRequestRunWorkflow,
     cancelRun: handleCancelRun,
   };
 
@@ -1161,8 +1279,11 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
         inputFilesByNode={inputFilesByNode}
         isRunning={isRunning}
         layoutVersion={layoutVersion}
+        missingInputs={missingInputs}
         onAutoLayout={handleAutoLayout}
         onConnectEdge={handleConnectEdge}
+        onDropFilesOnNode={handleDropFilesOnNode}
+        onMissingInputClick={() => void handleOpenMissingInputs(missingInputs)}
         onNodePositionCommit={handleNodePositionCommit}
         onOpenAddPicker={handleOpenAddPicker}
         onQuickAddFromNode={(nodeId, sourceHandle, sourceKind, anchorEl) => {
@@ -1195,11 +1316,12 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
 
   const inspectorElement = (
     <NodeInspector
+      fallbackText={props.input.text}
       graph={graph}
       inputFilesByNode={inputFilesByNode}
       onDeleteNode={handleDeleteNode}
       onRunFromNode={(nodeId) => void executeGraph(graph, nodeId)}
-      onRunWorkflow={() => void executeGraph(graph)}
+      onRunWorkflow={handleRequestRunWorkflow}
       onSelectNode={(nodeId) => {
         setSelectedEdgeId(null);
         setSelectedNodeId(nodeId);
@@ -1326,6 +1448,154 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
             side="right"
           />
         )}
+
+        {/* Option 1: "Inputs needed to run" modal when Run workflow is triggered with missing file/text inputs */}
+        {(() => {
+          const dialogEntries = (inputDialogNodeIds ?? [])
+            .map((nodeId) => {
+              const node = graph.nodes.find((entry) => entry.id === nodeId);
+              const def = node ? getNodeDefinition(node.typeId) : undefined;
+              if (!node || !def) return null;
+              if (def.binding.kind !== "input-files" && def.binding.kind !== "input-text") return null;
+              const isSatisfied =
+                def.binding.kind === "input-files"
+                  ? (inputFilesByNode[node.id]?.length ?? 0) > 0
+                  : (typeof node.settings.text === "string" && node.settings.text.trim().length > 0) ||
+                    props.input.text.trim().length > 0;
+              return { node, def, isSatisfied };
+            })
+            .filter(
+              (
+                entry,
+              ): entry is {
+                readonly node: WorkflowNodeRecord;
+                readonly def: NonNullable<ReturnType<typeof getNodeDefinition>>;
+                readonly isSatisfied: boolean;
+              } => entry !== null,
+            );
+
+          const dialogOpen = inputDialogNodeIds !== null && dialogEntries.length > 0;
+          const allDialogInputsProvided = dialogEntries.length > 0 && dialogEntries.every((entry) => entry.isSatisfied);
+
+          return (
+            <Dialog.Root
+              onOpenChange={(open) => {
+                if (!open) setInputDialogNodeIds(null);
+              }}
+              open={dialogOpen}
+            >
+              <Dialog.Portal>
+                <Dialog.Overlay className="fixed inset-0 z-50 bg-black/45 data-[state=open]:animate-[canopy-fade-in_var(--duration-overlay)_var(--ease-out)] data-[state=closed]:animate-[canopy-fade-out_var(--duration-overlay-exit)_var(--ease-out)]" />
+                <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[min(85dvh,680px)] w-[min(calc(100vw-2rem),32rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-lg outline-none data-[state=open]:animate-[canopy-dialog-in_var(--duration-overlay)_var(--ease-out)] data-[state=closed]:animate-[canopy-dialog-out_var(--duration-overlay-exit)_var(--ease-out)]">
+                  <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4">
+                    <div className="min-w-0">
+                      <Dialog.Title className="text-base font-semibold text-foreground">
+                        Inputs needed to run
+                      </Dialog.Title>
+                      <Dialog.Description className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                        Provide the missing inputs below, then run the workflow.
+                      </Dialog.Description>
+                    </div>
+                    <Dialog.Close asChild>
+                      <Button aria-label="Close" size="icon-xs" type="button" variant="ghost">
+                        <X aria-hidden="true" className="size-4" />
+                      </Button>
+                    </Dialog.Close>
+                  </div>
+
+                  <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+                    {dialogEntries.map(({ node, def, isSatisfied }) => {
+                      const nodeLabel = node.label?.trim() || def.name;
+                      return (
+                        <div className="space-y-2.5" key={node.id}>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <div
+                                className={cn(
+                                  "flex size-6 shrink-0 items-center justify-center rounded-md",
+                                  getIconBadgeTone(def.family, false, def),
+                                )}
+                              >
+                                <WorkflowNodeIcon definition={def} iconName={def.iconName} size="sm" />
+                              </div>
+                              <span className="truncate text-xs font-semibold text-foreground">{nodeLabel}</span>
+                            </div>
+                            <span
+                              className={cn(
+                                "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium",
+                                isSatisfied ? "bg-emerald-50 text-emerald-700" : "bg-warning-soft text-warning",
+                              )}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className={cn("size-1.5 rounded-full", isSatisfied ? "bg-emerald-500" : "bg-amber-500")}
+                              />
+                              {isSatisfied ? "Provided" : "Required"}
+                            </span>
+                          </div>
+
+                          {def.binding.kind === "input-files" ? (
+                            <FileDropInput
+                              accept={resolveFileInputAccept(node, def.binding.accept)}
+                              compact
+                              disabled={isRunning}
+                              files={inputFilesByNode[node.id] ?? []}
+                              label={`Drop files for ${nodeLabel}`}
+                              onFilesChange={(next) => handleUpdateNodeFiles(node.id, next)}
+                            />
+                          ) : (
+                            <div className="space-y-1.5">
+                              <Textarea
+                                aria-label={`Text input for ${nodeLabel}`}
+                                className="min-h-[120px] resize-y font-mono text-xs leading-relaxed"
+                                disabled={isRunning}
+                                onChange={(event) =>
+                                  handleUpdateNodeSetting(node.id, "text", event.currentTarget.value)
+                                }
+                                onKeyDown={(event) => {
+                                  if (
+                                    (event.metaKey || event.ctrlKey) &&
+                                    event.key === "Enter" &&
+                                    allDialogInputsProvided &&
+                                    !isRunning
+                                  ) {
+                                    event.preventDefault();
+                                    handleConfirmInputDialogRun();
+                                  }
+                                }}
+                                placeholder="Paste CSV, JSON, YAML, text, or encoded payloads…"
+                                value={typeof node.settings.text === "string" ? node.settings.text : ""}
+                              />
+                              <p className="text-[11px] text-muted-foreground">
+                                Press Cmd/Ctrl+Enter to run once all inputs are provided.
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-muted/30 px-5 py-3.5">
+                    <Button onClick={() => setInputDialogNodeIds(null)} size="sm" type="button" variant="outline">
+                      Cancel
+                    </Button>
+                    <Button
+                      disabled={!allDialogInputsProvided || isRunning}
+                      onClick={handleConfirmInputDialogRun}
+                      size="sm"
+                      type="button"
+                      variant="default"
+                    >
+                      <Play aria-hidden="true" className="size-3.5 fill-current" />
+                      Run workflow
+                    </Button>
+                  </div>
+                </Dialog.Content>
+              </Dialog.Portal>
+            </Dialog.Root>
+          );
+        })()}
       </div>
     </TooltipProvider>
   );

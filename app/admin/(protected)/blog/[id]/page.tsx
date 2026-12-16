@@ -47,7 +47,7 @@ export default async function BlogEditorPage({
     return <BlogGenerationRecovery initialRun={generation} />;
   return (
     <BlogEditor
-      key={`${post.id}:${post.version}`}
+      key={post.id}
       actorId={session.user.id}
       publicPostHref={new URL(`/blog/${post.slug}`, config.appUrl).href}
       initialAssistantReview={query.review === "1"}

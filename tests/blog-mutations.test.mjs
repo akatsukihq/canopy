@@ -16,6 +16,7 @@ import {
 import {
   createBlogPost,
   duplicateBlogPost,
+  updateBlogSlug,
   saveBlogDraft,
   publishBlogPost,
   scheduleBlogPost,
@@ -256,6 +257,7 @@ test("every administrative blog mutation rejects missing permission before conte
   const cases = [
     ["create", () => createBlogPost("actor", { title: "Test" })],
     ["create", () => duplicateBlogPost("actor", { postId: input.postId })],
+    ["edit", () => updateBlogSlug("actor", { ...input, slug: "new-slug" })],
     ["edit", () => saveBlogDraft("actor", { ...input, document: document() })],
     ["publish", () => publishBlogPost("actor", input)],
     ["publish", () => scheduleBlogPost("actor", { ...input, scheduledAt: "2026-09-17T00:00:00Z" })],
@@ -988,5 +990,51 @@ test("unpublished AI drafts with an untitled placeholder slug finalize their slu
       expect(writes(state, posts, "update")[0].values.slug).toBeUndefined();
     },
     { post: publishedUntitled },
+  );
+});
+
+test("updateBlogSlug validates format, rejects duplicates, no-ops unchanged slugs, and audits updates", async () => {
+  const existing = post({ slug: "original-article", version: 5 });
+
+  // Invalid slugs fail before opening a transaction.
+  for (const invalid of ["", "   ", "has spaces", "under_score", "-leading", "trailing-", "a".repeat(161)]) {
+    await expect(updateBlogSlug("actor", { postId: existing.id, version: 5, slug: invalid })).rejects.toThrow();
+  }
+
+  // Unchanged slug is a clean no-op with no version bump.
+  await withDatabase(
+    [permission(), [existing]],
+    async (state) => {
+      const result = await updateBlogSlug("actor", { postId: existing.id, version: 5, slug: "Original-Article" });
+      expect(result.slug).toBe("original-article");
+      expect(result.version).toBe(5);
+      expect(state.committed).toEqual([]);
+    },
+    { post: existing },
+  );
+
+  // Duplicate slug on another post returns CONFLICT without updating.
+  await withDatabase(
+    [permission(), [existing], [{ id: "other-post" }]],
+    async (state) => {
+      await expect(
+        updateBlogSlug("actor", { postId: existing.id, version: 5, slug: "taken-slug" }),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+      expect(state.committed).toEqual([]);
+    },
+    { post: existing },
+  );
+
+  // Valid new slug enables transaction-local trigger bypass, increments version, and writes audit log.
+  await withDatabase(
+    [permission(), [existing], [], clock(), { rows: [{ set_config: "on" }] }],
+    async (state) => {
+      const result = await updateBlogSlug("actor", { postId: existing.id, version: 5, slug: "  New-URL-Slug " });
+      expect(result.slug).toBe("new-url-slug");
+      expect(result.version).toBe(6);
+      expect(writes(state, posts, "update")[0].values).toMatchObject({ slug: "new-url-slug", version: 6 });
+      expect(auditActions(state)).toEqual(["blog.slug.update"]);
+    },
+    { post: existing },
   );
 });

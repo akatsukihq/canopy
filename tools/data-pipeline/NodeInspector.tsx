@@ -44,7 +44,10 @@ import { formatPreviewKindLabel } from "./filePreviewUtils.ts";
 import { getNodeDefinition } from "./nodeCatalog.ts";
 import { formatBytes, formatHexDump, toArrayBuffer, toBytes, toText } from "./operations.ts";
 import { buildBundleZip } from "./workflowEngine.ts";
+import { findMissingWorkflowInputs, resolveFileInputAccept } from "./workflowInputs.ts";
 import { getIconBadgeTone, WorkflowNodeIcon } from "./WorkflowNode.tsx";
+
+export { resolveFileInputAccept };
 import type {
   NodeExecutionStatus,
   NodePayload,
@@ -77,15 +80,6 @@ function textPayloadToFile(payload: Extract<NodePayload, { kind: "text" }>, fall
   });
 }
 
-function resolveFileInputAccept(node: WorkflowNodeRecord, fallbackAccept?: string): string | undefined {
-  const kind = typeof node.settings.acceptKind === "string" ? node.settings.acceptKind : "all";
-  if (kind === "image") return "image/*,.heic,.heif";
-  if (kind === "pdf") return "application/pdf,.pdf";
-  if (kind === "video") return "video/*,.mp4,.webm,.mov";
-  if (kind === "audio") return "audio/*,.mp3,.wav,.ogg,.flac,.m4a";
-  return fallbackAccept && fallbackAccept !== "*/*" ? fallbackAccept : undefined;
-}
-
 function formatDuration(ms: number): string {
   if (ms < 1) return "<1 ms";
   if (ms < 1000) return `${Math.round(ms)} ms`;
@@ -116,7 +110,7 @@ function StatusDot({ status, disabled }: { readonly status?: NodeExecutionStatus
   return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-slate-300" />;
 }
 
-function FileDropInput({
+export function FileDropInput({
   accept,
   compact = false,
   disabled = false,
@@ -536,6 +530,7 @@ export interface NodeInspectorProps {
   readonly selectedNodeId: string | null;
   readonly snapshot: WorkflowRunSnapshot;
   readonly inputFilesByNode: Readonly<Record<string, readonly File[]>>;
+  readonly fallbackText?: string;
   readonly running: boolean;
   readonly onSelectNode: (nodeId: string | null) => void;
   readonly onUpdateNodeSetting: (nodeId: string, key: string, value: unknown) => void;
@@ -551,6 +546,7 @@ export function NodeInspector({
   selectedNodeId,
   snapshot,
   inputFilesByNode,
+  fallbackText,
   running,
   onSelectNode,
   onUpdateNodeSetting,
@@ -981,6 +977,14 @@ export function NodeInspector({
   const failedDef = failedNode ? getNodeDefinition(failedNode.typeId) : undefined;
   const failedLabel = failedNode?.label?.trim() || failedDef?.shortName || failedDef?.name || "A step";
 
+  const missingInputs = findMissingWorkflowInputs(graph, inputFilesByNode, fallbackText);
+  const enabledFileInputNodes = fileInputNodes.filter((node) => !node.disabled);
+  const missingFileInputs =
+    enabledFileInputNodes.length > 0 && enabledFileInputNodes.some((n) => (inputFilesByNode[n.id]?.length ?? 0) === 0);
+  const missingTextInputs = missingInputs.some((item) => item.kind === "text");
+  const missingUnconnected = missingInputs.some((item) => item.kind === "unconnected");
+  const hasMissingInputs = missingInputs.length > 0;
+
   const statusPill =
     snapshot.status === "running"
       ? { label: "Running…", cls: "bg-accent text-primary" }
@@ -990,7 +994,9 @@ export function NodeInspector({
           ? { label: "Failed", cls: "bg-red-50 text-red-700" }
           : snapshot.status === "canceled"
             ? { label: "Canceled", cls: "bg-slate-100 text-slate-600" }
-            : { label: "Ready", cls: "bg-slate-100 text-slate-600" };
+            : hasMissingInputs
+              ? { label: "Waiting for input", cls: "bg-warning-soft text-warning" }
+              : { label: "Ready", cls: "bg-slate-100 text-slate-600" };
 
   const summaryLine =
     snapshot.status === "done" && outputEntries.length > 0
@@ -998,9 +1004,6 @@ export function NodeInspector({
       : snapshot.status === "error"
         ? `${failedLabel} failed · ${completedSteps}/${traceNodeIds.length} steps completed`
         : `${graph.nodes.length} ${graph.nodes.length === 1 ? "node" : "nodes"} · ${graph.edges.length} ${graph.edges.length === 1 ? "connection" : "connections"}`;
-
-  const missingFileInputs =
-    fileInputNodes.length > 0 && fileInputNodes.every((n) => (inputFilesByNode[n.id]?.length ?? 0) === 0);
 
   return (
     <TooltipProvider>
@@ -1018,6 +1021,9 @@ export function NodeInspector({
               {snapshot.status === "done" ? <CheckCircle2 aria-hidden="true" className="size-3" /> : null}
               {snapshot.status === "running" ? <Loader2 aria-hidden="true" className="size-3 animate-spin" /> : null}
               {snapshot.status === "error" ? <CircleAlert aria-hidden="true" className="size-3" /> : null}
+              {snapshot.status === "idle" && hasMissingInputs ? (
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-500" />
+              ) : null}
               {statusPill.label}
             </span>
           </div>
@@ -1134,22 +1140,32 @@ export function NodeInspector({
             {outputEntries.length === 0 ? (
               <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 px-6 py-8 text-center">
                 <p className="text-xs font-medium text-slate-700">
-                  {missingFileInputs
-                    ? "Waiting for input files"
-                    : snapshot.status === "error"
-                      ? "No outputs produced"
-                      : "No outputs yet"}
+                  {missingFileInputs && missingTextInputs
+                    ? "Waiting for inputs"
+                    : missingFileInputs
+                      ? "Waiting for input files"
+                      : missingTextInputs
+                        ? "Waiting for text input"
+                        : missingUnconnected
+                          ? "Waiting for connections"
+                          : snapshot.status === "error"
+                            ? "No outputs produced"
+                            : "No outputs yet"}
                 </p>
                 <p className="max-w-xs text-[11.5px] leading-relaxed text-slate-500">
                   {graph.nodes.length === 0
                     ? "Add nodes to your canvas or pick an example to run a workflow."
-                    : missingFileInputs
-                      ? "Attach files above, then click Run workflow to generate previews and downloads."
-                      : snapshot.status === "error"
-                        ? `Fix the error in ${failedLabel} above, then re-run the workflow.`
-                        : "Run the workflow to inspect each final output here with full preview, copy, and download controls."}
+                    : missingFileInputs && !missingTextInputs
+                      ? "Attach files above, drop them onto a File Input node, or click Run workflow to provide inputs."
+                      : missingTextInputs || missingFileInputs
+                        ? "Provide the missing inputs, then click Run workflow to generate previews and downloads."
+                        : missingUnconnected
+                          ? "Connect each step's input port on the canvas before running the workflow."
+                          : snapshot.status === "error"
+                            ? `Fix the error in ${failedLabel} above, then re-run the workflow.`
+                            : "Run the workflow to inspect each final output here with full preview, copy, and download controls."}
                 </p>
-                {!missingFileInputs && graph.nodes.length > 0 ? (
+                {graph.nodes.length > 0 ? (
                   <Button disabled={running} onClick={onRunWorkflow} size="xs" variant="outline">
                     <Play aria-hidden="true" />
                     {snapshot.status === "error" ? "Re-run workflow" : "Run workflow"}

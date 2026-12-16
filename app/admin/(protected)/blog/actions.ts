@@ -11,6 +11,7 @@ import {
   BlogError,
   createBlogPost,
   duplicateBlogPost,
+  updateBlogSlug,
   saveBlogDraft,
   publishBlogPost,
   scheduleBlogPost,
@@ -23,7 +24,12 @@ import {
   saveBlogTerm,
 } from "../../../../lib/blog/mutations";
 import { BlogValidationError, renderBlogDocument } from "../../../../lib/blog/document";
-import { BlogImageUploadError, prepareBlogImageUpload, completeBlogImageUpload } from "../../../../lib/blog/images";
+import {
+  BlogImageUploadError,
+  prepareBlogImageUpload,
+  completeBlogImageUpload,
+  deleteBlogImageUpload,
+} from "../../../../lib/blog/images";
 import {
   getBlogPost,
   getBlogRevision,
@@ -35,6 +41,7 @@ import {
 const operations = {
   create: createBlogPost,
   duplicate: duplicateBlogPost,
+  updateSlug: updateBlogSlug,
   save: saveBlogDraft,
   publish: publishBlogPost,
   schedule: scheduleBlogPost,
@@ -71,12 +78,21 @@ function failure(error: unknown) {
 }
 
 const PUBLIC_BLOG_OPERATIONS = new Set<keyof typeof operations>([
+  "updateSlug",
   "publish",
   "retrySchedule",
   "unpublish",
   "trash",
   "saveTerm",
 ]);
+
+function shouldRevalidatePublicBlog(operation: keyof typeof operations, input: unknown) {
+  if (!PUBLIC_BLOG_OPERATIONS.has(operation)) return false;
+  if (operation === "saveTerm") {
+    return typeof input === "object" && input !== null && "id" in input && Boolean((input as { id?: unknown }).id);
+  }
+  return true;
+}
 
 /** The session owns identity. Mutation schemas reject actor IDs, slugs and extra fields. */
 export async function mutateBlogAction(operation: keyof typeof operations, input: unknown) {
@@ -86,7 +102,7 @@ export async function mutateBlogAction(operation: keyof typeof operations, input
       if (!Object.hasOwn(operations, operation)) throw new BlogError("VALIDATION", "Unknown blog operation.");
       getActiveSpan()?.setAttribute("app.operation", operation);
       const data = await operations[operation](actor, input);
-      if (PUBLIC_BLOG_OPERATIONS.has(operation)) {
+      if (shouldRevalidatePublicBlog(operation, input)) {
         revalidatePath("/", "layout");
       }
       return { ok: true as const, data };
@@ -124,6 +140,17 @@ export async function completeBlogImageUploadAction(input: unknown) {
     const actor = await getActorUserId();
     try {
       return { ok: true as const, data: await completeBlogImageUpload(actor, input) };
+    } catch (error) {
+      return imageUploadFailure(error);
+    }
+  });
+}
+
+export async function deleteBlogImageUploadAction(input: unknown) {
+  return measureServerAction("admin.blog.deleteBlogImageUploadAction", async () => {
+    const actor = await getActorUserId();
+    try {
+      return { ok: true as const, data: await deleteBlogImageUpload(actor, input) };
     } catch (error) {
       return imageUploadFailure(error);
     }

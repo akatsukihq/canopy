@@ -6,6 +6,7 @@ import { createBlogDocument, renderBlogDocument } from "../lib/blog/document.ts"
 const fixture = vi.hoisted(() => ({
   events: [],
   lookups: [],
+  destroys: [],
   transactions: 0,
   permissions: 0,
   denyAt: 0,
@@ -51,6 +52,12 @@ vi.mock("cloudinary", async () => {
   return {
     v2: {
       utils: actual.v2.utils,
+      uploader: {
+        async destroy(publicId, options) {
+          fixture.destroys.push({ publicId, options });
+          return { result: "ok" };
+        },
+      },
       api: {
         async resource(publicId, options) {
           fixture.events.push("resource");
@@ -62,7 +69,8 @@ vi.mock("cloudinary", async () => {
   };
 });
 
-const { prepareBlogImageUpload, completeBlogImageUpload, BlogImageUploadError } = await import("@/lib/blog/images.ts");
+const { prepareBlogImageUpload, completeBlogImageUpload, deleteBlogImageUpload, BlogImageUploadError } =
+  await import("@/lib/blog/images.ts");
 
 async function rejectsWith(input, matcher) {
   const p = typeof input === "function" ? input() : input;
@@ -378,4 +386,44 @@ test("credentials and database failures remain sanitized and configuration is re
     (error) => error.code === "UPLOAD_FINALIZATION_FAILED" && !/private/.test(error.message),
   );
   expect(fixture.lookups.length).toBe(0);
+});
+
+test("deleteBlogImageUpload destroys valid blog uploads and rejects invalid public IDs", async () => {
+  fixture.destroys = [];
+  const { completion } = await prepareBlogImageUpload("admin", metadata());
+  for (const invalid of [
+    null,
+    {},
+    { publicId: "other-folder/00000000-0000-4000-8000-000000000000" },
+    { publicId: `${completion.publicId}/extra` },
+    { publicId: completion.publicId, extra: true },
+  ]) {
+    await rejectsWith(() => deleteBlogImageUpload("admin", invalid));
+  }
+  expect(fixture.destroys).toEqual([]);
+
+  fixture.events = [];
+  const result = await deleteBlogImageUpload("admin", { publicId: completion.publicId });
+  expect(result).toEqual({ deleted: true });
+  expect(fixture.destroys).toHaveLength(1);
+  expect(fixture.destroys[0]).toMatchObject({
+    publicId: completion.publicId,
+    options: { resource_type: "image", type: "upload", invalidate: true, cloud_name: "blog-cloud" },
+  });
+  expect(fixture.events).toEqual([
+    "transaction",
+    ["permission", "admin", "blog", "edit"],
+    "commit",
+    "transaction",
+    ["permission", "admin", "blog", "edit"],
+    [
+      "audit",
+      "admin",
+      "blog.image.delete",
+      "blog-image",
+      completion.publicId,
+      { cloudName: "blog-cloud", publicId: completion.publicId },
+    ],
+    "commit",
+  ]);
 });

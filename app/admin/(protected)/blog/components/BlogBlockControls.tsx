@@ -25,10 +25,12 @@ export function BlogBlockControls({
   editor,
   disabled = false,
   onUploadImage,
+  onDeleteImage,
 }: {
   editor: Editor | null;
   disabled?: boolean;
   onUploadImage: (file: File) => Promise<BlogImage | null>;
+  onDeleteImage?: (image: BlogImage) => Promise<void>;
 }) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -320,6 +322,7 @@ export function BlogBlockControls({
             editor={editor}
             blockPosition={layout.position}
             onUploadImage={onUploadImage}
+            onDeleteImage={onDeleteImage}
             onOpenChange={(value) => {
               menuOpen.current = value;
               refresh.current();

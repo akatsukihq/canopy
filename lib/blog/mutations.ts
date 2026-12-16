@@ -42,6 +42,13 @@ const identity = z
   .min(1)
   .max(100)
   .regex(/^[a-zA-Z0-9_-]+$/);
+const blogSlug = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, "Enter a URL slug.")
+  .max(160, "Use 160 characters or fewer for the URL slug.")
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers, and hyphens only.");
 const postInput = z.object({ postId: identity, version: z.number().int().positive().max(2147483646) }).strict();
 
 export class BlogError extends Error {
@@ -233,6 +240,47 @@ export async function duplicateBlogPost(actor: string, input: unknown): Promise<
     const [source] = await tx.select().from(posts).where(eq(posts.id, postId)).for("share");
     if (!source) throw new BlogError("NOT_FOUND", "Article not found.");
     return insertPost(tx, actor, await resolveDocument(tx, source.draftDocument), source.id);
+  });
+}
+
+export async function updateBlogSlug(actor: string, input: unknown): Promise<Post> {
+  const value = postInput.extend({ slug: blogSlug }).strict().parse(input);
+  return db.transaction(async (tx) => {
+    await requireTransactionPermission(tx, actor, "blog", "edit");
+    const post = await lockPost(tx, value);
+    if (post.slug === value.slug) return post;
+    const [existing] = await tx
+      .select({ id: posts.id })
+      .from(posts)
+      .where(and(eq(posts.slug, value.slug), ne(posts.id, post.id)))
+      .limit(1);
+    if (existing) throw new BlogError("CONFLICT", "Another article already uses that URL slug.");
+    const now = await databaseNow(tx);
+    await tx.execute(sql`SELECT set_config('app.allow_blog_slug_update', 'on', true)`);
+    let saved: Post | undefined;
+    try {
+      [saved] = await tx
+        .update(posts)
+        .set({
+          slug: value.slug,
+          version: post.version + 1,
+          updatedAt: now,
+        })
+        .where(eq(posts.id, post.id))
+        .returning();
+    } catch (error) {
+      if ((error as { code?: string })?.code === "23505") {
+        throw new BlogError("CONFLICT", "Another article already uses that URL slug.");
+      }
+      throw error;
+    }
+    if (!saved) throw new BlogError("NOT_FOUND", "Article not found.");
+    await writeAudit(tx, actor, "blog.slug.update", "blog_post", post.id, {
+      previousSlug: post.slug,
+      slug: saved.slug,
+      version: saved.version,
+    });
+    return saved;
   });
 }
 

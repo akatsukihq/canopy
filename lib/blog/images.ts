@@ -298,3 +298,57 @@ export async function storeGeneratedBlogImage(
   });
   return image;
 }
+
+/** Deletes an uploaded blog image from Cloudinary when a draft insertion is cancelled or replaced. */
+export async function deleteBlogImageUpload(actorUserId: string, input: unknown): Promise<{ deleted: boolean }> {
+  await authorizeUpload(actorUserId);
+  const value = uploadInput(input, ["publicId"]);
+  const folder = cloudinaryFolder("blog");
+  if (
+    typeof value.publicId !== "string" ||
+    !value.publicId.startsWith(`${folder}/`) ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+      value.publicId.slice(folder.length + 1),
+    )
+  ) {
+    throw new BlogValidationError("Image identifier is invalid.");
+  }
+  const publicId = value.publicId;
+  const { cloudName, apiKey, apiSecret } = await credentials();
+  let response: { result?: string };
+  try {
+    const destroy = cloudinary.uploader.destroy as (
+      publicId: string,
+      options: {
+        resource_type: "image";
+        type: "upload";
+        invalidate: boolean;
+        cloud_name: string;
+        api_key: string;
+        api_secret: string;
+      },
+    ) => Promise<{ result?: string }>;
+    response = await destroy(publicId, {
+      resource_type: "image",
+      type: "upload",
+      invalidate: true,
+      cloud_name: cloudName,
+      api_key: apiKey,
+      api_secret: apiSecret,
+    });
+  } catch (error) {
+    logError("blog.image_delete_failed", error, { actorUserId, publicId });
+    throw new BlogImageUploadError("UPLOAD_TEMPORARY_FAILURE", "Could not delete the uploaded image.");
+  }
+  const deleted = response?.result === "ok";
+  if (deleted) {
+    await db.transaction(async (transaction) => {
+      await requireTransactionPermission(transaction, actorUserId, "blog", "edit");
+      await writeAudit(transaction, actorUserId, "blog.image.delete", "blog-image", publicId, {
+        cloudName,
+        publicId,
+      });
+    });
+  }
+  return { deleted };
+}

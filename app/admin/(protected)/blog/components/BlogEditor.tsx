@@ -5,7 +5,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Copy, Crop, ExternalLink, EyeOff, CalendarX, RotateCw, Replace, Trash2 } from "lucide-react";
-import { z } from "zod";
 import { Node as TiptapNode, type JSONContent } from "@tiptap/core";
 import { EditorContent, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -35,11 +34,10 @@ import {
   toast,
   Toaster,
 } from "@/components/ui/index.tsx";
-import { createToastManager } from "@/components/ui/components/toast";
 import type { BlogDocument, BlogImage } from "@/lib/blog/document";
 import type { AgentSummary } from "@/lib/agents/types";
 import { BLOG_TITLE_WORD_LIMIT, blogImageDelivery, blogTitleWordCount } from "@/lib/blog/utils";
-import { mutateBlogAction } from "../actions";
+import { deleteBlogImageUploadAction, mutateBlogAction } from "../actions";
 import { uploadBlogImageDirect } from "../lib/imageUpload.ts";
 import { BlogEditorShell } from "./BlogEditorShell";
 import { BlogAssistantPanel } from "./BlogAssistantPanel";
@@ -53,7 +51,7 @@ import { BlogImageView } from "./BlogImageView";
 import { BlogTaskItemView } from "./BlogTaskItemView";
 import { BlogCodeBlockView } from "./BlogCodeBlockView";
 import { BlogImageCropDialog } from "./BlogImageCropDialog";
-import { mediaRef, mediaUrl } from "@/lib/media";
+import { mediaUrl } from "@/lib/media";
 import { BlogImageNode as BaseBlogImageNode, blogEditorImageSource as imageSource } from "../lib/imageNode";
 import { blogFormattingExtensions } from "../lib/formattingExtensions";
 import { pasteBlogImages } from "../lib/imagePaste";
@@ -84,31 +82,6 @@ const BlogCodeBlock = CodeBlockLowlight.extend({
 });
 
 type EditableDocument = Omit<BlogDocument, "body"> & { body: JSONContent };
-const backupImage = z
-  .object({
-    media: mediaRef,
-    alt: z.string(),
-    caption: z.string(),
-  })
-  .strict();
-const backupTerm = z.object({ id: z.string(), label: z.string() }).strict();
-const backupDocument = z
-  .object({
-    schemaVersion: z.literal(1),
-    title: z.string(),
-    excerpt: z.string(),
-    authorName: z.string(),
-    body: z.custom<JSONContent>(
-      (value) => !!value && typeof value === "object" && "type" in value && value.type === "doc",
-    ),
-    coverImage: backupImage.nullable(),
-    category: backupTerm.nullable(),
-    tags: z.array(backupTerm),
-    seoTitle: z.string().nullable(),
-    seoDescription: z.string().nullable(),
-    relatedToolIds: z.array(z.string()),
-  })
-  .strict();
 interface Props {
   actorId: string;
   publicPostHref?: string;
@@ -164,7 +137,6 @@ export function BlogEditor({
   const current = useRef<EditableDocument>(document);
   const inFlight = useRef(false);
   const [saveState, setSaveState] = useState<DraftSaveState>("idle");
-  const [backupUnavailable, setBackupUnavailable] = useState(false);
   const [status, setStatus] = useState(
     post.publishedRevisionId
       ? "Published · Editing a private draft"
@@ -203,7 +175,6 @@ export function BlogEditor({
         setSaveState(state);
         setStatus(message);
       },
-      onBackupFailure: () => setBackupUnavailable(true),
     }),
   );
   useEffect(() => {
@@ -260,11 +231,6 @@ export function BlogEditor({
   const [coverCrop, setCoverCrop] = useState<BlogImage | null>(null);
   const [leaveHref, setLeaveHref] = useState<string | null>(null);
   const allowUnload = useRef(false);
-  const [recoveryToasts] = useState(() => createToastManager());
-  const [recovery, setRecovery] = useState<{
-    document: EditableDocument;
-    version: number;
-  } | null>(null);
   const hasUnsavedChanges = ["dirty", "saving", "error", "conflict"].includes(saveState) || uploading;
   useEffect(() => {
     if (!hasUnsavedChanges) return;
@@ -346,9 +312,9 @@ export function BlogEditor({
     onUpdate: ({ editor: changed }) => change({ ...current.current, body: changed.getJSON() }),
   });
   useEffect(() => {
-    editor?.setEditable(editable && !publishing && !recovery);
-    if (!editable || publishing || recovery) setCoverCrop(null);
-  }, [editor, editable, publishing, recovery]);
+    editor?.setEditable(editable && !publishing);
+    if (!editable || publishing) setCoverCrop(null);
+  }, [editor, editable, publishing]);
   useEffect(() => {
     if (review || !focusTarget || !editor) return;
     const frame = requestAnimationFrame(() => {
@@ -373,73 +339,6 @@ export function BlogEditor({
     });
     return () => cancelAnimationFrame(frame);
   }, [review, focusTarget, editor]);
-  useEffect(() => {
-    if (!editable || !editor) return;
-    try {
-      const stored = persistence.attachStorage(window.sessionStorage, `blog-draft:${actorId}:${post.id}`);
-      if (!stored) return;
-      const parsed = backupDocument.safeParse(stored.document);
-      if (!parsed.success) {
-        persistence.forgetBackup();
-        return;
-      }
-      editor.schema.nodeFromJSON(parsed.data.body).check();
-      if (JSON.stringify(parsed.data) === JSON.stringify(post.draftDocument)) {
-        persistence.forgetBackup();
-        return;
-      }
-      setRecovery({ document: parsed.data, version: stored.version });
-    } catch {
-      setBackupUnavailable(true);
-    }
-  }, [actorId, editable, editor, persistence, post.id, post.draftDocument]);
-
-  useEffect(() => {
-    if (!recovery || !editor) return;
-    const id = recoveryToasts.add({
-      title: "Recover unsaved edits?",
-      timeout: 0,
-      description: (
-        <>
-          This tab has a local draft from before you left.{" "}
-          {recovery.version !== post.version
-            ? "The saved article has changed; recovering keeps your local copy separate until you reload."
-            : "Restore it to continue writing."}
-          <span className="mt-3 flex flex-wrap gap-2">
-            <Button
-              size="xs"
-              onClick={() => {
-                const restored = {
-                  ...recovery.document,
-                  body: normalizeBlogMath(recovery.document.body as BlogDocument["body"]),
-                };
-                editor?.commands.setContent(restored.body, {
-                  emitUpdate: false,
-                });
-                current.current = restored;
-                setDocument(restored);
-                persistence.restore(restored, recovery.version);
-                setRecovery(null);
-              }}
-            >
-              Recover local draft
-            </Button>
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() => {
-                persistence.forgetBackup();
-                setRecovery(null);
-              }}
-            >
-              Keep saved draft
-            </Button>
-          </span>
-        </>
-      ),
-    });
-    return () => recoveryToasts.close(id);
-  }, [recovery, editor, persistence, post.version, recoveryToasts]);
 
   async function uploadImage(file: File, target: "cover" | "body"): Promise<BlogImage | null> {
     if (!editable || !uploadActive.current) return null;
@@ -489,6 +388,43 @@ export function BlogEditor({
   }
   async function uploadInlineImage(file: File) {
     return uploadImage(file, "body");
+  }
+  async function deleteInlineImage(image: BlogImage) {
+    if (!editable || !image.media.entry.publicId) return;
+    await deleteBlogImageUploadAction({ publicId: image.media.entry.publicId });
+  }
+  async function updateSlug(nextSlug: string): Promise<{ ok: true; slug: string } | { ok: false; message: string }> {
+    if (!editable || inFlight.current) {
+      return { ok: false, message: "Wait for the current change to finish, then try again." };
+    }
+    inFlight.current = true;
+    try {
+      if (persistence.dirty && !(await persistence.save())) {
+        return { ok: false, message: "Save or recover your draft before updating the URL slug." };
+      }
+      const result = await mutateBlogAction("updateSlug", {
+        postId: post.id,
+        version: persistence.version,
+        slug: nextSlug,
+      });
+      if (!result.ok) {
+        if (result.code === "CONFLICT" && /changed/i.test(result.message)) {
+          persistence.markConflict(result.message);
+        }
+        return { ok: false, message: result.message };
+      }
+      if (!("version" in result.data) || !("slug" in result.data) || typeof result.data.slug !== "string") {
+        return { ok: false, message: "Unexpected response while updating the URL slug." };
+      }
+      persistence.version = result.data.version;
+      setSlug(result.data.slug);
+      toast.success("URL slug updated.");
+      return { ok: true, slug: result.data.slug };
+    } catch {
+      return { ok: false, message: "Couldn’t update the URL slug. Try again." };
+    } finally {
+      inFlight.current = false;
+    }
   }
 
   async function applyCoverCrop(file: File) {
@@ -849,7 +785,7 @@ export function BlogEditor({
       outline={<BlogArticleOutline editor={editor} title={document.title} />}
       status={status}
       saveState={saveState}
-      busy={publishing || uploading || !!recovery}
+      busy={publishing || uploading}
       canEdit={editable}
       canPublish={canPublish && !post.trashedAt}
       onSave={() => {
@@ -869,7 +805,7 @@ export function BlogEditor({
             {publication.published && (
               <DropdownMenuItem asChild>
                 <Link
-                  href={publicPostHref && slug === post.slug ? publicPostHref : `/blog/${slug}`}
+                  href={publicPostHref ? new URL(`/blog/${slug}`, publicPostHref).href : `/blog/${slug}`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -880,7 +816,7 @@ export function BlogEditor({
             )}
             {canCreate && !post.trashedAt && (
               <DropdownMenuItem
-                disabled={publishing || uploading || !!recovery || saveState === "conflict"}
+                disabled={publishing || uploading || saveState === "conflict"}
                 onSelect={() => {
                   void duplicate();
                 }}
@@ -892,7 +828,7 @@ export function BlogEditor({
             {canPublish && publication.published && (
               <DropdownMenuItem
                 className="text-destructive data-[highlighted]:text-destructive"
-                disabled={publishing || uploading || !!recovery}
+                disabled={publishing || uploading}
                 onSelect={() => {
                   setLifecycleError("");
                   setLifecycle("unpublish");
@@ -904,7 +840,7 @@ export function BlogEditor({
             )}
             {canPublish && publication.scheduled && (
               <DropdownMenuItem
-                disabled={publishing || uploading || !!recovery}
+                disabled={publishing || uploading}
                 onSelect={() => {
                   setLifecycleError("");
                   setLifecycle("cancelSchedule");
@@ -916,7 +852,7 @@ export function BlogEditor({
             )}
             {canPublish && publication.error && (
               <DropdownMenuItem
-                disabled={publishing || uploading || !!recovery}
+                disabled={publishing || uploading}
                 onSelect={() => {
                   setLifecycleError("");
                   setLifecycle("retrySchedule");
@@ -940,8 +876,9 @@ export function BlogEditor({
       toolbar={
         <BlogFormattingToolbar
           editor={editor}
-          disabled={!editable || publishing || !!recovery}
+          disabled={!editable || publishing}
           onUploadImage={uploadInlineImage}
+          onDeleteImage={deleteInlineImage}
           imageRequest={imageRequest}
           onImageRequestHandled={() => setImageRequest(0)}
         />
@@ -949,11 +886,14 @@ export function BlogEditor({
       settings={
         <BlogPostSettings
           defaultTab={settingsTab}
+          slug={slug}
+          published={publication.published}
+          onUpdateSlug={updateSlug}
           authors={authors}
           categories={categories}
           tags={tags}
           tools={tools}
-          disabled={!editable || publishing || !!recovery}
+          disabled={!editable || publishing}
           taxonomyHref={appHref(
             `/admin/blog/taxonomy?${new URLSearchParams({ returnTo: appHref(`/admin/blog/${post.id}`) })}`,
           )}
@@ -1058,11 +998,6 @@ export function BlogEditor({
         </div>
       )}
       {lifecycleError && !lifecycle && <AlertBanner variant="error">{lifecycleError}</AlertBanner>}
-      {backupUnavailable && (
-        <AlertBanner variant="warning">
-          This browser couldn’t keep a local recovery copy. Wait for “All changes saved” before leaving the editor.
-        </AlertBanner>
-      )}
       {publication.scheduled && (
         <AlertBanner
           variant={publication.error ? "warning" : "info"}
@@ -1089,7 +1024,7 @@ export function BlogEditor({
         maxLength={200}
         aria-describedby="blog-title-count"
         aria-invalid={titleTooLong}
-        disabled={!editable || publishing || !!recovery}
+        disabled={!editable || publishing}
         className={styles.postTitle}
         onChange={(event) => change({ ...current.current, title: event.target.value })}
       />
@@ -1106,14 +1041,14 @@ export function BlogEditor({
         maxLength={500}
         placeholder="Add a short summary that helps readers decide to read."
         value={document.excerpt}
-        disabled={!editable || publishing || !!recovery}
+        disabled={!editable || publishing}
         className={styles.excerpt}
         onChange={(event) => change({ ...current.current, excerpt: event.target.value })}
       />
       <div className="my-[22px] space-y-3">
         {!document.coverImage && coverUploadPreview && coverPreview}
         {document.coverImage && (
-          <Popover.Root open={editable && !publishing && !recovery && coverOpen} onOpenChange={setCoverOpen}>
+          <Popover.Root open={editable && !publishing && coverOpen} onOpenChange={setCoverOpen}>
             <div>
               {editable ? (
                 <Popover.Trigger asChild>
@@ -1122,7 +1057,7 @@ export function BlogEditor({
                     variant="ghost"
                     className="block h-auto w-full rounded-lg p-0 disabled:opacity-100"
                     aria-label="Edit cover image"
-                    disabled={uploading || publishing || !!recovery}
+                    disabled={uploading || publishing}
                     onClick={(event) => {
                       event.preventDefault();
                       openCoverSettings();
@@ -1139,7 +1074,7 @@ export function BlogEditor({
                   variant="ghost"
                   size="xs"
                   className="mt-2 font-normal text-destructive [@media(pointer:coarse)]:min-h-11"
-                  disabled={uploading || publishing || !!recovery}
+                  disabled={uploading || publishing}
                   onClick={openCoverSettings}
                 >
                   Alt text missing
@@ -1171,7 +1106,7 @@ export function BlogEditor({
                       aria-required="true"
                       aria-describedby="blog-cover-alt-help"
                       value={document.coverImage.alt}
-                      disabled={uploading || publishing || !!recovery}
+                      disabled={uploading || publishing}
                       placeholder="Describe what the image shows"
                       onChange={(event) => {
                         const cover = current.current.coverImage;
@@ -1190,7 +1125,7 @@ export function BlogEditor({
                     <Button
                       variant="outline"
                       size="sm"
-                      disabled={uploading || publishing || !!recovery}
+                      disabled={uploading || publishing}
                       onClick={() => {
                         setCoverCrop(current.current.coverImage);
                         setCoverOpen(false);
@@ -1203,7 +1138,7 @@ export function BlogEditor({
                       variant="outline"
                       size="sm"
                       loading={uploadTarget === "cover"}
-                      disabled={uploading || publishing || !!recovery}
+                      disabled={uploading || publishing}
                       onClick={() => coverInput.current?.click()}
                     >
                       <Replace aria-hidden="true" />
@@ -1212,7 +1147,7 @@ export function BlogEditor({
                     <Button
                       variant="danger-subtle"
                       size="sm"
-                      disabled={uploading || publishing || !!recovery}
+                      disabled={uploading || publishing}
                       onClick={() => {
                         setCoverOpen(false);
                         change({ ...current.current, coverImage: null });
@@ -1235,7 +1170,7 @@ export function BlogEditor({
             title="Add a cover image"
             description="JPG · PNG · WebP · Up to 5 MiB"
             hint="Browse files. Uploads are stored for publication."
-            disabled={uploading || publishing || !!recovery}
+            disabled={uploading || publishing}
             onClick={() => coverInput.current?.click()}
           />
         )}
@@ -1261,7 +1196,7 @@ export function BlogEditor({
           </>
         )}
       </div>
-      {coverCrop && editable && !publishing && !recovery && (
+      {coverCrop && editable && !publishing && (
         <BlogImageCropDialog
           src={imageSource(coverCrop.media)}
           format={coverCrop.media.format}
@@ -1272,24 +1207,20 @@ export function BlogEditor({
         />
       )}
       <Toaster position="top-right" />
-      <Toaster toastManager={recoveryToasts} position="bottom-right" dismissible={false} />
       {uploadTarget === "body" && (
         <p role="status" className="mb-2 text-[13px] text-muted-foreground">
           Uploading article image…
         </p>
       )}
       <EditorContent className={styles.editorBody} editor={editor} />
-      <BlogSelectionToolbar
-        editor={editor}
-        disabled={!editable || publishing || uploading || !!recovery}
-        postId={post.id}
-      />
+      <BlogSelectionToolbar editor={editor} disabled={!editable || publishing || uploading} postId={post.id} />
       <BlogBlockControls
         editor={editor}
-        disabled={!editable || publishing || !!recovery}
+        disabled={!editable || publishing}
         onUploadImage={uploadInlineImage}
+        onDeleteImage={deleteInlineImage}
       />
-      <BlogTableControls editor={editor} disabled={!editable || publishing || uploading || !!recovery} />
+      <BlogTableControls editor={editor} disabled={!editable || publishing || uploading} />
       <AlertDialog
         open={lifecycle !== null}
         onOpenChange={(open) => {
@@ -1359,7 +1290,6 @@ export function BlogEditor({
               disabled={saveState === "saving" || uploading}
               onClick={() => {
                 persistence.stop();
-                persistence.forgetBackup();
                 allowUnload.current = true;
                 if (leaveHref === appHref(`/admin/blog/${post.id}`)) window.location.reload();
                 else if (leaveHref) router.push(leaveHref);

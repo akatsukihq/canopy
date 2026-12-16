@@ -75,7 +75,7 @@ import {
   Wand2,
   type LucideIcon,
 } from "lucide-react";
-import { memo } from "react";
+import { type DragEvent, memo, useState } from "react";
 
 import { cn } from "@/components/ui/lib/utils.ts";
 import { TOOL_ICON_KEYS } from "@/lib/tool-framework/toolIconKeys.generated";
@@ -271,6 +271,7 @@ export type WorkflowNodeData = {
   readonly definition?: WorkflowNodeDefinition;
   readonly summary: string;
   readonly runResult?: NodeRunResult;
+  readonly needsInput?: boolean;
   readonly attachedFilesCount?: number;
   readonly attachedFilesBytes?: number;
   readonly onQuickAdd?: (
@@ -279,6 +280,7 @@ export type WorkflowNodeData = {
     sourceKind: PortKind,
     anchorElement: HTMLElement,
   ) => void;
+  readonly onDropFiles?: (nodeId: string, files: readonly File[]) => void;
 };
 
 export type WorkflowCanvasNode = Node<WorkflowNodeData, "workflowNode">;
@@ -312,7 +314,15 @@ function buildSubtitle(data: WorkflowNodeData): string {
   return summary;
 }
 
-function StatusReadout({ result, disabled }: { readonly result?: NodeRunResult; readonly disabled?: boolean }) {
+function StatusReadout({
+  result,
+  disabled,
+  needsInput,
+}: {
+  readonly result?: NodeRunResult;
+  readonly disabled?: boolean;
+  readonly needsInput?: boolean;
+}) {
   if (disabled) {
     return <span className="shrink-0 text-[10.5px] font-medium text-slate-400">Off</span>;
   }
@@ -327,6 +337,24 @@ function StatusReadout({ result, disabled }: { readonly result?: NodeRunResult; 
       <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-medium text-primary tabular-nums">
         <Loader2 aria-hidden="true" className="size-3 animate-spin" strokeWidth={2} />
         {pct !== null ? `${pct}%` : null}
+      </span>
+    );
+  }
+
+  if (status === "error") {
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-medium text-red-600">
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-red-500" />
+        <span>Error</span>
+      </span>
+    );
+  }
+
+  if (needsInput) {
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-medium text-warning">
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-500" />
+        <span>Needs input</span>
       </span>
     );
   }
@@ -357,15 +385,6 @@ function StatusReadout({ result, disabled }: { readonly result?: NodeRunResult; 
     );
   }
 
-  if (status === "error") {
-    return (
-      <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-medium text-red-600">
-        <span aria-hidden="true" className="size-1.5 rounded-full bg-red-500" />
-        <span>Error</span>
-      </span>
-    );
-  }
-
   if (status === "skipped") {
     return <span className="shrink-0 text-[10.5px] text-slate-400">Skipped</span>;
   }
@@ -374,16 +393,48 @@ function StatusReadout({ result, disabled }: { readonly result?: NodeRunResult; 
 }
 
 export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: NodeProps<WorkflowCanvasNode>) {
-  const { node, definition, runResult, onQuickAdd } = data;
+  const { node, definition, runResult, needsInput = false, onQuickAdd, onDropFiles } = data;
+  const [isDragOver, setIsDragOver] = useState(false);
   const status = node.disabled ? "disabled" : (runResult?.status ?? "idle");
   const isError = status === "error";
   const isRunning = status === "running";
   const isDisabled = node.disabled === true;
+  const showNeedsInput = needsInput && !isRunning && !isError && !isDisabled;
+  const canDropFiles = definition?.binding.kind === "input-files" && !isDisabled && !isRunning && Boolean(onDropFiles);
 
   const title = node.label?.trim() || definition?.shortName || definition?.name || node.typeId;
-  const subtitle = buildSubtitle(data);
+  const subtitle = isDragOver ? "Drop to attach files" : buildSubtitle(data);
   const inputs = definition?.inputs ?? [];
   const outputs = definition?.outputs ?? [];
+
+  function handleDragOver(event: DragEvent<HTMLDivElement>) {
+    if (!canDropFiles) return;
+    if (!Array.from(event.dataTransfer.types).includes("Files")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "copy";
+    if (!isDragOver) setIsDragOver(true);
+  }
+
+  function handleDragLeave(event: DragEvent<HTMLDivElement>) {
+    if (!isDragOver) return;
+    if (event.relatedTarget instanceof globalThis.Node && event.currentTarget.contains(event.relatedTarget)) {
+      return;
+    }
+    setIsDragOver(false);
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    if (!canDropFiles) return;
+    if (!Array.from(event.dataTransfer.types).includes("Files")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragOver(false);
+    const dropped = Array.from(event.dataTransfer.files);
+    if (dropped.length > 0) {
+      onDropFiles?.(id, dropped);
+    }
+  }
 
   const progressRatio =
     isRunning && runResult?.progress && runResult.progress.total > 0
@@ -393,16 +444,23 @@ export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: N
   return (
     <div
       className={cn(
-        "group relative w-[232px] select-none rounded-xl border bg-white text-slate-900 transition-[border-color,box-shadow,opacity]",
-        selected
-          ? "border-primary ring-2 ring-primary/15 shadow-[0_6px_18px_-6px_rgba(15,23,42,0.10)]"
-          : isError
-            ? "border-red-300/90 shadow-[0_1px_3px_rgba(220,38,38,0.08)] hover:border-red-400"
-            : isRunning
-              ? "border-primary/50 shadow-[0_2px_8px_rgba(37,99,235,0.10)]"
-              : "border-slate-300/90 shadow-[0_1px_3px_rgba(15,23,42,0.06)] hover:border-slate-400/90",
+        "group relative w-[232px] select-none rounded-xl border bg-white text-slate-900 transition-[border-color,box-shadow,background-color,opacity]",
+        isDragOver
+          ? "border-primary bg-primary/[0.03] ring-2 ring-primary/20 shadow-[0_6px_18px_-6px_rgba(37,99,235,0.18)]"
+          : selected
+            ? "border-primary ring-2 ring-primary/15 shadow-[0_6px_18px_-6px_rgba(15,23,42,0.10)]"
+            : isError
+              ? "border-red-300/90 shadow-[0_1px_3px_rgba(220,38,38,0.08)] hover:border-red-400"
+              : isRunning
+                ? "border-primary/50 shadow-[0_2px_8px_rgba(37,99,235,0.10)]"
+                : showNeedsInput
+                  ? "border-amber-300/90 shadow-[0_1px_3px_rgba(180,83,9,0.08)] hover:border-amber-400"
+                  : "border-slate-300/90 shadow-[0_1px_3px_rgba(15,23,42,0.06)] hover:border-slate-400/90",
         isDisabled && !selected && "opacity-60",
       )}
+      onDragLeave={handleDragLeave}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
     >
       {/* Invisible right-edge hover bridge so moving from card to quick-add button keeps hover active */}
       {outputs.length > 0 && onQuickAdd ? (
@@ -450,7 +508,7 @@ export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: N
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0 truncate text-[13px] leading-tight font-medium text-slate-900">{title}</div>
-            <StatusReadout disabled={isDisabled} result={runResult} />
+            <StatusReadout disabled={isDisabled} needsInput={showNeedsInput} result={runResult} />
           </div>
           {subtitle ? <div className="mt-1 truncate text-[11.5px] leading-tight text-slate-500">{subtitle}</div> : null}
         </div>

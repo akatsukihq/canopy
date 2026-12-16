@@ -1370,3 +1370,153 @@ describe("Workflow Studio — rich file & ZIP archive preview helpers", () => {
     expect(bigRes.text).toHaveLength(32);
   });
 });
+
+import { findMissingWorkflowInputs, resolveFileInputAccept } from "../tools/data-pipeline/workflowInputs.ts";
+
+describe("Workflow Studio — missing input detection (findMissingWorkflowInputs)", () => {
+  test("resolveFileInputAccept maps acceptKind presets and custom fallback accept", () => {
+    const imgNode = createWorkflowNode("input.files", { x: 0, y: 0 }, { acceptKind: "image" }, { id: "f-img" });
+    const pdfNode = createWorkflowNode("input.files", { x: 0, y: 0 }, { acceptKind: "pdf" }, { id: "f-pdf" });
+    const vidNode = createWorkflowNode("input.files", { x: 0, y: 0 }, { acceptKind: "video" }, { id: "f-vid" });
+    const audNode = createWorkflowNode("input.files", { x: 0, y: 0 }, { acceptKind: "audio" }, { id: "f-aud" });
+    const allNode = createWorkflowNode("input.files", { x: 0, y: 0 }, { acceptKind: "all" }, { id: "f-all" });
+
+    expect(resolveFileInputAccept(imgNode)).toBe("image/*,.heic,.heif");
+    expect(resolveFileInputAccept(pdfNode)).toBe("application/pdf,.pdf");
+    expect(resolveFileInputAccept(vidNode)).toBe("video/*,.mp4,.webm,.mov");
+    expect(resolveFileInputAccept(audNode)).toBe("audio/*,.mp3,.wav,.ogg,.flac,.m4a");
+    expect(resolveFileInputAccept(allNode, "*/*")).toBeUndefined();
+    expect(resolveFileInputAccept(allNode, ".csv,.tsv")).toBe(".csv,.tsv");
+  });
+
+  test("detects missing file inputs individually even when another file input already has files", () => {
+    const pdfIn = createWorkflowNode(
+      "input.files",
+      { x: 0, y: 0 },
+      { acceptKind: "pdf" },
+      { id: "pdf-in", label: "Source PDF" },
+    );
+    const wmIn = createWorkflowNode(
+      "input.files",
+      { x: 0, y: 140 },
+      { acceptKind: "image" },
+      { id: "wm-in", label: "Watermark Logo" },
+    );
+    const wmStep = createWorkflowNode("pdf.watermark", { x: 300, y: 70 }, {}, { id: "wm-step" });
+    const graph = {
+      version: 2,
+      nodes: [pdfIn, wmIn, wmStep],
+      edges: [
+        { id: "e1", source: "pdf-in", sourceHandle: "out", target: "wm-step", targetHandle: "in" },
+        { id: "e2", source: "wm-in", sourceHandle: "out", target: "wm-step", targetHandle: "watermark" },
+      ],
+    };
+
+    const noneAttached = findMissingWorkflowInputs(graph, {});
+    expect(
+      noneAttached.map((item) => ({
+        kind: item.kind,
+        nodeId: item.nodeId,
+        accept: item.kind === "files" ? item.accept : undefined,
+      })),
+    ).toEqual([
+      { kind: "files", nodeId: "pdf-in", accept: "application/pdf,.pdf" },
+      { kind: "files", nodeId: "wm-in", accept: "image/*,.heic,.heif" },
+    ]);
+
+    const pdfFile = new File(["%PDF-1.7"], "doc.pdf", { type: "application/pdf" });
+    const partialAttached = findMissingWorkflowInputs(graph, { "pdf-in": [pdfFile] });
+    expect(partialAttached).toHaveLength(1);
+    expect(partialAttached[0]).toMatchObject({
+      kind: "files",
+      nodeId: "wm-in",
+      label: "Watermark Logo",
+      accept: "image/*,.heic,.heif",
+    });
+
+    const imgFile = new File(["png"], "logo.png", { type: "image/png" });
+    expect(findMissingWorkflowInputs(graph, { "pdf-in": [pdfFile], "wm-in": [imgFile] })).toEqual([]);
+  });
+
+  test("detects empty input-text nodes unless node text or fallbackText is non-whitespace", () => {
+    const textIn = createWorkflowNode(
+      "input.text",
+      { x: 0, y: 0 },
+      { text: "   \n  " },
+      { id: "txt-in", label: "JSON Payload" },
+    );
+    const formatNode = createWorkflowNode("data.json-format", { x: 300, y: 0 }, {}, { id: "fmt" });
+    const graph = {
+      version: 2,
+      nodes: [textIn, formatNode],
+      edges: [{ id: "e1", source: "txt-in", sourceHandle: "out", target: "fmt", targetHandle: "in" }],
+    };
+
+    const missing = findMissingWorkflowInputs(graph, {}, "   ");
+    expect(missing).toHaveLength(1);
+    expect(missing[0]).toMatchObject({
+      kind: "text",
+      nodeId: "txt-in",
+      label: "JSON Payload",
+    });
+
+    // Satisfied by fallbackText
+    expect(findMissingWorkflowInputs(graph, {}, '{"ok":true}')).toEqual([]);
+
+    // Satisfied by explicit node setting text
+    const filledGraph = {
+      ...graph,
+      nodes: [{ ...textIn, settings: { text: '{"hello":"world"}' } }, formatNode],
+    };
+    expect(findMissingWorkflowInputs(filledGraph, {}, "")).toEqual([]);
+  });
+
+  test("detects unconnected enabled downstream nodes while ignoring disabled and optional-only-input nodes", () => {
+    const disconnectedTransform = createWorkflowNode(
+      "data.json-format",
+      { x: 300, y: 0 },
+      {},
+      { id: "orphan-fmt", label: "Pretty JSON" },
+    );
+    const disabledTransform = createWorkflowNode(
+      "data.json-minify",
+      { x: 300, y: 120 },
+      {},
+      { id: "disabled-min", disabled: true },
+    );
+    const disabledFileInput = createWorkflowNode(
+      "input.files",
+      { x: 0, y: 240 },
+      { acceptKind: "image" },
+      { id: "disabled-files", disabled: true },
+    );
+    const optionalOnlyNode = createWorkflowNode("data.robots-txt", { x: 300, y: 240 }, {}, { id: "robots" });
+
+    const graph = {
+      version: 2,
+      nodes: [disconnectedTransform, disabledTransform, disabledFileInput, optionalOnlyNode],
+      edges: [],
+    };
+
+    const missing = findMissingWorkflowInputs(graph, {});
+    expect(missing).toHaveLength(1);
+    expect(missing[0]).toMatchObject({
+      kind: "unconnected",
+      nodeId: "orphan-fmt",
+      label: "Pretty JSON",
+    });
+  });
+
+  test("reports combined missing file, text, and unconnected nodes in graph order", () => {
+    const fileIn = createWorkflowNode("input.files", { x: 0, y: 0 }, { acceptKind: "image" }, { id: "f1" });
+    const textIn = createWorkflowNode("input.text", { x: 0, y: 140 }, { text: "" }, { id: "t1" });
+    const orphanOut = createWorkflowNode("output.preview", { x: 300, y: 140 }, {}, { id: "o1" });
+
+    const missing = findMissingWorkflowInputs({ version: 2, nodes: [fileIn, textIn, orphanOut], edges: [] }, {}, "");
+    expect(missing.map((item) => [item.kind, item.nodeId])).toEqual([
+      ["files", "f1"],
+      ["text", "t1"],
+      ["unconnected", "o1"],
+    ]);
+  });
+});

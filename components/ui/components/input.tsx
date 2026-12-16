@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
+import { X } from "lucide-react";
 
 import { cn } from "../lib/utils.ts";
 
@@ -30,6 +31,8 @@ type InputProps = Omit<React.ComponentProps<"input">, "size"> &
     code?: boolean;
     leadingIcon?: React.ReactNode;
     suffix?: React.ReactNode;
+    onClear?: () => void;
+    clearLabel?: string;
   };
 
 function Input({
@@ -40,8 +43,11 @@ function Input({
   type,
   leadingIcon,
   suffix,
+  onClear,
+  clearLabel = "Clear",
   ...props
 }: InputProps) {
+  const showClear = Boolean(onClear) && !props.disabled && typeof props.value === "string" && props.value.length > 0;
   const control = (
     <input
       type={type}
@@ -54,6 +60,9 @@ function Input({
         inputVariants({ size, variant }),
         code && "font-mono",
         leadingIcon && (typeof leadingIcon === "string" && leadingIcon.length === 1 ? "pl-7" : "pl-9"),
+        type === "search" &&
+          "[&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
+        showClear && !suffix && "pr-8",
         suffix &&
           "pr-10 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
         type === "range" ? "border-0 bg-transparent px-0" : "group-data-[variant=auth]/field:px-3.5",
@@ -62,7 +71,7 @@ function Input({
       {...props}
     />
   );
-  if (!leadingIcon && !suffix) return control;
+  if (!leadingIcon && !suffix && !onClear) return control;
   return (
     <span className="relative block min-w-0 w-full">
       {leadingIcon && (
@@ -74,6 +83,16 @@ function Input({
         </span>
       )}
       {control}
+      {showClear && !suffix && (
+        <button
+          type="button"
+          aria-label={clearLabel}
+          onClick={onClear}
+          className="absolute inset-y-0 right-1.5 z-10 my-auto flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        >
+          <X className="size-3.5" aria-hidden="true" />
+        </button>
+      )}
       {suffix && (
         <span
           aria-hidden="true"
