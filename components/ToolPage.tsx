@@ -42,7 +42,7 @@ import {
   TooltipTrigger,
   useNavSession,
 } from "@/components/ui/index.tsx";
-import { Link2, Loader2, Maximize2, MoreHorizontal, RotateCcw, Sparkles, Undo2 } from "lucide-react";
+import { Link2, Loader2, MoreHorizontal, RotateCcw, Sparkles, Undo2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Locale } from "@/lib/i18n/config";
 import {
@@ -64,7 +64,6 @@ import { UniversalWorkbench } from "@/components/UniversalWorkbench";
 import { ToolIcon } from "@/components/ToolIcon";
 import { downloadResultContent, firstStoredArtifact, resultArtifact } from "@/components/ResultView";
 import { useMobileWorkbench } from "@/components/ui/components/mobile-workbench-dock";
-import { useWorkbenchPresentation } from "@/components/ui/components/workbench-presentation";
 import { readArtifact } from "@/lib/tool-framework/artifacts";
 import type { ResolvedIcon } from "@/lib/tool-framework/icons";
 import { workspaceFileId } from "@/components/FileInput";
@@ -620,8 +619,7 @@ function ToolToolbar(): ReactElement {
 
   const mobileOverflowActions = chrome.toolbarActions?.mobileOverflowActions ?? [];
   const mobileDock = useMobileWorkbench();
-  const presentation = useWorkbenchPresentation();
-  const isMobileDockView = Boolean(mobileDock?.isMobile && !presentation?.focused);
+  const isMobileDockView = Boolean(mobileDock?.isMobile);
   const wasRunningRef = useRef(false);
 
   // Sync mobile dock labels + More tab presence.
@@ -771,27 +769,29 @@ function ToolToolbar(): ReactElement {
   const mobileMorePortal =
     isMobileDockView && mobileDock?.morePortalHost
       ? createPortal(
-          <div className="flex flex-col gap-3 p-3">
+          <div className="flex flex-col gap-3 p-3.5">
             {examples.length > 0 ? (
-              <div className="flex flex-col gap-1.5">
-                <span className="px-1 font-caption text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+              <div className="flex flex-col gap-2">
+                <span className="font-caption text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
                   {exampleLabel}
                 </span>
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-wrap gap-1.5">
                   {examples.map((example, index) => (
-                    <button
-                      className="flex w-full items-center gap-2.5 rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-accent/60 active:bg-accent disabled:opacity-50"
+                    <Button
+                      className="h-8 max-w-full justify-start bg-muted/50 px-2.5 text-xs font-medium hover:bg-accent hover:text-primary"
                       disabled={running}
                       key={`${example.label}-${index}`}
                       onClick={() => {
                         loadExample(index);
                         mobileDock.closeSheet();
                       }}
+                      size="sm"
                       type="button"
+                      variant="outline"
                     >
-                      <Sparkles aria-hidden="true" className="size-4 shrink-0 text-primary" />
-                      <span className="min-w-0 flex-1 truncate">{example.label}</span>
-                    </button>
+                      <Sparkles aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+                      <span className="truncate">{example.label}</span>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -800,86 +800,88 @@ function ToolToolbar(): ReactElement {
             {chrome.toolbarActions?.before ||
             chrome.toolbarActions?.exampleControl !== undefined ||
             chrome.toolbarActions?.afterExample ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 p-2.5">
+              <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
                 {chrome.toolbarActions?.before}
                 {chrome.toolbarActions?.exampleControl}
                 {chrome.toolbarActions?.afterExample}
               </div>
             ) : null}
 
-            <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-              {mobileOverflowActions.map((item) => (
-                <button
-                  className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted/60 active:bg-muted disabled:opacity-45"
-                  disabled={item.disabled}
-                  key={item.id}
-                  onClick={() => {
-                    mobileDock.closeSheet();
-                    item.onSelect();
-                  }}
-                  type="button"
-                >
-                  {item.icon}
-                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                </button>
-              ))}
+            {mobileOverflowActions.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5 border-t border-border pt-3">
+                {mobileOverflowActions.map((item) => (
+                  <Button
+                    className="h-8 max-w-full justify-start px-2.5 text-xs font-medium"
+                    disabled={item.disabled}
+                    key={item.id}
+                    onClick={() => {
+                      mobileDock.closeSheet();
+                      item.onSelect();
+                    }}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                  >
+                    {item.icon}
+                    <span className="truncate">{item.label}</span>
+                  </Button>
+                ))}
+              </div>
+            ) : null}
 
+            <div
+              className={`grid gap-2 ${examples.length > 0 || mobileOverflowActions.length > 0 ? "border-t border-border pt-3" : ""} ${
+                (chrome.spec.sharing ? 1 : 0) + (resetSnapshot ? 1 : 0) + 1 >= 2 ? "grid-cols-2" : "grid-cols-1"
+              }`}
+            >
               {chrome.spec.sharing ? (
-                <button
-                  className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted/60 active:bg-muted disabled:opacity-45"
+                <Button
+                  className="h-9 justify-center text-xs font-medium"
                   disabled={!sharing.canCopy}
                   onClick={() => {
                     mobileDock.closeSheet();
                     void copyShareUrl();
                   }}
+                  size="sm"
                   type="button"
+                  variant="outline"
                 >
-                  <Link2 aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  <Link2 aria-hidden="true" className="size-3.5 shrink-0" />
                   <span>{t("copyLink")}</span>
-                </button>
-              ) : null}
-
-              {presentation ? (
-                <button
-                  className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted/60 active:bg-muted"
-                  onClick={() => {
-                    mobileDock.closeSheet();
-                    presentation.setFocused(true);
-                  }}
-                  type="button"
-                >
-                  <Maximize2 aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                  <span>{t("expandWorkspace")}</span>
-                </button>
+                </Button>
               ) : null}
 
               {resetSnapshot ? (
-                <button
-                  className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted/60 active:bg-muted disabled:opacity-45"
+                <Button
+                  className="h-9 justify-center text-xs font-medium"
                   disabled={running}
                   onClick={() => {
                     undoReset();
                     mobileDock.closeSheet();
                   }}
+                  size="sm"
                   type="button"
+                  variant="outline"
                 >
-                  <Undo2 aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  <Undo2 aria-hidden="true" className="size-3.5 shrink-0" />
                   <span>{t("undo")}</span>
-                </button>
+                </Button>
               ) : null}
 
-              <button
-                className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-[13px] font-medium text-destructive transition-colors hover:bg-destructive/10 active:bg-destructive/15 disabled:opacity-45"
+              <Button
+                className="h-9 justify-center border-destructive/25 text-xs font-medium text-destructive hover:bg-destructive/10 hover:text-destructive"
                 disabled={running || resetSnapshot !== null}
                 onClick={() => {
                   reset();
                   mobileDock.closeSheet();
                 }}
+                size="sm"
                 type="button"
+                variant="outline"
               >
-                <RotateCcw aria-hidden="true" className="size-4 shrink-0" />
+                <RotateCcw aria-hidden="true" className="size-3.5 shrink-0" />
                 <span>{t("reset")}</span>
-              </button>
+              </Button>
             </div>
           </div>,
           mobileDock.morePortalHost,

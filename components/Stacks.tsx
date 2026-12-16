@@ -201,7 +201,7 @@ function SplitStack({
   const [animateCollapse, setAnimateCollapse] = useState(false);
   const narrow = useNarrowWorkbench();
   const stacked = (orientation === "horizontal" || presentation) && narrow;
-  const isMobileDockActive = Boolean(mobileDock?.isMobile && !presentationContext?.focused);
+  const isMobileDockActive = Boolean(mobileDock?.isMobile);
   const resolvedSheetKind: "settings" | "sidebar" = mobileSheetKind ?? "sidebar";
   const mobileSheetLabel = collapseLabel ?? t(collapseSide === "primary" ? "primaryPanel" : "secondaryPanel");
 
@@ -222,10 +222,12 @@ function SplitStack({
   }, [collapsible, isMobileDockActive, mobileSheetLabel, registerSheetPanel, resolvedSheetKind, splitId]);
 
   const view =
-    presentation && narrow && !presentationContext?.focused
+    presentation && narrow
       ? isMobileDockActive && mobileDock
         ? mobileDock.activeView
-        : mobileView
+        : presentationContext?.focused
+          ? focusView
+          : mobileView
       : focusView;
   const inputHidden = presentation && view === "preview";
   const previewHidden = presentation && view === "input";

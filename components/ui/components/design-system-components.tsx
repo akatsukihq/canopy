@@ -314,7 +314,7 @@ function WorkbenchShellContent({
           className={cn(
             "shrink-0 items-center gap-2 border-b border-border px-3 py-2 sm:px-5",
             focused
-              ? "grid grid-cols-[auto_minmax(0,1fr)] min-[64rem]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+              ? "hidden md:grid md:grid-cols-[auto_minmax(0,1fr)] min-[64rem]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
               : "hidden md:flex md:flex-nowrap md:justify-between",
           )}
         >
@@ -351,17 +351,17 @@ function WorkbenchShellContent({
         ) : null}
         <div
           data-slot="workbench-content"
-          className="flex min-h-0 flex-1 flex-col max-md:overflow-hidden max-md:rounded-xl"
+          className={cn(
+            "flex min-h-0 flex-1 flex-col max-md:overflow-hidden",
+            focused ? "max-md:rounded-none max-md:pb-[64px]" : "max-md:rounded-xl",
+          )}
         >
           {children}
         </div>
         {status || (statusMeta !== undefined && statusMeta !== null) || statusTrailing ? (
           <div
             data-slot="workbench-status"
-            className={cn(
-              "min-h-[42px] shrink-0 items-center justify-between gap-2 border-t border-border px-3 sm:px-4",
-              statusTrailing ? "flex" : "hidden md:flex",
-            )}
+            className="hidden min-h-[42px] shrink-0 items-center justify-between gap-2 border-t border-border px-3 sm:px-4 md:flex"
           >
             {status}
             {statusMeta !== undefined && statusMeta !== null ? (
@@ -373,7 +373,7 @@ function WorkbenchShellContent({
           </div>
         ) : null}
       </section>
-      {!focused ? <MobileWorkbenchSheet workspaceRef={containerRef} /> : null}
+      <MobileWorkbenchSheet workspaceRef={containerRef} />
     </div>
   );
 }

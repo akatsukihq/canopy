@@ -342,7 +342,7 @@ export function UnsavedChangesGuardProvider({ children }: { children: ReactNode 
         }}
       >
         <AlertDialogContent
-          className="z-[120] max-w-md rounded-xl border-border/80 bg-background p-6 shadow-2xl"
+          className="z-[120] max-w-md rounded-xl border-border/80 bg-background p-5 shadow-2xl sm:p-6"
           data-testid="unsaved-changes-dialog"
           overlayClassName="z-[120] bg-black/45 backdrop-blur-[1px]"
           onEscapeKeyDown={(event) => {
@@ -350,7 +350,7 @@ export function UnsavedChangesGuardProvider({ children }: { children: ReactNode 
             handleStay();
           }}
         >
-          <AlertDialogHeader className="sm:text-start">
+          <AlertDialogHeader className="text-start">
             <div className="mb-1 flex items-center gap-3">
               <span
                 aria-hidden="true"

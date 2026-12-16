@@ -1315,6 +1315,7 @@ export function JsonResultRenderer({
   }));
   const view = controlledView ?? internalView;
   const [searchOpen, setSearchOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [internalQuery, setInternalQuery] = useState("");
   const [internalSearchMatchIndex, setInternalSearchMatchIndex] = useState(0);
   const query = controlledSearchQuery ?? internalQuery;
@@ -1470,108 +1471,145 @@ export function JsonResultRenderer({
         data-testid="json-result-renderer"
       >
         {header === "visible" ? (
-          <WorkspacePanelHeader className="max-[42rem]:h-auto max-[42rem]:min-h-[51px] max-[42rem]:pb-2">
-            <div className="flex min-w-0 items-center justify-between gap-3 max-[42rem]:flex-col max-[42rem]:items-stretch max-[42rem]:gap-0">
-              {headerStart ?? (
-                <Select onValueChange={(nextView) => activateView(nextView as JsonResultView)} value={view}>
-                  <SelectTrigger
-                    aria-label={t("jsonResultView")}
-                    className="w-[132px] shrink-0"
-                    id={`${resultId}-view-select`}
-                    size="xs"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {views.map((nextView) => (
-                      <SelectItem key={nextView} value={nextView}>
-                        {t(
-                          nextView === "read-only"
-                            ? "jsonView"
-                            : nextView === "code"
-                              ? "jsonCode"
-                              : nextView === "form"
-                                ? "jsonForm"
-                                : "jsonTree",
-                        )}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
+          <WorkspacePanelHeader>
+            <div className="flex min-w-0 items-center justify-between gap-2 sm:gap-3">
+              <div className={mobileSearchOpen ? "max-[42rem]:hidden" : "shrink-0"}>
+                {headerStart ?? (
+                  <Select onValueChange={(nextView) => activateView(nextView as JsonResultView)} value={view}>
+                    <SelectTrigger
+                      aria-label={t("jsonResultView")}
+                      className="w-[104px] shrink-0 min-[42rem]:w-[132px]"
+                      id={`${resultId}-view-select`}
+                      size="xs"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {views.map((nextView) => (
+                        <SelectItem key={nextView} value={nextView}>
+                          {t(
+                            nextView === "read-only"
+                              ? "jsonView"
+                              : nextView === "code"
+                                ? "jsonCode"
+                                : nextView === "form"
+                                  ? "jsonForm"
+                                  : "jsonTree",
+                          )}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
 
-              <div
-                className={`flex min-w-0 flex-1 items-center justify-end gap-3 max-[42rem]:w-full max-[42rem]:flex-wrap ${
-                  isStructuredView
-                    ? "max-[42rem]:grid max-[42rem]:grid-cols-[minmax(0,1fr)_auto_auto]"
-                    : "max-[42rem]:justify-end"
-                }`}
-              >
+              <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 min-[42rem]:gap-3">
                 {persistentSearch ? (
-                  <div
-                    className="flex h-8 w-[218px] min-w-0 shrink items-center gap-[7px] rounded-lg border border-border bg-muted px-[9px] focus-within:border-primary max-[42rem]:w-auto max-[42rem]:flex-1"
-                    data-testid="json-search-control"
-                  >
-                    <Search aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-                    <Input
-                      aria-label={t("jsonSearchJsonResult")}
-                      autoFocus={!persistentSearch}
-                      size="sm"
-                      className="h-full min-w-0 flex-1 appearance-none border-0 bg-transparent !p-0 shadow-none focus-visible:ring-0 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
-                      onChange={(event) => {
-                        updateSearchQuery(event.target.value);
-                        updateSearchMatchIndex(0);
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-                        event.preventDefault();
-                        moveSearchMatch(event.shiftKey ? -1 : 1);
-                      }}
-                      placeholder={t("jsonSearchKeysOrValues")}
-                      type="search"
-                      value={query}
-                    />
-                    {normalizedQuery ? (
-                      <div className="ml-auto flex shrink-0 items-center gap-1">
-                        <Caption aria-live="polite" className="shrink-0 text-foreground">
-                          {t("jsonSearchPosition", {
-                            index: activeSearchCount ? resolvedSearchMatchIndex + 1 : 0,
-                            count: activeSearchCount,
-                          })}
-                        </Caption>
-                        <div className="flex shrink-0 items-center">
-                          <JsonTooltip label={t("jsonPreviousMatchShiftEnter")}>
-                            <button
-                              aria-label={t("jsonPreviousJsonSearchMatch")}
-                              className="flex size-6 shrink-0 items-center justify-center p-0 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40"
-                              disabled={activeSearchCount === 0}
-                              onClick={() => moveSearchMatch(-1)}
-                              type="button"
-                            >
-                              <ChevronUp aria-hidden="true" className="size-3.5" />
-                            </button>
-                          </JsonTooltip>
-                          <JsonTooltip label={t("jsonNextMatchEnter")}>
-                            <button
-                              aria-label={t("jsonNextJsonSearchMatch")}
-                              className="flex size-6 shrink-0 items-center justify-center p-0 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40"
-                              disabled={activeSearchCount === 0}
-                              onClick={() => moveSearchMatch(1)}
-                              type="button"
-                            >
-                              <ChevronDown aria-hidden="true" className="size-3.5" />
-                            </button>
-                          </JsonTooltip>
+                  <>
+                    <div
+                      className={`h-8 min-w-0 items-center gap-[7px] rounded-lg border border-border bg-muted px-[9px] focus-within:border-primary ${
+                        mobileSearchOpen
+                          ? "flex flex-1 min-[42rem]:w-[218px] min-[42rem]:flex-none min-[42rem]:shrink"
+                          : "hidden min-[42rem]:flex min-[42rem]:w-[218px] min-[42rem]:shrink"
+                      }`}
+                      data-testid="json-search-control"
+                    >
+                      <Search aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+                      <Input
+                        aria-label={t("jsonSearchJsonResult")}
+                        autoFocus={mobileSearchOpen}
+                        size="sm"
+                        className="h-full min-w-0 flex-1 appearance-none border-0 bg-transparent !p-0 shadow-none focus-visible:ring-0 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
+                        onChange={(event) => {
+                          updateSearchQuery(event.target.value);
+                          updateSearchMatchIndex(0);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape" && mobileSearchOpen) {
+                            event.preventDefault();
+                            updateSearchQuery("");
+                            updateSearchMatchIndex(0);
+                            setMobileSearchOpen(false);
+                            return;
+                          }
+                          if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                          event.preventDefault();
+                          moveSearchMatch(event.shiftKey ? -1 : 1);
+                        }}
+                        placeholder={t("jsonSearchKeysOrValues")}
+                        type="search"
+                        value={query}
+                      />
+                      {normalizedQuery ? (
+                        <div className="ml-auto flex shrink-0 items-center gap-1">
+                          <Caption aria-live="polite" className="shrink-0 text-foreground">
+                            {t("jsonSearchPosition", {
+                              index: activeSearchCount ? resolvedSearchMatchIndex + 1 : 0,
+                              count: activeSearchCount,
+                            })}
+                          </Caption>
+                          <div className="flex shrink-0 items-center">
+                            <JsonTooltip label={t("jsonPreviousMatchShiftEnter")}>
+                              <button
+                                aria-label={t("jsonPreviousJsonSearchMatch")}
+                                className="flex size-6 shrink-0 items-center justify-center p-0 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40"
+                                disabled={activeSearchCount === 0}
+                                onClick={() => moveSearchMatch(-1)}
+                                type="button"
+                              >
+                                <ChevronUp aria-hidden="true" className="size-3.5" />
+                              </button>
+                            </JsonTooltip>
+                            <JsonTooltip label={t("jsonNextMatchEnter")}>
+                              <button
+                                aria-label={t("jsonNextJsonSearchMatch")}
+                                className="flex size-6 shrink-0 items-center justify-center p-0 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40"
+                                disabled={activeSearchCount === 0}
+                                onClick={() => moveSearchMatch(1)}
+                                type="button"
+                              >
+                                <ChevronDown aria-hidden="true" className="size-3.5" />
+                              </button>
+                            </JsonTooltip>
+                          </div>
                         </div>
-                      </div>
+                      ) : null}
+                      {mobileSearchOpen ? (
+                        <button
+                          aria-label={t("jsonCloseJsonSearch")}
+                          className="ml-auto flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none min-[42rem]:hidden"
+                          onClick={() => {
+                            updateSearchQuery("");
+                            updateSearchMatchIndex(0);
+                            setMobileSearchOpen(false);
+                          }}
+                          type="button"
+                        >
+                          <X aria-hidden="true" className="size-3.5" />
+                        </button>
+                      ) : null}
+                    </div>
+                    {!mobileSearchOpen ? (
+                      <JsonTooltip label={t("jsonSearchJsonResult")}>
+                        <Button
+                          aria-label={t("jsonSearchJsonResult")}
+                          className="shrink-0 min-[42rem]:hidden"
+                          onClick={() => setMobileSearchOpen(true)}
+                          size="icon-xs"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <Search aria-hidden="true" className="size-4" />
+                        </Button>
+                      </JsonTooltip>
                     ) : null}
-                  </div>
+                  </>
                 ) : isStructuredView && searchOpen ? (
-                  <div className="relative flex min-w-0 items-center gap-1 max-[42rem]:flex-1">
+                  <div className="relative flex min-w-0 flex-1 items-center gap-1 min-[42rem]:flex-none">
                     <Input
                       aria-label={t("jsonSearchJsonResult")}
                       autoFocus
-                      className="h-11 w-[210px] appearance-none max-[42rem]:w-full [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
+                      className="h-8 w-[210px] appearance-none max-[42rem]:w-full [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
                       onChange={(event) => updateSearchQuery(event.target.value)}
                       placeholder={t("jsonSearchKeysOrValues")}
                       type="search"
@@ -1579,12 +1617,11 @@ export function JsonResultRenderer({
                     />
                     <Button
                       aria-label={t("jsonCloseJsonSearch")}
-                      className="size-11"
                       onClick={() => {
                         updateSearchQuery("");
                         setSearchOpen(false);
                       }}
-                      size="icon"
+                      size="icon-xs"
                       type="button"
                       variant="ghost"
                     >
@@ -1595,9 +1632,9 @@ export function JsonResultRenderer({
                   <JsonTooltip label={t("jsonSearchJsonResult")}>
                     <Button
                       aria-label={t("jsonSearchJsonResult")}
-                      className="size-11 shrink-0"
+                      className="shrink-0"
                       onClick={() => setSearchOpen(true)}
-                      size="icon"
+                      size="icon-xs"
                       type="button"
                       variant="ghost"
                     >
@@ -1606,7 +1643,10 @@ export function JsonResultRenderer({
                   </JsonTooltip>
                 ) : null}
                 {isStructuredView ? (
-                  <ButtonGroup aria-label={t("jsonTreeExpansionControls")} className="shrink-0">
+                  <ButtonGroup
+                    aria-label={t("jsonTreeExpansionControls")}
+                    className={mobileSearchOpen ? "shrink-0 max-[42rem]:hidden" : "shrink-0"}
+                  >
                     <JsonTooltip label={t("jsonExpandAll")}>
                       <Button
                         aria-label={t("jsonExpandAllJsonNodes")}
@@ -1632,7 +1672,10 @@ export function JsonResultRenderer({
                   </ButtonGroup>
                 ) : null}
                 {isStructuredView && view !== "read-only" ? (
-                  <ButtonGroup aria-label={t("jsonEditHistory")} className="shrink-0">
+                  <ButtonGroup
+                    aria-label={t("jsonEditHistory")}
+                    className={mobileSearchOpen ? "shrink-0 max-[42rem]:hidden" : "shrink-0"}
+                  >
                     <JsonTooltip label={t("jsonUndo")}>
                       <Button
                         aria-label={t("jsonUndoJsonEdit")}
@@ -1659,13 +1702,13 @@ export function JsonResultRenderer({
                     </JsonTooltip>
                   </ButtonGroup>
                 ) : null}
-                {headerActions}
+                {mobileSearchOpen ? <div className="contents max-[42rem]:hidden">{headerActions}</div> : headerActions}
                 <JsonTooltip label={t("jsonCopyJsonResult")}>
                   <ToolActionButton
                     action="copy"
                     iconOnly
                     aria-label={t("jsonCopyJsonResult")}
-                    className="shrink-0 text-muted-foreground max-[42rem]:col-start-2 max-[42rem]:row-start-2"
+                    className={`shrink-0 text-muted-foreground ${mobileSearchOpen ? "max-[42rem]:hidden" : ""}`}
                     onClick={() => void copyValue(artifact, t("jsonResult"))}
                     type="button"
                   />
@@ -1675,7 +1718,7 @@ export function JsonResultRenderer({
                     action="download"
                     iconOnly
                     aria-label={t("jsonDownloadJsonResult")}
-                    className="shrink-0 text-muted-foreground max-[42rem]:col-start-3 max-[42rem]:row-start-2"
+                    className={`shrink-0 text-muted-foreground ${mobileSearchOpen ? "max-[42rem]:hidden" : ""}`}
                     onClick={downloadValue}
                     type="button"
                   />

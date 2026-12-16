@@ -337,7 +337,7 @@ export function useWorkbenchFocus(container: RefObject<HTMLElement | null>) {
           !(sibling instanceof HTMLElement) ||
           sibling === ancestor ||
           sibling.matches(
-            'script, style, [role="dialog"], [role="alertdialog"], [data-slot*="toast"], [data-base-ui-portal]',
+            'script, style, [role="dialog"], [role="alertdialog"], [data-slot*="toast"], [data-base-ui-portal], [data-slot="mobile-workbench-dock"]',
           )
         )
           continue;

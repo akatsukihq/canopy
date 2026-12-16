@@ -2,14 +2,16 @@
 
 import {
   Check,
+  ChevronUp,
   Copy,
   Download,
   Loader2,
-  MoreHorizontal,
+  Maximize2,
+  Minimize2,
   PanelLeft,
   Play,
   RefreshCw,
-  SlidersHorizontal,
+  Settings,
   Square,
 } from "lucide-react";
 import {
@@ -25,6 +27,7 @@ import {
   type RefObject,
 } from "react";
 import { Button } from "./button.tsx";
+import { useWorkbenchPresentation } from "./workbench-presentation.tsx";
 import { cn } from "../lib/utils.ts";
 
 export type MobileSheetTab = "settings" | "sidebar" | "more";
@@ -309,37 +312,43 @@ function useWorkspaceInView(containerRef: RefObject<HTMLElement | null>, enabled
 }
 
 function PrimaryActionIcon({ action, copied }: { action: MobileFabAction; copied: boolean }) {
-  if (action.running) return <Loader2 aria-hidden="true" className="size-4 animate-spin" />;
-  if (copied && action.kind === "copy") return <Check aria-hidden="true" className="size-4" />;
+  if (action.running) return <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />;
+  if (copied && action.kind === "copy") return <Check aria-hidden="true" className="size-3.5" />;
   switch (action.kind) {
     case "copy":
-      return <Copy aria-hidden="true" className="size-4" />;
+      return <Copy aria-hidden="true" className="size-3.5" />;
     case "download":
-      return <Download aria-hidden="true" className="size-4" />;
+      return <Download aria-hidden="true" className="size-3.5" />;
     case "cancel":
-      return <Square aria-hidden="true" className="size-3.5 fill-current" />;
+      return <Square aria-hidden="true" className="size-3 fill-current" />;
     case "regenerate":
-      return <RefreshCw aria-hidden="true" className="size-4" />;
+      return <RefreshCw aria-hidden="true" className="size-3.5" />;
     case "run":
     default:
-      return <Play aria-hidden="true" className="size-3.5 fill-current" />;
+      return <Play aria-hidden="true" className="size-3 fill-current" />;
   }
 }
 
 export function MobileWorkbenchSheet({ workspaceRef }: { workspaceRef: RefObject<HTMLElement | null> }) {
   const dock = useMobileWorkbench();
+  const presentation = useWorkbenchPresentation();
   const [justCopied, setJustCopied] = useState(false);
   const [lastActiveSheet, setLastActiveSheet] = useState<MobileSheetTab>("more");
-  const [dragOffsetY, setDragOffsetY] = useState(0);
-  const dragStartY = useRef<number | null>(null);
+  const [bodyHeight, setBodyHeight] = useState<number | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const sheetBodyRef = useRef<HTMLDivElement | null>(null);
+  const suppressGrabClick = useRef(false);
   const copyTimer = useRef<number | undefined>(undefined);
   const enabled = Boolean(dock?.isMobile);
   const keyboardOpen = useSoftKeyboardOpen(enabled);
-  const workspaceInView = useWorkspaceInView(workspaceRef, enabled);
+  const workspaceInView = useWorkspaceInView(workspaceRef, enabled && !presentation?.focused);
 
   useEffect(() => {
     if (dock?.activeSheet) {
       setLastActiveSheet(dock.activeSheet);
+      setBodyHeight(null);
+    } else {
+      setBodyHeight(null);
     }
   }, [dock?.activeSheet]);
 
@@ -381,7 +390,8 @@ export function MobileWorkbenchSheet({ workspaceRef }: { workspaceRef: RefObject
 
   const isSheetOpen = activeSheet !== null;
   const visibleHost = activeSheet ?? lastActiveSheet;
-  const hidden = !isSheetOpen && (keyboardOpen || !workspaceInView);
+  const isFocused = Boolean(presentation?.focused);
+  const hidden = !isSheetOpen && (keyboardOpen || (!isFocused && !workspaceInView));
 
   const statusDotClass =
     outputStatus === "error"
@@ -403,6 +413,10 @@ export function MobileWorkbenchSheet({ workspaceRef }: { workspaceRef: RefObject
   };
 
   const handleGrabberClick = () => {
+    if (suppressGrabClick.current) {
+      suppressGrabClick.current = false;
+      return;
+    }
     if (isSheetOpen) {
       closeSheet();
       return;
@@ -413,28 +427,60 @@ export function MobileWorkbenchSheet({ workspaceRef }: { workspaceRef: RefObject
   };
 
   const handleGrabPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!isSheetOpen) return;
-    dragStartY.current = event.clientY;
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
+    const startHeight = isSheetOpen ? Math.round(sheetBodyRef.current?.getBoundingClientRect().height ?? 260) : 0;
+    const startY = event.clientY;
+    const wasOpen = isSheetOpen;
+    let moved = false;
+    let openedDuringDrag = wasOpen;
 
-  const handleGrabPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (dragStartY.current === null) return;
-    const delta = Math.max(0, event.clientY - dragStartY.current);
-    setDragOffsetY(delta);
-  };
+    const onMove = (moveEvent: PointerEvent) => {
+      const deltaY = moveEvent.clientY - startY;
+      if (!moved && Math.abs(deltaY) < 6) return;
+      moved = true;
+      setDragging(true);
 
-  const handleGrabPointerEnd = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (dragStartY.current === null) return;
-    const delta = event.clientY - dragStartY.current;
-    dragStartY.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-    setDragOffsetY(0);
-    if (delta > 56) {
-      closeSheet();
-    }
+      if (!openedDuringDrag && deltaY < -18) {
+        openedDuringDrag = true;
+        if (settingsPanel) dock.openSheet("settings");
+        else if (sidebarPanel) dock.openSheet("sidebar");
+        else if (hasMoreContent) dock.openSheet("more");
+      }
+
+      const maxBodyHeight = Math.max(220, Math.round(window.innerHeight * 0.82));
+      const nextHeight = Math.max(0, Math.min(maxBodyHeight, Math.round(startHeight - deltaY)));
+      setBodyHeight(nextHeight);
+    };
+
+    const onEnd = (endEvent: PointerEvent) => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+      setDragging(false);
+
+      if (!moved) return;
+      suppressGrabClick.current = true;
+
+      const deltaY = endEvent.clientY - startY;
+      const maxBodyHeight = Math.max(220, Math.round(window.innerHeight * 0.82));
+      const finalHeight = Math.max(0, Math.min(maxBodyHeight, Math.round(startHeight - deltaY)));
+
+      if (finalHeight < 96 || (wasOpen && deltaY > 90 && finalHeight < 160)) {
+        setBodyHeight(null);
+        closeSheet();
+        return;
+      }
+
+      if (!openedDuringDrag) {
+        if (settingsPanel) dock.openSheet("settings");
+        else if (sidebarPanel) dock.openSheet("sidebar");
+        else if (hasMoreContent) dock.openSheet("more");
+      }
+      setBodyHeight(Math.max(140, finalHeight));
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
   };
 
   return (
@@ -452,20 +498,15 @@ export function MobileWorkbenchSheet({ workspaceRef }: { workspaceRef: RefObject
         aria-label="Mobile tool controls"
         className={cn(
           "fixed inset-x-0 bottom-0 z-50 flex flex-col overflow-hidden rounded-t-2xl border-t border-border bg-card shadow-[0_-8px_28px_rgba(15,23,42,0.10)] transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-          dragOffsetY > 0 && "transition-none",
           hidden && "pointer-events-none translate-y-full",
         )}
         data-sheet-state={isSheetOpen ? "open" : "collapsed"}
-        style={dragOffsetY > 0 ? { transform: `translateY(${dragOffsetY}px)` } : undefined}
       >
         <button
-          aria-label={isSheetOpen ? "Close panel" : "Open settings panel"}
-          className="flex w-full shrink-0 touch-none cursor-pointer items-center justify-center pt-2 pb-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          aria-label={isSheetOpen ? "Resize or close panel" : "Drag up or tap to open panel"}
+          className="flex w-full shrink-0 touch-none cursor-ns-resize items-center justify-center py-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           onClick={handleGrabberClick}
-          onPointerCancel={handleGrabPointerEnd}
           onPointerDown={handleGrabPointerDown}
-          onPointerMove={handleGrabPointerMove}
-          onPointerUp={handleGrabPointerEnd}
           type="button"
         >
           <span aria-hidden="true" className="h-1 w-9 rounded-full bg-border" />
@@ -474,21 +515,21 @@ export function MobileWorkbenchSheet({ workspaceRef }: { workspaceRef: RefObject
         {/* Canopy Design-System Control Row */}
         <div
           className={cn(
-            "flex shrink-0 items-center gap-2 px-3 pt-1 transition-[padding,border-color] duration-200",
+            "flex shrink-0 items-center gap-1.5 px-3 pt-1 transition-[padding,border-color] duration-200",
             isSheetOpen
               ? "border-b border-border pb-2.5"
-              : "border-b border-transparent pb-[max(0.625rem,env(safe-area-inset-bottom))]",
+              : "border-b border-transparent pb-[max(0.5rem,env(safe-area-inset-bottom))]",
           )}
         >
           {hasPresentationSplit ? (
-            <div className="flex h-9 min-w-0 flex-1 items-center gap-0.5 rounded-lg bg-muted p-0.5">
+            <div className="flex h-8 min-w-0 flex-1 items-center gap-0.5 rounded-lg bg-muted p-0.5">
               <button
                 aria-pressed={activeView === "input" && !isSheetOpen}
                 className={cn(
-                  "inline-flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs whitespace-nowrap transition-[background-color,color,box-shadow] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   activeView === "input"
-                    ? "bg-card text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground",
+                    ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border/70"
+                    : "font-medium text-muted-foreground hover:text-foreground",
                 )}
                 onClick={() => setActiveView("input")}
                 type="button"
@@ -498,10 +539,10 @@ export function MobileWorkbenchSheet({ workspaceRef }: { workspaceRef: RefObject
               <button
                 aria-pressed={activeView === "preview" && !isSheetOpen}
                 className={cn(
-                  "inline-flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs whitespace-nowrap transition-[background-color,color,box-shadow] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   activeView === "preview"
-                    ? "bg-card text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground",
+                    ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border/70"
+                    : "font-medium text-muted-foreground hover:text-foreground",
                 )}
                 onClick={() => setActiveView("preview")}
                 type="button"
@@ -514,105 +555,148 @@ export function MobileWorkbenchSheet({ workspaceRef }: { workspaceRef: RefObject
             <Button
               aria-expanded={activeSheet === "sidebar"}
               className={cn(
-                "h-9 min-w-0 flex-1 justify-center",
-                activeSheet === "sidebar" && "border-primary/30 bg-accent text-primary",
+                "h-8 min-w-0 flex-1 justify-center bg-muted/70 hover:bg-muted",
+                activeSheet === "sidebar" && "bg-accent text-primary hover:bg-accent",
               )}
               onClick={() => toggleSheet("sidebar")}
-              size="sm"
+              size="xs"
               type="button"
-              variant="outline"
+              variant="ghost"
             >
-              <PanelLeft aria-hidden="true" className="size-4 shrink-0" />
+              <PanelLeft aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="truncate">{sidebarPanel.label}</span>
             </Button>
           ) : settingsPanel ? (
             <Button
               aria-expanded={activeSheet === "settings"}
               className={cn(
-                "h-9 min-w-0 flex-1 justify-center",
-                activeSheet === "settings" && "border-primary/30 bg-accent text-primary",
+                "h-8 min-w-0 flex-1 justify-center bg-muted/70 hover:bg-muted",
+                activeSheet === "settings" && "bg-accent text-primary hover:bg-accent",
               )}
               onClick={() => toggleSheet("settings")}
-              size="sm"
+              size="xs"
               type="button"
-              variant="outline"
+              variant="ghost"
             >
-              <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />
+              <Settings aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="truncate">{settingsPanel.label}</span>
             </Button>
           ) : (
             <Button
               aria-expanded={activeSheet === "more"}
               className={cn(
-                "h-9 min-w-0 flex-1 justify-center",
-                activeSheet === "more" && "border-primary/30 bg-accent text-primary",
+                "h-8 min-w-0 flex-1 justify-center bg-muted/70 hover:bg-muted",
+                activeSheet === "more" && "bg-accent text-primary hover:bg-accent",
               )}
               onClick={() => toggleSheet("more")}
-              size="sm"
+              size="xs"
               type="button"
-              variant="outline"
+              variant="ghost"
             >
-              <MoreHorizontal aria-hidden="true" className="size-4 shrink-0" />
+              <ChevronUp
+                aria-hidden="true"
+                className={cn(
+                  "size-3.5 shrink-0 transition-transform duration-200",
+                  activeSheet === "more" && "rotate-180",
+                )}
+              />
               <span>Actions</span>
             </Button>
           )}
 
-          {hasPresentationSplit && sidebarPanel ? (
-            <Button
-              aria-expanded={activeSheet === "sidebar"}
-              aria-label={sidebarPanel.label}
-              className={cn("size-9 shrink-0", activeSheet === "sidebar" && "border-primary/30 bg-accent text-primary")}
-              onClick={() => toggleSheet("sidebar")}
-              size="icon-sm"
-              type="button"
-              variant="outline"
-            >
-              <PanelLeft aria-hidden="true" className="size-4" />
-            </Button>
-          ) : null}
+          <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-border/80" />
 
-          {settingsPanel && (hasPresentationSplit || sidebarPanel) ? (
-            <Button
-              aria-expanded={activeSheet === "settings"}
-              aria-label={settingsPanel.label}
-              className={cn(
-                "relative size-9 shrink-0",
-                activeSheet === "settings" && "border-primary/30 bg-accent text-primary",
-              )}
-              onClick={() => toggleSheet("settings")}
-              size="icon-sm"
-              type="button"
-              variant="outline"
-            >
-              {settingsPanel.hasChanges ? (
-                <span aria-hidden="true" className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary" />
-              ) : null}
-              <SlidersHorizontal aria-hidden="true" className="size-4" />
-            </Button>
-          ) : null}
+          <div className="flex shrink-0 items-center gap-0.5">
+            {hasPresentationSplit && sidebarPanel ? (
+              <Button
+                aria-expanded={activeSheet === "sidebar"}
+                aria-label={sidebarPanel.label}
+                className={cn(
+                  "size-8 shrink-0 text-muted-foreground hover:text-foreground",
+                  activeSheet === "sidebar" && "bg-accent text-primary hover:bg-accent hover:text-primary",
+                )}
+                onClick={() => toggleSheet("sidebar")}
+                size="icon-xs"
+                type="button"
+                variant="ghost"
+              >
+                <PanelLeft aria-hidden="true" className="size-3.5" />
+              </Button>
+            ) : null}
 
-          {hasMoreContent && (hasPresentationSplit || sidebarPanel || settingsPanel) ? (
-            <Button
-              aria-expanded={activeSheet === "more"}
-              aria-label="Examples and actions"
-              className={cn("size-9 shrink-0", activeSheet === "more" && "border-primary/30 bg-accent text-primary")}
-              onClick={() => toggleSheet("more")}
-              size="icon-sm"
-              type="button"
-              variant="outline"
-            >
-              <MoreHorizontal aria-hidden="true" className="size-4" />
-            </Button>
-          ) : null}
+            {settingsPanel && (hasPresentationSplit || sidebarPanel) ? (
+              <Button
+                aria-expanded={activeSheet === "settings"}
+                aria-label={settingsPanel.label}
+                className={cn(
+                  "relative size-8 shrink-0 text-muted-foreground hover:text-foreground",
+                  activeSheet === "settings" && "bg-accent text-primary hover:bg-accent hover:text-primary",
+                )}
+                onClick={() => toggleSheet("settings")}
+                size="icon-xs"
+                type="button"
+                variant="ghost"
+              >
+                {settingsPanel.hasChanges ? (
+                  <span aria-hidden="true" className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary" />
+                ) : null}
+                <Settings aria-hidden="true" className="size-3.5" />
+              </Button>
+            ) : null}
+
+            {hasMoreContent && (hasPresentationSplit || sidebarPanel || settingsPanel) ? (
+              <Button
+                aria-expanded={activeSheet === "more"}
+                aria-label="Examples and actions"
+                className={cn(
+                  "size-8 shrink-0 text-muted-foreground hover:text-foreground",
+                  activeSheet === "more" && "bg-accent text-primary hover:bg-accent hover:text-primary",
+                )}
+                onClick={() => toggleSheet("more")}
+                size="icon-xs"
+                type="button"
+                variant="ghost"
+              >
+                <ChevronUp
+                  aria-hidden="true"
+                  className={cn("size-3.5 transition-transform duration-200", activeSheet === "more" && "rotate-180")}
+                />
+              </Button>
+            ) : null}
+
+            {presentation ? (
+              <Button
+                aria-label={isFocused ? "Exit focus mode" : "Expand workspace"}
+                aria-pressed={isFocused}
+                className={cn(
+                  "size-8 shrink-0 text-muted-foreground hover:text-foreground",
+                  isFocused && "bg-accent text-primary hover:bg-accent hover:text-primary",
+                )}
+                onClick={() => {
+                  closeSheet();
+                  presentation.setFocused(!isFocused);
+                }}
+                size="icon-xs"
+                type="button"
+                variant="ghost"
+              >
+                {isFocused ? (
+                  <Minimize2 aria-hidden="true" className="size-3.5" />
+                ) : (
+                  <Maximize2 aria-hidden="true" className="size-3.5" />
+                )}
+              </Button>
+            ) : null}
+          </div>
 
           {fabAction ? (
             <Button
               aria-busy={fabAction.running || undefined}
               aria-label={fabAction.label}
-              className="size-9 shrink-0"
+              className="ml-0.5 size-8 shrink-0"
               disabled={fabAction.disabled}
               onClick={handlePrimaryAction}
-              size="icon-sm"
+              size="icon-xs"
               type="button"
               variant={fabAction.kind === "cancel" ? "destructive" : "default"}
             >
@@ -621,16 +705,23 @@ export function MobileWorkbenchSheet({ workspaceRef }: { workspaceRef: RefObject
           ) : null}
         </div>
 
-        {/* Smoothly animated content-fitted sheet drawer (grid-rows 0fr <-> 1fr, no dead white void) */}
+        {/* Smoothly animated, drag-resizable sheet drawer (grid-rows 0fr <-> 1fr, or live dragged height) */}
         <div
           className={cn(
             "grid transition-[grid-template-rows,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-            isSheetOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+            dragging && "transition-none",
+            isSheetOpen || (dragging && bodyHeight !== null && bodyHeight > 0)
+              ? "grid-rows-[1fr] opacity-100"
+              : "grid-rows-[0fr] opacity-0",
           )}
           inert={!isSheetOpen || undefined}
         >
           <div className="min-h-0 overflow-hidden">
-            <div className="max-h-[72dvh] overflow-y-auto overscroll-contain pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div
+              className="max-h-[82dvh] overflow-y-auto overscroll-contain pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+              ref={sheetBodyRef}
+              style={bodyHeight !== null ? { height: `${bodyHeight}px` } : undefined}
+            >
               <div
                 className={cn("min-h-0", visibleHost !== "settings" && "hidden")}
                 data-mobile-sheet-host="settings"
