@@ -1,7 +1,18 @@
 "use client";
 
 import { useEditableScreenForm } from "@/app/admin/(protected)/components/assistant/AdminFrontendActionsContext";
-import { Card, Tabs, TabsContent, TabsList, TabsTrigger, toast, Toaster } from "@/components/ui/index.tsx";
+import { CodeEditor } from "@/components/content/CodeEditor";
+import {
+  AlertBanner,
+  Button,
+  Card,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  toast,
+  Toaster,
+} from "@/components/ui/index.tsx";
 import type { ScreenFieldSpec } from "@/lib/admin/frontendActions.ts";
 import {
   argumentNames,
@@ -13,8 +24,10 @@ import {
   type CustomTool,
 } from "@/lib/agents/toolTypes.ts";
 import { appHref } from "@/lib/routing/subdomains.ts";
+import { Check, Copy, FileJson, Upload, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { Dialog } from "radix-ui";
+import { useRef, useState } from "react";
 import { deleteTool, saveTool } from "../actions";
 import { DeleteButton } from "./DeleteButton";
 import { EditorHeader } from "./EditorHeader";
@@ -28,7 +41,9 @@ import {
   parseInputsInput,
   parsePairsInput,
   parseToolForm,
+  parseToolJsonToForm,
   serializeInputsForScreen,
+  toolFormToJson,
   toolToForm,
   type ToolForm,
 } from "./toolForm";
@@ -156,6 +171,11 @@ export function ToolEditor({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<ConfigTab>("request");
+  const [jsonDialogOpen, setJsonDialogOpen] = useState(false);
+  const [jsonDraft, setJsonDraft] = useState("");
+  const [jsonError, setJsonError] = useState<string | null>(null);
+  const [copiedJson, setCopiedJson] = useState(false);
+  const jsonFileInput = useRef<HTMLInputElement>(null);
   const dirty = JSON.stringify(form) !== JSON.stringify(saved);
   const set = (patch: Partial<ToolForm>) => {
     setForm((current) => ({ ...current, ...patch }));
@@ -345,6 +365,57 @@ export function ToolEditor({
     return null;
   }
 
+  function openJsonImport() {
+    setJsonError(null);
+    setJsonDraft("");
+    setJsonDialogOpen(true);
+  }
+
+  async function handleJsonFile(file: File | undefined) {
+    if (!file) return;
+    if (file.size > 1_000_000) {
+      setJsonError("The file is too large (1 MB max).");
+      return;
+    }
+    setJsonDraft(await file.text());
+    setJsonError(null);
+  }
+
+  async function copyCurrentToolJson() {
+    try {
+      await navigator.clipboard.writeText(toolFormToJson(form));
+      setCopiedJson(true);
+      toast.success("Copied current tool JSON.");
+      window.setTimeout(() => setCopiedJson(false), 1800);
+    } catch {
+      toast.error("Could not copy to clipboard.");
+    }
+  }
+
+  function applyJsonImport() {
+    const result = parseToolJsonToForm(jsonDraft, form, { isConnectionEndpoint: Boolean(connection) });
+    if (!result.ok) {
+      setJsonError(result.error);
+      return;
+    }
+    setForm(result.form);
+    const validated = parseToolForm(result.form);
+    if (!validated.ok) {
+      setErrors(validated.errors);
+      const firstErrorTab = (Object.keys(TAB_ERROR_PREFIXES) as ConfigTab[]).find((name) =>
+        tabHasError(validated.errors, name, result.form),
+      );
+      if (firstErrorTab) setTab(firstErrorTab);
+    } else {
+      setErrors({});
+      setTab("request");
+    }
+    setJsonDialogOpen(false);
+    setJsonError(null);
+    toast.success("Filled form from JSON. Review the fields and click Save changes.");
+    for (const warning of result.warnings) toast.warning(warning);
+  }
+
   const section = { form, set, errors, disabled: !canEdit || saving };
   // Placeholders resolve against these names only; an endpoint reads its connection's inputs, not its own.
   const argsEditable = addArgumentProperty(form.argsText, "x") !== null;
@@ -387,6 +458,10 @@ export function ToolEditor({
                 onSave={save}
                 saving={saving}
               >
+                <Button disabled={saving} onClick={openJsonImport} size="sm" type="button" variant="outline">
+                  <FileJson aria-hidden="true" className="size-3.5" />
+                  Import JSON
+                </Button>
                 {tool ? (
                   <DeleteButton
                     description="This permanently deletes the tool. It cannot be deleted while an agent uses it."
@@ -473,6 +548,105 @@ export function ToolEditor({
             />
           </aside>
         </div>
+
+        <Dialog.Root onOpenChange={setJsonDialogOpen} open={jsonDialogOpen}>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px]" />
+            <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl focus:outline-none">
+              <div className="flex items-start justify-between gap-4 border-b border-border bg-muted/40 px-5 py-3.5">
+                <div className="min-w-0">
+                  <Dialog.Title className="text-sm font-semibold text-foreground">Import tool JSON</Dialog.Title>
+                  <Dialog.Description className="mt-0.5 text-xs text-muted-foreground">
+                    Paste a custom tool JSON in the backend format to fill out the form. Nothing is saved until you
+                    click Save changes.
+                  </Dialog.Description>
+                </div>
+                <Dialog.Close asChild>
+                  <Button aria-label="Close" size="icon-xs" type="button" variant="ghost">
+                    <X aria-hidden="true" className="size-4" />
+                  </Button>
+                </Dialog.Close>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/20 px-4 py-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <input
+                    accept=".json,application/json"
+                    className="sr-only"
+                    onChange={(event) => {
+                      void handleJsonFile(event.target.files?.[0]);
+                      event.target.value = "";
+                    }}
+                    ref={jsonFileInput}
+                    tabIndex={-1}
+                    type="file"
+                  />
+                  <Button onClick={() => jsonFileInput.current?.click()} size="xs" type="button" variant="outline">
+                    <Upload aria-hidden="true" className="size-3.5" />
+                    Upload .json
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setJsonDraft(toolFormToJson(form));
+                      setJsonError(null);
+                    }}
+                    size="xs"
+                    type="button"
+                    variant="ghost"
+                  >
+                    Load current form
+                  </Button>
+                </div>
+                <Button onClick={() => void copyCurrentToolJson()} size="xs" type="button" variant="ghost">
+                  {copiedJson ? (
+                    <Check aria-hidden="true" className="size-3.5 text-success" />
+                  ) : (
+                    <Copy aria-hidden="true" className="size-3.5" />
+                  )}
+                  Copy current JSON
+                </Button>
+              </div>
+
+              <div className="flex h-[min(52vh,26rem)] min-h-[240px] w-full flex-col overflow-hidden bg-card">
+                <CodeEditor
+                  aria-label="Custom tool JSON"
+                  className="min-h-0 min-w-0 flex-1"
+                  fadeToolbar
+                  language="json"
+                  onChange={(nextValue) => {
+                    setJsonDraft(nextValue);
+                    setJsonError(null);
+                  }}
+                  placeholder={toolFormToJson(form)}
+                  showLineNumbers
+                  value={jsonDraft}
+                />
+              </div>
+
+              {jsonError ? (
+                <div className="border-t border-border px-4 py-2.5">
+                  <AlertBanner variant="error">{jsonError}</AlertBanner>
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/20 px-4 py-3">
+                <span className="text-xs text-muted-foreground">
+                  Supports camelCase (ToolInput) and snake_case (DB row) keys.
+                </span>
+                <div className="flex items-center gap-2">
+                  <Dialog.Close asChild>
+                    <Button size="sm" type="button" variant="outline">
+                      Cancel
+                    </Button>
+                  </Dialog.Close>
+                  <Button disabled={!jsonDraft.trim()} onClick={applyJsonImport} size="sm" type="button">
+                    Apply to form
+                  </Button>
+                </div>
+              </div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
       </div>
     </TemplateScopeProvider>
   );

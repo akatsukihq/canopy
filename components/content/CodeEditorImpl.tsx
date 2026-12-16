@@ -199,9 +199,14 @@ const editorTheme = EditorView.theme({
     border: "none",
   },
   ".cm-activeLine": { backgroundColor: "color-mix(in srgb, var(--muted) 55%, transparent)" },
+  ".cm-activeLine:has(.cm-placeholder)": { backgroundColor: "transparent" },
   ".cm-activeLineGutter": {
     backgroundColor: "color-mix(in srgb, var(--muted) 75%, transparent)",
     color: "var(--foreground)",
+  },
+  ".cm-scroller:has(.cm-placeholder) .cm-activeLineGutter": {
+    backgroundColor: "transparent",
+    color: "var(--muted-foreground)",
   },
   ".cm-panels": {
     backgroundColor: "var(--card)",
@@ -989,7 +994,7 @@ export default function CodeEditorImpl({
 
   return (
     <div
-      className="h-full min-h-0 min-w-0"
+      className="h-full min-h-0 min-w-0 flex-1"
       onPointerEnter={ide && !engaged ? () => setEngaged(true) : undefined}
       ref={containerRef}
     />

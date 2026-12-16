@@ -226,7 +226,7 @@ export function CodeEditor({
           </TooltipProvider>
         </div>
       </div>
-      <div className="min-h-0 min-w-0 flex-1">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <LazyCodeEditor {...props} editorTheme={editorTheme} errorLine={errorLine} wrap={wrapped ? "soft" : "off"} />
       </div>
     </div>

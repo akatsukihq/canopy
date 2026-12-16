@@ -20,7 +20,14 @@ import { ChipMultiSelect } from "../components/ui/components/ChipMultiSelect.tsx
 import { CustomToolsSection } from "../app/admin/(protected)/agents/components/AgentCustomToolsSection.tsx";
 import { MarkdownCodeEditor } from "../app/admin/(protected)/agents/components/MarkdownCodeEditor.tsx";
 import { agentToForm, emptyAgentForm, parseAgentForm } from "../app/admin/(protected)/agents/components/agentForm.ts";
-import { parseInputsInput, parsePairsInput } from "../app/admin/(protected)/agents/components/toolForm.ts";
+import {
+  parseInputsInput,
+  parsePairsInput,
+  parseToolForm,
+  parseToolJsonToForm,
+  toolFormToJson,
+  toolToForm,
+} from "../app/admin/(protected)/agents/components/toolForm.ts";
 
 let container;
 let root;
@@ -508,4 +515,138 @@ test("parseInputsInput parses valid input rows and rejects malformed or partiall
   const nonArrayRejected = [];
   expect(parseInputsInput("not-an-array", existing, nonArrayRejected)).toBeNull();
   expect(nonArrayRejected).toHaveLength(1);
+});
+
+test("parseToolJsonToForm imports camelCase ToolInput JSON and validates cleanly with parseToolForm", () => {
+  const baseForm = toolToForm(null);
+  const raw = JSON.stringify({
+    id: "ignored-db-id",
+    key: "firecrawl_scrape",
+    name: "Firecrawl Scrape",
+    description: "Scrapes a single webpage and returns markdown.",
+    kind: "http",
+    argsSchema: {
+      type: "object",
+      properties: { url: { type: "string", description: "Target URL" } },
+      required: ["url"],
+    },
+    inputs: [{ id: "apiKey", label: "API Key", type: "secret", required: true, defaultValue: null, description: null }],
+    http: {
+      method: "POST",
+      url: "https://api.firecrawl.dev/v2/scrape",
+      headers: { Authorization: "Bearer {{secrets.apiKey}}" },
+      query: { format: "markdown" },
+      body: { url: "{{args.url}}" },
+      responsePath: "data.markdown",
+      timeoutMs: 25000,
+    },
+    code: null,
+    output: {
+      parser: "json",
+      transform: null,
+      schema: { type: "object", properties: { markdown: { type: "string" } }, required: ["markdown"] },
+    },
+    requiresApproval: true,
+    enabled: true,
+    connectionId: null,
+  });
+
+  const imported = parseToolJsonToForm(raw, baseForm);
+  expect(imported.ok).toBe(true);
+  if (!imported.ok) return;
+
+  expect(imported.warnings).toEqual([]);
+  expect(imported.form.key).toBe("firecrawl_scrape");
+  expect(imported.form.method).toBe("POST");
+  expect(imported.form.timeoutSeconds).toBe("25");
+  expect(imported.form.headers).toEqual([{ name: "Authorization", value: "Bearer {{secrets.apiKey}}" }]);
+  expect(imported.form.query).toEqual([{ name: "format", value: "markdown" }]);
+  expect(imported.form.responsePath).toBe("data.markdown");
+  expect(imported.form.outputMode).toBe("schema");
+  expect(imported.form.requiresApproval).toBe(true);
+
+  const validated = parseToolForm(imported.form);
+  expect(validated.ok).toBe(true);
+
+  // Round-trip via toolFormToJson produces valid re-importable JSON
+  const exported = toolFormToJson(imported.form);
+  const reimported = parseToolJsonToForm(exported, baseForm);
+  expect(reimported.ok).toBe(true);
+});
+
+test("parseToolJsonToForm imports Postgres snake_case ai_tools rows and skips encrypted secret blobs safely", () => {
+  const baseForm = toolToForm(null);
+  const dbRowJson = JSON.stringify({
+    id: "uuid-123",
+    key: "sum_numbers",
+    name: "Sum Numbers",
+    description: "Adds numbers in Python.",
+    kind: "code",
+    args_schema: { type: "object", properties: { values: { type: "array" } }, required: ["values"] },
+    inputs: [{ id: "token", label: "Token", type: "secret", required: false, default_value: null, description: null }],
+    secret_values: { token: { ciphertext: "enc_abc", iv: "iv_123" } },
+    http: null,
+    code: { language: "python", source: "import json, sys\nprint(json.dumps({'ok': True}))\n" },
+    output: { parser: "auto", transform: null, schema: null },
+    requires_approval: false,
+    enabled: false,
+    created_at: "2026-12-01T00:00:00Z",
+    updated_at: "2026-12-02T00:00:00Z",
+  });
+
+  const imported = parseToolJsonToForm(dbRowJson, baseForm);
+  expect(imported.ok).toBe(true);
+  if (!imported.ok) return;
+
+  expect(imported.form.kind).toBe("code");
+  expect(imported.form.language).toBe("python");
+  expect(imported.form.enabled).toBe(false);
+  expect(imported.form.secretValues).toEqual({});
+  expect(imported.warnings).toHaveLength(1);
+  expect(parseToolForm(imported.form).ok).toBe(true);
+});
+
+test("parseToolJsonToForm enforces connection endpoint rules and rejects malformed JSON", () => {
+  const connForm = toolToForm(null, "conn-1");
+  const badCode = parseToolJsonToForm(
+    JSON.stringify({
+      key: "x",
+      name: "X",
+      description: "D",
+      kind: "code",
+      code: { language: "javascript", source: "1" },
+    }),
+    connForm,
+    { isConnectionEndpoint: true },
+  );
+  expect(badCode.ok).toBe(false);
+
+  const invalidJson = parseToolJsonToForm("{bad json", connForm);
+  expect(invalidJson.ok).toBe(false);
+
+  const withInputs = parseToolJsonToForm(
+    JSON.stringify({
+      key: "list_items",
+      name: "List Items",
+      description: "Lists items.",
+      kind: "http",
+      inputs: [{ id: "apiKey", label: "API Key", type: "secret", required: true }],
+      http: {
+        method: "GET",
+        url: "/v1/items",
+        headers: {},
+        query: {},
+        body: null,
+        responsePath: null,
+        timeoutMs: 15000,
+      },
+    }),
+    connForm,
+    { isConnectionEndpoint: true },
+  );
+  expect(withInputs.ok).toBe(true);
+  if (!withInputs.ok) return;
+  expect(withInputs.form.connectionId).toBe("conn-1");
+  expect(withInputs.form.inputs).toEqual([]);
+  expect(withInputs.warnings).toHaveLength(1);
 });
