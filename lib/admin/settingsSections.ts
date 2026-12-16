@@ -60,6 +60,13 @@ export const SETTINGS_SECTIONS = [
         test: "ai",
       },
       {
+        title: "Cloudflare Workers AI",
+        description: "Cloudflare Workers AI models via your account ID and API token. Text and tools only.",
+        keys: ["ai.cloudflare.accountId", "ai.cloudflare.apiToken", "ai.cloudflareModel", "ai.cloudflareTitleModel"],
+        provider: { setting: "ai.provider", value: "cloudflare" },
+        test: "ai",
+      },
+      {
         title: "OpenAI-compatible",
         description:
           "Any endpoint with the OpenAI Chat Completions API: OpenRouter, Groq, vLLM, Ollama. Text and tools only.",

@@ -28,7 +28,7 @@ type Definition = {
   kind: "boolean" | "choice" | "number" | "text" | "secret" | "model";
   schema: z.ZodType<RuntimeSettingValue>;
   options?: readonly string[];
-  provider?: "openai" | "anthropic" | "gemini" | "compatible";
+  provider?: "openai" | "anthropic" | "gemini" | "cloudflare" | "compatible";
   /** Shown beside a number input. */
   unit?: string;
   /** Text inputs: browser keyboard and validation hint. */
@@ -63,8 +63,8 @@ export const RUNTIME_SETTINGS = {
     kind: "choice",
     label: "Active provider",
     description: "Provider used for new assistant runs. Existing conversations keep the provider they started with.",
-    schema: z.enum(["openai", "anthropic", "gemini", "compatible"]),
-    options: ["openai", "anthropic", "gemini", "compatible"],
+    schema: z.enum(["openai", "anthropic", "gemini", "cloudflare", "compatible"]),
+    options: ["openai", "anthropic", "gemini", "cloudflare", "compatible"],
     env: () => config.ai.provider,
   },
   "ai.openai.apiKey": {
@@ -144,6 +144,41 @@ export const RUNTIME_SETTINGS = {
     description: "Model that writes short titles for blog briefs. A small, fast model is enough.",
     schema: modelSchema,
     env: () => env("GEMINI_TITLE_MODEL") || env("GEMINI_MODEL") || "gemini-4-hydrogen",
+  },
+  "ai.cloudflare.accountId": {
+    group: "ai",
+    kind: "text",
+    format: "plain",
+    label: "Account ID",
+    description: "Cloudflare account ID that owns Workers AI.",
+    schema: plainText(64).regex(/^[a-zA-Z0-9]*$/, "Use the account ID from the Cloudflare dashboard."),
+    env: () => env("CLOUDFLARE_AI_ACCOUNT_ID") || env("CLOUDFLARE_ACCOUNT_ID"),
+  },
+  "ai.cloudflare.apiToken": {
+    group: "ai",
+    kind: "secret",
+    label: "API token",
+    description: "Cloudflare API token with Workers AI Read and Edit permissions.",
+    schema: secretSchema,
+    env: () => env("CLOUDFLARE_AI_API_TOKEN"),
+  },
+  "ai.cloudflareModel": {
+    group: "ai",
+    kind: "model",
+    provider: "cloudflare",
+    label: "Chat model",
+    description: "Model for assistant runs.",
+    schema: modelSchema,
+    env: () => env("CLOUDFLARE_AI_MODEL") || "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  },
+  "ai.cloudflareTitleModel": {
+    group: "ai",
+    kind: "model",
+    provider: "cloudflare",
+    label: "Title model",
+    description: "Model that writes short titles for blog briefs. A small, fast model is enough.",
+    schema: modelSchema,
+    env: () => env("CLOUDFLARE_AI_TITLE_MODEL") || env("CLOUDFLARE_AI_MODEL") || "@cf/meta/llama-3.1-8b-instruct-fast",
   },
   "ai.compatible.baseUrl": {
     group: "ai",
@@ -384,6 +419,10 @@ export const PROVIDER_CHOICES = {
     openai: { label: "OpenAI", required: ["ai.openai.apiKey", "ai.openaiModel", "ai.titleModel"] },
     anthropic: { label: "Anthropic", required: ["ai.anthropic.apiKey", "ai.anthropicModel", "ai.anthropicTitleModel"] },
     gemini: { label: "Gemini", required: ["ai.gemini.apiKey", "ai.geminiModel", "ai.geminiTitleModel"] },
+    cloudflare: {
+      label: "Cloudflare Workers AI",
+      required: ["ai.cloudflare.accountId", "ai.cloudflare.apiToken", "ai.cloudflareModel", "ai.cloudflareTitleModel"],
+    },
     compatible: {
       label: "OpenAI-compatible",
       required: ["ai.compatible.baseUrl", "ai.compatibleModel", "ai.compatibleTitleModel"],

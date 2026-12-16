@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 test("exports the supported providers", () => {
-  expect(AI_PROVIDERS).toEqual(["openai", "anthropic", "gemini", "compatible"]);
+  expect(AI_PROVIDERS).toEqual(["openai", "anthropic", "gemini", "cloudflare", "compatible"]);
 });
 
 test("OpenAI model list keeps chat models only, sorted and deduplicated", async () => {
@@ -198,6 +198,78 @@ test("OpenAI-compatible generate posts chat completions to the base URL", async 
   expect(JSON.parse(calls[0].options.body).model).toBe("llama-3");
 });
 
+test("Cloudflare Workers AI model list queries the native Text Generation search endpoint and validates account ID", async () => {
+  mockFetch(() =>
+    json({
+      success: true,
+      result: [
+        { name: "@cf/meta/llama-3.3-70b-instruct-fp8-fast" },
+        { name: "@cf/qwen/qwen2.5-coder-32b-instruct" },
+        { name: "@cf/meta/llama-3.3-70b-instruct-fp8-fast" },
+      ],
+      result_info: { page: 1, per_page: 100, total_count: 3 },
+    }),
+  );
+  expect(await listModels("cloudflare", KEY, undefined, undefined, "acc123")).toEqual([
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "@cf/qwen/qwen2.5-coder-32b-instruct",
+  ]);
+  expect(calls[0].url).toBe(
+    "https://api.cloudflare.com/client/v4/accounts/acc123/ai/models/search?task=Text+Generation&per_page=100&page=1",
+  );
+  expect(calls[0].options.headers).toEqual({ authorization: `Bearer ${KEY}` });
+  await expect(listModels("cloudflare", KEY)).rejects.toBeInstanceOf(AIError);
+  await expect(listModels("cloudflare", KEY, undefined, undefined, "bad/id")).rejects.toBeInstanceOf(AIError);
+  await expect(listModels("cloudflare", "", undefined, undefined, "acc123")).rejects.toBeInstanceOf(AIError);
+});
+
+test("Cloudflare Workers AI requires account ID, API token, and model, and generates via /ai/v1/chat/completions", async () => {
+  const ready = new AIClient("cloudflare", {
+    accountId: "acc123",
+    apiKey: KEY,
+    model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  });
+  expect(ready.getCapabilities()).toMatchObject({
+    provider: "cloudflare",
+    configured: true,
+    tools: true,
+    structuredOutput: true,
+    webSearch: false,
+    images: false,
+  });
+  expect(
+    new AIClient("cloudflare", {
+      accountId: "",
+      apiKey: KEY,
+      model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    }).getCapabilities().configured,
+  ).toBe(false);
+  expect(
+    new AIClient("cloudflare", {
+      accountId: "acc123",
+      apiKey: "",
+      model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    }).getCapabilities().configured,
+  ).toBe(false);
+
+  mockFetch(() =>
+    json({
+      id: "chatcmpl-cf-1",
+      object: "chat.completion",
+      created: 1,
+      model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      choices: [{ index: 0, message: { role: "assistant", content: "Hello from Workers AI" }, finish_reason: "stop" }],
+      usage: { prompt_tokens: 4, completion_tokens: 5, total_tokens: 9 },
+    }),
+  );
+  const result = await ready.generate({ messages: [{ role: "user", content: "Hi" }] });
+  expect(result.text).toBe("Hello from Workers AI");
+  expect(calls[0].url).toBe("https://api.cloudflare.com/client/v4/accounts/acc123/ai/v1/chat/completions");
+  const headers = new Headers(calls[0].options.headers);
+  expect(headers.get("authorization")).toBe(`Bearer ${KEY}`);
+  expect(JSON.parse(calls[0].options.body).model).toBe("@cf/meta/llama-3.3-70b-instruct-fp8-fast");
+});
+
 test("each model offers only the efforts it accepts", () => {
   expect(effortLevels("anthropic", "claude-opus-5-5")).toEqual(["low", "medium", "high", "xhigh", "max"]);
   expect(effortLevels("anthropic", "claude-haiku-5-5")).toEqual(["low", "medium", "high"]);
@@ -213,6 +285,7 @@ test("each model offers only the efforts it accepts", () => {
   expect(effortLevels("gemini", "gemini-2.5-pro")).toEqual(["low", "medium", "high"]);
   expect(effortLevels("gemini", "gemini-2.5-flash-lite")).toEqual([]);
   expect(effortLevels("gemini", "gemini-2.0-flash")).toEqual([]);
+  expect(effortLevels("cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast")).toEqual([]);
   expect(effortLevels("compatible", "o4-mini")).toEqual([]);
 });
 
@@ -238,6 +311,15 @@ test("the assistant picker offers a short, readable model list", () => {
   ]);
   const openai = pickerModels("openai", [{ id: "gpt-4.1" }, { id: "gpt-5.6-terra" }, { id: "o3" }], "gpt-5.6-terra");
   expect(openai).toEqual([{ id: "gpt-5.6-terra", name: "GPT-5.6 Terra", efforts: ["low", "medium", "high"] }]);
+  expect(
+    pickerModels(
+      "cloudflare",
+      [{ id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast" }],
+      "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    ),
+  ).toEqual([
+    { id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", name: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", efforts: [] },
+  ]);
   expect(pickerModels("compatible", [{ id: "llama-3" }], "llama-3")).toEqual([
     { id: "llama-3", name: "llama-3", efforts: [] },
   ]);

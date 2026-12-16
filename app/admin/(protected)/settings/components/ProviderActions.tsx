@@ -31,6 +31,7 @@ const report = (result: ProviderActionState) =>
 export function ProviderActions({
   canEdit,
   dirty,
+  draftAccountId,
   draftApiKey,
   draftBaseUrl,
   onModels,
@@ -40,6 +41,8 @@ export function ProviderActions({
   canEdit: boolean;
   /** Unsaved edits on the page; switching and email tests use saved settings only. */
   dirty: boolean;
+  /** Cloudflare AI only: the unsaved Account ID. */
+  draftAccountId?: string;
   /** AI only: the unsaved key typed in this group, tried before the saved one. */
   draftApiKey?: string;
   /** OpenAI-compatible only: the unsaved base URL. */
@@ -56,7 +59,7 @@ export function ProviderActions({
     startTest(async () => {
       const result =
         test === "ai"
-          ? await listModelsAction(provider.value, draftApiKey ?? "", draftBaseUrl ?? "")
+          ? await listModelsAction(provider.value, draftApiKey ?? "", draftBaseUrl ?? "", draftAccountId ?? "")
           : await testEmailAction(provider.value);
       if (result.models) onModels(result.models);
       report(result);

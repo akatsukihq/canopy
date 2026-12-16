@@ -3,6 +3,7 @@ import { z } from "zod";
 import { AIError, normalizeAIError } from "./errors.ts";
 import type { AIProviderName } from "./models.ts";
 import { AnthropicProvider } from "./providers/anthropic.ts";
+import { CloudflareProvider } from "./providers/cloudflare.ts";
 import { CompatibleProvider } from "./providers/compatible.ts";
 import { GeminiProvider } from "./providers/gemini.ts";
 import { OpenAIProvider } from "./providers/openai.ts";
@@ -12,10 +13,18 @@ const providers: Record<AIProviderName, (options: AIClientOptions) => AIProvider
   openai: (options) => new OpenAIProvider(options.model, options.apiKey),
   anthropic: (options) => new AnthropicProvider(options.model, options.apiKey),
   gemini: (options) => new GeminiProvider(options.model, options.apiKey),
+  cloudflare: (options) => new CloudflareProvider(options.model, options.apiKey, options.accountId),
   compatible: (options) => new CompatibleProvider(options.model, options.apiKey, options.baseUrl),
 };
 /** Omitted values fall back to the provider's environment configuration. */
-export type AIClientOptions = { model?: string; apiKey?: string; /** `compatible` only. */ baseUrl?: string };
+export type AIClientOptions = {
+  model?: string;
+  apiKey?: string;
+  /** `compatible` only. */
+  baseUrl?: string;
+  /** `cloudflare` only. */
+  accountId?: string;
+};
 const content = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), text: z.string() }),
   z.object({ type: z.literal("image"), fileId: z.string().min(1), mimeType: z.string().startsWith("image/") }),

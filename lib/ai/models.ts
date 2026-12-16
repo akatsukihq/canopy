@@ -3,7 +3,7 @@ import { z } from "zod";
 import { AIError } from "./errors.ts";
 import { AI_EFFORTS, type AIEffort } from "./types.ts";
 
-export const AI_PROVIDERS = ["openai", "anthropic", "gemini", "compatible"] as const;
+export const AI_PROVIDERS = ["openai", "anthropic", "gemini", "cloudflare", "compatible"] as const;
 export type AIProviderName = (typeof AI_PROVIDERS)[number];
 
 const TIMEOUT_MS = 10_000;
@@ -29,6 +29,17 @@ const geminiPage = z.object({
     )
     .optional(),
   nextPageToken: z.string().nullish(),
+});
+const cloudflarePage = z.object({
+  result: z.array(z.object({ name: z.string() })).optional(),
+  result_info: z
+    .object({
+      page: z.number().optional(),
+      per_page: z.number().optional(),
+      total_count: z.number().optional(),
+      total_pages: z.number().optional(),
+    })
+    .optional(),
 });
 
 async function fetchJson<T>(url: string, headers: Record<string, string>, signal: AbortSignal, schema: z.ZodType<T>) {
@@ -65,8 +76,9 @@ export async function listModels(
   apiKey: string,
   signal?: AbortSignal,
   baseUrl?: string,
+  accountId?: string,
 ): Promise<string[]> {
-  return (await listModelEntries(provider, apiKey, signal, baseUrl)).map((model) => model.id);
+  return (await listModelEntries(provider, apiKey, signal, baseUrl, accountId)).map((model) => model.id);
 }
 
 /** Like listModels, with the provider's display name when it gives one (Anthropic does). */
@@ -75,6 +87,7 @@ export async function listModelEntries(
   apiKey: string,
   signal?: AbortSignal,
   baseUrl?: string,
+  accountId?: string,
 ): Promise<ListedModel[]> {
   if (!AI_PROVIDERS.includes(provider)) throw new AIError("CAPABILITY", "This AI provider is not supported.", 400);
   if (provider !== "compatible" && !apiKey.trim()) throw new AIError("VALIDATION", "Provide an API key.", 400);
@@ -92,6 +105,30 @@ export async function listModelEntries(
       combined,
     );
     ids.push(...body.data.map(entry));
+  } else if (provider === "cloudflare") {
+    const cleanAccountId = accountId?.trim() ?? "";
+    if (!cleanAccountId || !/^[a-zA-Z0-9]+$/.test(cleanAccountId))
+      throw new AIError("VALIDATION", "Provide a valid Cloudflare Account ID.", 400);
+    const perPage = 100;
+    for (let pageNumber = 1; pageNumber <= MAX_PAGES; pageNumber += 1) {
+      const query = new URLSearchParams({
+        task: "Text Generation",
+        per_page: String(perPage),
+        page: String(pageNumber),
+      });
+      const body = await fetchJson(
+        `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cleanAccountId)}/ai/models/search?${query}`,
+        { authorization: `Bearer ${apiKey.trim()}` },
+        combined,
+        cloudflarePage,
+      );
+      const items = body.result ?? [];
+      for (const model of items) ids.push({ id: model.name });
+      const info = body.result_info;
+      const doneByTotalPages = typeof info?.total_pages === "number" && pageNumber >= info.total_pages;
+      const doneByCount = typeof info?.total_count === "number" && pageNumber * perPage >= info.total_count;
+      if (items.length < perPage || doneByTotalPages || doneByCount) break;
+    }
   } else if (provider === "openai") {
     const body = await fetchPage("https://api.openai.com/v1/models", { authorization: `Bearer ${apiKey}` }, combined);
     ids.push(...body.data.filter(({ id }) => OPENAI_CHAT.test(id) && !OPENAI_EXCLUDED.test(id)).map(entry));
@@ -208,7 +245,7 @@ export function pickerModels(provider: string, listed: ListedModel[], defaultMod
     if (kind) versions.set(kind.name, [...new Set([...(versions.get(kind.name) ?? []), kind.version])]);
   }
   const kept = listed.filter((model) => {
-    if (model.id === defaultModel || provider === "compatible") return true;
+    if (model.id === defaultModel || provider === "compatible" || provider === "cloudflare") return true;
     const kind = SNAPSHOT.test(model.id) ? null : family(provider, model.id);
     if (!kind) return false;
     const newest = (versions.get(kind.name) ?? []).sort((a, b) => b - a).slice(0, VERSIONS_PER_FAMILY);

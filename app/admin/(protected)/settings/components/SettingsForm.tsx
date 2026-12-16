@@ -342,6 +342,7 @@ export function SettingsForm({
           const hint = provider ? providerHint(provider, dirty.length > 0, group.test) : null;
           const apiKeyField = group.fields.find((field) => field.kind === "secret");
           const baseUrlField = group.fields.find((field) => field.key.endsWith(".baseUrl"));
+          const accountIdField = group.fields.find((field) => field.key.endsWith(".accountId"));
           // A lone on/off setting needs no row: its switch lives in the card header.
           const toggle = group.fields.length === 1 && group.fields[0].kind === "boolean" ? group.fields[0] : null;
           if (toggle)
@@ -367,6 +368,7 @@ export function SettingsForm({
                   <ProviderActions
                     canEdit={canEdit}
                     dirty={dirty.length > 0}
+                    draftAccountId={accountIdField ? (drafts[accountIdField.key] ?? "") : undefined}
                     draftApiKey={apiKeyField ? (drafts[apiKeyField.key] ?? "") : undefined}
                     draftBaseUrl={baseUrlField ? (drafts[baseUrlField.key] ?? "") : undefined}
                     onModels={(list) => setModels((current) => ({ ...current, [provider.value]: list }))}

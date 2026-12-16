@@ -10,9 +10,10 @@ export async function loadAgentModels(): Promise<{ models: string[]; defaultMode
   const provider = activeAIProvider(settings);
   const credentials = aiCredentials(settings, provider);
   const baseUrl = "baseUrl" in credentials ? credentials.baseUrl : undefined;
+  const accountId = "accountId" in credentials ? credentials.accountId : undefined;
   try {
     return {
-      models: await listModels(provider, credentials.apiKey, undefined, baseUrl),
+      models: await listModels(provider, credentials.apiKey, undefined, baseUrl, accountId),
       defaultModel: credentials.chatModel,
     };
   } catch (error) {

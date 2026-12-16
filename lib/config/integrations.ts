@@ -17,6 +17,13 @@ const text = (settings: RuntimeSettings, key: keyof RuntimeSettings) => String(s
 export type { AIProviderName };
 
 export function aiCredentials(settings: RuntimeSettings, provider: AIProviderName) {
+  if (provider === "cloudflare")
+    return {
+      apiKey: text(settings, "ai.cloudflare.apiToken"),
+      accountId: text(settings, "ai.cloudflare.accountId"),
+      chatModel: text(settings, "ai.cloudflareModel"),
+      titleModel: text(settings, "ai.cloudflareTitleModel"),
+    };
   if (provider === "compatible")
     return {
       apiKey: text(settings, "ai.compatible.apiKey"),
@@ -64,6 +71,7 @@ export async function createAIClient(provider?: string, purpose: "chat" | "title
     apiKey: credentials.apiKey,
     model: purpose === "title" ? credentials.titleModel : credentials.chatModel,
     baseUrl: "baseUrl" in credentials ? credentials.baseUrl : undefined,
+    accountId: "accountId" in credentials ? credentials.accountId : undefined,
   });
 }
 
@@ -124,14 +132,18 @@ export async function assistantModels(): Promise<{
   const provider = activeAIProvider(settings);
   const credentials = aiCredentials(settings, provider);
   const baseUrl = "baseUrl" in credentials ? credentials.baseUrl : undefined;
+  const accountId = "accountId" in credentials ? credentials.accountId : undefined;
   const defaultModel = (await createAIClient(provider)).getCapabilities().model;
   const key = createHash("sha256")
-    .update(JSON.stringify([provider, credentials.apiKey, baseUrl]))
+    .update(JSON.stringify([provider, credentials.apiKey, baseUrl, accountId]))
     .digest("hex");
   let listed = modelCache.get(key);
   if (!listed || Date.now() - listed.at > MODEL_CACHE_MS) {
     try {
-      listed = { at: Date.now(), models: await listModelEntries(provider, credentials.apiKey, undefined, baseUrl) };
+      listed = {
+        at: Date.now(),
+        models: await listModelEntries(provider, credentials.apiKey, undefined, baseUrl, accountId),
+      };
       modelCache.set(key, listed);
     } catch {
       listed = { at: 0, models: [] };

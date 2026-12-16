@@ -99,7 +99,12 @@ export async function activateProviderAction(setting: string, provider: string):
  * Lists the models a key can use. `apiKey` is the unsaved key typed in the form;
  * empty uses the saved one. Doubles as the AI connection test.
  */
-export async function listModelsAction(provider: string, apiKey: string, baseUrl = ""): Promise<ProviderActionState> {
+export async function listModelsAction(
+  provider: string,
+  apiKey: string,
+  baseUrl = "",
+  accountId = "",
+): Promise<ProviderActionState> {
   return measureServerAction<ProviderActionState>("admin.settings.listModelsAction", async () => {
     try {
       await requireSettingsEditor();
@@ -108,12 +113,17 @@ export async function listModelsAction(provider: string, apiKey: string, baseUrl
       const saved = aiCredentials(await loadRuntimeSettings(), aiProvider);
       const key = apiKey.trim() || saved.apiKey;
       const url = baseUrl.trim() || ("baseUrl" in saved ? saved.baseUrl : "");
+      const cfAccountId = accountId.trim() || ("accountId" in saved ? saved.accountId : "");
       if (aiProvider === "compatible") {
         // Same check the setting applies on save; the draft has not been validated yet.
         if (!url || !/^https?:\/\/\S+$/.test(url) || !URL.canParse(url))
           return { status: "error", message: "Add an http(s) base URL first." };
+      } else if (aiProvider === "cloudflare") {
+        if (!cfAccountId || !/^[a-zA-Z0-9]+$/.test(cfAccountId))
+          return { status: "error", message: "Add a Cloudflare Account ID first." };
+        if (!key) return { status: "error", message: "Add an API token first." };
       } else if (!key) return { status: "error", message: "Add an API key first." };
-      const models = await listModels(aiProvider, key, undefined, url);
+      const models = await listModels(aiProvider, key, undefined, url, cfAccountId);
       return {
         status: "success",
         message: models.length
