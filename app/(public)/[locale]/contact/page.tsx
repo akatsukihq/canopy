@@ -9,11 +9,14 @@ import { infoPageStructuredData } from "@/lib/seo/structuredData";
 import { getLocale, getTranslations } from "next-intl/server";
 import { defaultLocale, isLocale, localizeHref, localizedAlternates } from "@/lib/i18n/config";
 
+export const revalidate = 3600;
+
 export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
   const [t, requestedLocale, inherited] = await Promise.all([getTranslations("Contact"), getLocale(), parent]);
   const locale = isLocale(requestedLocale) ? requestedLocale : defaultLocale;
   const title = t("metadataTitle");
   const description = t("metadataDescription");
+  const parentImages = inherited.openGraph?.images?.length ? inherited.openGraph.images : inherited.twitter?.images;
   return {
     title,
     description,
@@ -30,6 +33,7 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
       card: "summary_large_image",
       title,
       description,
+      images: parentImages?.length ? parentImages : undefined,
     },
   };
 }

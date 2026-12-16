@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import { createTranslator } from "next-intl";
 import { ResultActions } from "../components/ResultView.tsx";
 import { ColorChipInput } from "../app/devtools/components/color-design/ColorChipInput.tsx";
+import { locales } from "../lib/i18n/config.ts";
 import { getCommonMessages } from "../lib/i18n/messages.ts";
 import { setupReactTools, mountTool, fill, click, button } from "./helpers/react-tools.mjs";
 
@@ -53,4 +54,13 @@ test("French color validation and editing retain CSS values and recover after an
   await fill(input, "#3366ff80");
   await click(button(t("save"), view.container));
   expect(changes).toHaveBeenLastCalledWith("#3366ff80");
+});
+
+test("workbench section headings interpolate the tool name across every locale", () => {
+  for (const locale of locales) {
+    const t = translator(locale);
+    for (const key of ["beforeContinue", "faq", "continueRelated"]) {
+      expect(t(key, { tool: "JSON Formatter" }), `${locale}.${key}`).toContain("JSON Formatter");
+    }
+  }
 });

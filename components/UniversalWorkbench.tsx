@@ -314,6 +314,15 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
         <WorkbenchShell
           layoutStorageKey={`canopy:workbench-layout:${definition.definitionKey}`}
           autoDock
+          mobileOutputStatus={
+            runtime.lifecycle === "running"
+              ? "running"
+              : runtime.lifecycle === "completed"
+                ? "ready"
+                : runtime.lifecycle === "invalid" || runtime.lifecycle === "failed"
+                  ? "error"
+                  : "idle"
+          }
           workspaceTitle={title}
           aria-busy={isBusy || undefined}
           data-definition-key={definition.definitionKey}
@@ -391,7 +400,7 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
         >
           <section
             aria-label={t("toolWorkspace", { name: title })}
-            className="relative h-full min-h-0 min-w-0 overflow-hidden"
+            className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden [&>*]:min-h-0 [&>*]:flex-1"
             data-testid="tool-workspace-content"
           >
             <Workspace />
@@ -411,7 +420,11 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
 
         <section aria-labelledby="before-you-continue-heading" className="mt-12" data-testid="tool-support">
           {/* Real headings for crawlers and assistive tech. */}
-          <SectionDisplayHeader icon={BookOpen} id="before-you-continue-heading" text={t("beforeContinue")} />
+          <SectionDisplayHeader
+            icon={BookOpen}
+            id="before-you-continue-heading"
+            text={t("beforeContinue", { tool: title })}
+          />
           <div
             className={`grid gap-3 max-[52rem]:grid-cols-1 ${supportItems.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}
           >
@@ -438,7 +451,7 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
             })}
           </div>
 
-          {content.faq?.length ? <ToolFaqSection faq={content.faq} faqLabel={t("faq")} /> : null}
+          {content.faq?.length ? <ToolFaqSection faq={content.faq} faqLabel={t("faq", { tool: title })} /> : null}
 
           <div className="mt-8 flex min-h-20 items-center justify-between gap-6 py-3 max-[52rem]:items-start max-[52rem]:flex-col">
             <div>
@@ -446,7 +459,7 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
                 <ArrowLeftRight aria-hidden="true" className="size-4 text-primary" />
                 {t("relatedTools")}
               </Overline>
-              <H2 className="mt-1">{t("continueRelated")}</H2>
+              <H2 className="mt-1">{t("continueRelated", { tool: title })}</H2>
               <Muted className="mt-1 text-muted-foreground">{t("relatedDescription")}</Muted>
             </div>
             <nav

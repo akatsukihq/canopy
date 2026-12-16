@@ -44,11 +44,70 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useUnsavedChangesGuard } from "@/components/canopy/UnsavedChangesGuard";
 import { Button } from "./button.tsx";
 import { PreviewIcon, useEcosystemGroups } from "./EcosystemTabFilters.tsx";
 import { cn } from "../lib/utils.ts";
+
+export type NavSessionUser = { name: string; isAdmin?: boolean };
+
+const NAV_SESSION_CACHE_TTL_MS = 60_000;
+let navSessionCache: { fetchedAt: number; user: NavSessionUser | null } | null = null;
+let navSessionPromise: Promise<NavSessionUser | null> | null = null;
+
+export function resetNavSessionCache() {
+  navSessionCache = null;
+  navSessionPromise = null;
+}
+
+function loadNavSession(): Promise<NavSessionUser | null> {
+  if (navSessionCache && Date.now() - navSessionCache.fetchedAt < NAV_SESSION_CACHE_TTL_MS) {
+    return Promise.resolve(navSessionCache.user);
+  }
+  if (!navSessionPromise) {
+    navSessionPromise = fetch("/api/auth/nav-session", { credentials: "same-origin" })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        const data = (await response.json()) as { user?: NavSessionUser | null };
+        const user =
+          data && typeof data === "object" && data.user && typeof data.user.name === "string"
+            ? { name: data.user.name, isAdmin: Boolean(data.user.isAdmin) }
+            : null;
+        navSessionCache = { fetchedAt: Date.now(), user };
+        return user;
+      })
+      .catch(() => null)
+      .finally(() => {
+        navSessionPromise = null;
+      });
+  }
+  return navSessionPromise;
+}
+
+/**
+ * Resolves the signed-in navigation user.
+ * - When `explicitUser` is provided (`null` or user object), uses it directly without fetching.
+ * - When `explicitUser` is `undefined` (cacheable public ISR pages), hydrates client-side after mount
+ *   through a single deduplicated request so SSR HTML stays 100% unauthenticated and cacheable.
+ */
+export function useNavSession(explicitUser: NavSessionUser | null | undefined): NavSessionUser | null {
+  const [hydratedUser, setHydratedUser] = useState<NavSessionUser | null>(null);
+
+  useEffect(() => {
+    if (explicitUser !== undefined) return;
+    if (typeof fetch !== "function") return;
+    let active = true;
+    void loadNavSession().then((resolved) => {
+      if (active && resolved) setHydratedUser(resolved);
+    });
+    return () => {
+      active = false;
+    };
+  }, [explicitUser]);
+
+  return explicitUser !== undefined ? explicitUser : hydratedUser;
+}
 
 export type AccountNavigationProps = {
   className?: string;
@@ -57,7 +116,7 @@ export type AccountNavigationProps = {
   returnTo: string;
   restricted?: boolean;
   showSignIn?: boolean;
-  user: { name: string; isAdmin?: boolean } | null;
+  user?: NavSessionUser | null;
 };
 
 const itemClassName =
@@ -120,6 +179,7 @@ export function useSignOut(destination: string) {
         body: "{}",
       });
       if (!response.ok) throw new Error("Sign out failed");
+      resetNavSessionCache();
       window.location.assign(destination);
     } catch {
       setError(t("signOutFailed"));
@@ -161,10 +221,11 @@ export function AccountNavigation({
   returnTo,
   restricted = false,
   showSignIn = true,
-  user,
+  user: explicitUser,
 }: AccountNavigationProps) {
   const t = useTranslations("Common");
   const locale = useLocale() as Locale;
+  const user = useNavSession(explicitUser);
   const [open, setOpen] = useState(false);
   const groups = useEcosystemGroups(open && !restricted);
   const siteHref = (path: string) =>

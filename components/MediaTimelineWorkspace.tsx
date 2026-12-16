@@ -1111,7 +1111,7 @@ export function MediaTimelineWorkspace(props: WorkspaceProps) {
                         aria-valuemin={0}
                         aria-valuenow={Number(activeRange.start.toFixed(1))}
                         aria-valuetext={formatTimecode(activeRange.start)}
-                        className="absolute inset-y-0 left-0 z-10 flex w-3.5 cursor-ew-resize items-center justify-center rounded-l-sm bg-primary text-primary-foreground shadow-xs hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="absolute inset-y-0 left-0 z-10 flex w-3.5 touch-none cursor-ew-resize items-center justify-center rounded-l-sm bg-primary text-primary-foreground shadow-xs after:absolute after:-inset-x-3 after:inset-y-0 hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         data-slot="timeline-handle-start"
                         onKeyDown={(event) => {
                           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
@@ -1145,7 +1145,7 @@ export function MediaTimelineWorkspace(props: WorkspaceProps) {
                         aria-valuemin={Number(activeRange.start.toFixed(1))}
                         aria-valuenow={Number(activeRange.end.toFixed(1))}
                         aria-valuetext={formatTimecode(activeRange.end)}
-                        className="absolute inset-y-0 right-0 z-10 flex w-3.5 cursor-ew-resize items-center justify-center rounded-r-sm bg-primary text-primary-foreground shadow-xs hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="absolute inset-y-0 right-0 z-10 flex w-3.5 touch-none cursor-ew-resize items-center justify-center rounded-r-sm bg-primary text-primary-foreground shadow-xs after:absolute after:-inset-x-3 after:inset-y-0 hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         data-slot="timeline-handle-end"
                         onKeyDown={(event) => {
                           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
@@ -1267,7 +1267,7 @@ export function MediaTimelineWorkspace(props: WorkspaceProps) {
           >
             {hasSideSettings ? (
               <SettingsPanel
-                className={props.spec.optionsPanel?.layout === "grid" ? "grid-cols-2" : undefined}
+                className={props.spec.optionsPanel?.layout === "grid" ? "grid-cols-1 sm:grid-cols-2" : undefined}
                 disabled={props.disabled}
                 layout={props.spec.optionsPanel?.layout}
                 onChange={props.onSettingChange}

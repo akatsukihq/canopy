@@ -95,7 +95,16 @@ function getSearchMatchTier(tool: MatchableTool, normalized: string): number {
 function EagerIcon({ icon, size = 20 }: { icon: ResolvedIcon; size?: number }) {
   if (icon.kind === "url") {
     return (
-      <img alt="" crossOrigin="anonymous" decoding="async" height={size} loading="eager" src={icon.url} width={size} />
+      <img
+        alt=""
+        aria-hidden="true"
+        crossOrigin="anonymous"
+        decoding="async"
+        height={size}
+        loading="eager"
+        src={icon.url}
+        width={size}
+      />
     );
   }
   return (

@@ -2,6 +2,7 @@
 
 import { measureServerAction } from "../../../../lib/observability/sentry.ts";
 import { captureException, getActiveSpan } from "@sentry/core";
+import { revalidatePath } from "next/cache";
 import { z, ZodError } from "zod";
 import { errorMessage } from "../../../../utils/errorMessage.ts";
 import { AuthorizationError } from "@/lib/admin/index.ts";
@@ -69,6 +70,14 @@ function failure(error: unknown) {
   };
 }
 
+const PUBLIC_BLOG_OPERATIONS = new Set<keyof typeof operations>([
+  "publish",
+  "retrySchedule",
+  "unpublish",
+  "trash",
+  "saveTerm",
+]);
+
 /** The session owns identity. Mutation schemas reject actor IDs, slugs and extra fields. */
 export async function mutateBlogAction(operation: keyof typeof operations, input: unknown) {
   return measureServerAction("admin.blog.mutateBlogAction", async () => {
@@ -76,7 +85,11 @@ export async function mutateBlogAction(operation: keyof typeof operations, input
     try {
       if (!Object.hasOwn(operations, operation)) throw new BlogError("VALIDATION", "Unknown blog operation.");
       getActiveSpan()?.setAttribute("app.operation", operation);
-      return { ok: true as const, data: await operations[operation](actor, input) };
+      const data = await operations[operation](actor, input);
+      if (PUBLIC_BLOG_OPERATIONS.has(operation)) {
+        revalidatePath("/", "layout");
+      }
+      return { ok: true as const, data };
     } catch (error) {
       return failure(error);
     }

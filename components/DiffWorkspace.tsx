@@ -8,6 +8,7 @@ import { ResultActions } from "@/components/ResultView";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import { SettingsStack, SplitStack } from "@/components/Stacks";
 import { WorkspaceSurface } from "@/components/Surfaces";
+import { useMobileWorkbench } from "@/components/ui/components/mobile-workbench-dock";
 import type { WorkspaceProps } from "@/components/ToolWorkspace";
 import { SourceTextarea } from "@/components/WorkspaceInput";
 import type { CodeEditorHandle } from "@/components/content/CodeEditor";
@@ -29,6 +30,7 @@ type DiffWorkspaceProps = WorkspaceProps & {
 
 export function DiffWorkspace({ editLabel, renderLine, settingsNote, ...props }: DiffWorkspaceProps) {
   const t = useTranslations("Workbench");
+  const mobileDock = useMobileWorkbench();
   const inputId = useId();
   const focusInputOnMount = useRef(false);
   const attachPrimaryEditor = useCallback((editor: CodeEditorHandle | null) => {
@@ -127,7 +129,7 @@ export function DiffWorkspace({ editLabel, renderLine, settingsNote, ...props }:
       purpose="result"
       title={t("comparison")}
     >
-      <DiffView layout="split" renderLine={renderLine} result={result} />
+      <DiffView layout={mobileDock?.isMobile ? "unified" : "split"} renderLine={renderLine} result={result} />
     </WorkspaceSurface>
   ) : (
     <SplitStack className="h-full" defaultSize={50} minSize={25}>

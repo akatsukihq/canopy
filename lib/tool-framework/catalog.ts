@@ -89,6 +89,7 @@ export type CatalogTool = {
   readonly content: ToolContent;
   readonly icon: ResolvedIcon;
   readonly href: string;
+  readonly updatedAt?: Date;
   readonly spec: ToolSpec;
 };
 
@@ -226,6 +227,7 @@ async function buildTool(
     content: localizedSpec.content,
     icon: resolveIcon(row.toolId, row.name, row.icon),
     href: localizeHref(`/${spec.app}/${row.slug}`, locale),
+    updatedAt: row.updatedAt,
     spec: { ...localizedSpec, messages: undefined },
   };
 }
@@ -517,6 +519,7 @@ const loadCatalog = cache(async (locale: Locale = defaultLocale, app?: PublicToo
         availableLocales: translation.availableLocales,
         messages: translation.messages,
         href: localizeHref(`/paperwork/${tool.slug}`, translation.locale),
+        updatedAt: translation.updatedAt,
       };
     });
     const publicTools: PublicTool[] = [

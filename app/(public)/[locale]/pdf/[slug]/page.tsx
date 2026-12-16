@@ -2,8 +2,6 @@ import { NextIntlClientProvider } from "next-intl";
 import { isLocale } from "@/lib/i18n/config";
 import { getCommonMessages } from "@/lib/i18n/messages";
 import { toolMessageTree } from "@/lib/tool-framework/translations";
-import { getOptionalSession } from "@/lib/auth/session.ts";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
 import ToolPage from "@/components/ToolPage";
@@ -14,6 +12,7 @@ import { relatedTools, resolveToolPage } from "@/lib/tool-framework/catalog";
 import { toolMetadata } from "@/lib/tool-framework/metadata";
 import { loadRuntimeLimits } from "@/lib/tool-framework/systemLimits";
 
+export const revalidate = 3600;
 export const generateMetadata = toolMetadata("pdf");
 
 export default async function PdfToolPage({ params }: { params: Promise<{ slug: string; locale: string }> }) {
@@ -22,10 +21,9 @@ export default async function PdfToolPage({ params }: { params: Promise<{ slug: 
   const tool = await resolveToolPage("pdf", slug, locale);
   if (!tool) notFound();
 
-  const [catalog, related, session, limits] = await Promise.all([
+  const [catalog, related, limits] = await Promise.all([
     getTranslations({ locale, namespace: "Catalog" }),
     relatedTools(tool.toolId, locale),
-    getOptionalSession(await headers()),
     loadRuntimeLimits(),
   ]);
 
@@ -39,6 +37,7 @@ export default async function PdfToolPage({ params }: { params: Promise<{ slug: 
           description: tool.seoDescription,
           href: tool.href,
           locale,
+          updatedAt: tool.updatedAt,
         })}
       />
       <NextIntlClientProvider
@@ -49,7 +48,6 @@ export default async function PdfToolPage({ params }: { params: Promise<{ slug: 
           availableLocales={tool.availableLocales}
           account={{
             returnTo: tool.href,
-            user: session?.user ?? null,
           }}
           category={getCommonMessages(locale).Categories[tool.category]}
           definitionKey={tool.definitionKey}

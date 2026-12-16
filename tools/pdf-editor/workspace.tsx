@@ -912,21 +912,21 @@ export default function PdfEditorWorkspace(props: WorkspaceProps) {
                   value="forms"
                 >
                   <FormInput aria-hidden="true" className="size-3.5 shrink-0" />
-                  <span>{toolText("workspace.modeForms")}</span>
+                  <span className="truncate">{toolText("workspace.modeForms")}</span>
                 </TabsTrigger>
                 <TabsTrigger
                   className="min-w-0 gap-1 group-data-[variant=segmented]/tabs-list:px-2 group-data-[variant=segmented]/tabs-list:py-1.5 group-data-[variant=segmented]/tabs-list:text-xs"
                   value="annotate"
                 >
                   <Highlighter aria-hidden="true" className="size-3.5 shrink-0" />
-                  <span>{toolText("workspace.modeAnnotate")}</span>
+                  <span className="truncate">{toolText("workspace.modeAnnotate")}</span>
                 </TabsTrigger>
                 <TabsTrigger
                   className="min-w-0 gap-1 group-data-[variant=segmented]/tabs-list:px-2 group-data-[variant=segmented]/tabs-list:py-1.5 group-data-[variant=segmented]/tabs-list:text-xs"
                   value="tables"
                 >
                   <FileSpreadsheet aria-hidden="true" className="size-3.5 shrink-0" />
-                  <span>{toolText("workspace.modeTables")}</span>
+                  <span className="truncate">{toolText("workspace.modeTables")}</span>
                 </TabsTrigger>
               </TabsList>
             </Tabs>
@@ -1000,8 +1000,8 @@ export default function PdfEditorWorkspace(props: WorkspaceProps) {
                   </div>
                 ) : (
                   <>
-                    <div className="flex items-center justify-between gap-2 bg-muted/30 px-3 py-2">
-                      <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-2 bg-muted/30 px-3 py-2 max-md:flex-wrap">
+                      <div className="flex items-center gap-2 max-md:flex-wrap">
                         <FieldLabel>{toolText("workspace.fieldsDetected", { count: fields.length })}</FieldLabel>
                         {modifiedFieldCount > 0 && (
                           <Badge variant="tag">
@@ -1545,7 +1545,7 @@ export default function PdfEditorWorkspace(props: WorkspaceProps) {
                     file={outputPdf}
                     label={toolText("workspace.downloadPdf")}
                   />
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                     <Button
                       className="w-full rounded-md"
                       size="sm"

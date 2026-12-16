@@ -245,7 +245,7 @@ export function TableExtractorPanel({
         </div>
 
         {/* Full-Height Editable Data Grid */}
-        <div className="min-h-0 flex-1 overflow-auto bg-card">
+        <div className="min-h-0 flex-1 overflow-auto bg-card max-md:min-h-[240px]">
           {!region ? (
             <div className="flex h-full min-h-40 flex-col items-center justify-center gap-1.5 px-4 py-6 text-center">
               <Caption className="max-w-xs text-muted-foreground">{toolText("workspace.tableEmpty")}</Caption>
@@ -337,7 +337,7 @@ export function TableExtractorPanel({
         </div>
 
         {/* Sticky Bottom Export Bar: Format Selector + Copy + Download */}
-        <div className="flex shrink-0 items-center gap-2 border-t border-border bg-card px-3 py-2.5">
+        <div className="flex shrink-0 items-center gap-2 border-t border-border bg-card px-3 py-2.5 max-md:flex-wrap">
           <Select value={format} onValueChange={(next) => onFormatChange(next as TableExportFormat)}>
             <SelectTrigger
               aria-label={toolText("workspace.tableFormat")}
@@ -371,7 +371,7 @@ export function TableExtractorPanel({
           </Tooltip>
 
           <Button
-            className="min-w-0 flex-1 rounded-md"
+            className="min-w-0 flex-1 rounded-md max-md:min-w-[140px]"
             disabled={disabled || rowCount === 0}
             size="sm"
             onClick={onDownload}

@@ -65,6 +65,7 @@ export async function updateToolAction(formData: FormData) {
       description: text(formData, "description"),
     });
     revalidatePath("/admin/tools");
+    revalidatePath("/", "layout");
   });
 }
 
@@ -72,6 +73,7 @@ export async function reorderToolsAction(app: ToolApp, toolIds: string[]) {
   return measureServerAction("admin.reorderToolsAction", async () => {
     await reorderManagedTools(await getActorUserId(), app, toolIds);
     revalidatePath("/admin/tools");
+    revalidatePath("/", "layout");
   });
 }
 
@@ -80,6 +82,7 @@ export async function toggleToolAction(formData: FormData) {
     await setManagedToolEnabled(await getActorUserId(), text(formData, "toolId"), text(formData, "enabled") === "true");
     revalidatePath("/admin/tools");
     revalidatePath(`/admin/tools/${encodeURIComponent(text(formData, "toolId"))}`);
+    revalidatePath("/", "layout");
   });
 }
 
@@ -91,6 +94,7 @@ export async function archiveToolAction(formData: FormData) {
       text(formData, "archived") === "true",
     );
     revalidatePath("/admin/tools");
+    revalidatePath("/", "layout");
   });
 }
 
@@ -299,6 +303,7 @@ export async function updateAndPublishTemplateAction(formData: FormData) {
     revalidatePath("/admin/templates");
     revalidatePath(`/admin/templates/${templateId}`);
     revalidatePath(`/admin/templates/${templateId}/advanced`);
+    revalidatePath("/", "layout");
     redirect(appHref("/admin/templates"));
   });
 }
@@ -306,6 +311,7 @@ export async function updateAndPublishTemplateAction(formData: FormData) {
 async function templateStateAction(formData: FormData, operation: (actor: string, id: string) => Promise<unknown>) {
   await operation(await getActorUserId(), text(formData, "templateId"));
   revalidatePath("/admin/templates");
+  revalidatePath("/", "layout");
 }
 
 export async function publishTemplateAction(formData: FormData) {

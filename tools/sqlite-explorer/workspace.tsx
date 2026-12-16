@@ -465,7 +465,7 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
         ? `${schema.label} · ${formatBytes(schema.sizeBytes)} · ${schema.tables.length} ${schema.tables.length === 1 ? "table" : "tables"}`
         : undefined,
       before: (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 max-md:flex-wrap">
           <Button
             disabled={loadingDb}
             onClick={() => fileInputRef.current?.click()}
@@ -574,8 +574,8 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
       ) : null}
 
       {!schema ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center p-6">
-          <div className="w-full max-w-xl rounded-xl border border-dashed border-border bg-card p-8 text-center shadow-xs">
+        <div className="flex min-h-0 flex-1 items-center justify-center p-6 max-md:p-4">
+          <div className="w-full max-w-xl rounded-xl border border-dashed border-border bg-card p-8 text-center shadow-xs max-md:p-5">
             <div className="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-accent text-primary">
               {loadingDb ? (
                 <LoaderCircle aria-hidden="true" className="size-7 animate-spin" />
@@ -798,7 +798,7 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
 
                 {/* Column Schema Inspector */}
                 {selectedObject ? (
-                  <div className="max-h-[42%] shrink-0 overflow-y-auto border-t border-border bg-muted/20 p-3">
+                  <div className="max-h-[42%] shrink-0 overflow-y-auto border-t border-border bg-muted/20 p-3 max-md:max-h-64">
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <Overline className="truncate text-[10px] text-muted-foreground">
                         {selectedObject.kind === "index"
@@ -877,7 +877,7 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
             >
               <WorkspaceSurface
                 actions={
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 max-md:flex-wrap">
                     {activeTab === "browse" && selectedObject && selectedObject.kind !== "index" ? (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -1018,10 +1018,10 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                     ) : null}
                   </div>
                 }
-                className="h-full"
+                className="h-full max-md:[&>[data-slot=workspace-header]]:h-auto max-md:[&>[data-slot=workspace-header]]:flex-wrap max-md:[&>[data-slot=workspace-header]>div:first-child]:w-full max-md:[&>[data-slot=workspace-header]>div:first-child]:flex-none"
                 purpose="result"
                 title={
-                  <TabsList className="h-[50px] gap-0 border-b-0 normal-case tracking-normal">
+                  <TabsList className="h-[50px] gap-0 border-b-0 normal-case tracking-normal max-md:h-10">
                     <TabsTrigger
                       className="h-full gap-1.5 py-0 first:pl-0 group-data-[orientation=horizontal]/tabs:after:!bottom-0"
                       value="browse"
@@ -1056,10 +1056,10 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                     ) : (
                       <>
                         {/* Filter & Status Bar */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/20 px-4 py-2">
-                          <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/20 px-4 py-2 max-md:px-3">
+                          <div className="flex min-w-0 flex-1 items-center gap-2 max-md:flex-wrap">
                             <Strong className="truncate font-mono text-xs">{selectedObject.name}</Strong>
-                            <div className="relative max-w-xs flex-1">
+                            <div className="relative max-w-xs flex-1 max-md:min-w-[160px] max-md:max-w-none">
                               <Input
                                 aria-label={`Quick filter rows in ${selectedObject.name}`}
                                 className={filterInput ? "h-7 pr-7 text-xs" : "h-7 text-xs"}
@@ -1117,7 +1117,7 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                         {/* Data Table */}
                         <div
                           aria-label={`Rows from ${selectedObject.name}`}
-                          className="min-h-0 flex-1 overflow-auto overscroll-contain [&_[data-slot=table-container]]:overflow-visible"
+                          className="min-h-0 flex-1 overflow-auto overscroll-contain max-md:min-h-[300px] [&_[data-slot=table-container]]:overflow-visible"
                           role="region"
                           tabIndex={0}
                         >
@@ -1258,7 +1258,7 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                 ) : activeTab === "query" ? (
                   /* SQL Query Tab */
                   <div
-                    className="flex min-h-0 flex-1 flex-col"
+                    className="flex min-h-0 flex-1 flex-col max-md:min-h-[480px]"
                     onKeyDownCapture={(event: KeyboardEvent<HTMLDivElement>) => {
                       if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
                       event.preventDefault();
@@ -1266,10 +1266,10 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                       void runCustomQuery();
                     }}
                   >
-                    <ResizablePanelGroup className="min-h-0 flex-1" orientation="vertical">
+                    <ResizablePanelGroup className="min-h-0 flex-1 max-md:min-h-[480px]" orientation="vertical">
                       {/* Editor Pane */}
                       <ResizablePanel className="min-h-0 min-w-0 overflow-hidden" defaultSize="35%" minSize="18%">
-                        <div className="h-full min-h-0">
+                        <div className="h-full min-h-0 max-md:min-h-[160px]">
                           <CodeEditor
                             aria-label="SQL query editor"
                             className="h-full"
@@ -1323,8 +1323,8 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
 
                       {/* Query Results Pane */}
                       <ResizablePanel className="min-h-0 min-w-0 overflow-hidden" defaultSize="65%" minSize="25%">
-                        <div className="flex h-full min-h-0 flex-col">
-                          <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/20 px-3 py-1.5 text-xs">
+                        <div className="flex h-full min-h-0 flex-col max-md:min-h-[240px]">
+                          <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/20 px-3 py-1.5 text-xs max-md:flex-wrap">
                             <div className="flex min-w-0 items-center gap-2">
                               {querySets.length > 1 ? (
                                 <Tabs onValueChange={setResultSetTab} value={String(activeSetIndex)}>
@@ -1447,7 +1447,7 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                   </div>
                 ) : (
                   /* ER Diagram Tab */
-                  <div className="flex min-h-0 flex-1 flex-col">
+                  <div className="flex min-h-0 flex-1 flex-col max-md:min-h-[420px]">
                     <ErDiagramView exportRef={erExportRef} onOpenTable={openTableFromDiagram} schema={schema} />
                   </div>
                 )}

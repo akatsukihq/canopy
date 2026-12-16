@@ -4,7 +4,6 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { suiteStructuredData } from "@/lib/seo/structuredData";
 import type { Metadata, ResolvingMetadata } from "next";
 import { CanopyFooter } from "@/components/canopy/CanopyFooter";
-import { getOptionalSession } from "@/lib/auth/session.ts";
 import { definitionKeyOf, getPublicToolListings } from "@/lib/tool-framework/catalog";
 import {
   AccountNavigation,
@@ -28,7 +27,8 @@ import {
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
-import { headers } from "next/headers";
+
+export const revalidate = 3600;
 
 const TOOL_ICONS: Record<string, LucideIcon> = {
   "invoice-generator": FileText,
@@ -41,15 +41,12 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
 };
 
 export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
-  const [requestedLocale, t, inherited] = await Promise.all([
-    getLocale(),
-    getTranslations("CatalogPage"),
-    parent,
-  ]);
+  const [requestedLocale, t, inherited] = await Promise.all([getLocale(), getTranslations("CatalogPage"), parent]);
   const locale = isLocale(requestedLocale) ? requestedLocale : defaultLocale;
   const title = `${t("paperworkMetadataTitle")} | SmartTools`;
   const description = t("paperworkMetadataDescription");
   const url = localizeHref("/paperwork", locale);
+  const parentImages = inherited.openGraph?.images?.length ? inherited.openGraph.images : inherited.twitter?.images;
   return {
     title: { absolute: title },
     description,
@@ -66,6 +63,7 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
       card: "summary_large_image",
       title,
       description,
+      images: parentImages?.length ? parentImages : undefined,
     },
   };
 }
@@ -79,17 +77,13 @@ export default async function HomePage() {
     getTranslations("Terms"),
   ]);
   const locale = isLocale(requestedLocale) ? requestedLocale : defaultLocale;
-  const requestHeaders = await headers();
-  const [tools, session] = await Promise.all([
-    getPublicToolListings(locale, "paperwork"),
-    getOptionalSession(requestHeaders),
-  ]);
+  const tools = await getPublicToolListings(locale, "paperwork");
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <ProductHeader
-        account={{ returnTo: "/paperwork", user: session?.user ?? null }}
-        actions={<AccountNavigation returnTo="/paperwork" user={session?.user ?? null} />}
+        account={{ returnTo: "/paperwork" }}
+        actions={<AccountNavigation returnTo="/paperwork" />}
         href={localizeHref("/paperwork", locale)}
         name="Paperwork"
       />

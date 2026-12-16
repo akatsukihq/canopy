@@ -950,8 +950,9 @@ export default function AudioPodcastEditorWorkspace(props: WorkspaceProps) {
 
       {/* Aligned 51px WorkspacePanelHeader — Source chip, duration summary, Source/Output tabs, Upload */}
       <WorkspacePanelHeader
+        className="max-md:h-auto max-md:flex-wrap"
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-md:flex-wrap">
             {primaryOutput && outputTrack ? (
               <Tabs
                 onValueChange={(next) => {
@@ -980,7 +981,7 @@ export default function AudioPodcastEditorWorkspace(props: WorkspaceProps) {
         }
         aria-label="Audio & Podcast Editor header"
       >
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2 max-md:flex-wrap">
           {sourceFile ? (
             <FileChip
               details={
@@ -1046,7 +1047,7 @@ export default function AudioPodcastEditorWorkspace(props: WorkspaceProps) {
       <TooltipProvider>
         <div
           aria-label="Playback and timeline controls"
-          className="@container flex shrink-0 items-center justify-between gap-1.5 overflow-x-auto border-b border-border bg-muted/20 px-2.5 py-1.5"
+          className="@container flex shrink-0 items-center justify-between gap-1.5 overflow-x-auto border-b border-border bg-muted/20 px-2.5 py-1.5 [scrollbar-width:none]"
           role="toolbar"
         >
           {/* Left: Transport + Timecode */}
@@ -1525,7 +1526,7 @@ export default function AudioPodcastEditorWorkspace(props: WorkspaceProps) {
       </TooltipProvider>
 
       {/* Interactive High-DPI Waveform (pr-9 keeps right edge clear of SettingsStack collapse tab) */}
-      <div className="relative flex min-h-[180px] flex-1 flex-col bg-card pr-9">
+      <div className="relative flex min-h-[180px] flex-1 flex-col bg-card pr-9 max-md:min-h-[220px] max-md:pr-0">
         {sourceDecoding ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
             <AudioLines aria-hidden="true" className="size-7 animate-pulse text-primary" />

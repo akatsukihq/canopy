@@ -42,6 +42,7 @@ export async function generateMetadata({ searchParams }: Props, parent?: Resolvi
   ]);
   const title = t("metaTitle");
   const description = t("metaDescription");
+  const parentImages = inherited?.openGraph?.images?.length ? inherited.openGraph.images : inherited?.twitter?.images;
   return {
     title,
     description,
@@ -58,6 +59,7 @@ export async function generateMetadata({ searchParams }: Props, parent?: Resolvi
       card: "summary_large_image",
       title,
       description,
+      images: parentImages?.length ? parentImages : undefined,
     },
     ...(Object.values(params).some(Boolean) ? { robots: { index: false, follow: true } } : {}),
   };

@@ -1195,8 +1195,9 @@ export default function SubtitleEditorWorkspace(props: WorkspaceProps) {
       <TooltipProvider>
         <WorkspacePanelHeader
           aria-label="Subtitle workspace"
+          className="max-md:h-auto max-md:flex-wrap"
           actions={
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5 max-md:flex-wrap">
               {exportOutput ? (
                 <Tabs
                   value={viewMode}
@@ -1252,7 +1253,7 @@ export default function SubtitleEditorWorkspace(props: WorkspaceProps) {
             </div>
           }
         >
-          <div className="flex min-w-0 items-center gap-2 overflow-hidden">
+          <div className="flex min-w-0 items-center gap-2 overflow-hidden max-md:flex-wrap">
             {videoFile ? (
               <FileChip
                 details={videoMeta ? `${videoMeta.width} × ${videoMeta.height}` : undefined}
@@ -1325,7 +1326,7 @@ export default function SubtitleEditorWorkspace(props: WorkspaceProps) {
         <SplitStack className="h-full" defaultSize={52} maxSize={68} minSize={34} orientation="horizontal">
           {/* Left: Video Monitor or Caption Preview Stage */}
           <div className="flex h-full min-h-0 min-w-0 flex-col bg-[#101216]">
-            <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3">
+            <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3 max-md:min-h-[220px]">
               {showingOutput && exportOutput ? (
                 <video
                   aria-label={exportOutput.name}
@@ -1471,7 +1472,7 @@ export default function SubtitleEditorWorkspace(props: WorkspaceProps) {
           {/* Right: Synced Scrollable Cue List */}
           <TooltipProvider>
             <div className="flex h-full min-h-0 min-w-0 flex-col bg-card">
-              <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+              <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3 max-md:h-auto max-md:flex-wrap max-md:py-1.5">
                 <div className="flex min-w-0 items-center gap-2">
                   <Overline className="text-muted-foreground">Cues</Overline>
                   <Tabs
@@ -1503,7 +1504,10 @@ export default function SubtitleEditorWorkspace(props: WorkspaceProps) {
                 </Button>
               </div>
 
-              <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3" data-slot="subtitle-cue-list">
+              <div
+                className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 max-md:max-h-[400px]"
+                data-slot="subtitle-cue-list"
+              >
                 {visibleCues.length === 0 ? (
                   <div className="flex h-full min-h-36 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-4 text-center">
                     <Muted className="text-xs">
@@ -1755,7 +1759,7 @@ export default function SubtitleEditorWorkspace(props: WorkspaceProps) {
 
       {/* Bottom Timeline Dock */}
       <div
-        className="shrink-0 border-t border-border bg-card px-4 py-2.5 select-none"
+        className="shrink-0 border-t border-border bg-card px-4 py-2.5 select-none max-md:px-2.5"
         data-slot="subtitle-timeline-dock"
       >
         <TooltipProvider>
@@ -1872,7 +1876,7 @@ export default function SubtitleEditorWorkspace(props: WorkspaceProps) {
               </Tabs>
 
               {videoFile ? (
-                <div className="ml-1 flex items-center gap-1.5 border-l border-border pl-2">
+                <div className="ml-1 flex items-center gap-1.5 border-l border-border pl-2 max-md:ml-0 max-md:border-l-0 max-md:pl-0">
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
@@ -1911,7 +1915,7 @@ export default function SubtitleEditorWorkspace(props: WorkspaceProps) {
         {/* Differentiated Multi-Track Timeline Container (never overflows the page) */}
         <div className="flex overflow-hidden rounded-lg border border-border bg-card">
           {/* Fixed Left Track-Header Column */}
-          <div className="w-16 shrink-0 border-r border-border bg-muted/60 select-none">
+          <div className="w-16 shrink-0 border-r border-border bg-muted/60 select-none max-md:w-12">
             <div className="flex h-6 items-center border-b border-border px-2 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
               Time
             </div>

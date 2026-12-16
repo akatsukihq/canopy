@@ -165,8 +165,24 @@ function InputResultWorkspace({
       maxSize={inputSize?.max}
       orientation={layout === "stacked" ? "vertical" : "horizontal"}
     >
-      <div className={layout === "stacked" ? "h-full pb-2.5" : "h-full"}>{input}</div>
-      <div className={layout === "stacked" ? "h-full pt-2.5" : "h-full"}>{result}</div>
+      <div
+        className={
+          layout === "stacked"
+            ? "flex h-full min-h-0 flex-col pb-2.5 [&>*]:flex-1"
+            : "flex h-full min-h-0 flex-col [&>*]:flex-1"
+        }
+      >
+        {input}
+      </div>
+      <div
+        className={
+          layout === "stacked"
+            ? "flex h-full min-h-0 flex-col pt-2.5 [&>*]:flex-1"
+            : "flex h-full min-h-0 flex-col [&>*]:flex-1"
+        }
+      >
+        {result}
+      </div>
     </SplitStack>
   );
 }
@@ -245,7 +261,7 @@ function TextFileDropTarget({ children, props }: { children: ReactNode; props: W
 
   return (
     <div
-      className="relative h-full min-h-0"
+      className="relative flex h-full min-h-0 flex-1 flex-col"
       onDragEnter={onDragEnter}
       onDragLeave={onDragLeave}
       onDragOver={onDragOver}

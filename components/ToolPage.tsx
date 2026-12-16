@@ -40,8 +40,9 @@ import {
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
+  useNavSession,
 } from "@/components/ui/index.tsx";
-import { Link2, Loader2, MoreHorizontal, RotateCcw, Undo2 } from "lucide-react";
+import { Link2, Loader2, Maximize2, MoreHorizontal, RotateCcw, Sparkles, Undo2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Locale } from "@/lib/i18n/config";
 import {
@@ -57,9 +58,14 @@ import {
   type ComponentType,
   type ReactElement,
 } from "react";
+import { createPortal } from "react-dom";
 
 import { UniversalWorkbench } from "@/components/UniversalWorkbench";
 import { ToolIcon } from "@/components/ToolIcon";
+import { downloadResultContent, firstStoredArtifact, resultArtifact } from "@/components/ResultView";
+import { useMobileWorkbench } from "@/components/ui/components/mobile-workbench-dock";
+import { useWorkbenchPresentation } from "@/components/ui/components/workbench-presentation";
+import { readArtifact } from "@/lib/tool-framework/artifacts";
 import type { ResolvedIcon } from "@/lib/tool-framework/icons";
 import { workspaceFileId } from "@/components/FileInput";
 import { resolveImageConversion } from "@/app/media/lib/imageConversion";
@@ -613,6 +619,276 @@ function ToolToolbar(): ReactElement {
   };
 
   const mobileOverflowActions = chrome.toolbarActions?.mobileOverflowActions ?? [];
+  const mobileDock = useMobileWorkbench();
+  const presentation = useWorkbenchPresentation();
+  const isMobileDockView = Boolean(mobileDock?.isMobile && !presentation?.focused);
+  const wasRunningRef = useRef(false);
+
+  // Sync mobile dock labels + More tab presence.
+  const setHasMoreContent = mobileDock?.setHasMoreContent;
+  const setViewLabels = mobileDock?.setViewLabels;
+  useEffect(() => {
+    if (!isMobileDockView || !setHasMoreContent || !setViewLabels) return;
+    setHasMoreContent(true);
+    setViewLabels({
+      input: chrome.spec.input.kind === "files" ? "Files" : t("input"),
+      output: "Output",
+    });
+    return () => setHasMoreContent(false);
+  }, [chrome.spec.input.kind, isMobileDockView, setHasMoreContent, setViewLabels, t]);
+
+  // Auto-switch canvas to Output when a manual/file tool completes a run on mobile.
+  const setActiveView = mobileDock?.setActiveView;
+  useEffect(() => {
+    if (!isMobileDockView || !setActiveView) {
+      wasRunningRef.current = running;
+      return;
+    }
+    if (wasRunningRef.current && runtime.lifecycle === "completed" && chrome.spec.trigger.mode === "manual") {
+      setActiveView("preview");
+    }
+    wasRunningRef.current = running;
+  }, [chrome.spec.trigger.mode, isMobileDockView, running, runtime.lifecycle, setActiveView]);
+
+  // Wire the context-smart Cobalt Circle FAB on mobile.
+  const setFabAction = mobileDock?.setFabAction;
+  useEffect(() => {
+    if (!isMobileDockView || !setFabAction) return;
+
+    if (primaryAction && primaryAction.running && primaryAction.onCancel) {
+      setFabAction({
+        kind: "cancel",
+        label: t("cancel"),
+        onAction: chrome.toolbarActions?.onCancel ?? primaryAction.onCancel,
+      });
+      return () => setFabAction(null);
+    }
+
+    const canRunPrimary = Boolean(primaryAction && !chrome.toolbarActions?.primaryActionInWorkspace);
+    const hasCompletedResult = runtime.lifecycle === "completed" && runtime.result !== null;
+
+    if (canRunPrimary && primaryAction && (!hasCompletedResult || runtime.lifecycle === "running")) {
+      setFabAction({
+        kind: "run",
+        label: chrome.toolbarActions?.primaryActionLabel ?? primaryAction.label,
+        disabled: primaryAction.disabled,
+        running: primaryAction.running,
+        onAction: primaryAction.onRun,
+      });
+      return () => setFabAction(null);
+    }
+
+    if (hasCompletedResult && runtime.result) {
+      const currentResult = runtime.result;
+      const artifact = resultArtifact(currentResult, t);
+      const stored = firstStoredArtifact(currentResult);
+      const preferDownload =
+        currentResult.render === "files" ||
+        currentResult.render === "image" ||
+        (Boolean(stored) && artifact?.copy === undefined);
+
+      if (preferDownload && (stored || artifact?.download)) {
+        setFabAction({
+          kind: "download",
+          label: t("download"),
+          onAction: () => {
+            if (stored) {
+              void readArtifact(stored)
+                .then((file) => {
+                  const url = URL.createObjectURL(file);
+                  const link = document.createElement("a");
+                  link.download = stored.name;
+                  link.href = url;
+                  link.click();
+                  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+                })
+                .catch(() => {
+                  toast.error(t("downloadFailed"), { description: t("fileUnavailable") });
+                });
+            } else if (artifact?.download) {
+              const dl = artifact.download;
+              if (dl.href) {
+                const link = document.createElement("a");
+                link.download = dl.name;
+                link.href = dl.href;
+                link.click();
+              } else if (dl.content !== undefined) {
+                downloadResultContent(dl.content, dl.mime, dl.name, chrome.spec.toolId);
+              }
+            }
+          },
+        });
+        return () => setFabAction(null);
+      }
+
+      if (artifact?.copy !== undefined && chrome.spec.capabilities?.copy !== false) {
+        const copyText = artifact.copy;
+        setFabAction({
+          kind: "copy",
+          label: artifact.copyLabel ?? t("copy"),
+          onAction: () => {
+            void navigator.clipboard
+              .writeText(copyText)
+              .then(() => {
+                toast.success(t("copied"));
+              })
+              .catch(() => {
+                toast.error(t("copyFailed"));
+              });
+          },
+        });
+        return () => setFabAction(null);
+      }
+    }
+
+    if (canRunPrimary && primaryAction) {
+      setFabAction({
+        kind: "run",
+        label: chrome.toolbarActions?.primaryActionLabel ?? primaryAction.label,
+        disabled: primaryAction.disabled,
+        running: primaryAction.running,
+        onAction: primaryAction.onRun,
+      });
+      return () => setFabAction(null);
+    }
+
+    setFabAction(null);
+    return () => setFabAction(null);
+  }, [
+    chrome.spec.capabilities?.copy,
+    chrome.spec.toolId,
+    chrome.toolbarActions?.onCancel,
+    chrome.toolbarActions?.primaryActionInWorkspace,
+    chrome.toolbarActions?.primaryActionLabel,
+    isMobileDockView,
+    primaryAction,
+    runtime.lifecycle,
+    runtime.result,
+    setFabAction,
+    t,
+  ]);
+
+  const mobileMorePortal =
+    isMobileDockView && mobileDock?.morePortalHost
+      ? createPortal(
+          <div className="flex flex-col gap-3 p-3">
+            {examples.length > 0 ? (
+              <div className="flex flex-col gap-1.5">
+                <span className="px-1 font-caption text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                  {exampleLabel}
+                </span>
+                <div className="flex flex-col gap-1.5">
+                  {examples.map((example, index) => (
+                    <button
+                      className="flex w-full items-center gap-2.5 rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-accent/60 active:bg-accent disabled:opacity-50"
+                      disabled={running}
+                      key={`${example.label}-${index}`}
+                      onClick={() => {
+                        loadExample(index);
+                        mobileDock.closeSheet();
+                      }}
+                      type="button"
+                    >
+                      <Sparkles aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                      <span className="min-w-0 flex-1 truncate">{example.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {chrome.toolbarActions?.before ||
+            chrome.toolbarActions?.exampleControl !== undefined ||
+            chrome.toolbarActions?.afterExample ? (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 p-2.5">
+                {chrome.toolbarActions?.before}
+                {chrome.toolbarActions?.exampleControl}
+                {chrome.toolbarActions?.afterExample}
+              </div>
+            ) : null}
+
+            <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+              {mobileOverflowActions.map((item) => (
+                <button
+                  className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted/60 active:bg-muted disabled:opacity-45"
+                  disabled={item.disabled}
+                  key={item.id}
+                  onClick={() => {
+                    mobileDock.closeSheet();
+                    item.onSelect();
+                  }}
+                  type="button"
+                >
+                  {item.icon}
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                </button>
+              ))}
+
+              {chrome.spec.sharing ? (
+                <button
+                  className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted/60 active:bg-muted disabled:opacity-45"
+                  disabled={!sharing.canCopy}
+                  onClick={() => {
+                    mobileDock.closeSheet();
+                    void copyShareUrl();
+                  }}
+                  type="button"
+                >
+                  <Link2 aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  <span>{t("copyLink")}</span>
+                </button>
+              ) : null}
+
+              {presentation ? (
+                <button
+                  className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted/60 active:bg-muted"
+                  onClick={() => {
+                    mobileDock.closeSheet();
+                    presentation.setFocused(true);
+                  }}
+                  type="button"
+                >
+                  <Maximize2 aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  <span>{t("expandWorkspace")}</span>
+                </button>
+              ) : null}
+
+              {resetSnapshot ? (
+                <button
+                  className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted/60 active:bg-muted disabled:opacity-45"
+                  disabled={running}
+                  onClick={() => {
+                    undoReset();
+                    mobileDock.closeSheet();
+                  }}
+                  type="button"
+                >
+                  <Undo2 aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  <span>{t("undo")}</span>
+                </button>
+              ) : null}
+
+              <button
+                className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-[13px] font-medium text-destructive transition-colors hover:bg-destructive/10 active:bg-destructive/15 disabled:opacity-45"
+                disabled={running || resetSnapshot !== null}
+                onClick={() => {
+                  reset();
+                  mobileDock.closeSheet();
+                }}
+                type="button"
+              >
+                <RotateCcw aria-hidden="true" className="size-4 shrink-0" />
+                <span>{t("reset")}</span>
+              </button>
+            </div>
+          </div>,
+          mobileDock.morePortalHost,
+        )
+      : null;
+
+  if (isMobileDockView) {
+    return <>{mobileMorePortal}</>;
+  }
 
   return (
     <>
@@ -1007,7 +1283,7 @@ export interface ToolPageProps {
   availableLocales?: readonly Locale[];
   /** Sibling image-conversion specs, so the workspace can switch output format. */
   conversions?: readonly ToolSpec[];
-  account: { returnTo: string; user: { name: string; isAdmin?: boolean } | null };
+  account: { returnTo: string; user?: { name: string; isAdmin?: boolean } | null };
   category: string;
   /** The tool's folder under `tools/`. Never the public slug. */
   definitionKey: string;
@@ -1050,6 +1326,7 @@ function ToolPageState({
   if (limits) setRuntimeLimits(limits);
   const t = useTranslations("Tool.runtime");
   const framework = useTranslations("Workbench");
+  const sessionUser = useNavSession(account.user);
   const [errorLocation, setErrorLocation] = useState<{ line: number; column: number }>();
   const [settings, setSettings] = useState<RuntimeSettings>(() =>
     initialSave ? { ...defaultSettings(spec), ...initialSave.payload.settings } : defaultSettings(spec),
@@ -1304,7 +1581,7 @@ function ToolPageState({
       activeSave,
       hasSavedSnapshot: Boolean(initialSave),
       toolSlug,
-      isAuthenticated: Boolean(account.user),
+      isAuthenticated: Boolean(sessionUser),
       returnTo: account.returnTo,
       triggerSaveRef,
     }),
@@ -1332,7 +1609,7 @@ function ToolPageState({
       initialSave,
       activeSave,
       toolSlug,
-      account.user,
+      sessionUser,
       account.returnTo,
     ],
   );

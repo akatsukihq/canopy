@@ -20,6 +20,12 @@ import {
   WorkbenchViewControl,
   useWorkbenchFocus,
 } from "./workbench-presentation.tsx";
+import {
+  MobileWorkbenchProvider,
+  MobileWorkbenchSheet,
+  useMobileWorkbench,
+  type MobileOutputStatus,
+} from "./mobile-workbench-dock.tsx";
 
 import { Badge } from "./badge.tsx";
 import { Card, CardDescription, CardHeader, CardTitle } from "./card.tsx";
@@ -105,6 +111,7 @@ type WorkbenchShellProps = HTMLAttributes<HTMLElement> & {
   autoDock?: boolean;
   children: ReactNode;
   layoutStorageKey?: string;
+  mobileOutputStatus?: MobileOutputStatus;
   options?: ReactNode;
   status?: ReactNode;
   statusMeta?: ReactNode;
@@ -235,7 +242,9 @@ function WorkbenchAutoDock({ docked }: { docked: boolean }) {
 function WorkbenchShell({ layoutStorageKey, ...props }: WorkbenchShellProps) {
   return (
     <WorkbenchPresentationProvider storageKey={layoutStorageKey}>
-      <WorkbenchShellContent {...props} />
+      <MobileWorkbenchProvider>
+        <WorkbenchShellContent {...props} />
+      </MobileWorkbenchProvider>
     </WorkbenchPresentationProvider>
   );
 }
@@ -244,6 +253,7 @@ function WorkbenchShellContent({
   autoDock = false,
   children,
   className,
+  mobileOutputStatus,
   options,
   status,
   statusMeta,
@@ -253,12 +263,21 @@ function WorkbenchShellContent({
   workspaceTitle,
   variant = "utility",
   ...props
-}: WorkbenchShellProps) {
+}: WorkbenchShellProps & { mobileOutputStatus?: MobileOutputStatus }) {
   const containerRef = useRef<HTMLElement>(null);
   const { focused, placeholderHeight } = useWorkbenchFocus(containerRef);
+  const mobileDock = useMobileWorkbench();
   const dockEnabled = Boolean(autoDock);
   const headerScrolledPast = useHeaderScrolledPast(dockEnabled);
   const docked = dockEnabled && (focused || headerScrolledPast);
+  const setOutputStatus = mobileDock?.setOutputStatus;
+
+  useEffect(() => {
+    if (setOutputStatus && mobileOutputStatus) {
+      setOutputStatus(mobileOutputStatus);
+    }
+  }, [mobileOutputStatus, setOutputStatus]);
+
   const compactToolbarActions = isValidElement<{ className?: string }>(toolbarActions)
     ? cloneElement(toolbarActions, {
         className: toolbarActions.props.className
@@ -276,7 +295,9 @@ function WorkbenchShellContent({
         data-slot="workbench-shell"
         data-variant={variant}
         className={cn(
-          "flex h-dvh min-h-0 w-full flex-col overflow-hidden rounded-xl border border-input bg-card print:h-auto",
+          "flex min-h-0 w-full flex-col rounded-xl border border-input bg-card print:h-auto",
+          "max-md:h-auto max-md:min-h-[calc(100dvh-220px)] max-md:overflow-visible",
+          "md:h-dvh md:overflow-hidden",
           "[&_[data-slot=button]:not([data-variant=card-action])]:h-8 [&_[data-slot=button]:not([data-variant=card-action])]:min-h-8 [&_[data-slot=button]:not([data-variant=card-action])]:gap-1.5 [&_[data-slot=button]:not([data-variant=card-action])]:px-2.5 [&_[data-slot=button][data-size^=icon]]:size-8 [&_[data-slot=button][data-size^=icon]]:px-0 [&_[data-slot=button]_svg:not([class*=size-])]:size-3.5",
           "[&_[data-slot=input]:not([data-variant=expression])]:h-8 [&_[data-slot=input]:not([data-variant=expression])]:min-h-8 [&_[data-slot=input]:not([type=range]):not([data-leading-icon])]:pl-2.5 [&_[data-slot=input]:not([type=range]):not([data-suffix])]:pr-2.5",
           "[&_[data-slot=select-trigger]]:h-8 [&_[data-slot=select-trigger]]:min-h-8 [&_[data-slot=select-trigger]]:px-2.5 [&_[data-slot=select-trigger]>svg]:size-3.5",
@@ -284,7 +305,7 @@ function WorkbenchShellContent({
           variant === "media" ? "shadow-sm" : variant === "conversion" ? "shadow-md" : "shadow-lg",
           className,
           focused &&
-            "fixed inset-0 z-40 h-dvh max-h-dvh rounded-none border-0 shadow-none print:static print:h-auto print:max-h-none",
+            "fixed inset-0 z-40 !h-dvh !max-h-dvh !overflow-hidden !rounded-none !border-0 !shadow-none print:static print:h-auto print:max-h-none",
         )}
         {...props}
       >
@@ -294,7 +315,7 @@ function WorkbenchShellContent({
             "shrink-0 items-center gap-2 border-b border-border px-3 py-2 sm:px-5",
             focused
               ? "grid grid-cols-[auto_minmax(0,1fr)] min-[64rem]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
-              : "flex flex-wrap justify-between sm:flex-nowrap",
+              : "hidden md:flex md:flex-nowrap md:justify-between",
           )}
         >
           <div className="flex min-w-0 items-center">
@@ -328,13 +349,19 @@ function WorkbenchShellContent({
             {options}
           </div>
         ) : null}
-        <div data-slot="workbench-content" className="min-h-0 flex-1">
+        <div
+          data-slot="workbench-content"
+          className="flex min-h-0 flex-1 flex-col max-md:overflow-hidden max-md:rounded-xl"
+        >
           {children}
         </div>
         {status || (statusMeta !== undefined && statusMeta !== null) || statusTrailing ? (
           <div
             data-slot="workbench-status"
-            className="flex min-h-[42px] shrink-0 items-center justify-between gap-2 border-t border-border px-3 sm:px-4"
+            className={cn(
+              "min-h-[42px] shrink-0 items-center justify-between gap-2 border-t border-border px-3 sm:px-4",
+              statusTrailing ? "flex" : "hidden md:flex",
+            )}
           >
             {status}
             {statusMeta !== undefined && statusMeta !== null ? (
@@ -346,6 +373,7 @@ function WorkbenchShellContent({
           </div>
         ) : null}
       </section>
+      {!focused ? <MobileWorkbenchSheet workspaceRef={containerRef} /> : null}
     </div>
   );
 }

@@ -53,6 +53,7 @@ import {
   DropdownMenuTrigger,
   Input,
   Muted,
+  Select,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -187,6 +188,8 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
   const [activeFileName, setActiveFileName] = useState<string>(project.files[0]?.name ?? "App.tsx");
   const [openTabs, setOpenTabs] = useState<readonly string[]>(() => [project.files[0]?.name ?? "App.tsx"]);
   const [sidebar, setSidebar] = useState<SidebarPanel>("files");
+  const [mobileDrawer, setMobileDrawer] = useState<SidebarPanel>(null);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [collapsedFolders, setCollapsedFolders] = useState<Readonly<Record<string, boolean>>>({});
   const [createDraft, setCreateDraft] = useState<CreateDraft>(null);
   const [createValue, setCreateValue] = useState("");
@@ -239,6 +242,26 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
   }, []);
 
   useEffect(() => {
+    const query = window.matchMedia("(max-width: 767.98px)");
+    const update = () => {
+      setIsMobileViewport(query.matches);
+      if (!query.matches) setMobileDrawer(null);
+    };
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileDrawer) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") setMobileDrawer(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileDrawer]);
+
+  useEffect(() => {
     if (seeded.current) return;
     seeded.current = true;
     if (!latest.current.text) {
@@ -261,6 +284,7 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
   const openFile = (name: string) => {
     setActiveFileName(name);
     setOpenTabs((current) => (current.includes(name) ? current : [...current, name]));
+    setMobileDrawer(null);
   };
 
   const closeTab = (name: string) => {
@@ -277,7 +301,11 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
   };
 
   const startCreate = (kind: "file" | "folder", parentDir = "") => {
-    setSidebar("files");
+    if (isMobileViewport) {
+      setMobileDrawer("files");
+    } else {
+      setSidebar("files");
+    }
     if (parentDir) {
       setCollapsedFolders((current) => ({ ...current, [parentDir]: false }));
     }
@@ -666,7 +694,7 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
                 <FolderIcon aria-hidden="true" className="size-3.5 shrink-0 text-primary/80" />
                 <span className="truncate font-medium">{node.name}</span>
               </button>
-              <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+              <div className="flex shrink-0 items-center opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
@@ -761,7 +789,7 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
               <TooltipTrigger asChild>
                 <Button
                   aria-label={`Delete ${node.path}`}
-                  className="size-5 shrink-0 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 focus-within:opacity-100"
+                  className="size-5 shrink-0 text-muted-foreground opacity-100 transition-opacity hover:text-destructive md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100"
                   onClick={() => deleteFile(node.path)}
                   size="icon-xs"
                   type="button"
@@ -776,6 +804,374 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
         </div>
       );
     });
+
+  const renderFilesPanelContent = (showCloseButton: boolean) => (
+    <TooltipProvider>
+      <div className="flex h-[50px] shrink-0 items-center justify-between border-b border-border px-2.5">
+        <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Files</span>
+        <div className="flex items-center gap-0.5">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                aria-label="New file"
+                className="text-muted-foreground hover:text-foreground"
+                disabled={!canAddFile}
+                onClick={() => startCreate("file")}
+                size="icon-xs"
+                type="button"
+                variant="ghost"
+              >
+                <FilePlus aria-hidden="true" className="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{canAddFile ? "New file" : `Up to ${MAX_REACT_FILES} files`}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                aria-label="New folder"
+                className="text-muted-foreground hover:text-foreground"
+                onClick={() => startCreate("folder")}
+                size="icon-xs"
+                type="button"
+                variant="ghost"
+              >
+                <FolderPlus aria-hidden="true" className="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>New folder</TooltipContent>
+          </Tooltip>
+          {showCloseButton ? (
+            <Button
+              aria-label="Close file explorer"
+              className="text-muted-foreground hover:text-foreground"
+              onClick={() => setMobileDrawer(null)}
+              size="icon-xs"
+              type="button"
+              variant="ghost"
+            >
+              <X aria-hidden="true" className="size-3.5" />
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      <AnimatePresence initial={false}>
+        {createDraft ? (
+          <motion.div
+            animate={{ height: "auto", opacity: 1 }}
+            className="overflow-hidden border-b border-border bg-muted/30"
+            exit={{ height: 0, opacity: 0 }}
+            initial={{ height: 0, opacity: 0 }}
+            transition={microTransition}
+          >
+            <div className="space-y-1.5 p-2">
+              <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+                <span className="truncate">
+                  {createDraft.kind === "folder" ? "New folder" : "New file"}
+                  {createDraft.parentDir ? ` in ${createDraft.parentDir}/` : ""}
+                </span>
+                <button
+                  aria-label="Cancel creation"
+                  className="text-muted-foreground hover:text-foreground"
+                  onClick={cancelCreate}
+                  type="button"
+                >
+                  <X aria-hidden="true" className="size-3" />
+                </button>
+              </div>
+              <div className="flex items-center gap-1">
+                <Input
+                  aria-invalid={createError ? true : undefined}
+                  aria-label={createDraft.kind === "folder" ? "New folder name" : "New file name"}
+                  className="min-w-0 flex-1"
+                  code
+                  onChange={(event) => {
+                    setCreateValue(event.currentTarget.value);
+                    if (createError) setCreateError(null);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      commitCreate();
+                    } else if (event.key === "Escape") {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      cancelCreate();
+                    }
+                  }}
+                  placeholder={createDraft.kind === "folder" ? "components" : "Badge.tsx"}
+                  ref={createInputRef}
+                  size="xs"
+                  spellCheck={false}
+                  type="text"
+                  value={createValue}
+                />
+                <Button
+                  aria-label="Confirm creation"
+                  onClick={commitCreate}
+                  size="icon-xs"
+                  type="button"
+                  variant="ghost"
+                >
+                  <Check aria-hidden="true" className="size-3.5 text-primary" />
+                </Button>
+              </div>
+              {createError ? <p className="text-[11px] text-destructive">{createError}</p> : null}
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      <div className="min-h-0 flex-1 overflow-y-auto py-1">{renderTreeNodes(fileTree)}</div>
+    </TooltipProvider>
+  );
+
+  const renderPackagesPanelContent = (showCloseButton: boolean) => (
+    <TooltipProvider>
+      <div className="flex h-[50px] shrink-0 items-center justify-between border-b border-border px-2.5">
+        <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Packages</span>
+        <div className="flex items-center gap-1">
+          {project.files.some((file) => file.name.toLowerCase() === REACT_PACKAGE_JSON_FILE) ? (
+            <button
+              className="rounded px-1.5 py-0.5 font-mono text-[10px] text-primary hover:bg-accent"
+              onClick={() => openFile(REACT_PACKAGE_JSON_FILE)}
+              type="button"
+            >
+              package.json
+            </button>
+          ) : null}
+          {showCloseButton ? (
+            <Button
+              aria-label="Close packages"
+              className="text-muted-foreground hover:text-foreground"
+              onClick={() => setMobileDrawer(null)}
+              size="icon-xs"
+              type="button"
+              variant="ghost"
+            >
+              <X aria-hidden="true" className="size-3.5" />
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="space-y-1 border-b border-border bg-muted/20 p-2">
+        <div className="flex items-center gap-1">
+          <Input
+            aria-invalid={newPkgError ? true : undefined}
+            aria-label="Add npm package"
+            className="min-w-0 flex-1"
+            code
+            onChange={(event) => {
+              setNewPkgInput(event.currentTarget.value);
+              if (newPkgError) setNewPkgError(null);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                event.stopPropagation();
+                addPackageToProject(newPkgInput);
+              }
+            }}
+            placeholder="Add package (e.g. dayjs)"
+            size="xs"
+            spellCheck={false}
+            type="text"
+            value={newPkgInput}
+          />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                aria-label="Add package to package.json"
+                disabled={!newPkgInput.trim()}
+                onClick={() => addPackageToProject(newPkgInput)}
+                size="icon-xs"
+                type="button"
+                variant="ghost"
+              >
+                <Plus aria-hidden="true" className="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Add to package.json</TooltipContent>
+          </Tooltip>
+        </div>
+        {newPkgError ? <p className="text-[10.5px] text-destructive">{newPkgError}</p> : null}
+      </div>
+
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-2">
+        <div className="space-y-1">
+          <div className="px-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Installed</div>
+          {CORE_REACT_PACKAGES.map((pkg) => {
+            const copied = copiedPkg === pkg.name;
+            return (
+              <div
+                className="flex items-center justify-between gap-1.5 rounded-lg border border-border/70 bg-background px-2 py-1.5"
+                key={pkg.name}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1">
+                    {pkg.name === "tailwindcss" ? (
+                      <Wind aria-hidden="true" className="size-3 shrink-0 text-primary" />
+                    ) : null}
+                    <span className="truncate font-mono text-[11px] font-medium text-foreground">{pkg.name}</span>
+                    <span className="shrink-0 font-mono text-[9.5px] text-muted-foreground">v{pkg.version}</span>
+                  </div>
+                  <div className="truncate text-[10.5px] text-muted-foreground">{pkg.description}</div>
+                </div>
+                {pkg.sampleImport ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        aria-label={`Copy import for ${pkg.name}`}
+                        className="size-6 shrink-0"
+                        onClick={() => void copyImportSnippet(pkg.name, pkg.sampleImport)}
+                        size="icon-xs"
+                        type="button"
+                        variant="ghost"
+                      >
+                        {copied ? (
+                          <Check aria-hidden="true" className="size-3 text-primary" />
+                        ) : (
+                          <Copy aria-hidden="true" className="size-3 text-muted-foreground" />
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Copy import</TooltipContent>
+                  </Tooltip>
+                ) : (
+                  <span className="shrink-0 rounded bg-accent px-1.5 py-0.5 text-[9.5px] font-medium text-primary">
+                    Core
+                  </span>
+                )}
+              </div>
+            );
+          })}
+          {extraInstalledDeps.map(([depName, depVersion]) => {
+            const curated = CURATED_REACT_PACKAGES.find(
+              (pkg) => pkg.name === depName || (pkg.name === "motion/react" && depName === "motion"),
+            );
+            const snippet =
+              curated?.sampleImport ?? `import ${depName.replace(/[^a-zA-Z0-9]/g, "")} from "${depName}";`;
+            const copied = copiedPkg === depName;
+            return (
+              <div
+                className="flex items-center justify-between gap-1 rounded-lg border border-border/70 bg-background px-2 py-1.5"
+                key={depName}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1">
+                    <span className="truncate font-mono text-[11px] font-medium text-foreground">{depName}</span>
+                    <span className="shrink-0 font-mono text-[9.5px] text-muted-foreground">{depVersion}</span>
+                  </div>
+                  {curated ? (
+                    <div className="truncate text-[10.5px] text-muted-foreground">{curated.description}</div>
+                  ) : null}
+                </div>
+                <div className="flex shrink-0 items-center">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        aria-label={`Copy import for ${depName}`}
+                        className="size-5"
+                        onClick={() => void copyImportSnippet(depName, snippet)}
+                        size="icon-xs"
+                        type="button"
+                        variant="ghost"
+                      >
+                        {copied ? (
+                          <Check aria-hidden="true" className="size-3 text-primary" />
+                        ) : (
+                          <Copy aria-hidden="true" className="size-3 text-muted-foreground" />
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Copy import</TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        aria-label={`Remove ${depName}`}
+                        className="size-5 text-muted-foreground hover:text-destructive"
+                        onClick={() => removePackageFromProject(depName)}
+                        size="icon-xs"
+                        type="button"
+                        variant="ghost"
+                      >
+                        <X aria-hidden="true" className="size-3" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{`Remove ${depName}`}</TooltipContent>
+                  </Tooltip>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {availableCurated.length > 0 ? (
+          <div className="space-y-1">
+            <div className="px-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Popular</div>
+            {availableCurated.map((pkg) => {
+              const depKey = pkg.name === "motion/react" ? "motion" : pkg.name;
+              const copied = copiedPkg === pkg.name;
+              return (
+                <div
+                  className="flex items-center justify-between gap-1 rounded-lg border border-border/60 bg-background px-2 py-1.5"
+                  key={pkg.name}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1">
+                      <span className="truncate font-mono text-[11px] font-medium text-foreground">{pkg.name}</span>
+                      <span className="shrink-0 font-mono text-[9.5px] text-muted-foreground">v{pkg.version}</span>
+                    </div>
+                    <div className="truncate text-[10.5px] text-muted-foreground">{pkg.description}</div>
+                  </div>
+                  <div className="flex shrink-0 items-center">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          aria-label={`Add ${pkg.name} to package.json`}
+                          className="size-5 text-muted-foreground hover:text-primary"
+                          onClick={() => addPackageToProject(depKey, pkg.version)}
+                          size="icon-xs"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <Plus aria-hidden="true" className="size-3" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Add to package.json</TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          aria-label={`Copy import for ${pkg.name}`}
+                          className="size-5"
+                          onClick={() => void copyImportSnippet(pkg.name, pkg.sampleImport)}
+                          size="icon-xs"
+                          type="button"
+                          variant="ghost"
+                        >
+                          {copied ? (
+                            <Check aria-hidden="true" className="size-3 text-primary" />
+                          ) : (
+                            <Copy aria-hidden="true" className="size-3 text-muted-foreground" />
+                          )}
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Copy import</TooltipContent>
+                    </Tooltip>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+    </TooltipProvider>
+  );
 
   return (
     <div
@@ -800,12 +1196,70 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
         type="file"
       />
       <SplitStack className="min-h-0 flex-1" defaultSize={54} minSize={30} presentation>
-        <div className="flex h-full min-h-0 min-w-0">
-          {/* 36px Activity Rail */}
+        <div className="relative flex h-full min-h-0 min-w-0 flex-col md:flex-row">
+          {/* Mobile Compact File & Package Switcher Strip (< md) */}
+          <div className="flex h-10 shrink-0 items-center gap-1.5 border-b border-border bg-muted/25 px-2.5 md:hidden">
+            <Button
+              aria-expanded={mobileDrawer === "files"}
+              aria-label={mobileDrawer === "files" ? "Hide file explorer" : "Show file explorer"}
+              onClick={() => setMobileDrawer((current) => (current === "files" ? null : "files"))}
+              size="xs"
+              type="button"
+              variant={mobileDrawer === "files" ? "secondary" : "outline"}
+            >
+              <Files aria-hidden="true" className="size-3.5" />
+              <span>Files</span>
+            </Button>
+            <Button
+              aria-expanded={mobileDrawer === "packages"}
+              aria-label={mobileDrawer === "packages" ? "Hide packages" : "Show packages"}
+              onClick={() => setMobileDrawer((current) => (current === "packages" ? null : "packages"))}
+              size="xs"
+              type="button"
+              variant={mobileDrawer === "packages" ? "secondary" : "outline"}
+            >
+              <Package aria-hidden="true" className="size-3.5" />
+              <span>Packages</span>
+            </Button>
+            <div className="min-w-0 flex-1">
+              <Select
+                aria-label="Switch active file"
+                onChange={(event) => openFile(event.target.value)}
+                size="xs"
+                value={currentFile.name}
+              >
+                {project.files.map((file) => (
+                  <option key={file.name} value={file.name}>
+                    {file.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+
+          {/* Mobile Overlay Drawer for Files / Packages (< md) */}
+          {mobileDrawer !== null ? (
+            <>
+              <button
+                aria-label={mobileDrawer === "packages" ? "Close packages" : "Close file explorer"}
+                className="absolute inset-0 z-20 bg-foreground/20 backdrop-blur-[1px] md:hidden"
+                onClick={() => setMobileDrawer(null)}
+                type="button"
+              />
+              <aside
+                aria-label={mobileDrawer === "packages" ? "Packages" : "File explorer"}
+                className="absolute inset-y-0 left-0 z-30 flex w-[min(280px,calc(100%-2.5rem))] flex-col border-r border-border bg-card shadow-lg md:hidden"
+              >
+                {mobileDrawer === "files" ? renderFilesPanelContent(true) : renderPackagesPanelContent(true)}
+              </aside>
+            </>
+          ) : null}
+
+          {/* Desktop 36px Activity Rail (>= md) */}
           <TooltipProvider>
             <aside
               aria-label="Workspace sidebar"
-              className="flex w-9 shrink-0 flex-col items-center gap-1 border-r border-border bg-muted/25 py-2"
+              className="hidden w-9 shrink-0 flex-col items-center gap-1 border-r border-border bg-muted/25 py-2 md:flex"
             >
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -865,13 +1319,13 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
             </aside>
           </TooltipProvider>
 
-          {/* Animated Collapsible Drawer */}
+          {/* Desktop Animated Collapsible Drawer (>= md) */}
           <AnimatePresence initial={false}>
-            {sidebar !== null ? (
+            {!isMobileViewport && sidebar !== null ? (
               <motion.aside
                 animate={{ width: sidebar === "packages" ? 216 : 180, opacity: 1 }}
                 aria-label={sidebar === "packages" ? "Packages" : "File explorer"}
-                className="flex shrink-0 flex-col overflow-hidden border-r border-border bg-card min-h-0"
+                className="hidden min-h-0 shrink-0 flex-col overflow-hidden border-r border-border bg-card md:flex"
                 exit={{ width: 0, opacity: 0 }}
                 initial={{ width: 0, opacity: 0 }}
                 transition={drawerTransition}
@@ -886,118 +1340,7 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
                       key="files-panel"
                       transition={microTransition}
                     >
-                      <TooltipProvider>
-                        <div className="flex h-[50px] shrink-0 items-center justify-between border-b border-border px-2.5">
-                          <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-                            Files
-                          </span>
-                          <div className="flex items-center gap-0.5">
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  aria-label="New file"
-                                  className="text-muted-foreground hover:text-foreground"
-                                  disabled={!canAddFile}
-                                  onClick={() => startCreate("file")}
-                                  size="icon-xs"
-                                  type="button"
-                                  variant="ghost"
-                                >
-                                  <FilePlus aria-hidden="true" className="size-3.5" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                {canAddFile ? "New file" : `Up to ${MAX_REACT_FILES} files`}
-                              </TooltipContent>
-                            </Tooltip>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  aria-label="New folder"
-                                  className="text-muted-foreground hover:text-foreground"
-                                  onClick={() => startCreate("folder")}
-                                  size="icon-xs"
-                                  type="button"
-                                  variant="ghost"
-                                >
-                                  <FolderPlus aria-hidden="true" className="size-3.5" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>New folder</TooltipContent>
-                            </Tooltip>
-                          </div>
-                        </div>
-
-                        <AnimatePresence initial={false}>
-                          {createDraft ? (
-                            <motion.div
-                              animate={{ height: "auto", opacity: 1 }}
-                              className="overflow-hidden border-b border-border bg-muted/30"
-                              exit={{ height: 0, opacity: 0 }}
-                              initial={{ height: 0, opacity: 0 }}
-                              transition={microTransition}
-                            >
-                              <div className="space-y-1.5 p-2">
-                                <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
-                                  <span className="truncate">
-                                    {createDraft.kind === "folder" ? "New folder" : "New file"}
-                                    {createDraft.parentDir ? ` in ${createDraft.parentDir}/` : ""}
-                                  </span>
-                                  <button
-                                    aria-label="Cancel creation"
-                                    className="text-muted-foreground hover:text-foreground"
-                                    onClick={cancelCreate}
-                                    type="button"
-                                  >
-                                    <X aria-hidden="true" className="size-3" />
-                                  </button>
-                                </div>
-                                <div className="flex items-center gap-1">
-                                  <Input
-                                    aria-invalid={createError ? true : undefined}
-                                    aria-label={createDraft.kind === "folder" ? "New folder name" : "New file name"}
-                                    className="min-w-0 flex-1"
-                                    code
-                                    onChange={(event) => {
-                                      setCreateValue(event.currentTarget.value);
-                                      if (createError) setCreateError(null);
-                                    }}
-                                    onKeyDown={(event) => {
-                                      if (event.key === "Enter") {
-                                        event.preventDefault();
-                                        event.stopPropagation();
-                                        commitCreate();
-                                      } else if (event.key === "Escape") {
-                                        event.preventDefault();
-                                        event.stopPropagation();
-                                        cancelCreate();
-                                      }
-                                    }}
-                                    placeholder={createDraft.kind === "folder" ? "components" : "Badge.tsx"}
-                                    ref={createInputRef}
-                                    size="xs"
-                                    spellCheck={false}
-                                    type="text"
-                                    value={createValue}
-                                  />
-                                  <Button
-                                    aria-label="Confirm creation"
-                                    onClick={commitCreate}
-                                    size="icon-xs"
-                                    type="button"
-                                    variant="ghost"
-                                  >
-                                    <Check aria-hidden="true" className="size-3.5 text-primary" />
-                                  </Button>
-                                </div>
-                                {createError ? <p className="text-[11px] text-destructive">{createError}</p> : null}
-                              </div>
-                            </motion.div>
-                          ) : null}
-                        </AnimatePresence>
-
-                        <div className="min-h-0 flex-1 overflow-y-auto py-1">{renderTreeNodes(fileTree)}</div>
-                      </TooltipProvider>
+                      {renderFilesPanelContent(false)}
                     </motion.div>
                   ) : (
                     <motion.div
@@ -1008,259 +1351,7 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
                       key="packages-panel"
                       transition={microTransition}
                     >
-                      <TooltipProvider>
-                        <div className="flex h-[50px] shrink-0 items-center justify-between border-b border-border px-2.5">
-                          <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-                            Packages
-                          </span>
-                          {project.files.some((file) => file.name.toLowerCase() === REACT_PACKAGE_JSON_FILE) ? (
-                            <button
-                              className="rounded px-1.5 py-0.5 font-mono text-[10px] text-primary hover:bg-accent"
-                              onClick={() => openFile(REACT_PACKAGE_JSON_FILE)}
-                              type="button"
-                            >
-                              package.json
-                            </button>
-                          ) : null}
-                        </div>
-
-                        <div className="border-b border-border bg-muted/20 p-2 space-y-1">
-                          <div className="flex items-center gap-1">
-                            <Input
-                              aria-invalid={newPkgError ? true : undefined}
-                              aria-label="Add npm package"
-                              className="min-w-0 flex-1"
-                              code
-                              onChange={(event) => {
-                                setNewPkgInput(event.currentTarget.value);
-                                if (newPkgError) setNewPkgError(null);
-                              }}
-                              onKeyDown={(event) => {
-                                if (event.key === "Enter") {
-                                  event.preventDefault();
-                                  event.stopPropagation();
-                                  addPackageToProject(newPkgInput);
-                                }
-                              }}
-                              placeholder="Add package (e.g. dayjs)"
-                              size="xs"
-                              spellCheck={false}
-                              type="text"
-                              value={newPkgInput}
-                            />
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  aria-label="Add package to package.json"
-                                  disabled={!newPkgInput.trim()}
-                                  onClick={() => addPackageToProject(newPkgInput)}
-                                  size="icon-xs"
-                                  type="button"
-                                  variant="ghost"
-                                >
-                                  <Plus aria-hidden="true" className="size-3.5" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>Add to package.json</TooltipContent>
-                            </Tooltip>
-                          </div>
-                          {newPkgError ? <p className="text-[10.5px] text-destructive">{newPkgError}</p> : null}
-                        </div>
-
-                        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-2">
-                          <div className="space-y-1">
-                            <div className="px-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-                              Installed
-                            </div>
-                            {CORE_REACT_PACKAGES.map((pkg) => {
-                              const copied = copiedPkg === pkg.name;
-                              return (
-                                <div
-                                  className="flex items-center justify-between gap-1.5 rounded-lg border border-border/70 bg-background px-2 py-1.5"
-                                  key={pkg.name}
-                                >
-                                  <div className="min-w-0">
-                                    <div className="flex items-center gap-1">
-                                      {pkg.name === "tailwindcss" ? (
-                                        <Wind aria-hidden="true" className="size-3 shrink-0 text-primary" />
-                                      ) : null}
-                                      <span className="truncate font-mono text-[11px] font-medium text-foreground">
-                                        {pkg.name}
-                                      </span>
-                                      <span className="shrink-0 font-mono text-[9.5px] text-muted-foreground">
-                                        v{pkg.version}
-                                      </span>
-                                    </div>
-                                    <div className="truncate text-[10.5px] text-muted-foreground">
-                                      {pkg.description}
-                                    </div>
-                                  </div>
-                                  {pkg.sampleImport ? (
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <Button
-                                          aria-label={`Copy import for ${pkg.name}`}
-                                          className="size-6 shrink-0"
-                                          onClick={() => void copyImportSnippet(pkg.name, pkg.sampleImport)}
-                                          size="icon-xs"
-                                          type="button"
-                                          variant="ghost"
-                                        >
-                                          {copied ? (
-                                            <Check aria-hidden="true" className="size-3 text-primary" />
-                                          ) : (
-                                            <Copy aria-hidden="true" className="size-3 text-muted-foreground" />
-                                          )}
-                                        </Button>
-                                      </TooltipTrigger>
-                                      <TooltipContent>Copy import</TooltipContent>
-                                    </Tooltip>
-                                  ) : (
-                                    <span className="shrink-0 rounded bg-accent px-1.5 py-0.5 text-[9.5px] font-medium text-primary">
-                                      Core
-                                    </span>
-                                  )}
-                                </div>
-                              );
-                            })}
-                            {extraInstalledDeps.map(([depName, depVersion]) => {
-                              const curated = CURATED_REACT_PACKAGES.find(
-                                (pkg) => pkg.name === depName || (pkg.name === "motion/react" && depName === "motion"),
-                              );
-                              const snippet =
-                                curated?.sampleImport ??
-                                `import ${depName.replace(/[^a-zA-Z0-9]/g, "")} from "${depName}";`;
-                              const copied = copiedPkg === depName;
-                              return (
-                                <div
-                                  className="flex items-center justify-between gap-1 rounded-lg border border-border/70 bg-background px-2 py-1.5"
-                                  key={depName}
-                                >
-                                  <div className="min-w-0">
-                                    <div className="flex items-center gap-1">
-                                      <span className="truncate font-mono text-[11px] font-medium text-foreground">
-                                        {depName}
-                                      </span>
-                                      <span className="shrink-0 font-mono text-[9.5px] text-muted-foreground">
-                                        {depVersion}
-                                      </span>
-                                    </div>
-                                    {curated ? (
-                                      <div className="truncate text-[10.5px] text-muted-foreground">
-                                        {curated.description}
-                                      </div>
-                                    ) : null}
-                                  </div>
-                                  <div className="flex shrink-0 items-center">
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <Button
-                                          aria-label={`Copy import for ${depName}`}
-                                          className="size-5"
-                                          onClick={() => void copyImportSnippet(depName, snippet)}
-                                          size="icon-xs"
-                                          type="button"
-                                          variant="ghost"
-                                        >
-                                          {copied ? (
-                                            <Check aria-hidden="true" className="size-3 text-primary" />
-                                          ) : (
-                                            <Copy aria-hidden="true" className="size-3 text-muted-foreground" />
-                                          )}
-                                        </Button>
-                                      </TooltipTrigger>
-                                      <TooltipContent>Copy import</TooltipContent>
-                                    </Tooltip>
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <Button
-                                          aria-label={`Remove ${depName}`}
-                                          className="size-5 text-muted-foreground hover:text-destructive"
-                                          onClick={() => removePackageFromProject(depName)}
-                                          size="icon-xs"
-                                          type="button"
-                                          variant="ghost"
-                                        >
-                                          <X aria-hidden="true" className="size-3" />
-                                        </Button>
-                                      </TooltipTrigger>
-                                      <TooltipContent>{`Remove ${depName}`}</TooltipContent>
-                                    </Tooltip>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-
-                          {availableCurated.length > 0 ? (
-                            <div className="space-y-1">
-                              <div className="px-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-                                Popular
-                              </div>
-                              {availableCurated.map((pkg) => {
-                                const depKey = pkg.name === "motion/react" ? "motion" : pkg.name;
-                                const copied = copiedPkg === pkg.name;
-                                return (
-                                  <div
-                                    className="flex items-center justify-between gap-1 rounded-lg border border-border/60 bg-background px-2 py-1.5"
-                                    key={pkg.name}
-                                  >
-                                    <div className="min-w-0">
-                                      <div className="flex items-center gap-1">
-                                        <span className="truncate font-mono text-[11px] font-medium text-foreground">
-                                          {pkg.name}
-                                        </span>
-                                        <span className="shrink-0 font-mono text-[9.5px] text-muted-foreground">
-                                          v{pkg.version}
-                                        </span>
-                                      </div>
-                                      <div className="truncate text-[10.5px] text-muted-foreground">
-                                        {pkg.description}
-                                      </div>
-                                    </div>
-                                    <div className="flex shrink-0 items-center">
-                                      <Tooltip>
-                                        <TooltipTrigger asChild>
-                                          <Button
-                                            aria-label={`Add ${pkg.name} to package.json`}
-                                            className="size-5 text-muted-foreground hover:text-primary"
-                                            onClick={() => addPackageToProject(depKey, pkg.version)}
-                                            size="icon-xs"
-                                            type="button"
-                                            variant="ghost"
-                                          >
-                                            <Plus aria-hidden="true" className="size-3" />
-                                          </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent>Add to package.json</TooltipContent>
-                                      </Tooltip>
-                                      <Tooltip>
-                                        <TooltipTrigger asChild>
-                                          <Button
-                                            aria-label={`Copy import for ${pkg.name}`}
-                                            className="size-5"
-                                            onClick={() => void copyImportSnippet(pkg.name, pkg.sampleImport)}
-                                            size="icon-xs"
-                                            type="button"
-                                            variant="ghost"
-                                          >
-                                            {copied ? (
-                                              <Check aria-hidden="true" className="size-3 text-primary" />
-                                            ) : (
-                                              <Copy aria-hidden="true" className="size-3 text-muted-foreground" />
-                                            )}
-                                          </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent>Copy import</TooltipContent>
-                                      </Tooltip>
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          ) : null}
-                        </div>
-                      </TooltipProvider>
+                      {renderPackagesPanelContent(false)}
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -1311,7 +1402,7 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
                 </Tooltip>
               </TooltipProvider>
             }
-            className="h-full min-w-0 flex-1"
+            className="min-h-0 min-w-0 flex-1 md:h-full"
             purpose="editor"
             title={
               <div className="flex min-w-0 items-center overflow-x-auto">

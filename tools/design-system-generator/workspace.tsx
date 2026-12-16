@@ -379,7 +379,7 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
   const panelHeaderActions =
     activeTab === "colors" ? (
       <div
-        className="inline-flex shrink-0 items-center rounded-md border border-border bg-card p-0.5"
+        className="inline-flex shrink-0 items-center rounded-md border border-border bg-card p-0.5 max-md:my-1"
         role="group"
         aria-label="Swatch copy format"
       >
@@ -408,7 +408,7 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
       </div>
     ) : activeTab === "preview" ? (
       <div
-        className="inline-flex shrink-0 items-center rounded-md border border-border bg-card p-0.5"
+        className="inline-flex shrink-0 items-center rounded-md border border-border bg-card p-0.5 max-md:my-1"
         role="group"
         aria-label="Preview surface mode"
       >
@@ -472,21 +472,25 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
           onValueChange={(value) => handleTabChange(value as StudioTab)}
           className="flex h-full min-h-[34rem] min-w-0 flex-col gap-0 overflow-hidden bg-background lg:min-h-0"
         >
-          <WorkspacePanelHeader className="gap-2 px-3 sm:px-3.5" meta={panelHeaderMeta} actions={panelHeaderActions}>
-            <TabsList variant="line" className="h-[51px] gap-0.5 border-b-0">
-              <TabsTrigger value="colors" className="h-[51px] px-2.5 text-xs sm:px-3">
+          <WorkspacePanelHeader
+            className="gap-2 px-3 sm:px-3.5 max-md:h-auto max-md:flex-wrap max-md:gap-y-0 max-md:py-0 max-md:[&>div:first-child]:w-full max-md:[&>div:first-child]:flex-none"
+            meta={panelHeaderMeta}
+            actions={panelHeaderActions}
+          >
+            <TabsList variant="line" className="h-[51px] gap-0.5 border-b-0 max-md:h-11 max-md:w-full">
+              <TabsTrigger value="colors" className="h-[51px] px-2.5 text-xs sm:px-3 max-md:h-11 max-md:shrink-0">
                 <Palette className="size-3.5" aria-hidden="true" />
                 <span>Colors &amp; Contrast</span>
               </TabsTrigger>
-              <TabsTrigger value="type" className="h-[51px] px-2.5 text-xs sm:px-3">
+              <TabsTrigger value="type" className="h-[51px] px-2.5 text-xs sm:px-3 max-md:h-11 max-md:shrink-0">
                 <Type className="size-3.5" aria-hidden="true" />
                 <span>Type &amp; Spacing</span>
               </TabsTrigger>
-              <TabsTrigger value="preview" className="h-[51px] px-2.5 text-xs sm:px-3">
+              <TabsTrigger value="preview" className="h-[51px] px-2.5 text-xs sm:px-3 max-md:h-11 max-md:shrink-0">
                 <Eye className="size-3.5" aria-hidden="true" />
                 <span>UI Preview</span>
               </TabsTrigger>
-              <TabsTrigger value="export" className="h-[51px] px-2.5 text-xs sm:px-3">
+              <TabsTrigger value="export" className="h-[51px] px-2.5 text-xs sm:px-3 max-md:h-11 max-md:shrink-0">
                 <Code2 className="size-3.5" aria-hidden="true" />
                 <span>Export</span>
               </TabsTrigger>
@@ -504,7 +508,7 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
               <div className="space-y-2.5 px-3.5 py-2.5 min-[64rem]:pr-9">
                 {system.palettes.map((palette) => (
                   <div key={palette.key} className="space-y-1">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center justify-between gap-2 max-md:flex-wrap">
                       <div className="flex min-w-0 items-center gap-1.5">
                         <span
                           className="inline-block size-2.5 shrink-0 rounded-[3px] border border-border"
@@ -520,7 +524,7 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-6 gap-1 @[640px]:grid-cols-11">
+                    <div className="grid grid-cols-6 gap-1 max-md:grid-cols-4 @[640px]:grid-cols-11">
                       {palette.swatches.map((swatch) => {
                         const key = `${palette.key}-${swatch.step}`;
                         const isCopied = copiedKey === key;
@@ -853,15 +857,15 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
                   <div className="space-y-1.5">
                     {system.spacing.map((token) => (
                       <div key={token.name} className="flex min-w-0 items-center gap-2 text-xs">
-                        <span className="w-[5.25rem] shrink-0 whitespace-nowrap font-mono font-medium text-foreground">
+                        <span className="w-[5.25rem] shrink-0 whitespace-nowrap font-mono font-medium text-foreground max-md:w-16">
                           space-{token.name}
                         </span>
-                        <span className="w-[7.75rem] shrink-0 whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground">
+                        <span className="w-[7.75rem] shrink-0 whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground max-md:w-24">
                           {token.px}px · {token.rem}
                         </span>
                         <div className="flex min-w-0 flex-1 items-center">
                           <div
-                            className="h-3 rounded-[3px] border border-primary/30 transition-all"
+                            className="h-3 rounded-[3px] border border-primary/30 transition-[width]"
                             style={{
                               width: `${Math.max(2, (token.px / maxSpacingPx) * 100)}%`,
                               minWidth: "4px",
@@ -998,7 +1002,7 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-hidden">
+            <div className="min-h-0 flex-1 overflow-hidden max-md:min-h-[360px]">
               <CodeEditor
                 aria-label={`${exportMeta.label} generated tokens`}
                 value={exportCode}
@@ -1321,7 +1325,11 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
 
                   <div className="space-y-1">
                     <span className="block text-xs font-medium text-muted-foreground">Corner radius style</span>
-                    <div className="flex items-center gap-1" role="group" aria-label="Corner radius style">
+                    <div
+                      className="flex items-center gap-1 max-md:flex-wrap"
+                      role="group"
+                      aria-label="Corner radius style"
+                    >
                       {RADIUS_STYLE_OPTIONS.map((option) => {
                         const active = settings.radiusStyle === option.id;
                         return (

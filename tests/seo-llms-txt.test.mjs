@@ -58,7 +58,7 @@ test("robots.txt declares RFC 9309 AI crawler groups with repeated disallows, Co
   const response = getRobotsTxt();
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
-  expect(response.headers.get("cache-control")).toBe("public, max-age=3600");
+  expect(response.headers.get("cache-control")).toBe("public, max-age=3600, s-maxage=3600");
   const body = await response.text();
   for (const agent of [
     "*",
@@ -84,10 +84,16 @@ test("robots.txt declares RFC 9309 AI crawler groups with repeated disallows, Co
   for (const group of groups.slice(0, 3)) {
     expect(group).toContain("Allow: /");
     expect(group).toContain("Disallow: /admin");
+    expect(group).toContain("Disallow: /admin/");
+    expect(group).toContain("Disallow: /*/admin");
+    expect(group).toContain("Disallow: /*/admin/");
     expect(group).toContain("Disallow: /api");
     expect(group).toContain("Disallow: /auth");
     expect(group).toContain("Disallow: /account");
+    expect(group).toContain("Disallow: /offline");
     expect(group).toContain("Disallow: /cdn-cgi/");
+    expect(group).toContain("Disallow: /*?q=*");
+    expect(group).toContain("Disallow: /*?returnTo=*");
     expect(group).toContain("Content-Signal: search=yes, ai-input=yes, ai-train=no");
   }
   expect(groups[3]).toContain("Disallow: /");

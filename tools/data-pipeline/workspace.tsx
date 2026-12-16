@@ -15,8 +15,10 @@ import {
   type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { ChevronDown, Download, LayoutGrid, Play, Plus, Square, Upload } from "lucide-react";
-import { type ChangeEvent, useEffect, useRef, useState } from "react";
+import { ChevronDown, Download, LayoutGrid, Play, Plus, Square, Upload, X } from "lucide-react";
+import { Dialog } from "radix-ui";
+import { type ChangeEvent, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import {
   CanvasBottomHud,
@@ -26,6 +28,7 @@ import {
   LIGHT_MINIMAP_PROPS,
 } from "@/components/CanvasHud";
 import type { WorkspaceProps } from "@/components/ToolWorkspace";
+import { useMobileWorkbench } from "@/components/ui/components/mobile-workbench-dock";
 import {
   Button,
   DropdownMenu,
@@ -44,7 +47,7 @@ import {
 import { cn } from "@/components/ui/lib/utils.ts";
 import { createWorkflowNode, getNodeDefinition, summarizeNode } from "./nodeCatalog.ts";
 import { NodeInspector } from "./NodeInspector.tsx";
-import { NodePickerPopover } from "./NodePickerPopover.tsx";
+import { NodePickerContent, NodePickerPopover } from "./NodePickerPopover.tsx";
 import { WORKFLOW_TEMPLATES, type WorkflowTemplate } from "./templates.ts";
 import { cleanupWorkflowArtifacts, createIdleSnapshot, runWorkflow, type WorkflowCache } from "./workflowEngine.ts";
 import { WorkflowNode, type WorkflowCanvasNode } from "./WorkflowNode.tsx";
@@ -156,6 +159,7 @@ interface WorkflowCanvasInnerProps {
     anchorElement: HTMLElement,
   ) => void;
   readonly onOpenAddPicker: () => void;
+  readonly isRunning?: boolean;
 }
 
 function WorkflowCanvasInner({
@@ -173,6 +177,7 @@ function WorkflowCanvasInner({
   onAutoLayout,
   onQuickAddFromNode,
   onOpenAddPicker,
+  isRunning = false,
 }: WorkflowCanvasInnerProps) {
   const reactFlow = useReactFlow();
   const { zoom } = useViewport();
@@ -390,6 +395,19 @@ function WorkflowCanvasInner({
       <CanvasTopBar
         fullscreen={fullscreen}
         fullscreenLabel="Fullscreen canvas"
+        leftSlot={
+          <Button
+            className="pointer-events-auto h-7 rounded-md border-border bg-card/95 shadow-xs backdrop-blur-xs md:hidden"
+            disabled={isRunning}
+            onClick={onOpenAddPicker}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            <Plus aria-hidden="true" className="size-3.5" />
+            Add node
+          </Button>
+        }
         onFullscreenChange={setFullscreen}
         summary={
           <span className="inline-flex items-center gap-2 tabular-nums">
@@ -448,10 +466,15 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [inputFilesByNode, setInputFilesByNode] = useState<Record<string, readonly File[]>>({});
   const [toolbarPickerOpen, setToolbarPickerOpen] = useState(false);
+  const [mobilePickerOpen, setMobilePickerOpen] = useState(false);
   const [quickAdd, setQuickAdd] = useState<QuickAddState | null>(null);
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [focusRequest, setFocusRequest] = useState<{ readonly nodeId: string; readonly nonce: number } | null>(null);
   const [isDesktop, setIsDesktop] = useState(true);
+  const mobileDock = useMobileWorkbench();
+  const isMobileDock = Boolean(mobileDock?.isMobile);
+  const inspectorSheetId = useId();
+  const wasRunningRef = useRef(false);
 
   const cacheRef = useRef<WorkflowCache>(new Map());
   const abortRef = useRef<AbortController | null>(null);
@@ -868,6 +891,13 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
   const activeTemplateName = WORKFLOW_TEMPLATES.find((tpl) => tpl.id === activeTemplateId)?.name ?? "Examples";
   const hasNodes = graph.nodes.length > 0;
   const onToolbarActionsChange = props.onToolbarActionsChange;
+  const selectedNodeRecord = selectedNodeId ? graph.nodes.find((node) => node.id === selectedNodeId) : undefined;
+  const selectedNodeTitle = selectedNodeRecord
+    ? selectedNodeRecord.label?.trim() ||
+      getNodeDefinition(selectedNodeRecord.typeId)?.name ||
+      selectedNodeRecord.typeId
+    : null;
+  const inspectorSheetLabel = selectedNodeTitle ? `Inspector · ${selectedNodeTitle}` : "Node Inspector";
 
   toolbarHandlersRef.current = {
     loadTemplate: handleLoadTemplate,
@@ -879,6 +909,84 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
     cancelRun: handleCancelRun,
   };
 
+  // Register Node Inspector as the mobile bottom sheet sidebar panel on < md
+  const registerSheetPanel = mobileDock?.registerSheetPanel;
+  useEffect(() => {
+    if (!isMobileDock || !registerSheetPanel) return;
+    return registerSheetPanel({
+      id: inspectorSheetId,
+      kind: "sidebar",
+      label: inspectorSheetLabel,
+    });
+  }, [inspectorSheetId, inspectorSheetLabel, isMobileDock, registerSheetPanel]);
+
+  // Sync workflow execution status dot on mobile dock
+  const setMobileOutputStatus = mobileDock?.setOutputStatus;
+  useEffect(() => {
+    if (!isMobileDock || !setMobileOutputStatus) return;
+    const nextStatus =
+      snapshot.status === "running"
+        ? "running"
+        : snapshot.status === "error"
+          ? "error"
+          : snapshot.status === "done"
+            ? "ready"
+            : "idle";
+    setMobileOutputStatus(nextStatus);
+    return () => setMobileOutputStatus("idle");
+  }, [isMobileDock, setMobileOutputStatus, snapshot.status]);
+
+  // Wire Run / Cancel Workflow into the mobile dock FAB on < md
+  const setMobileFabAction = mobileDock?.setFabAction;
+  useEffect(() => {
+    if (!isMobileDock || !setMobileFabAction) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      if (isRunning) {
+        setMobileFabAction({
+          kind: "cancel",
+          label: "Cancel workflow",
+          onAction: () => toolbarHandlersRef.current.cancelRun(),
+        });
+        return;
+      }
+      setMobileFabAction({
+        kind: "run",
+        label: "Run workflow",
+        disabled: !hasNodes || Boolean(props.disabled),
+        onAction: () => toolbarHandlersRef.current.runWorkflow(),
+      });
+    });
+    return () => {
+      cancelled = true;
+      setMobileFabAction(null);
+    };
+  }, [hasNodes, isMobileDock, isRunning, props.disabled, props.lifecycle, setMobileFabAction]);
+
+  // Auto-open the Inspector sheet on mobile when a run completes or fails
+  const openMobileSheet = mobileDock?.openSheet;
+  useEffect(() => {
+    if (!isMobileDock || !openMobileSheet) {
+      wasRunningRef.current = isRunning;
+      return;
+    }
+    if (wasRunningRef.current && !isRunning && (snapshot.status === "done" || snapshot.status === "error")) {
+      openMobileSheet("sidebar");
+    }
+    wasRunningRef.current = isRunning;
+  }, [isMobileDock, isRunning, openMobileSheet, snapshot.status]);
+
+  const closeMobileSheet = mobileDock?.closeSheet;
+  function handleOpenAddPicker() {
+    if (isMobileDock) {
+      closeMobileSheet?.();
+      setMobilePickerOpen(true);
+    } else {
+      setToolbarPickerOpen(true);
+    }
+  }
+
   useEffect(() => {
     onToolbarActionsChange?.({
       primaryActionInWorkspace: true,
@@ -888,7 +996,14 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
           <div className="flex items-center gap-1.5">
             <NodePickerPopover
               align="start"
-              onOpenChange={setToolbarPickerOpen}
+              onOpenChange={(open) => {
+                if (open && isMobileDock) {
+                  closeMobileSheet?.();
+                  setMobilePickerOpen(true);
+                  return;
+                }
+                setToolbarPickerOpen(open);
+              }}
               onSelect={(typeId) => toolbarHandlersRef.current.addNode(typeId)}
               open={toolbarPickerOpen}
             >
@@ -1027,7 +1142,79 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
     return () => {
       onToolbarActionsChange?.(null);
     };
-  }, [activeTemplateName, hasNodes, isRunning, onToolbarActionsChange, props.disabled, toolbarPickerOpen]);
+  }, [
+    activeTemplateName,
+    closeMobileSheet,
+    hasNodes,
+    isMobileDock,
+    isRunning,
+    onToolbarActionsChange,
+    props.disabled,
+    toolbarPickerOpen,
+  ]);
+
+  const canvasElement = (
+    <ReactFlowProvider>
+      <WorkflowCanvasInner
+        focusRequest={focusRequest}
+        graph={graph}
+        inputFilesByNode={inputFilesByNode}
+        isRunning={isRunning}
+        layoutVersion={layoutVersion}
+        onAutoLayout={handleAutoLayout}
+        onConnectEdge={handleConnectEdge}
+        onNodePositionCommit={handleNodePositionCommit}
+        onOpenAddPicker={handleOpenAddPicker}
+        onQuickAddFromNode={(nodeId, sourceHandle, sourceKind, anchorEl) => {
+          const rect = anchorEl.getBoundingClientRect();
+          setQuickAdd({
+            sourceNodeId: nodeId,
+            sourceHandle,
+            sourceKind,
+            anchorRect: {
+              left: rect.left,
+              top: rect.top,
+              width: rect.width,
+              height: rect.height,
+            },
+          });
+        }}
+        onSelectEdge={setSelectedEdgeId}
+        onSelectNode={(nodeId) => {
+          setSelectedNodeId(nodeId);
+          if (isMobileDock && nodeId) {
+            mobileDock?.openSheet("sidebar");
+          }
+        }}
+        selectedEdgeId={selectedEdgeId}
+        selectedNodeId={selectedNodeId}
+        snapshot={snapshot}
+      />
+    </ReactFlowProvider>
+  );
+
+  const inspectorElement = (
+    <NodeInspector
+      graph={graph}
+      inputFilesByNode={inputFilesByNode}
+      onDeleteNode={handleDeleteNode}
+      onRunFromNode={(nodeId) => void executeGraph(graph, nodeId)}
+      onRunWorkflow={() => void executeGraph(graph)}
+      onSelectNode={(nodeId) => {
+        setSelectedEdgeId(null);
+        setSelectedNodeId(nodeId);
+        if (nodeId) {
+          setFocusRequest((prev) => ({ nodeId, nonce: (prev?.nonce ?? 0) + 1 }));
+        }
+      }}
+      onToggleNodeDisabled={handleToggleNodeDisabled}
+      onUpdateNodeFiles={handleUpdateNodeFiles}
+      onUpdateNodeSetting={handleUpdateNodeSetting}
+      running={isRunning}
+      selectedNodeId={selectedNodeId}
+      snapshot={snapshot}
+    />
+  );
 
   return (
     <TooltipProvider>
@@ -1040,96 +1227,105 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
           type="file"
         />
 
-        {/* Main Split Workspace: Canvas + Flat Inspector */}
-        <div className="min-h-0 min-w-0 flex-1">
-          <ResizablePanelGroup
-            className="h-full w-full min-w-0"
-            id="workflow-studio-panes"
-            orientation={isDesktop ? "horizontal" : "vertical"}
+        {/* Main Split Workspace: Full-width canvas + bottom sheet inspector on < md; Resizable split on >= md */}
+        {isMobileDock ? (
+          <>
+            <div className="min-h-[460px] w-full min-w-0 flex-1">{canvasElement}</div>
+            {mobileDock?.sidebarPortalHost
+              ? createPortal(
+                  <div className="flex h-full min-h-0 min-w-0 flex-col bg-white">{inspectorElement}</div>,
+                  mobileDock.sidebarPortalHost,
+                )
+              : null}
+          </>
+        ) : (
+          <div className="min-h-[460px] min-w-0 flex-1 md:min-h-0">
+            <ResizablePanelGroup
+              className="h-full w-full min-w-0"
+              id="workflow-studio-panes"
+              orientation={isDesktop ? "horizontal" : "vertical"}
+            >
+              <ResizablePanel
+                className="min-h-0 min-w-0"
+                defaultSize={isDesktop ? "68%" : "56%"}
+                id="workflow-canvas"
+                minSize={isDesktop ? "45%" : "36%"}
+              >
+                {canvasElement}
+              </ResizablePanel>
+
+              <ResizableHandle aria-label="Resize canvas and inspector" className="z-20" withHandle />
+
+              <ResizablePanel
+                className="min-h-0 min-w-0 overflow-hidden bg-white"
+                defaultSize={isDesktop ? "32%" : "44%"}
+                id="workflow-inspector"
+                minSize={isDesktop ? "24%" : "30%"}
+              >
+                {inspectorElement}
+              </ResizablePanel>
+            </ResizablePanelGroup>
+          </div>
+        )}
+
+        {/* Mobile Add Node overlay drawer (< md) */}
+        {isMobileDock ? (
+          <Dialog.Root
+            onOpenChange={(open) => {
+              if (!open) {
+                setMobilePickerOpen(false);
+                setQuickAdd(null);
+              }
+            }}
+            open={mobilePickerOpen || quickAdd !== null}
           >
-            <ResizablePanel
-              className="min-h-0 min-w-0"
-              defaultSize={isDesktop ? "68%" : "56%"}
-              id="workflow-canvas"
-              minSize={isDesktop ? "45%" : "36%"}
-            >
-              <ReactFlowProvider>
-                <WorkflowCanvasInner
-                  focusRequest={focusRequest}
-                  graph={graph}
-                  inputFilesByNode={inputFilesByNode}
-                  layoutVersion={layoutVersion}
-                  onAutoLayout={handleAutoLayout}
-                  onConnectEdge={handleConnectEdge}
-                  onNodePositionCommit={handleNodePositionCommit}
-                  onOpenAddPicker={() => setToolbarPickerOpen(true)}
-                  onQuickAddFromNode={(nodeId, sourceHandle, sourceKind, anchorEl) => {
-                    const rect = anchorEl.getBoundingClientRect();
-                    setQuickAdd({
-                      sourceNodeId: nodeId,
-                      sourceHandle,
-                      sourceKind,
-                      anchorRect: {
-                        left: rect.left,
-                        top: rect.top,
-                        width: rect.width,
-                        height: rect.height,
-                      },
-                    });
-                  }}
-                  onSelectEdge={setSelectedEdgeId}
-                  onSelectNode={setSelectedNodeId}
-                  selectedEdgeId={selectedEdgeId}
-                  selectedNodeId={selectedNodeId}
-                  snapshot={snapshot}
-                />
-              </ReactFlowProvider>
-            </ResizablePanel>
-
-            <ResizableHandle aria-label="Resize canvas and inspector" className="z-20" withHandle />
-
-            <ResizablePanel
-              className="min-h-0 min-w-0 overflow-hidden bg-white"
-              defaultSize={isDesktop ? "32%" : "44%"}
-              id="workflow-inspector"
-              minSize={isDesktop ? "24%" : "30%"}
-            >
-              <NodeInspector
-                graph={graph}
-                inputFilesByNode={inputFilesByNode}
-                onDeleteNode={handleDeleteNode}
-                onRunFromNode={(nodeId) => void executeGraph(graph, nodeId)}
-                onRunWorkflow={() => void executeGraph(graph)}
-                onSelectNode={(nodeId) => {
-                  setSelectedEdgeId(null);
-                  setSelectedNodeId(nodeId);
-                  if (nodeId) {
-                    setFocusRequest((prev) => ({ nodeId, nonce: (prev?.nonce ?? 0) + 1 }));
-                  }
-                }}
-                onToggleNodeDisabled={handleToggleNodeDisabled}
-                onUpdateNodeFiles={handleUpdateNodeFiles}
-                onUpdateNodeSetting={handleUpdateNodeSetting}
-                running={isRunning}
-                selectedNodeId={selectedNodeId}
-                snapshot={snapshot}
-              />
-            </ResizablePanel>
-          </ResizablePanelGroup>
-        </div>
-
-        {/* Context-filtered quick-add popover triggered from a node's output '+' button */}
-        <NodePickerPopover
-          align="start"
-          anchorRect={quickAdd?.anchorRect ?? null}
-          contextSourceKind={quickAdd?.sourceKind ?? null}
-          onOpenChange={(open) => {
-            if (!open) setQuickAdd(null);
-          }}
-          onSelect={handleQuickAddSelect}
-          open={quickAdd !== null}
-          side="right"
-        />
+            <Dialog.Portal>
+              <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/35" />
+              <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 flex max-h-[82dvh] flex-col overflow-hidden rounded-t-[24px] border-t border-border bg-white shadow-xl outline-none">
+                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
+                  <Dialog.Title className="text-sm font-semibold text-slate-900">
+                    {quickAdd ? "Connect next node" : "Add workflow node"}
+                  </Dialog.Title>
+                  <Dialog.Close asChild>
+                    <Button aria-label="Close node picker" size="icon-xs" type="button" variant="ghost">
+                      <X aria-hidden="true" className="size-4" />
+                    </Button>
+                  </Dialog.Close>
+                </div>
+                {mobilePickerOpen || quickAdd !== null ? (
+                  <NodePickerContent
+                    className="min-h-0 max-h-none w-full max-w-none flex-1"
+                    contextSourceKind={quickAdd?.sourceKind ?? null}
+                    onClose={() => {
+                      setMobilePickerOpen(false);
+                      setQuickAdd(null);
+                    }}
+                    onSelect={(typeId) => {
+                      if (quickAdd) {
+                        handleQuickAddSelect(typeId);
+                      } else {
+                        handleAddNodeFromToolbar(typeId);
+                      }
+                    }}
+                  />
+                ) : null}
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
+        ) : (
+          /* Context-filtered quick-add popover triggered from a node's output '+' button (desktop) */
+          <NodePickerPopover
+            align="start"
+            anchorRect={quickAdd?.anchorRect ?? null}
+            contextSourceKind={quickAdd?.sourceKind ?? null}
+            onOpenChange={(open) => {
+              if (!open) setQuickAdd(null);
+            }}
+            onSelect={handleQuickAddSelect}
+            open={quickAdd !== null}
+            side="right"
+          />
+        )}
       </div>
     </TooltipProvider>
   );

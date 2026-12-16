@@ -181,7 +181,7 @@ export function CanvasBottomHud({
     <TooltipProvider>
       <div
         aria-label="Canvas controls"
-        className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-border bg-card/95 p-1 shadow-md backdrop-blur-xs"
+        className="absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-16px)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-card/95 p-1 shadow-md backdrop-blur-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-1"
         role="toolbar"
       >
         <Tooltip>
@@ -225,14 +225,14 @@ export function CanvasBottomHud({
         <CanvasHudDivider />
 
         <CanvasHudButton disabled={disabled} onClick={onFitView} tooltip={fitViewTooltip}>
-          <Focus aria-hidden="true" className="size-3" />
-          Fit View
+          <Focus aria-hidden="true" className="size-3.5 sm:size-3" />
+          <span className="max-sm:sr-only">Fit View</span>
         </CanvasHudButton>
 
         {onAutoLayout ? (
           <CanvasHudButton disabled={disabled} onClick={onAutoLayout} tooltip={autoLayoutTooltip}>
-            <LayoutGrid aria-hidden="true" className="size-3" />
-            Auto-layout
+            <LayoutGrid aria-hidden="true" className="size-3.5 sm:size-3" />
+            <span className="max-sm:sr-only">Auto-layout</span>
           </CanvasHudButton>
         ) : null}
 
@@ -241,15 +241,15 @@ export function CanvasBottomHud({
             <TooltipTrigger asChild>
               <Button
                 aria-pressed={minimap.active}
-                className={`h-7 rounded-md px-2.5 text-[11px] ${minimap.active ? "bg-accent text-primary" : ""}`}
+                className={`h-7 rounded-md px-2 text-[11px] sm:px-2.5 ${minimap.active ? "bg-accent text-primary" : ""}`}
                 disabled={disabled}
                 onClick={minimap.onToggle}
                 size="xs"
                 type="button"
                 variant="ghost"
               >
-                <MapIcon aria-hidden="true" className="size-3" />
-                Minimap
+                <MapIcon aria-hidden="true" className="size-3.5 sm:size-3" />
+                <span className="max-sm:sr-only">Minimap</span>
               </Button>
             </TooltipTrigger>
             <TooltipContent>{minimap.active ? "Hide minimap" : "Show minimap"}</TooltipContent>

@@ -1,3 +1,5 @@
+import { getSessionCookie } from "better-auth/cookies";
+import appConfig from "../config/config.ts";
 import { hasPermission } from "../authorization/index.ts";
 import { AuthorizationError, getUserAuthorization } from "../admin/index.ts";
 import { auth } from "./auth.ts";
@@ -28,6 +30,9 @@ export async function getSession(
   requestHeaders: Headers,
   options: { includeAdmin?: boolean } = {},
 ): Promise<AuthServiceSession | null> {
+  if (!getSessionCookie(requestHeaders, { cookiePrefix: appConfig.auth.cookiePrefix })) {
+    return null;
+  }
   try {
     const session = await auth.api.getSession({
       headers: requestHeaders,

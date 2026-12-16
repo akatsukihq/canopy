@@ -952,6 +952,7 @@ function ToolIcon({ icon }: { icon: SearchResult["icon"] }) {
       {icon.kind === "url" ? (
         <img
           alt=""
+          aria-hidden="true"
           className="size-full object-cover"
           crossOrigin="anonymous"
           decoding="async"

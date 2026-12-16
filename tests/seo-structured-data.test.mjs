@@ -94,9 +94,23 @@ test("tool pages describe a free web application linked to the site organization
     href: "/devtools/json-formatter",
     locale: "en",
     updatedAt: new Date("invalid"),
+    featureList: ["  Pretty print JSON ", "", "Validate syntax"],
     appUrl,
   })["@graph"][0];
   expect(withoutDate.dateModified).toBeUndefined();
+  expect(withoutDate.featureList).toEqual(["Pretty print JSON", "Validate syntax"]);
+
+  const withoutFeatures = toolStructuredData({
+    suite: "devtools",
+    suiteName: "Developer tools",
+    name: "JSON Formatter",
+    description: "Format JSON locally.",
+    href: "/devtools/json-formatter",
+    locale: "en",
+    featureList: ["   "],
+    appUrl,
+  })["@graph"][0];
+  expect(withoutFeatures.featureList).toBeUndefined();
 });
 
 test("suite hubs list their tools in order with a complete linked graph", () => {
@@ -134,7 +148,18 @@ test("the homepage graph declares one organization and a localized website", () 
     width: 160,
     height: 160,
   });
-  expect(website).toMatchObject({ url: "https://smarttools.example/fr", inLanguage: "fr" });
+  expect(website).toMatchObject({
+    url: "https://smarttools.example/fr",
+    inLanguage: "fr",
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: "https://smarttools.example/devtools?q={search_term_string}",
+      },
+      "query-input": "required name=search_term_string",
+    },
+  });
   expect(website.publisher["@id"]).toBe(organization["@id"]);
   expectNoDanglingIds(data);
 });
@@ -155,17 +180,21 @@ test("organizationReference attaches contactPoint only when a support email is p
     "@id": "https://smarttools.example/#website",
     url: "https://smarttools.example/",
     publisher: { "@id": "https://smarttools.example/#organization" },
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: "https://smarttools.example/devtools?q={search_term_string}",
+      },
+      "query-input": "required name=search_term_string",
+    },
   });
 });
 
 test("breadcrumbStructuredData outputs a standalone BreadcrumbList", () => {
   expect(
     breadcrumbStructuredData(
-      [
-        { name: "SmartTools", href: "/" },
-        { name: "Blog", href: "/blog" },
-        { name: "Guide" },
-      ],
+      [{ name: "SmartTools", href: "/" }, { name: "Blog", href: "/blog" }, { name: "Guide" }],
       appUrl,
     ),
   ).toEqual({

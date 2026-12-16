@@ -262,7 +262,16 @@ const MARQUEE_PRIORITY_KEYS = [
 function MarqueeIcon({ icon }: { icon: ResolvedIcon }) {
   if (icon.kind === "url") {
     return (
-      <img alt="" crossOrigin="anonymous" decoding="async" height={18} loading="eager" src={icon.url} width={18} />
+      <img
+        alt=""
+        aria-hidden="true"
+        crossOrigin="anonymous"
+        decoding="async"
+        height={18}
+        loading="eager"
+        src={icon.url}
+        width={18}
+      />
     );
   }
   return (
@@ -543,27 +552,27 @@ export function SuiteBentoShowcase({
               One drop routes straight to the <span className={styles.cobaltTextGradient}>exact tools</span> you need.
             </H2>
             <Muted className="mt-3 text-sm sm:text-base">
-              Click any input on the left to trace how SmartTools detects your file locally and hands it off with zero
-              re-uploading.
+              Pick any input to trace how SmartTools detects your file locally and hands it off with zero re-uploading.
             </Muted>
           </div>
 
           {/* Open Frameless Interactive SVG Flow Infographic */}
-          <div className="mt-12 grid items-center gap-6 lg:grid-cols-[minmax(0,220px)_minmax(0,1fr)_minmax(0,290px)] lg:gap-0">
+          <div className="mt-8 grid items-center gap-0 lg:mt-12 lg:grid-cols-[minmax(0,220px)_minmax(0,1fr)_minmax(0,290px)]">
             {/* LEFT COLUMN: Interactive Input Nodes */}
             <div
               ref={leftColRef}
-              className="relative flex flex-wrap justify-center gap-2 lg:h-[300px] lg:flex-col lg:justify-between lg:gap-2.5"
+              className="relative grid w-full grid-cols-2 gap-2 sm:grid-cols-3 lg:flex lg:h-[300px] lg:flex-col lg:justify-between lg:gap-2.5"
             >
               {INFOGRAPHIC_FLOWS.map((flow, index) => {
                 const Icon = flow.icon;
                 const active = index === activeFlowIndex;
+                const isLastOdd = index === INFOGRAPHIC_FLOWS.length - 1 && INFOGRAPHIC_FLOWS.length % 2 === 1;
                 return (
                   <button
                     key={flow.id}
-                    className={`group flex cursor-pointer items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-primary lg:h-[52px] lg:py-0 ${
-                      active ? `${styles.glassSurface} scale-[1.02]` : "bg-white/55 hover:bg-white/90"
-                    }`}
+                    className={`group flex min-w-0 w-full cursor-pointer items-center gap-2.5 rounded-2xl px-2.5 py-2 text-left transition-[transform,background-color,box-shadow] duration-200 outline-none focus-visible:ring-2 focus-visible:ring-primary lg:h-[52px] lg:gap-3 lg:px-3.5 lg:py-0 ${
+                      isLastOdd ? "col-span-2 sm:col-span-1" : ""
+                    } ${active ? `${styles.glassSurface} lg:scale-[1.02]` : "bg-white/60 hover:bg-white/90"}`}
                     onClick={() => setActiveFlowIndex(index)}
                     type="button"
                   >
@@ -578,9 +587,9 @@ export function SuiteBentoShowcase({
                     >
                       <Icon aria-hidden="true" className="size-4" />
                     </span>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <span className="block truncate font-mono text-xs font-bold text-foreground">{flow.label}</span>
-                      <span className="block text-[11px] text-muted-foreground">{flow.sub}</span>
+                      <span className="block truncate text-[11px] text-muted-foreground">{flow.sub}</span>
                     </div>
                   </button>
                 );
@@ -590,8 +599,13 @@ export function SuiteBentoShowcase({
             {/* CENTER: Pixel-Centered SVG Bezier Rails + Travelling Light Beams + SmartTools Core Hub */}
             <div
               ref={railBoxRef}
-              className="relative z-10 flex min-h-[300px] flex-col items-center justify-center py-6 lg:block lg:h-[300px] lg:py-0"
+              className="relative z-10 flex flex-col items-center justify-center py-0 lg:block lg:h-[300px]"
             >
+              {/* Mobile vertical flow connector (inputs -> hub) */}
+              <div aria-hidden="true" className="flex flex-col items-center lg:hidden">
+                <span className="size-2 rounded-full bg-white ring-2 ring-primary/60" />
+                <span className="h-7 w-[2px] bg-gradient-to-b from-primary/35 via-primary to-primary/80" />
+              </div>
               <svg
                 aria-hidden="true"
                 className="hidden h-[300px] w-full lg:block"
@@ -710,24 +724,24 @@ export function SuiteBentoShowcase({
               />
 
               {/* SmartTools Core Hub — anchored at exact (50%, 50%) so every line meets dead-center */}
-              <div className="relative z-10 flex size-24 items-center justify-center lg:absolute lg:top-1/2 lg:left-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2">
+              <div className="relative z-10 flex size-16 items-center justify-center lg:absolute lg:top-1/2 lg:left-1/2 lg:size-24 lg:-translate-x-1/2 lg:-translate-y-1/2">
                 <span
                   aria-hidden="true"
-                  className={`${styles.hubRipple} pointer-events-none absolute -inset-3 rounded-full border border-primary/20`}
+                  className={`${styles.hubRipple} pointer-events-none absolute -inset-2.5 rounded-full border border-primary/20 lg:-inset-3`}
                 />
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute -inset-1 rounded-full bg-[radial-gradient(circle,rgba(0,102,255,0.2)_0%,transparent_70%)] blur-md"
                 />
-                <div className="relative flex size-20 items-center justify-center rounded-full bg-[linear-gradient(145deg,#0052cc_0%,#0066ff_55%,#66a8ff_100%)] p-[1.5px] shadow-[0_14px_34px_-12px_rgba(0,102,255,0.34)]">
+                <div className="relative flex size-16 items-center justify-center rounded-full bg-[linear-gradient(145deg,#0052cc_0%,#0066ff_55%,#66a8ff_100%)] p-[1.5px] shadow-[0_14px_34px_-12px_rgba(0,102,255,0.34)] lg:size-20">
                   <div className="flex size-full items-center justify-center rounded-full bg-white shadow-[inset_0_2px_10px_rgba(0,102,255,0.06)]">
-                    <SmartToolsLogoMark aria-hidden="true" className="size-8" />
+                    <SmartToolsLogoMark aria-hidden="true" className="size-7 lg:size-8" height={32} width={32} />
                   </div>
                 </div>
               </div>
 
               {/* Telemetry pill positioned independently below the centered hub */}
-              <div className="relative z-10 mt-3 inline-flex items-center gap-2 rounded-full bg-white/95 px-3.5 py-1 text-[11px] font-semibold whitespace-nowrap text-foreground shadow-[0_6px_18px_-8px_rgba(0,102,255,0.22)] ring-1 ring-primary/12 lg:absolute lg:top-[calc(50%+54px)] lg:left-1/2 lg:mt-0 lg:-translate-x-1/2">
+              <div className="relative z-10 mt-2.5 inline-flex items-center gap-2 rounded-full bg-white/95 px-3.5 py-1 text-[11px] font-semibold whitespace-nowrap text-foreground shadow-[0_6px_18px_-8px_rgba(0,102,255,0.22)] ring-1 ring-primary/12 lg:absolute lg:top-[calc(50%+54px)] lg:left-1/2 lg:mt-0 lg:-translate-x-1/2">
                 <span className="inline-flex items-center gap-1 font-mono text-primary">
                   <Zap aria-hidden="true" className="size-3" />
                   &lt;5ms
@@ -740,6 +754,12 @@ export function SuiteBentoShowcase({
                   ·
                 </span>
                 <span className="text-success">0 KB sent</span>
+              </div>
+
+              {/* Mobile vertical flow connector (hub -> unlocked tools card) */}
+              <div aria-hidden="true" className="flex flex-col items-center lg:hidden">
+                <span className="h-7 w-[2px] bg-gradient-to-b from-primary/80 via-primary to-primary/35" />
+                <span className="size-2 rounded-full bg-white ring-2 ring-primary/70" />
               </div>
             </div>
 
@@ -1238,8 +1258,10 @@ export function SuiteBentoShowcase({
                       alt={ratioSpec.photoAlt}
                       className="size-full object-cover contrast-[1.04] saturate-[1.08]"
                       decoding="async"
+                      height={800}
                       loading="eager"
                       src={ratioSpec.photoUrl}
+                      width={1200}
                     />
 
                     {/* Subtle aspect-ratio crop frame preview responding to pill toggle */}
@@ -1267,8 +1289,10 @@ export function SuiteBentoShowcase({
                       aria-hidden="true"
                       className="size-full object-cover brightness-[1.03] contrast-[0.9] saturate-[0.65]"
                       decoding="async"
+                      height={800}
                       loading="eager"
                       src={ratioSpec.photoUrl}
+                      width={1200}
                     />
                     <div className={`${styles.checkerboardTint} absolute inset-0 opacity-55`} />
                   </div>

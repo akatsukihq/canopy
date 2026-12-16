@@ -219,8 +219,8 @@ export function AppContainer({ className, ...props }: HTMLAttributes<HTMLDivElem
   return <div className={cn("mx-auto w-full max-w-[1560px] px-5", className)} {...props} />;
 }
 
-export { AccountNavigation } from "./components/AccountNavigation.tsx";
-export type { AccountNavigationProps } from "./components/AccountNavigation.tsx";
+export { AccountNavigation, useNavSession } from "./components/AccountNavigation.tsx";
+export type { AccountNavigationProps, NavSessionUser } from "./components/AccountNavigation.tsx";
 
 export { SmartToolsLogoMark } from "./components/SmartToolsLogoMark.tsx";
 export type { SmartToolsLogoMarkProps } from "./components/SmartToolsLogoMark.tsx";
@@ -232,7 +232,7 @@ export function BrandLockup({ className, href, name }: { className?: string; hre
   );
   const content = (
     <>
-      <SmartToolsLogoMark aria-hidden="true" className="aspect-square h-full w-auto shrink-0" />
+      <SmartToolsLogoMark aria-hidden="true" className="aspect-square h-full w-auto shrink-0" height={30} width={30} />
       <span className="flex h-full flex-col justify-center gap-1 leading-none">
         <Text className="block">{name}</Text>
         {name !== "SmartTools" ? <Caption className="block text-muted-foreground">by SmartTools</Caption> : null}
@@ -302,7 +302,12 @@ export function ProductHeader({
           className="flex w-fit shrink-0 items-center gap-2 rounded-lg text-foreground no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 compact:col-start-1 compact:row-start-1"
           href={publicSiteUrl ? new URL(localizeHref("/", locale), publicSiteUrl).href : localizeHref("/", locale)}
         >
-          <SmartToolsLogoMark className={cn("shrink-0", compact ? "size-10" : "size-10 xl:size-12")} />
+          <SmartToolsLogoMark
+            aria-hidden="true"
+            className={cn("shrink-0", compact ? "size-10" : "size-10 xl:size-12")}
+            height={compact ? 40 : 48}
+            width={compact ? 40 : 48}
+          />
           <span
             className={cn(
               "flex flex-col gap-0.5",
@@ -494,7 +499,7 @@ export function ToolPageShell({
         ) : null}
 
         <AppContainer
-          className={cn("pt-3 pb-6 outline-none sm:pt-[18px] sm:pb-8", workspaceClassName)}
+          className={cn("pt-3 pb-24 outline-none sm:pt-[18px] sm:pb-8", workspaceClassName)}
           id={workspaceId}
           tabIndex={-1}
         >

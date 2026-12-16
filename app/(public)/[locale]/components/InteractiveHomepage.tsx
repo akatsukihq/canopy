@@ -134,7 +134,16 @@ const PLACEHOLDER_EXAMPLES = [
 function EagerToolIcon({ icon, size = 20 }: { icon: ResolvedIcon; size?: number }) {
   if (icon.kind === "url") {
     return (
-      <img alt="" crossOrigin="anonymous" decoding="async" height={size} loading="eager" src={icon.url} width={size} />
+      <img
+        alt=""
+        aria-hidden="true"
+        crossOrigin="anonymous"
+        decoding="async"
+        height={size}
+        loading="eager"
+        src={icon.url}
+        width={size}
+      />
     );
   }
   return (
@@ -779,8 +788,10 @@ export function InteractiveHomepage({
                     aria-hidden="true"
                     className="size-full object-cover"
                     decoding="async"
+                    height={52}
                     loading="eager"
                     src="https://images.unsplash.com/photo-1552845108-5f775a2ccb9b?auto=format&fit=crop&w=240&q=80"
+                    width={52}
                   />
                 </span>
                 <div className="min-w-0">
@@ -927,8 +938,11 @@ export function InteractiveHomepage({
                                   imagePreview && idx === 0 ? (
                                     <img
                                       alt=""
+                                      aria-hidden="true"
                                       className="size-4 shrink-0 rounded-xs object-cover ring-1 ring-primary/15"
+                                      height={16}
                                       src={imagePreview.url}
+                                      width={16}
                                     />
                                   ) : (
                                     <FileImage aria-hidden="true" className="size-4 shrink-0" />
@@ -1197,7 +1211,9 @@ export function InteractiveHomepage({
                               <img
                                 alt={files[0]?.name ?? "Dropped image preview"}
                                 className="mx-auto max-h-40 w-auto rounded-xl object-contain"
+                                height={imagePreview.height || 160}
                                 src={imagePreview.url}
+                                width={imagePreview.width || 240}
                               />
                             </div>
                           ) : null}

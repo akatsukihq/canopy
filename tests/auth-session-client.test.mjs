@@ -50,10 +50,32 @@ beforeEach(() => {
   fixture.authError = null;
   fixture.authorizationError = null;
   fixture.queries = 0;
+  fixture.headers = null;
+  fixture.sessionQuery = null;
+});
+
+test("anonymous requests without a session cookie short-circuit before calling Better Auth or Postgres", async () => {
+  fixture.session = {
+    session: { id: "session-1" },
+    user: { id: "user-1", name: "Ashish", status: "active" },
+  };
+  fixture.authError = new Error("auth should not be called without a session cookie");
+
+  for (const headers of [new Headers(), new Headers({ cookie: "theme=dark; other=1" })]) {
+    expect(await getSession(headers)).toBe(null);
+    expect(await getOptionalSession(headers)).toBe(null);
+  }
+  expect(fixture.headers).toBe(null);
+  expect(fixture.queries).toBe(0);
+
+  fixture.authError = null;
+  const secureHeaders = new Headers({ cookie: "__Secure-smarttools.session_token=secure-token" });
+  expect((await getSession(secureHeaders, { includeAdmin: false })).user.name).toBe("Ashish");
+  expect(fixture.headers).toBe(secureHeaders);
 });
 
 test("sessions can omit admin enrichment while default callers still receive it", async () => {
-  const headers = new Headers({ cookie: "session=test" });
+  const headers = new Headers({ cookie: "smarttools.session_token=test" });
   fixture.session = {
     session: { id: "session-1" },
     user: { id: "user-1", name: "Ashish", status: "active" },
@@ -69,7 +91,7 @@ test("sessions can omit admin enrichment while default callers still receive it"
 });
 
 test("omitting admin enrichment still checks current session status and authentication failures", async () => {
-  const headers = new Headers();
+  const headers = new Headers({ cookie: "smarttools.session_token=test" });
   fixture.session = {
     session: { id: "session-1" },
     user: { id: "user-1", name: "Ashish", status: "active" },
@@ -89,7 +111,7 @@ test("omitting admin enrichment still checks current session status and authenti
 });
 
 test("account session uses active users' effective Admin entry grants, including custom roles", async () => {
-  const headers = new Headers({ cookie: "session=test" });
+  const headers = new Headers({ cookie: "smarttools.session_token=test" });
   fixture.session = {
     session: { id: "session-1" },
     user: { id: "user-1", name: "Ashish", status: "active" },

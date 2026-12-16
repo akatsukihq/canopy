@@ -546,6 +546,7 @@ export function PreviewIcon({ icon }: { icon: ToolIcon }) {
       {icon.kind === "url" ? (
         <img
           alt=""
+          aria-hidden="true"
           className="size-full object-cover"
           crossOrigin="anonymous"
           decoding="async"

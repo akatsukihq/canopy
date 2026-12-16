@@ -884,14 +884,18 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
           "No files loaded"
         ),
       before: (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 max-md:flex-wrap">
           <Select
             onValueChange={(val) => {
               if (val && val !== "custom" && val !== "empty") handleSelectStarter(val);
             }}
             value={activeDatasetId === "empty" ? "" : activeDatasetId}
           >
-            <SelectTrigger aria-label="Load sample dataset" className="w-auto min-w-[210px] max-w-[280px]" size="xs">
+            <SelectTrigger
+              aria-label="Load sample dataset"
+              className="w-auto min-w-[210px] max-w-[280px] max-md:min-w-0 max-md:max-w-full"
+              size="xs"
+            >
               <SelectValue placeholder="Load sample dataset…" />
             </SelectTrigger>
             <SelectContent>
@@ -990,7 +994,7 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
     >
       <WorkspaceSurface
         actions={
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 max-md:flex-wrap">
             {activeTab === "explorer" ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -1141,10 +1145,10 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
             ) : null}
           </div>
         }
-        className="h-full"
+        className="h-full max-md:[&>[data-slot=workspace-header]]:h-auto max-md:[&>[data-slot=workspace-header]]:flex-wrap max-md:[&>[data-slot=workspace-header]>div:first-child]:w-full max-md:[&>[data-slot=workspace-header]>div:first-child]:flex-none"
         purpose="result"
         title={
-          <TabsList className="h-[50px] gap-0 border-b-0 normal-case tracking-normal">
+          <TabsList className="h-[50px] gap-0 border-b-0 normal-case tracking-normal max-md:h-10">
             <TabsTrigger
               className="h-full gap-1.5 py-0 first:pl-0 group-data-[orientation=horizontal]/tabs:after:!bottom-0"
               value="explorer"
@@ -1188,7 +1192,7 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                   </div>
                   <Input
                     aria-label="File name for pasted logs"
-                    className="w-44 font-mono text-xs"
+                    className="w-44 font-mono text-xs max-md:w-full"
                     onChange={(event) => setPasteFileName(event.currentTarget.value)}
                     placeholder="pasted-logs.log"
                     value={pasteFileName}
@@ -1208,7 +1212,7 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                   placeholder="Paste JSONL, NDJSON, Nginx/Apache access or error logs, Syslog, key=value, or CSV/TSV rows…"
                   value={pasteText}
                 />
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2 max-md:flex-wrap">
                   <Caption className="text-muted-foreground">
                     Parsed locally in your browser · Ctrl/⌘ + Enter to load
                   </Caption>
@@ -1270,7 +1274,7 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
             {/* Single-row Filter Toolbar */}
             <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-muted/20 px-3 py-1.5">
               {/* Severity Level Toggle Chips */}
-              <div aria-label="Filter by log level" className="flex items-center gap-1" role="group">
+              <div aria-label="Filter by log level" className="flex items-center gap-1 max-md:flex-wrap" role="group">
                 {LOG_LEVELS.map((level) => {
                   const active = activeLevels.includes(level);
                   const count = levelCounts[level];
@@ -1423,7 +1427,7 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
             {/* Interactive Compact & Collapsible Error-Spike Timeline Histogram */}
             {showTimeline && histogramBuckets.length > 0 ? (
               <div className="shrink-0 border-b border-border bg-card">
-                <div className="flex items-center justify-between gap-2 px-3 py-1 text-[11px]">
+                <div className="flex items-center justify-between gap-2 px-3 py-1 text-[11px] max-md:flex-wrap">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <Overline className="shrink-0 text-[10px] leading-none text-muted-foreground">Timeline</Overline>
                     <div className="flex items-center gap-2 text-[10px] leading-none text-muted-foreground">
@@ -1441,7 +1445,7 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                       </span>
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] leading-none tabular-nums text-muted-foreground">
+                  <div className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] leading-none tabular-nums text-muted-foreground max-md:min-w-0 max-md:max-w-full max-md:shrink max-md:truncate">
                     {hoveredBucket ? (
                       <span>
                         {`${hoveredBucket.label} · ${hoveredBucket.total} events (${hoveredBucket.error} err, ${hoveredBucket.warn} warn)`}
@@ -1551,7 +1555,7 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
             ) : null}
 
             {/* Log Table + Smooth Slide-In Event Detail Inspector */}
-            <div className="min-h-0 flex-1 overflow-hidden">
+            <div className="min-h-0 flex-1 overflow-hidden max-md:min-h-[360px]">
               <SplitStack
                 className="h-full min-h-0"
                 defaultSize={65}
@@ -1571,7 +1575,9 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                       return (
                         <Table
                           className={
-                            selectedRow ? "w-full min-w-[520px] table-fixed text-xs" : "w-full table-fixed text-xs"
+                            selectedRow
+                              ? "w-full min-w-[520px] table-fixed text-xs"
+                              : "w-full table-fixed text-xs max-md:min-w-[600px]"
                           }
                         >
                           <TableHeader>
@@ -1951,8 +1957,8 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                         </div>
 
                         {/* Count, Percentage Share Bar & Actions */}
-                        <div className="flex shrink-0 items-center gap-3">
-                          <div className="w-28 space-y-1 text-right">
+                        <div className="flex shrink-0 items-center gap-3 max-md:w-full max-md:flex-wrap max-md:justify-between">
+                          <div className="w-28 space-y-1 text-right max-md:text-left">
                             <div className="flex items-baseline justify-end gap-1.5 font-mono tabular-nums">
                               <span className="text-xs font-semibold text-foreground">{group.count}</span>
                               <span className="text-[10px] text-muted-foreground">{`${group.sharePct}%`}</span>
@@ -1965,7 +1971,7 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1.5 max-md:flex-wrap">
                             <Button
                               onClick={() =>
                                 setExpandedGroupIds((prev) => {
@@ -2030,7 +2036,7 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
         ) : (
           /* TAB 3: SQL QUERY STUDIO */
           <div
-            className="flex min-h-0 flex-1 flex-col"
+            className="flex min-h-0 flex-1 flex-col max-md:min-h-[480px]"
             onKeyDownCapture={(event: KeyboardEvent<HTMLDivElement>) => {
               if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
               event.preventDefault();
@@ -2038,10 +2044,10 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
               void runSqlQuery();
             }}
           >
-            <ResizablePanelGroup className="min-h-0 flex-1" orientation="vertical">
+            <ResizablePanelGroup className="min-h-0 flex-1 max-md:min-h-[480px]" orientation="vertical">
               {/* Editor Pane (35%) */}
               <ResizablePanel className="min-h-0 min-w-0 overflow-hidden" defaultSize="35%" minSize="18%">
-                <div className="h-full min-h-0">
+                <div className="h-full min-h-0 max-md:min-h-[160px]">
                   <CodeEditor
                     aria-label="SQL query editor"
                     className="h-full"
@@ -2094,8 +2100,8 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
 
               {/* Query Output Pane (65%) */}
               <ResizablePanel className="min-h-0 min-w-0 overflow-hidden" defaultSize="65%" minSize="25%">
-                <div className="flex h-full min-h-0 flex-col">
-                  <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/20 px-3 py-1.5 text-xs">
+                <div className="flex h-full min-h-0 flex-col max-md:min-h-[240px]">
+                  <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/20 px-3 py-1.5 text-xs max-md:flex-wrap">
                     <div className="flex min-w-0 items-center gap-2">
                       {querySets.length > 1 ? (
                         <Tabs
@@ -2238,7 +2244,7 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                       <span className="tabular-nums">
                         {`Showing ${(sqlStartIdx + 1).toLocaleString()}–${Math.min(sqlStartIdx + sqlPageSize, sqlRows.length).toLocaleString()} of ${sqlRows.length.toLocaleString()} rows`}
                       </span>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 max-md:flex-wrap">
                         <Select
                           onValueChange={(val) => {
                             const n = Number(val);
@@ -2418,7 +2424,7 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                   </Button>
                 </div>
               ) : (
-                <div className="max-h-[42%] shrink-0 overflow-y-auto divide-y divide-border">
+                <div className="max-h-[42%] shrink-0 overflow-y-auto divide-y divide-border max-md:max-h-56">
                   {datasets.map((ds) => {
                     const active = selectedFileSchema?.id === ds.id;
                     return (

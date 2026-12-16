@@ -149,7 +149,7 @@ export function ResultSurface({
             <>
               {headerActions}
               {showViewTabs ? (
-                <TabsList asChild className="mr-2 gap-0 border-0 p-0">
+                <TabsList asChild className="mr-1 gap-0 border-0 p-0 sm:mr-2">
                   <ButtonGroup aria-label={t("resultView")}>
                     {resultViews.map((view) => (
                       <Button
@@ -213,7 +213,7 @@ export function ResultSurface({
             )
           ) : undefined
         }
-        title={resolvedTitle}
+        title={showViewTabs ? <span className="max-sm:sr-only">{resolvedTitle}</span> : resolvedTitle}
         variant={variant}
       >
         {showViewTabs

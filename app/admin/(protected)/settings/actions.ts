@@ -46,6 +46,7 @@ export async function saveSettingsAction(
     try {
       await saveSettings(await getActorUserId(), changes);
       revalidatePath("/admin/settings", "layout");
+      revalidatePath("/", "layout");
       return { status: "success", message: "Settings saved." };
     } catch (error) {
       if (error instanceof SystemLimitValueError || error instanceof RuntimeSettingValueError) {

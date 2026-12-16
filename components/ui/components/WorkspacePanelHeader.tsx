@@ -17,7 +17,7 @@ export function WorkspacePanelHeader({
     <header
       {...props}
       className={cn(
-        "@container flex h-[51px] min-w-0 shrink-0 items-center gap-3 border-b border-border px-4",
+        "@container flex min-h-[44px] min-w-0 shrink-0 items-center gap-2 border-b border-border px-3 py-1.5 sm:h-[51px] sm:gap-3 sm:px-4 sm:py-0",
         className,
       )}
       data-slot="workspace-header"

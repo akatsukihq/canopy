@@ -21,9 +21,11 @@ import {
   useWorkbenchPresentation,
   type WorkbenchView,
 } from "@/components/ui/components/workbench-presentation";
+import { useMobileWorkbench } from "@/components/ui/components/mobile-workbench-dock";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Settings, SlidersHorizontal } from "lucide";
 import { MorphIcon } from "morphicons/react";
 import { Children, type HTMLAttributes, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 type StackDirection = "row" | "column";
 type StackGap = "none" | "xs" | "sm" | "md" | "lg";
@@ -124,6 +126,8 @@ export type SplitStackProps = Omit<HTMLAttributes<HTMLDivElement>, "children" | 
   layoutSwitchable?: boolean;
   /** Hides the secondary pane until content is available, preserving the primary workspace. */
   secondaryHidden?: boolean;
+  /** Route collapsible pane to either Settings or Sidebar tab in the mobile bottom sheet. */
+  mobileSheetKind?: "settings" | "sidebar";
   storageKey?: string;
 };
 
@@ -162,6 +166,7 @@ function SplitStack({
   resizable = true,
   presentation = false,
   layoutSwitchable = true,
+  mobileSheetKind,
   secondaryHidden,
   storageKey,
   style,
@@ -170,6 +175,7 @@ function SplitStack({
   const t = useTranslations("Workbench");
   const panes = Children.toArray(children);
   const presentationContext = useWorkbenchPresentation();
+  const mobileDock = useMobileWorkbench();
   const focusView = useWorkbenchPaneView(
     presentation,
     layoutSwitchable ? (defaultOrientation === "vertical" ? "stacked" : "side-by-side") : undefined,
@@ -195,7 +201,32 @@ function SplitStack({
   const [animateCollapse, setAnimateCollapse] = useState(false);
   const narrow = useNarrowWorkbench();
   const stacked = (orientation === "horizontal" || presentation) && narrow;
-  const view = presentation && narrow && !presentationContext?.focused ? mobileView : focusView;
+  const isMobileDockActive = Boolean(mobileDock?.isMobile && !presentationContext?.focused);
+  const resolvedSheetKind: "settings" | "sidebar" = mobileSheetKind ?? "sidebar";
+  const mobileSheetLabel = collapseLabel ?? t(collapseSide === "primary" ? "primaryPanel" : "secondaryPanel");
+
+  const registerPresentation = mobileDock?.registerPresentation;
+  useEffect(() => {
+    if (!isMobileDockActive || !presentation || !registerPresentation) return;
+    return registerPresentation({ id: splitId });
+  }, [isMobileDockActive, presentation, registerPresentation, splitId]);
+
+  const registerSheetPanel = mobileDock?.registerSheetPanel;
+  useEffect(() => {
+    if (!isMobileDockActive || !collapsible || !registerSheetPanel) return;
+    return registerSheetPanel({
+      id: splitId,
+      kind: resolvedSheetKind,
+      label: mobileSheetLabel,
+    });
+  }, [collapsible, isMobileDockActive, mobileSheetLabel, registerSheetPanel, resolvedSheetKind, splitId]);
+
+  const view =
+    presentation && narrow && !presentationContext?.focused
+      ? isMobileDockActive && mobileDock
+        ? mobileDock.activeView
+        : mobileView
+      : focusView;
   const inputHidden = presentation && view === "preview";
   const previewHidden = presentation && view === "input";
 
@@ -293,16 +324,26 @@ function SplitStack({
             : ChevronDown;
 
   if (stacked) {
+    const portalHost =
+      isMobileDockActive && collapsible
+        ? resolvedSheetKind === "settings"
+          ? mobileDock?.settingsPortalHost
+          : mobileDock?.sidebarPortalHost
+        : null;
+    const dockHandlesCollapse = isMobileDockActive && collapsible;
+    const primaryInSheet = dockHandlesCollapse && collapseSide === "primary";
+    const secondaryInSheet = dockHandlesCollapse && collapseSide === "secondary";
+
     return (
       <div
-        className={cn("flex h-full min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto", className)}
+        className={cn("flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto", className)}
         data-collapsed={collapsed ?? undefined}
         data-orientation={orientation}
         data-stack="split"
         style={style}
         {...props}
       >
-        {presentation && !presentationContext?.focused ? (
+        {presentation && !presentationContext?.focused && !isMobileDockActive ? (
           <SegmentedControl
             className="shrink-0 items-center border-b border-border p-2"
             items={[
@@ -313,7 +354,7 @@ function SplitStack({
             value={mobileView}
           />
         ) : null}
-        {collapsible ? (
+        {collapsible && !dockHandlesCollapse ? (
           <div className="flex shrink-0 justify-end border-b border-border p-2">
             <Button
               aria-controls={collapseSide === "primary" ? primaryPaneId : secondaryPaneId}
@@ -328,36 +369,58 @@ function SplitStack({
             </Button>
           </div>
         ) : null}
-        <div
-          className={cn(
-            "min-w-0 shrink-0 overflow-visible",
-            inputHidden || collapsed === "primary"
-              ? "hidden"
-              : previewHidden || collapsed === "secondary"
-                ? "min-h-0 flex-1 [&>*]:h-full"
-                : undefined,
-          )}
-          inert={inputHidden || undefined}
-          data-split-pane="primary"
-          id={primaryPaneId}
-        >
-          {panes[0]}
-        </div>
-        <div
-          className={cn(
-            "min-w-0 shrink-0 overflow-visible",
-            previewHidden || collapsed === "secondary"
-              ? "hidden"
-              : inputHidden || collapsed === "primary"
-                ? "min-h-0 flex-1 [&>*]:h-full"
-                : undefined,
-          )}
-          inert={previewHidden || undefined}
-          data-split-pane="secondary"
-          id={secondaryPaneId}
-        >
-          {panes[1]}
-        </div>
+        {primaryInSheet ? (
+          portalHost ? (
+            createPortal(
+              <div className="min-h-0 min-w-0" data-split-pane="primary" id={primaryPaneId}>
+                {panes[0]}
+              </div>,
+              portalHost,
+            )
+          ) : null
+        ) : (
+          <div
+            className={cn(
+              "min-w-0 overflow-visible",
+              inputHidden || (!dockHandlesCollapse && collapsed === "primary")
+                ? "hidden"
+                : previewHidden || secondaryInSheet || collapsed === "secondary"
+                  ? "flex min-h-0 flex-1 flex-col [&>*]:min-h-0 [&>*]:flex-1"
+                  : "min-h-[260px] shrink-0",
+            )}
+            inert={inputHidden || undefined}
+            data-split-pane="primary"
+            id={primaryPaneId}
+          >
+            {panes[0]}
+          </div>
+        )}
+        {secondaryInSheet ? (
+          portalHost ? (
+            createPortal(
+              <div className="min-h-0 min-w-0" data-split-pane="secondary" id={secondaryPaneId}>
+                {panes[1]}
+              </div>,
+              portalHost,
+            )
+          ) : null
+        ) : (
+          <div
+            className={cn(
+              "min-w-0 overflow-visible",
+              previewHidden || (!dockHandlesCollapse && collapsed === "secondary")
+                ? "hidden"
+                : inputHidden || primaryInSheet || collapsed === "primary"
+                  ? "flex min-h-0 flex-1 flex-col [&>*]:min-h-0 [&>*]:flex-1"
+                  : "min-h-[260px] shrink-0",
+            )}
+            inert={previewHidden || undefined}
+            data-split-pane="secondary"
+            id={secondaryPaneId}
+          >
+            {panes[1]}
+          </div>
+        )}
       </div>
     );
   }
@@ -516,6 +579,7 @@ function SettingsStack(props: Omit<SplitStackProps, "collapsedIcon" | "collapseL
   return (
     <SplitStack
       collapsible
+      mobileSheetKind="settings"
       {...props}
       collapsedIcon={Settings}
       collapseLabel={t("settingsPanel")}

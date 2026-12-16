@@ -67,6 +67,7 @@ export function CatalogHero({ suite }: { suite: keyof typeof HERO_CONFIG }) {
         </div>
         <Image
           alt=""
+          aria-hidden="true"
           className="mx-auto h-auto w-full max-w-[560px]"
           fetchPriority="high"
           height={cfg.height}

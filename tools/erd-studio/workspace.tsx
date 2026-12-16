@@ -497,6 +497,12 @@ function ErdCanvasInner({
   const { zoom } = useViewport();
   const [showMiniMap, setShowMiniMap] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 767.98px)").matches) {
+      setShowMiniMap(false);
+    }
+  }, []);
   const [nodes, setNodes, onNodesChange] = useNodesState<ErdTableNodeType>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<ErdRelationEdgeType>([]);
 
@@ -585,7 +591,7 @@ function ErdCanvasInner({
         className={
           fullscreen
             ? "fixed inset-0 z-50 h-full w-full min-w-0 bg-[#fcfcfd]"
-            : "relative h-full w-full min-w-0 bg-[#fcfcfd]"
+            : "relative h-full min-h-[420px] w-full min-w-0 bg-[#fcfcfd] md:min-h-0"
         }
       >
         {graph.tables.length === 0 ? (
@@ -1308,8 +1314,8 @@ export default function ErdStudioWorkspace(props: WorkspaceProps) {
       <div className="flex h-full min-h-[540px] w-full min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card">
         {/* Compact Top Toolbar (uniform h-8 controls, single row at 1280×720) */}
         <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-border bg-muted/30 px-3 py-1.5">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <div className="w-[172px] shrink-0">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 md:flex-initial">
+            <div className="min-w-0 flex-1 md:w-[172px] md:flex-none md:shrink-0">
               <Select
                 aria-label="Starter schema template"
                 onChange={(event) => handleSelectTemplate(event.target.value)}
@@ -1324,25 +1330,27 @@ export default function ErdStudioWorkspace(props: WorkspaceProps) {
               </Select>
             </div>
 
-            <Tabs onValueChange={(val) => setViewMode(val as ViewMode)} value={viewMode}>
-              <TabsList className="h-8" variant="segmented">
-                <TabsTrigger className="h-6 px-2.5 text-xs" value="split">
-                  Split
-                </TabsTrigger>
-                <TabsTrigger className="h-6 px-2.5 text-xs" value="canvas">
-                  Canvas
-                </TabsTrigger>
-                <TabsTrigger className="h-6 px-2.5 text-xs" value="export">
-                  Export
-                </TabsTrigger>
-                <TabsTrigger className="h-6 px-2.5 text-xs" value="sandbox">
-                  Live SQL Sandbox
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
+            <div className="max-w-full overflow-x-auto">
+              <Tabs onValueChange={(val) => setViewMode(val as ViewMode)} value={viewMode}>
+                <TabsList className="h-8" variant="segmented">
+                  <TabsTrigger className="h-6 px-2 text-xs md:px-2.5" value="split">
+                    Split
+                  </TabsTrigger>
+                  <TabsTrigger className="h-6 px-2 text-xs md:px-2.5" value="canvas">
+                    Canvas
+                  </TabsTrigger>
+                  <TabsTrigger className="h-6 px-2 text-xs md:px-2.5" value="export">
+                    Export
+                  </TabsTrigger>
+                  <TabsTrigger className="h-6 px-2 text-xs md:px-2.5" value="sandbox">
+                    Live SQL Sandbox
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
             <Popover.Root onOpenChange={setShowAddTableDialog} open={showAddTableDialog}>
               <Popover.Trigger asChild>
                 <Button size="sm" type="button" variant="outline">
@@ -1419,7 +1427,7 @@ export default function ErdStudioWorkspace(props: WorkspaceProps) {
                       <div className="max-h-72 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-card">
                         {newTableColumns.map((col, idx) => (
                           <div className="space-y-2 px-3 py-2.5 transition-colors hover:bg-muted/20" key={col.id}>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
                               <div className="min-w-0 flex-1">
                                 <Input
                                   aria-label={`Column ${idx + 1} name`}
@@ -1512,7 +1520,7 @@ export default function ErdStudioWorkspace(props: WorkspaceProps) {
                               </Button>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                               <Input
                                 aria-label={`Column ${idx + 1} default value`}
                                 code
@@ -1611,11 +1619,11 @@ export default function ErdStudioWorkspace(props: WorkspaceProps) {
         <div className="relative flex min-h-0 flex-1 overflow-hidden">
           {/* SPLIT / CANVAS MODE */}
           {viewMode === "split" || viewMode === "canvas" ? (
-            <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
               {/* Left Source Editor Pane (visible in Split mode) */}
               {viewMode === "split" ? (
-                <div className="flex min-h-0 w-[37%] min-w-[300px] max-w-[520px] shrink-0 flex-col border-r border-border bg-card">
-                  <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/20 px-2.5 py-1">
+                <div className="flex h-[280px] min-h-[240px] w-full shrink-0 flex-col border-b border-border bg-card md:h-auto md:min-h-0 md:w-[37%] md:min-w-[300px] md:max-w-[520px] md:border-r md:border-b-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/20 px-2.5 py-1">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <div className="w-[126px] shrink-0">
                         <Select
@@ -1709,7 +1717,7 @@ export default function ErdStudioWorkspace(props: WorkspaceProps) {
               ) : null}
 
               {/* Right Interactive ERD Canvas */}
-              <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+              <div className="relative flex min-h-[420px] min-w-0 flex-1 overflow-hidden md:min-h-0">
                 <ReactFlowProvider>
                   <ErdCanvasInner
                     graph={graph}
@@ -1727,175 +1735,187 @@ export default function ErdStudioWorkspace(props: WorkspaceProps) {
 
                 {/* Table Inspector Drawer (slides over right side of canvas when a table is selected) */}
                 {selectedTableObj ? (
-                  <div className="flex h-full w-[280px] shrink-0 flex-col border-l border-border bg-card shadow-sm">
-                    <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/35 px-3 py-2">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <Table2 aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
-                        <span className="truncate font-mono text-xs font-semibold">{selectedTableObj.name}</span>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              aria-label={`Delete table ${selectedTableObj.name}`}
-                              onClick={() => handleDeleteTable(selectedTableObj.name)}
-                              size="icon-xs"
-                              type="button"
-                              variant="ghost"
-                            >
-                              <Trash2 className="size-3.5 text-destructive" />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>Delete table</TooltipContent>
-                        </Tooltip>
-                        <Button
-                          aria-label="Close table inspector"
-                          onClick={() => setSelectedTableName(null)}
-                          size="icon-xs"
-                          type="button"
-                          variant="ghost"
-                        >
-                          <X className="size-3.5" />
-                        </Button>
-                      </div>
-                    </div>
-
-                    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
-                      <div>
-                        <Caption className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                          Columns ({selectedTableObj.columns.length})
-                        </Caption>
-                        <ul className="space-y-1.5">
-                          {selectedTableObj.columns.map((col) => (
-                            <li className="rounded-lg border border-border bg-muted/20 px-2.5 py-1.5" key={col.name}>
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="truncate font-mono text-xs font-medium">{col.name}</span>
-                                <span className="font-mono text-[10px] text-muted-foreground">{col.type}</span>
-                              </div>
-                              <div className="mt-1.5 flex items-center justify-between gap-1">
-                                <div className="flex items-center gap-1">
-                                  <button
-                                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                                      col.primaryKey
-                                        ? "bg-primary text-primary-foreground"
-                                        : "bg-muted text-muted-foreground hover:text-foreground"
-                                    }`}
-                                    onClick={() =>
-                                      handleToggleColumnFlag(selectedTableObj.name, col.name, "primaryKey")
-                                    }
-                                    type="button"
-                                  >
-                                    PK
-                                  </button>
-                                  <button
-                                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                                      !col.nullable
-                                        ? "bg-foreground text-background"
-                                        : "bg-muted text-muted-foreground hover:text-foreground"
-                                    }`}
-                                    onClick={() => handleToggleColumnFlag(selectedTableObj.name, col.name, "nullable")}
-                                    type="button"
-                                  >
-                                    NN
-                                  </button>
-                                  <button
-                                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                                      col.unique
-                                        ? "bg-primary/15 text-primary"
-                                        : "bg-muted text-muted-foreground hover:text-foreground"
-                                    }`}
-                                    onClick={() => handleToggleColumnFlag(selectedTableObj.name, col.name, "unique")}
-                                    type="button"
-                                  >
-                                    UQ
-                                  </button>
-                                </div>
-                                <button
-                                  aria-label={`Remove column ${col.name}`}
-                                  className="rounded p-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                  onClick={() => handleRemoveColumn(selectedTableObj.name, col.name)}
-                                  type="button"
-                                >
-                                  <Trash2 className="size-3" />
-                                </button>
-                              </div>
-                              {col.references ? (
-                                <div className="mt-1 flex items-center gap-1 font-mono text-[10px] text-success">
-                                  <Link2 className="size-2.5" />
-                                  <span>
-                                    → {col.references.table}.{col.references.column}
-                                  </span>
-                                </div>
-                              ) : null}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      {/* Quick Add Column Form */}
-                      <div className="rounded-lg border border-border bg-muted/15 p-2.5">
-                        <Caption className="mb-1.5 block text-[11px] font-semibold text-foreground">Add Column</Caption>
-                        <div className="space-y-2">
-                          <Input
-                            code
-                            onChange={(e) => setAddColName(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") handleAddColumnToTable(selectedTableObj.name);
-                            }}
-                            placeholder="column_name"
-                            size="xs"
-                            value={addColName}
-                          />
-                          <Select onChange={(e) => setAddColType(e.target.value)} size="xs" value={addColType}>
-                            <option value="varchar(120)">varchar(120)</option>
-                            <option value="text">text</option>
-                            <option value="uuid">uuid</option>
-                            <option value="integer">integer</option>
-                            <option value="bigint">bigint</option>
-                            <option value="boolean">boolean</option>
-                            <option value="timestamptz">timestamptz</option>
-                            <option value="numeric(12, 2)">numeric(12, 2)</option>
-                            <option value="jsonb">jsonb</option>
-                          </Select>
-                          <div className="flex items-center gap-2 text-[11px]">
-                            <label className="flex cursor-pointer items-center gap-1">
-                              <input
-                                checked={addColPk}
-                                onChange={(e) => setAddColPk(e.target.checked)}
-                                type="checkbox"
-                              />
-                              <span>PK</span>
-                            </label>
-                            <label className="flex cursor-pointer items-center gap-1">
-                              <input
-                                checked={addColNotNull}
-                                onChange={(e) => setAddColNotNull(e.target.checked)}
-                                type="checkbox"
-                              />
-                              <span>Not Null</span>
-                            </label>
-                            <label className="flex cursor-pointer items-center gap-1">
-                              <input
-                                checked={addColUnique}
-                                onChange={(e) => setAddColUnique(e.target.checked)}
-                                type="checkbox"
-                              />
-                              <span>Unique</span>
-                            </label>
-                          </div>
+                  <>
+                    <button
+                      aria-label="Close table inspector"
+                      className="absolute inset-0 z-20 bg-foreground/20 backdrop-blur-[1px] md:hidden"
+                      onClick={() => setSelectedTableName(null)}
+                      type="button"
+                    />
+                    <div className="absolute inset-y-0 right-0 z-30 flex h-full w-[min(320px,calc(100%-1rem))] shrink-0 flex-col border-l border-border bg-card shadow-lg md:static md:z-auto md:w-[280px] md:shadow-sm">
+                      <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/35 px-3 py-2">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <Table2 aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+                          <span className="truncate font-mono text-xs font-semibold">{selectedTableObj.name}</span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                aria-label={`Delete table ${selectedTableObj.name}`}
+                                onClick={() => handleDeleteTable(selectedTableObj.name)}
+                                size="icon-xs"
+                                type="button"
+                                variant="ghost"
+                              >
+                                <Trash2 className="size-3.5 text-destructive" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Delete table</TooltipContent>
+                          </Tooltip>
                           <Button
-                            className="w-full"
-                            onClick={() => handleAddColumnToTable(selectedTableObj.name)}
-                            size="xs"
+                            aria-label="Close table inspector"
+                            onClick={() => setSelectedTableName(null)}
+                            size="icon-xs"
                             type="button"
+                            variant="ghost"
                           >
-                            <Plus className="size-3" />
-                            <span>Add Column</span>
+                            <X className="size-3.5" />
                           </Button>
                         </div>
                       </div>
+
+                      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+                        <div>
+                          <Caption className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            Columns ({selectedTableObj.columns.length})
+                          </Caption>
+                          <ul className="space-y-1.5">
+                            {selectedTableObj.columns.map((col) => (
+                              <li className="rounded-lg border border-border bg-muted/20 px-2.5 py-1.5" key={col.name}>
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="truncate font-mono text-xs font-medium">{col.name}</span>
+                                  <span className="font-mono text-[10px] text-muted-foreground">{col.type}</span>
+                                </div>
+                                <div className="mt-1.5 flex items-center justify-between gap-1">
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                                        col.primaryKey
+                                          ? "bg-primary text-primary-foreground"
+                                          : "bg-muted text-muted-foreground hover:text-foreground"
+                                      }`}
+                                      onClick={() =>
+                                        handleToggleColumnFlag(selectedTableObj.name, col.name, "primaryKey")
+                                      }
+                                      type="button"
+                                    >
+                                      PK
+                                    </button>
+                                    <button
+                                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                                        !col.nullable
+                                          ? "bg-foreground text-background"
+                                          : "bg-muted text-muted-foreground hover:text-foreground"
+                                      }`}
+                                      onClick={() =>
+                                        handleToggleColumnFlag(selectedTableObj.name, col.name, "nullable")
+                                      }
+                                      type="button"
+                                    >
+                                      NN
+                                    </button>
+                                    <button
+                                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                                        col.unique
+                                          ? "bg-primary/15 text-primary"
+                                          : "bg-muted text-muted-foreground hover:text-foreground"
+                                      }`}
+                                      onClick={() => handleToggleColumnFlag(selectedTableObj.name, col.name, "unique")}
+                                      type="button"
+                                    >
+                                      UQ
+                                    </button>
+                                  </div>
+                                  <button
+                                    aria-label={`Remove column ${col.name}`}
+                                    className="rounded p-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                    onClick={() => handleRemoveColumn(selectedTableObj.name, col.name)}
+                                    type="button"
+                                  >
+                                    <Trash2 className="size-3" />
+                                  </button>
+                                </div>
+                                {col.references ? (
+                                  <div className="mt-1 flex items-center gap-1 font-mono text-[10px] text-success">
+                                    <Link2 className="size-2.5" />
+                                    <span>
+                                      → {col.references.table}.{col.references.column}
+                                    </span>
+                                  </div>
+                                ) : null}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        {/* Quick Add Column Form */}
+                        <div className="rounded-lg border border-border bg-muted/15 p-2.5">
+                          <Caption className="mb-1.5 block text-[11px] font-semibold text-foreground">
+                            Add Column
+                          </Caption>
+                          <div className="space-y-2">
+                            <Input
+                              code
+                              onChange={(e) => setAddColName(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") handleAddColumnToTable(selectedTableObj.name);
+                              }}
+                              placeholder="column_name"
+                              size="xs"
+                              value={addColName}
+                            />
+                            <Select onChange={(e) => setAddColType(e.target.value)} size="xs" value={addColType}>
+                              <option value="varchar(120)">varchar(120)</option>
+                              <option value="text">text</option>
+                              <option value="uuid">uuid</option>
+                              <option value="integer">integer</option>
+                              <option value="bigint">bigint</option>
+                              <option value="boolean">boolean</option>
+                              <option value="timestamptz">timestamptz</option>
+                              <option value="numeric(12, 2)">numeric(12, 2)</option>
+                              <option value="jsonb">jsonb</option>
+                            </Select>
+                            <div className="flex items-center gap-2 text-[11px]">
+                              <label className="flex cursor-pointer items-center gap-1">
+                                <input
+                                  checked={addColPk}
+                                  onChange={(e) => setAddColPk(e.target.checked)}
+                                  type="checkbox"
+                                />
+                                <span>PK</span>
+                              </label>
+                              <label className="flex cursor-pointer items-center gap-1">
+                                <input
+                                  checked={addColNotNull}
+                                  onChange={(e) => setAddColNotNull(e.target.checked)}
+                                  type="checkbox"
+                                />
+                                <span>Not Null</span>
+                              </label>
+                              <label className="flex cursor-pointer items-center gap-1">
+                                <input
+                                  checked={addColUnique}
+                                  onChange={(e) => setAddColUnique(e.target.checked)}
+                                  type="checkbox"
+                                />
+                                <span>Unique</span>
+                              </label>
+                            </div>
+                            <Button
+                              className="w-full"
+                              onClick={() => handleAddColumnToTable(selectedTableObj.name)}
+                              size="xs"
+                              type="button"
+                            >
+                              <Plus className="size-3" />
+                              <span>Add Column</span>
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                  </div>
+                  </>
                 ) : null}
               </div>
             </div>
@@ -1919,7 +1939,7 @@ export default function ErdStudioWorkspace(props: WorkspaceProps) {
                   ))}
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                   {exportTarget === "svg" ? (
                     <Button
                       onClick={() => setShowSvgPreview((prev) => !prev)}
@@ -2048,7 +2068,7 @@ export default function ErdStudioWorkspace(props: WorkspaceProps) {
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
                 {/* Query Editor */}
                 <div
-                  className="flex min-h-[180px] flex-col border-b border-border lg:w-[44%] lg:min-w-[300px] lg:border-r lg:border-b-0"
+                  className="flex h-[200px] min-h-[180px] shrink-0 flex-col border-b border-border md:h-auto md:shrink lg:w-[44%] lg:min-w-[300px] lg:border-r lg:border-b-0"
                   onKeyDownCapture={(event: KeyboardEvent<HTMLDivElement>) => {
                     if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
                     event.preventDefault();

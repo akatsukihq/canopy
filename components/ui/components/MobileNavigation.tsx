@@ -8,7 +8,7 @@ import { SavedToolsTrigger } from "./SavedTools.tsx";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { GlobalToolSearch, useToolSearch } from "./GlobalToolSearch.tsx";
-import { SITE_NAVIGATION_ITEMS, useSignOut, type AccountNavigationProps } from "./AccountNavigation.tsx";
+import { SITE_NAVIGATION_ITEMS, useNavSession, useSignOut, type AccountNavigationProps } from "./AccountNavigation.tsx";
 import { cn } from "../lib/utils.ts";
 import { matchBreakpoint } from "../lib/breakpoints.ts";
 
@@ -35,7 +35,7 @@ export function MobileNavigation({
   const menu = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const menuId = useId();
-  const user = account?.user;
+  const user = useNavSession(account ? account.user : null);
   const returnTo = account?.returnTo ?? currentHref;
   const target = `${user ? "/auth/profile" : "/auth"}?${new URLSearchParams({ returnTo: localizeHref(returnTo, locale) })}`;
   const siteHref = (path: string) =>

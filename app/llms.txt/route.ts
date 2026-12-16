@@ -13,6 +13,9 @@ export async function GET() {
     listPublishedBlogPosts().catch(() => ({ items: [] })),
   ]);
   return new Response(buildLlmsTxt(tools, config.appUrl, posts.slice(0, 10)), {
-    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" },
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+    },
   });
 }

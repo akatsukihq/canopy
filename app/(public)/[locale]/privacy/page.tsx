@@ -7,6 +7,8 @@ import PublicInfoChrome from "@/components/canopy/PublicInfoChrome";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { infoPageStructuredData } from "@/lib/seo/structuredData";
 
+export const revalidate = 3600;
+
 export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
   const [t, requestedLocale, inherited] = await Promise.all([getTranslations("Privacy"), getLocale(), parent]);
   const locale = isLocale(requestedLocale) ? requestedLocale : defaultLocale;

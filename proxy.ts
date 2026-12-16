@@ -95,7 +95,7 @@ export async function proxy(request: NextRequest) {
       "robots",
     );
   }
-  if (subdomain && !subdomain.indexable && pathname === "/sitemap.xml") {
+  if (subdomain && !subdomain.indexable && (pathname === "/sitemap.xml" || pathname.startsWith("/sitemap/"))) {
     return finish(new NextResponse(null, { status: 404 }), "blocked");
   }
 

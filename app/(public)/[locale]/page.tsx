@@ -1,14 +1,14 @@
 import { getLocale, getTranslations } from "next-intl/server";
-import { headers } from "next/headers";
 import type { Metadata, ResolvingMetadata } from "next";
 import { localizeHref, localizedAlternates, type Locale } from "@/lib/i18n/config";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { siteStructuredData } from "@/lib/seo/structuredData";
 import { CanopyFooter } from "@/components/canopy/CanopyFooter";
-import { getOptionalSession } from "@/lib/auth/session.ts";
 import { getMatchableTools } from "@/lib/tool-framework/catalog";
 import { AccountNavigation, ProductHeader, Toaster } from "@/components/ui/index.tsx";
 import { InteractiveHomepage } from "./components/InteractiveHomepage";
+
+export const revalidate = 3600;
 
 // A page-level `openGraph` replaces the inherited one, so carry the segment's image forward.
 export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
@@ -40,13 +40,10 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
 export default async function HomePage() {
   const [t, rawLocale] = await Promise.all([getTranslations("Home"), getLocale()]);
   const locale = rawLocale as Locale;
-  const [session, catalog] = await Promise.all([
-    getOptionalSession(await headers()),
-    getMatchableTools(locale).then(
-      (tools) => ({ tools, unavailable: false }),
-      () => ({ tools: [], unavailable: true }),
-    ),
-  ]);
+  const catalog = await getMatchableTools(locale).then(
+    (tools) => ({ tools, unavailable: false }),
+    () => ({ tools: [], unavailable: true }),
+  );
 
   const suiteCopy = {
     eyebrow: t("chooseSuite"),
@@ -69,8 +66,8 @@ export default async function HomePage() {
   return (
     <div className="platform-shell min-h-screen bg-background text-foreground">
       <ProductHeader
-        account={{ returnTo: "/", user: session?.user ?? null }}
-        actions={<AccountNavigation returnTo="/" user={session?.user ?? null} />}
+        account={{ returnTo: "/" }}
+        actions={<AccountNavigation returnTo="/" />}
         className="platform-header sticky top-0 z-50"
         href={localizeHref("/", locale)}
         name="SmartTools"

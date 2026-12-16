@@ -19,7 +19,6 @@ import {
 } from "@/lib/tool-framework/categories";
 import { getToolListings, type CatalogToolListing } from "@/lib/tool-framework/catalog";
 import { searchTools } from "@/lib/tool-catalog/index";
-import { getOptionalSession } from "@/lib/auth/session.ts";
 import {
   Caption,
   H2,
@@ -42,7 +41,6 @@ import {
   buttonVariants,
 } from "@/components/ui/index.tsx";
 import { ArrowRight, ArrowUpRight, LayoutGrid, LockKeyhole, Search, ShieldCheck } from "lucide-react";
-import { headers } from "next/headers";
 import { CategoryFilter } from "@/app/devtools/components/CategoryFilter";
 
 const SECTION_HEADING_CLASS = "mb-8 items-end";
@@ -88,6 +86,7 @@ export async function generateMetadata(
   const title = `${catalog("developerMetadataTitle")} | SmartTools`;
   const description = catalog("developerMetadataDescription");
   const url = localizeHref("/devtools", locale);
+  const parentImages = inherited.openGraph?.images?.length ? inherited.openGraph.images : inherited.twitter?.images;
   const openGraph: Metadata["openGraph"] = {
     title,
     description,
@@ -100,10 +99,13 @@ export async function generateMetadata(
     card: "summary_large_image",
     title,
     description,
+    images: parentImages?.length ? parentImages : undefined,
   };
 
   const q = first(params.q).trim();
-  const hasParamFilter = Boolean(first(params.category).trim() || first(params.view).trim());
+  const hasParamFilter = Boolean(
+    first(params.category).trim() || first(params.group).trim() || first(params.view).trim(),
+  );
 
   if (q) {
     return {
@@ -119,6 +121,7 @@ export async function generateMetadata(
     return {
       title: { absolute: title },
       description,
+      robots: { index: false, follow: true },
       alternates: { canonical: url },
       openGraph,
       twitter,
@@ -147,12 +150,11 @@ export default async function HomePage({
   ]);
   const locale = isLocale(requestedLocale) ? requestedLocale : defaultLocale;
   const catalog = await getTranslations("Catalog");
-  const requestHeaders = await headers();
   const params = await searchParams;
   const query = first(params.q).trim().slice(0, 80);
   const requestedCategory = first(params.category).slice(0, 80);
   const requestedGroup = first(params.group).slice(0, 80);
-  const [tools, session] = await Promise.all([getToolListings("devtools", locale), getOptionalSession(requestHeaders)]);
+  const tools = await getToolListings("devtools", locale);
   const category = resolveCategoryKey(requestedCategory, "devtools");
   const group = category ? "" : resolveCategoryGroupKey(requestedGroup, "devtools");
   const groupCategories = group ? new Set(categoriesForGroup(group)) : null;
@@ -211,8 +213,8 @@ export default async function HomePage({
   return (
     <div className="min-h-screen bg-background text-foreground">
       <ProductHeader
-        account={{ returnTo: "/devtools", user: session?.user ?? null }}
-        actions={<AccountNavigation returnTo="/devtools" user={session?.user ?? null} />}
+        account={{ returnTo: "/devtools" }}
+        actions={<AccountNavigation returnTo="/devtools" />}
         className="sticky top-0 z-50 bg-card/90 supports-[backdrop-filter]:bg-card/85 supports-[backdrop-filter]:backdrop-blur-xl"
         href={localizeHref("/devtools", locale)}
         name="Devtools"

@@ -3,17 +3,20 @@ import config from "@/lib/config/config.ts";
 const ALLOW_DIRECTIVES = [
   "Allow: /",
   "Disallow: /admin",
+  "Disallow: /admin/",
+  "Disallow: /*/admin",
+  "Disallow: /*/admin/",
   "Disallow: /api",
   "Disallow: /auth",
   "Disallow: /account",
+  "Disallow: /offline",
   "Disallow: /cdn-cgi/",
+  "Disallow: /*?q=*",
+  "Disallow: /*?returnTo=*",
   "Content-Signal: search=yes, ai-input=yes, ai-train=no",
 ];
 
-const BLOCK_TRAINING_DIRECTIVES = [
-  "Disallow: /",
-  "Content-Signal: search=no, ai-input=no, ai-train=no",
-];
+const BLOCK_TRAINING_DIRECTIVES = ["Disallow: /", "Content-Signal: search=no, ai-input=no, ai-train=no"];
 
 const AGENT_GROUPS: readonly { agents: readonly string[]; directives: readonly string[] }[] = [
   { agents: ["*"], directives: ALLOW_DIRECTIVES },
@@ -40,7 +43,7 @@ export function GET() {
   return new Response(buildRobotsTxt(config.appUrl), {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "public, max-age=3600",
+      "Cache-Control": "public, max-age=3600, s-maxage=3600",
     },
   });
 }

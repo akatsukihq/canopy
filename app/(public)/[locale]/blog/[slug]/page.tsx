@@ -12,7 +12,7 @@ import { BlogArticle } from "@/components/blog/BlogArticle";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumbStructuredData } from "@/lib/seo/structuredData";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 type Props = { params: Promise<{ slug: string }> };
 const loadPost = cache(async (slug: string) => {
   if (slug.length > 160 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) notFound();
@@ -22,10 +22,7 @@ const loadPost = cache(async (slug: string) => {
 });
 
 export async function generateMetadata({ params }: Props, parent?: ResolvingMetadata): Promise<Metadata> {
-  const [post, inherited] = await Promise.all([
-    loadPost((await params).slug),
-    parent ?? Promise.resolve(undefined),
-  ]);
+  const [post, inherited] = await Promise.all([loadPost((await params).slug), parent ?? Promise.resolve(undefined)]);
   return blogArticleMetadata(post, undefined, inherited?.openGraph?.images);
 }
 

@@ -300,7 +300,7 @@ export function PdfViewer({
         inert={!outlineOpen}
         data-preview-escape-boundary=""
         id={outlineId}
-        className="min-h-0 max-w-[35%] shrink-0 overflow-clip bg-muted"
+        className="min-h-0 max-w-[35%] shrink-0 overflow-clip bg-muted max-sm:absolute max-sm:inset-y-0 max-sm:left-0 max-sm:z-20 max-sm:max-w-[82%] max-sm:shadow-xl"
         onKeyDown={(event) => {
           if (event.key !== "Escape") return;
           event.preventDefault();
@@ -308,7 +308,7 @@ export function PdfViewer({
           outlineToggle.current?.focus();
         }}
       >
-        <div className="flex h-full w-max max-w-[35cqw] flex-col gap-3.5 border-r border-border p-3 sm:p-4.5">
+        <div className="flex h-full w-max max-w-[35cqw] flex-col gap-3.5 border-r border-border p-3 max-sm:w-[260px] max-sm:max-w-full sm:p-4.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <H3 className="text-foreground">{t("mediaOutline")}</H3>
             <Caption className="shrink-0 rounded-full border border-border bg-card px-2.5 py-1 text-muted-foreground">

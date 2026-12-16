@@ -521,7 +521,7 @@ export function LiveApiPanel({ schema, dataset, saveContext }: LiveApiPanelProps
         </div>
 
         {/* Full-width Endpoint Preview Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-2">
           <Overline className="text-foreground">Endpoint Preview</Overline>
           <span className="font-mono text-[11px] text-muted-foreground">
             /api/mock/&lt;slug&gt; · {endpoints.length} routes
@@ -543,7 +543,7 @@ export function LiveApiPanel({ schema, dataset, saveContext }: LiveApiPanelProps
                     className="flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-xs transition-colors hover:bg-muted/20"
                     key={ep.id}
                   >
-                    <span className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex min-w-0 max-w-full items-center gap-2.5">
                       <span
                         className={`inline-flex w-13 shrink-0 justify-center rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${HTTP_METHOD_CLASSES[ep.method]}`}
                       >
@@ -655,7 +655,7 @@ export function LiveApiPanel({ schema, dataset, saveContext }: LiveApiPanelProps
         {/* Left: Clickable Endpoints List */}
         <nav
           aria-label="Live API endpoints"
-          className="min-h-0 overflow-y-auto border-b border-border bg-card @[660px]:border-r @[660px]:border-b-0"
+          className="max-h-44 min-h-0 overflow-y-auto border-b border-border bg-card @[660px]:max-h-none @[660px]:border-r @[660px]:border-b-0"
         >
           <div className="divide-y divide-border">
             {endpointGroups.map((group) => (
@@ -701,7 +701,7 @@ export function LiveApiPanel({ schema, dataset, saveContext }: LiveApiPanelProps
         <div className="flex min-h-0 min-w-0 flex-col overflow-hidden">
           {/* Request Bar */}
           <div className="shrink-0 space-y-1.5 border-b border-border bg-muted/15 px-3 py-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap">
               <div className="w-[88px] shrink-0">
                 <Select
                   aria-label="HTTP method"
@@ -785,8 +785,12 @@ export function LiveApiPanel({ schema, dataset, saveContext }: LiveApiPanelProps
           </div>
 
           {/* Sub-tab Strip */}
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 py-1.5">
-            <div aria-label="Request and response views" className="flex items-center gap-1" role="tablist">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-1.5">
+            <div
+              aria-label="Request and response views"
+              className="flex max-w-full items-center gap-1 overflow-x-auto [scrollbar-width:none]"
+              role="tablist"
+            >
               {(
                 [
                   { id: "response", label: "Response" },
@@ -817,7 +821,7 @@ export function LiveApiPanel({ schema, dataset, saveContext }: LiveApiPanelProps
             </div>
 
             {/* Right contextual metadata / Copy action */}
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
               {effectiveRunnerTab === "response" && response ? (
                 <>
                   <span
@@ -906,7 +910,7 @@ export function LiveApiPanel({ schema, dataset, saveContext }: LiveApiPanelProps
                   <Strong className="text-xs font-semibold text-foreground">
                     Click Send to test this live endpoint
                   </Strong>
-                  <Caption className="max-w-md truncate font-mono text-[11px] text-muted-foreground">
+                  <Caption className="max-w-full truncate font-mono text-[11px] text-muted-foreground sm:max-w-md">
                     {reqMethod} {fullRequestUrl}
                   </Caption>
                 </div>

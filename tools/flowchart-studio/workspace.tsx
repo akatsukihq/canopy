@@ -47,6 +47,7 @@ import {
   Scan,
   Search,
   SendToBack,
+  Shapes,
   Trash2,
   Undo2,
   X,
@@ -295,6 +296,7 @@ function FlowchartStudioInner(props: WorkspaceProps) {
   const [edges, setEdges] = useState<FlowchartEdge[]>(() => initialDoc.edges);
   const [showMinimap, setShowMinimap] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState("");
   const [openSections, setOpenSections] = useState<Record<PaletteSectionId, boolean>>(initialOpenSections);
   const [history, setHistory] = useState<{ past: DiagramDocument[]; future: DiagramDocument[] }>({
@@ -817,6 +819,15 @@ function FlowchartStudioInner(props: WorkspaceProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  useEffect(() => {
+    if (!mobilePaletteOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setMobilePaletteOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobilePaletteOpen]);
+
   const filteredSections = PALETTE_SECTIONS.map((section) => ({
     ...section,
     items: section.items.filter((item) => matchesQuery(item, trimmedQuery)),
@@ -867,14 +878,27 @@ function FlowchartStudioInner(props: WorkspaceProps) {
   return (
     <TooltipProvider delayDuration={240}>
       <SettingsStack className="h-full" collapsible defaultSize={78} minSize={66}>
-        <div className="flex h-full min-h-0 min-w-0 overflow-hidden">
+        <div className="relative flex h-full min-h-0 min-w-0 overflow-hidden">
+          {mobilePaletteOpen ? (
+            <button
+              aria-label="Close shape library"
+              className="absolute inset-0 z-20 bg-foreground/20 backdrop-blur-[1px] md:hidden"
+              onClick={() => setMobilePaletteOpen(false)}
+              type="button"
+            />
+          ) : null}
+
           {/* Left Searchable 6-Category 2-Column Shape & Architecture Library */}
           <aside
             aria-label="Diagram shapes and blocks"
-            className="flex w-56 shrink-0 flex-col border-r border-border bg-muted/20"
+            className={
+              mobilePaletteOpen
+                ? "absolute inset-y-0 left-0 z-30 flex w-[min(280px,calc(100%-2.5rem))] shrink-0 flex-col border-r border-border bg-card shadow-lg md:static md:z-auto md:w-56 md:bg-muted/20 md:shadow-none"
+                : "hidden shrink-0 flex-col border-r border-border bg-muted/20 md:flex md:w-56"
+            }
           >
-            <div className="flex h-[51px] shrink-0 items-center border-b border-border bg-card/60 px-2.5">
-              <div className="relative w-full">
+            <div className="flex h-[51px] shrink-0 items-center gap-1.5 border-b border-border bg-card/60 px-2.5">
+              <div className="relative min-w-0 flex-1">
                 <Input
                   aria-label="Search shapes and architecture blocks"
                   className={paletteQuery ? "pr-7" : undefined}
@@ -896,6 +920,16 @@ function FlowchartStudioInner(props: WorkspaceProps) {
                   </button>
                 ) : null}
               </div>
+              <Button
+                aria-label="Close shape library"
+                className="shrink-0 md:hidden"
+                onClick={() => setMobilePaletteOpen(false)}
+                size="icon-xs"
+                type="button"
+                variant="ghost"
+              >
+                <X aria-hidden="true" className="size-3.5" />
+              </Button>
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
@@ -945,7 +979,10 @@ function FlowchartStudioInner(props: WorkspaceProps) {
                                   disabled={props.disabled}
                                   draggable={!props.disabled}
                                   key={item.id}
-                                  onClick={() => addPaletteItemAtCenter(item)}
+                                  onClick={() => {
+                                    addPaletteItemAtCenter(item);
+                                    setMobilePaletteOpen(false);
+                                  }}
                                   onDragStart={(event) => handlePaletteDragStart(event, item)}
                                   type="button"
                                 >
@@ -979,6 +1016,19 @@ function FlowchartStudioInner(props: WorkspaceProps) {
           <WorkspaceSurface
             actions={
               <div className="flex flex-wrap items-center gap-1">
+                <Button
+                  aria-expanded={mobilePaletteOpen}
+                  aria-label={mobilePaletteOpen ? "Close shapes library" : "Open shapes library"}
+                  className="md:hidden"
+                  disabled={props.disabled}
+                  onClick={() => setMobilePaletteOpen((open) => !open)}
+                  size="xs"
+                  type="button"
+                  variant={mobilePaletteOpen ? "secondary" : "outline"}
+                >
+                  <Shapes aria-hidden="true" className="size-3.5" />
+                  <span>Shapes</span>
+                </Button>
                 <TooltipIconButton
                   disabled={props.disabled || history.past.length === 0}
                   label="Undo (⌘Z)"
@@ -1064,13 +1114,17 @@ function FlowchartStudioInner(props: WorkspaceProps) {
                 </DropdownMenu>
               </div>
             }
-            className={fullscreen ? "fixed inset-0 z-50 flex flex-col bg-background" : "h-full min-h-0 min-w-0 flex-1"}
+            className={
+              fullscreen
+                ? "fixed inset-0 z-50 flex flex-col bg-background"
+                : "h-full min-h-[472px] min-w-0 flex-1 md:min-h-0"
+            }
             contentClassName="min-h-0 flex-1"
             purpose="preview"
             title="Diagram Canvas"
           >
             <div
-              className="relative min-h-0 flex-1 bg-white"
+              className="relative min-h-[420px] flex-1 bg-white md:min-h-0"
               onDragOver={handleCanvasDragOver}
               onDrop={handleCanvasDrop}
               ref={canvasContainerRef}
@@ -1172,7 +1226,7 @@ function FlowchartStudioInner(props: WorkspaceProps) {
               {/* Floating Bottom Canvas HUD */}
               <div
                 aria-label="Canvas controls"
-                className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border border-border bg-card/95 px-1.5 py-1 shadow-md backdrop-blur-xs"
+                className="absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 rounded-lg border border-border bg-card/95 px-1.5 py-1 shadow-md backdrop-blur-xs"
                 role="toolbar"
               >
                 <TooltipIconButton
@@ -1250,7 +1304,7 @@ function FlowchartStudioInner(props: WorkspaceProps) {
                       variant="ghost"
                     >
                       <LayoutGrid aria-hidden="true" />
-                      Auto-layout
+                      <span className="hidden sm:inline">Auto-layout</span>
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent side="top">Arrange nodes left to right</TooltipContent>

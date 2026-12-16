@@ -106,9 +106,9 @@ const messages = {
       developerMetadataTitle: "Free Online Developer Tools: JSON & Regex",
       developerMetadataDescription:
         "Free browser-based developer tools: format JSON, encode Base64, test regex, generate hashes and UUIDs, and convert formats instantly. No sign-up.",
-      mediaMetadataTitle: "Free Online PDF & Image Tools",
+      mediaMetadataTitle: "Free Online Image, Video & Audio Tools",
       mediaMetadataDescription:
-        "Free PDF and image tools that run in your browser: compress, convert, merge, split, crop, and resize files. Your files stay on your device. No sign-up.",
+        "Convert, compress, resize, and edit images, videos, and podcast audio directly in your browser. Strip EXIF, burn subtitles, and remove backgrounds locally.",
       mediaSupport: "Everyday media tasks, handled in your browser.",
       developerSupport: "Everyday developer tasks, without the busywork.",
       mediaPrivacy: "Your files stay on this device.",
@@ -322,9 +322,9 @@ const messages = {
       developerMetadataTitle: "मुफ़्त ऑनलाइन डेवलपर टूल: JSON, Base64, Regex और बहुत कुछ",
       developerMetadataDescription:
         "ब्राउज़र में चलने वाले मुफ़्त डेवलपर टूल: JSON फ़ॉर्मैट और जाँचें, Base64 एन्कोड करें, रेगुलर एक्सप्रेशन परखें, हैश और UUID बनाएँ और डेटा फ़ॉर्मैट बदलें। साइन-अप की ज़रूरत नहीं।",
-      mediaMetadataTitle: "मुफ़्त ऑनलाइन PDF और चित्र टूल",
+      mediaMetadataTitle: "मुफ़्त ऑनलाइन इमेज, वीडियो और ऑडियो टूल",
       mediaMetadataDescription:
-        "ब्राउज़र में चलने वाले मुफ़्त PDF और चित्र टूल: फ़ाइलें छोटी करें, बदलें, जोड़ें, अलग करें, क्रॉप करें और उनका आकार बदलें। आपकी फ़ाइलें आपके डिवाइस पर ही रहती हैं। साइन-अप की ज़रूरत नहीं।",
+        "सीधे अपने ब्राउज़र में इमेज, वीडियो और पॉडकास्ट ऑडियो कन्वर्ट, कंप्रेस, रीसाइज़ और एडिट करें। लोकल स्तर पर EXIF हटाएँ, सबटाइटल जोड़ें और बैकग्राउंड रिमूव करें।",
       mediaSupport: "मीडिया के रोज़मर्रा के काम, सीधे आपके ब्राउज़र में।",
       developerSupport: "डेवलपर के रोज़मर्रा के काम, बिना अनावश्यक मेहनत के।",
       mediaPrivacy: "आपकी फ़ाइलें इसी डिवाइस पर रहती हैं।",
@@ -539,9 +539,9 @@ const messages = {
       developerMetadataTitle: "Herramientas de desarrollo online gratis: JSON, Base64, regex y más",
       developerMetadataDescription:
         "Herramientas de desarrollo gratuitas que funcionan en tu navegador: formatea y valida JSON, codifica Base64, prueba expresiones regulares, genera hashes y UUID y convierte formatos de datos. Sin registro.",
-      mediaMetadataTitle: "Herramientas online gratis para PDF e imágenes",
+      mediaMetadataTitle: "Herramientas online gratis de imagen, vídeo y audio",
       mediaMetadataDescription:
-        "Herramientas gratuitas de PDF e imágenes que funcionan en tu navegador: comprime, convierte, une, divide, recorta y redimensiona archivos. Tus archivos no salen de tu dispositivo. Sin registro.",
+        "Convierte, comprime, redimensiona y edita imágenes, vídeos y audio de pódcast en tu navegador. Elimina EXIF, incrusta subtítulos y quita fondos localmente.",
       mediaSupport: "Tareas multimedia cotidianas, desde tu navegador.",
       developerSupport: "Tareas de desarrollo cotidianas, sin trabajo repetitivo.",
       mediaPrivacy: "Tus archivos permanecen en este dispositivo.",
@@ -758,9 +758,9 @@ const messages = {
       developerMetadataTitle: "Outils de développement en ligne gratuits : JSON, Base64, regex et plus",
       developerMetadataDescription:
         "Outils de développement gratuits qui fonctionnent dans votre navigateur : formatez et validez du JSON, encodez en Base64, testez des expressions régulières, générez des hachages et des UUID, et convertissez des formats de données. Sans inscription.",
-      mediaMetadataTitle: "Outils PDF et images en ligne gratuits",
+      mediaMetadataTitle: "Outils image, vidéo et audio en ligne gratuits",
       mediaMetadataDescription:
-        "Outils PDF et images gratuits qui fonctionnent dans votre navigateur : compressez, convertissez, fusionnez, divisez, recadrez et redimensionnez vos fichiers. Vos fichiers restent sur votre appareil. Sans inscription.",
+        "Convertissez, compressez, redimensionnez et éditez images, vidéos et audio de podcast dans votre navigateur. Supprimez l’EXIF, incrustez des sous-titres et détourez localement.",
       mediaSupport: "Les tâches multimédias quotidiennes, dans votre navigateur.",
       developerSupport: "Les tâches de développement quotidiennes, sans travail répétitif.",
       mediaPrivacy: "Vos fichiers restent sur cet appareil.",
@@ -977,9 +977,9 @@ const messages = {
       developerMetadataTitle: "Kostenlose Online-Entwicklertools: JSON, Base64, Regex und mehr",
       developerMetadataDescription:
         "Kostenlose Entwicklertools direkt im Browser: JSON formatieren und validieren, Base64 kodieren, reguläre Ausdrücke testen, Hashes und UUIDs erzeugen und Datenformate umwandeln. Ohne Anmeldung.",
-      mediaMetadataTitle: "Kostenlose Online-Tools für PDF und Bilder",
+      mediaMetadataTitle: "Kostenlose Online-Tools für Bilder, Video & Audio",
       mediaMetadataDescription:
-        "Kostenlose PDF- und Bildtools direkt im Browser: Dateien komprimieren, umwandeln, zusammenfügen, teilen, zuschneiden und skalieren. Ihre Dateien bleiben auf Ihrem Gerät. Ohne Anmeldung.",
+        "Konvertiere, komprimiere, skaliere und bearbeite Bilder, Videos und Podcast-Audio direkt im Browser. Entferne EXIF-Daten, brenne Untertitel ein und entferne Hintergründe lokal.",
       mediaSupport: "Alltägliche Medienaufgaben direkt im Browser.",
       developerSupport: "Alltägliche Entwickleraufgaben ohne Routinearbeit.",
       mediaPrivacy: "Deine Dateien bleiben auf diesem Gerät.",
@@ -1195,9 +1195,9 @@ const messages = {
       developerMetadataTitle: "Ferramentas de desenvolvimento online grátis: JSON, Base64, regex e mais",
       developerMetadataDescription:
         "Ferramentas de desenvolvimento gratuitas que funcionam no seu navegador: formate e valide JSON, codifique Base64, teste expressões regulares, gere hashes e UUIDs e converta formatos de dados. Sem cadastro.",
-      mediaMetadataTitle: "Ferramentas online grátis para PDF e imagens",
+      mediaMetadataTitle: "Ferramentas online grátis de imagem, vídeo e áudio",
       mediaMetadataDescription:
-        "Ferramentas gratuitas de PDF e imagens que funcionam no seu navegador: comprima, converta, junte, divida, recorte e redimensione arquivos. Seus arquivos ficam no seu dispositivo. Sem cadastro.",
+        "Converta, comprima, redimensione e edite imagens, vídeos e áudio de podcast direto no navegador. Remova EXIF, fixe legendas e tire fundos localmente.",
       mediaSupport: "Tarefas de mídia do dia a dia, direto no navegador.",
       developerSupport: "Tarefas de desenvolvimento sem trabalho repetitivo.",
       mediaPrivacy: "Seus arquivos ficam neste dispositivo.",
@@ -1408,9 +1408,9 @@ const messages = {
       developerMetadataTitle: "أدوات مطورين مجانية عبر الإنترنت: JSON وBase64 وRegex والمزيد",
       developerMetadataDescription:
         "أدوات مطورين مجانية تعمل في متصفحك: نسّق JSON وتحقّق منه، ورمّز Base64، واختبر التعابير النمطية، وأنشئ قيم التجزئة وUUID، وحوّل صيغ البيانات. دون تسجيل.",
-      mediaMetadataTitle: "أدوات PDF وصور مجانية عبر الإنترنت",
+      mediaMetadataTitle: "أدوات صور وفيديو وصوت مجانية عبر الإنترنت",
       mediaMetadataDescription:
-        "أدوات PDF وصور مجانية تعمل في متصفحك: اضغط الملفات وحوّلها وادمجها وقسّمها واقتصّها وغيّر حجمها. تبقى ملفاتك على جهازك. دون تسجيل.",
+        "حوّل واضغط وغيّر حجم وعدّل الصور والفيديو وصوت البودكاست مباشرة في متصفحك. أزل بيانات EXIF وادمج الترجمة واحذف الخلفيات محليًا.",
       mediaSupport: "مهام الوسائط اليومية، مباشرة في متصفحك.",
       developerSupport: "مهام التطوير اليومية دون الأعمال المتكررة.",
       mediaPrivacy: "تبقى ملفاتك على هذا الجهاز.",
@@ -1622,9 +1622,9 @@ const messages = {
       developerMetadataTitle: "免费在线开发者工具：JSON、Base64、正则表达式等",
       developerMetadataDescription:
         "在浏览器中运行的免费开发者工具：格式化和校验 JSON、Base64 编码、测试正则表达式、生成哈希值和 UUID，以及转换数据格式。无需注册。",
-      mediaMetadataTitle: "免费在线 PDF 和图片工具",
+      mediaMetadataTitle: "免费在线图片、视频与音频工具",
       mediaMetadataDescription:
-        "在浏览器中运行的免费 PDF 和图片工具：压缩、转换、合并、拆分、裁剪和调整文件大小。文件始终保留在你的设备上。无需注册。",
+        "直接在浏览器中转换、压缩、调整大小并编辑图片、视频和播客音频。在本地清除 EXIF、烧录字幕并移除背景。",
       mediaSupport: "日常媒体任务，在浏览器中轻松完成。",
       developerSupport: "完成日常开发任务，告别重复劳动。",
       mediaPrivacy: "您的文件始终保存在此设备上。",
@@ -1835,9 +1835,9 @@ const messages = {
       developerMetadataTitle: "無料のオンライン開発者ツール：JSON・Base64・正規表現など",
       developerMetadataDescription:
         "ブラウザで動く無料の開発者ツール。JSON の整形と検証、Base64 エンコード、正規表現のテスト、ハッシュや UUID の生成、データ形式の変換ができます。登録不要。",
-      mediaMetadataTitle: "無料のオンライン PDF・画像ツール",
+      mediaMetadataTitle: "無料オンライン画像・動画・音声ツール",
       mediaMetadataDescription:
-        "ブラウザで動く無料の PDF・画像ツール。ファイルの圧縮、変換、結合、分割、切り抜き、サイズ変更ができます。ファイルはお使いの端末から出ません。登録不要。",
+        "ブラウザ上で画像、動画、ポッドキャスト音声を直接変換・圧縮・リサイズ・編集。EXIF削除、字幕焼き込み、背景透過もローカルで完結します。",
       mediaSupport: "日々のメディア作業をブラウザで。",
       developerSupport: "日々の開発作業から単純作業を減らします。",
       mediaPrivacy: "ファイルはこのデバイス上に保存されます。",
@@ -2051,9 +2051,9 @@ const messages = {
       developerMetadataTitle: "Бесплатные онлайн-инструменты разработчика: JSON, Base64, регулярные выражения и другое",
       developerMetadataDescription:
         "Бесплатные инструменты разработчика прямо в браузере: форматируйте и проверяйте JSON, кодируйте Base64, тестируйте регулярные выражения, создавайте хеши и UUID, преобразуйте форматы данных. Без регистрации.",
-      mediaMetadataTitle: "Бесплатные онлайн-инструменты для PDF и изображений",
+      mediaMetadataTitle: "Бесплатные онлайн-инструменты для изображений, видео и аудио",
       mediaMetadataDescription:
-        "Бесплатные инструменты для PDF и изображений прямо в браузере: сжимайте, конвертируйте, объединяйте, разделяйте, обрезайте файлы и меняйте их размер. Файлы остаются на вашем устройстве. Без регистрации.",
+        "Конвертируйте, сжимайте, меняйте размер и редактируйте изображения, видео и аудио подкастов прямо в браузере. Удаляйте EXIF, вшивайте субтитры и убирайте фон локально.",
       mediaSupport: "Повседневные задачи с медиа прямо в браузере.",
       developerSupport: "Повседневные задачи разработки без лишней рутины.",
       mediaPrivacy: "Ваши файлы остаются на этом устройстве.",

@@ -25,6 +25,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactEle
 
 import { validateFileSelection, workspaceFileId } from "@/components/FileInput";
 import { SettingsStack, SplitStack, Stack } from "@/components/Stacks";
+import { useMobileWorkbench } from "@/components/ui/components/mobile-workbench-dock";
 import { GeneratedPdfPreview } from "@/components/GeneratedPdfPreview";
 import { ArtifactDownloadButton } from "@/components/ArtifactDownloadButton";
 import { ResultView } from "@/components/ResultView";
@@ -137,11 +138,14 @@ function FileThumbnail({ file }: { file: File }): ReactElement {
   return url && !failed ? (
     <img
       alt=""
+      aria-hidden="true"
       className="size-10 rounded-lg object-contain"
       decoding="async"
+      height={40}
       loading="lazy"
       onError={() => setFailed(true)}
       src={url}
+      width={40}
     />
   ) : (
     <FileText aria-hidden="true" />
@@ -557,12 +561,21 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
     return () => props.onToolbarActionsChange?.(null);
   }, [cancel, cancelRun, fixedOptions, persistentOutput, props.running, props.onToolbarActionsChange]);
 
+  const mobileDock = useMobileWorkbench();
+  const setActiveView = mobileDock?.setActiveView;
+  const isMobileDock = Boolean(mobileDock?.isMobile);
+
   useEffect(() => {
-    if (props.result && window.matchMedia("(max-width: 64rem)").matches) {
+    if (!props.result) return;
+    if (isMobileDock && setActiveView) {
+      setActiveView("preview");
+      return;
+    }
+    if (window.matchMedia("(max-width: 64rem)").matches) {
       const frame = requestAnimationFrame(() => document.getElementById(outputId)?.scrollIntoView({ block: "start" }));
       return () => cancelAnimationFrame(frame);
     }
-  }, [props.result, outputId]);
+  }, [isMobileDock, outputId, props.result, setActiveView]);
 
   useEffect(() => {
     if (props.running) setWasCancelled(false);
@@ -937,7 +950,7 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
         props.renderOptions()
       ) : hasSideSettings ? (
         <SettingsPanel
-          className={props.spec.optionsPanel?.layout === "grid" ? "grid-cols-2" : undefined}
+          className={props.spec.optionsPanel?.layout === "grid" ? "grid-cols-1 sm:grid-cols-2" : undefined}
           disabled={props.disabled}
           layout={props.spec.optionsPanel?.layout}
           onChange={props.onSettingChange}

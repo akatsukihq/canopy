@@ -76,6 +76,17 @@ export function organizationReference(appUrl = config.appUrl, options?: { suppor
   };
 }
 
+function websiteSearchAction(appUrl: string) {
+  return {
+    "@type": "SearchAction",
+    target: {
+      "@type": "EntryPoint",
+      urlTemplate: `${absolute("/devtools", appUrl)}?q={search_term_string}`,
+    },
+    "query-input": "required name=search_term_string",
+  };
+}
+
 /** Shared WebSite node so `@id` references from interior pages never dangle. */
 export function websiteReference(appUrl = config.appUrl) {
   return {
@@ -85,6 +96,7 @@ export function websiteReference(appUrl = config.appUrl) {
     url: absolute("/", appUrl),
     inLanguage: [...locales],
     publisher: { "@id": organizationId(appUrl) },
+    potentialAction: websiteSearchAction(appUrl),
   };
 }
 
@@ -110,6 +122,7 @@ export function siteStructuredData({
         description,
         inLanguage: locale,
         publisher: { "@id": organizationId(appUrl) },
+        potentialAction: websiteSearchAction(appUrl),
       },
     ],
   };
@@ -146,6 +159,7 @@ export function toolStructuredData({
   href,
   locale,
   updatedAt,
+  featureList,
   appUrl = config.appUrl,
 }: {
   suite: Suite;
@@ -155,10 +169,12 @@ export function toolStructuredData({
   href: string;
   locale: Locale;
   updatedAt?: Date | string;
+  featureList?: readonly string[];
   appUrl?: string;
 }) {
   const url = absolute(href, appUrl);
   const dateModified = resolveIsoDate(updatedAt);
+  const features = featureList?.map((feature) => feature.trim()).filter(Boolean);
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -177,6 +193,7 @@ export function toolStructuredData({
         isPartOf: { "@id": absolute("/#website", appUrl) },
         publisher: { "@id": organizationId(appUrl) },
         ...(dateModified ? { dateModified } : {}),
+        ...(features?.length ? { featureList: features } : {}),
       },
       breadcrumbs(
         [

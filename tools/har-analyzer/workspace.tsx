@@ -321,7 +321,7 @@ function KeyValueSection({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-44">Name</TableHead>
+                <TableHead className="w-44 max-md:w-32">Name</TableHead>
                 <TableHead>Value</TableHead>
               </TableRow>
             </TableHeader>
@@ -911,7 +911,7 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
             </Tooltip>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5 max-md:w-full max-md:flex-wrap">
             <Button
               className="h-8"
               disabled={props.disabled}
@@ -947,7 +947,7 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
 
         {/* 2. Faceted Filter Bar */}
         <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border bg-card px-3 py-2">
-          <div className="relative min-w-[180px] flex-1 max-w-[260px]">
+          <div className="relative min-w-[180px] flex-1 max-w-[260px] max-md:basis-full max-md:max-w-none">
             <Input
               aria-label="Filter requests by URL, host, header, or body"
               className="h-8 pr-7 text-xs"
@@ -1159,10 +1159,16 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
         </div>
 
         {/* 3. Resizable 2-Pane Split View: Request Table + Detail Inspector */}
-        <SplitStack className="min-h-0 flex-1" defaultSize={52} maxSize={72} minSize={34} presentation>
+        <SplitStack
+          className="min-h-0 flex-1 max-md:min-h-[420px]"
+          defaultSize={52}
+          maxSize={72}
+          minSize={34}
+          presentation
+        >
           {/* LEFT PANE: Request Table & Timing Waterfall */}
           <div className="flex h-full min-h-0 min-w-0 flex-col bg-card">
-            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+            <div className="min-h-0 flex-1 overflow-y-auto max-md:min-h-[320px] max-md:overflow-x-auto md:overflow-x-hidden">
               {visibleEntries.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
                   <Filter aria-hidden="true" className="size-6 text-muted-foreground" />
@@ -1175,7 +1181,7 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
                   </Button>
                 </div>
               ) : (
-                <table className="w-full table-fixed border-collapse text-left text-xs">
+                <table className="w-full table-fixed border-collapse text-left text-xs max-md:min-w-[620px]">
                   <thead className="sticky top-0 z-10 border-b border-border bg-muted/85 backdrop-blur-xs">
                     <tr className="font-caption text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                       <th className="w-9 px-2 py-2 text-right">#</th>
@@ -1516,7 +1522,7 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
                           return (
                             <div
                               key={phase.key}
-                              className="grid grid-cols-[126px_minmax(0,1fr)_68px] items-center gap-2 text-xs"
+                              className="grid grid-cols-[126px_minmax(0,1fr)_68px] items-center gap-2 text-xs max-md:grid-cols-[108px_minmax(0,1fr)_60px]"
                             >
                               <span className="flex items-center gap-1.5 text-muted-foreground">
                                 <span
@@ -1548,7 +1554,7 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
                       <Caption className="font-semibold uppercase tracking-wide text-muted-foreground">
                         Connection &amp; Payload Metadata
                       </Caption>
-                      <div className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-card p-3 text-xs">
+                      <div className="grid grid-cols-1 gap-2 rounded-lg border border-border bg-card p-3 text-xs md:grid-cols-2">
                         <div>
                           <Caption className="block text-muted-foreground">Host</Caption>
                           <InlineCode className="text-[11px]">{selectedEntry.host}</InlineCode>
@@ -1847,7 +1853,7 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
                           </Caption>
                         </div>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
+                      <div className="flex shrink-0 items-center gap-1.5 max-md:flex-wrap">
                         {sanitizeOutcome ? (
                           <CopyButton
                             content={JSON.stringify(sanitizeOutcome.sanitizedHar, null, 2)}

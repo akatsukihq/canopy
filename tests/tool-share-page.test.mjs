@@ -89,6 +89,7 @@ vi.mock("@/components/ui/index.tsx", () => ({
   TooltipTrigger: ({ children }) => children,
   TooltipContent: () => null,
   toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn() },
+  useNavSession: (user) => user,
 }));
 vi.mock("@/components/ToolIcon", () => ({ ToolIcon: () => null }));
 vi.mock("@/components/FileInput", () => ({ workspaceFileId: () => "test-file" }));

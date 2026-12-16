@@ -19,7 +19,6 @@ import {
   resolveCategoryKey,
   TOOL_CATEGORY_GROUPS,
 } from "@/lib/tool-framework/categories";
-import { getOptionalSession } from "@/lib/auth/session.ts";
 import {
   Caption,
   H2,
@@ -41,7 +40,6 @@ import {
   buttonVariants,
 } from "@/components/ui/index.tsx";
 import { LayoutGrid, LockKeyhole, Search, ShieldCheck, Zap } from "lucide-react";
-import { headers } from "next/headers";
 
 function first(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? "";
@@ -79,6 +77,7 @@ export async function generateMetadata(
   const title = `${catalog("mediaMetadataTitle")} | SmartTools`;
   const description = catalog("mediaMetadataDescription");
   const url = localizeHref("/media", locale);
+  const parentImages = inherited.openGraph?.images?.length ? inherited.openGraph.images : inherited.twitter?.images;
   const openGraph: Metadata["openGraph"] = {
     title,
     description,
@@ -91,10 +90,11 @@ export async function generateMetadata(
     card: "summary_large_image",
     title,
     description,
+    images: parentImages?.length ? parentImages : undefined,
   };
 
   const q = first(params.q).trim();
-  const hasParamFilter = Boolean(first(params.category).trim());
+  const hasParamFilter = Boolean(first(params.category).trim() || first(params.group).trim());
 
   if (q) {
     return {
@@ -110,6 +110,7 @@ export async function generateMetadata(
     return {
       title: { absolute: title },
       description,
+      robots: { index: false, follow: true },
       alternates: { canonical: url },
       openGraph,
       twitter,
@@ -138,7 +139,6 @@ export default async function HomePage({
   ]);
   const locale = isLocale(requestedLocale) ? requestedLocale : defaultLocale;
   const catalog = await getTranslations("Catalog");
-  const requestHeaders = await headers();
   const params = await searchParams;
   const query = first(params.q).trim().slice(0, 80);
   const requestedCategory = first(params.category).slice(0, 80);
@@ -146,7 +146,7 @@ export default async function HomePage({
   const category = resolveCategoryKey(requestedCategory, "media");
   const group = category ? "" : resolveCategoryGroupKey(requestedGroup, "media");
   const groupCategories = group ? new Set(categoriesForGroup(group)) : null;
-  const [tools, session] = await Promise.all([getToolListings("media", locale), getOptionalSession(requestHeaders)]);
+  const tools = await getToolListings("media", locale);
   const categoryLabel = category ? categories(category) : group ? TOOL_CATEGORY_GROUPS[group].label : "";
   const filteredTools = searchTools(
     tools.filter((tool) => {
@@ -162,8 +162,8 @@ export default async function HomePage({
   return (
     <div className="min-h-screen bg-background text-foreground">
       <ProductHeader
-        account={{ returnTo: "/media", user: session?.user ?? null }}
-        actions={<AccountNavigation returnTo="/media" user={session?.user ?? null} />}
+        account={{ returnTo: "/media" }}
+        actions={<AccountNavigation returnTo="/media" />}
         href={localizeHref("/media", locale)}
         name="Media Tools"
       />

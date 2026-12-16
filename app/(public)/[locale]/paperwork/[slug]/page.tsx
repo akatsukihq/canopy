@@ -1,4 +1,3 @@
-import { getOptionalSession } from "@/lib/auth/session.ts";
 import { getPublishedTemplates } from "@/lib/admin/index.ts";
 import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
@@ -7,13 +6,14 @@ import { getCommonMessages } from "@/lib/i18n/messages";
 import { formatToolMessage, toolMessageTree } from "@/lib/tool-framework/translations";
 import type { DocumentType } from "@/lib/invoice-templates/index.ts";
 import type { Metadata, ResolvingMetadata } from "next";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import App from "@/app/paperwork/components/App";
 import { getPaperworkTools } from "@/lib/tool-framework/catalog";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { toolStructuredData } from "@/lib/seo/structuredData";
+
+export const revalidate = 3600;
 
 const DOCUMENT_TYPE_BY_COMPONENT_KEY: Record<string, DocumentType | null> = {
   "invoice-generator": "invoice",
@@ -34,44 +34,44 @@ type PaperworkTool = NonNullable<Awaited<ReturnType<typeof getPaperworkTool>>>;
 
 const DEFAULT_ENGLISH_SEARCH_COPY: Record<string, { title: string; description: string }> = {
   "invoice-generator": {
-    title: "Free Online Invoice Generator (PDF Export)",
+    title: "Free Invoice Generator — Printable PDF Tool",
     description:
-      "Create itemized client invoices with tax, discounts, payment terms, and instant PDF download in your browser. No account or accounting setup required.",
+      "Create professional printable invoices with reusable business details, line-item tax and discount totals, clean themes, and instant PDF export locally.",
   },
   "receipt-generator": {
-    title: "Free Online Payment Receipt Generator",
+    title: "Free Receipt Generator — Printable Payment",
     description:
-      "Generate clean payment receipts with line items, payment methods, reference numbers, and ready-to-share PDF exports directly in your browser.",
+      "Generate clean, itemized payment receipts for clients and completed invoices with custom business details, tax totals, and instant printable PDF export.",
   },
   "expense-report": {
-    title: "Free Expense Report Generator (PDF & CSV)",
+    title: "Expense Report Generator — Free Printable",
     description:
-      "Organize reimbursable business expenses by category, date, and totals, then export clean PDF or CSV reports in your browser without sign-up.",
+      "Organize itemized business expenses by category, calculate reimbursement totals automatically, and print clean expense reports directly in your browser.",
   },
   "mileage-log": {
-    title: "Free Business Mileage Log & Deduction Tracker",
+    title: "Mileage Log Tracker — Free Tax Deductions",
     description:
-      "Record business trips, odometer readings, and standard mileage rates to calculate reimbursement totals and export IRS-ready PDF or CSV logs.",
+      "Record business trips, calculate deductible mileage totals with current standard rates, and export clean audit-ready mileage logs locally in your browser.",
   },
   "quarterly-tax-estimator": {
-    title: "Free Quarterly Estimated Tax Calculator (US)",
+    title: "Quarterly Tax Estimator — US Self-Employed",
     description:
-      "Estimate federal quarterly self-employment and income tax payments for freelancers and sole proprietors with clear schedules. For planning only.",
+      "Estimate federal US quarterly self-employment and income tax payments for freelancers and contractors with clear deduction breakdowns and zero signup.",
   },
   "w9-request": {
-    title: "Free W-9 Form Request & Preparation Tool",
+    title: "W-9 Request Template — Free Contractor Tool",
     description:
-      "Prepare contractor W-9 taxpayer details, business classification, and printable PDF records in your browser with clear verification checklists.",
+      "Prepare clear contractor W-9 request letters and track tax-form collection checklists for US vendors and freelancers with zero account or upload needed.",
   },
   "1099-nec-tracker": {
-    title: "Free 1099-NEC Contractor Payment Tracker",
+    title: "1099-NEC Contractor Payment Tracker — Free",
     description:
-      "Track nonemployee compensation by vendor, monitor the annual reporting threshold, and export clean year-end 1099-NEC summaries in your browser.",
+      "Track independent contractor payouts all year, monitor US 1099-NEC reporting thresholds automatically, and export clean year-end summaries privately.",
   },
   "resume-builder": {
-    title: "Free ATS Resume & CV Builder (Selectable PDF Export)",
+    title: "Free ATS Resume Builder — PDF & JD Matcher",
     description:
-      "Create ATS-friendly single-column resumes with live structural checks, offline job-description keyword matching, local PDF import, and free watermark-free PDF export.",
+      "Build ATS-friendly single-column resumes with live structure checks, offline job-description keyword matching, PDF import, and selectable-text PDF export.",
   },
 };
 
@@ -101,6 +101,10 @@ export async function generateMetadata(
 
   if (!tool || !(tool.componentKey in DOCUMENT_TYPE_BY_COMPONENT_KEY)) notFound();
   const { title, description } = searchCopy(tool, locale);
+  const resolvedParent = await parent;
+  const parentImages = resolvedParent.openGraph?.images?.length
+    ? resolvedParent.openGraph.images
+    : resolvedParent.twitter?.images;
 
   return {
     title,
@@ -113,12 +117,13 @@ export async function generateMetadata(
       type: "website",
       url: tool.href,
       siteName: "SmartTools",
-      images: (await parent).openGraph?.images,
+      images: resolvedParent.openGraph?.images,
     },
     twitter: {
       card: "summary_large_image",
       title: `${title} | SmartTools`,
       description,
+      images: parentImages?.length ? parentImages : undefined,
     },
     alternates: localizedAlternatesFor(tool.href, locale, tool.availableLocales),
   };
@@ -127,17 +132,23 @@ export async function generateMetadata(
 export default async function ToolPage({ params }: { params: Promise<{ slug: string; locale: string }> }) {
   const { slug, locale } = await params;
   if (!isLocale(locale)) notFound();
-  const requestHeaders = await headers();
-  const [tool, tools, session, common] = await Promise.all([
+  const [tool, tools, common] = await Promise.all([
     getPaperworkTool(slug, locale),
     getPaperworkTools(locale),
-    getOptionalSession(requestHeaders),
     getTranslations("Common"),
   ]);
 
   if (!tool || !(tool.componentKey in DOCUMENT_TYPE_BY_COMPONENT_KEY)) notFound();
   const documentType = DOCUMENT_TYPE_BY_COMPONENT_KEY[tool.componentKey];
   const templates = documentType ? await getPublishedTemplates(documentType) : [];
+  const navTools = tools.map((candidate) => ({
+    id: candidate.id,
+    componentKey: candidate.componentKey,
+    slug: candidate.slug,
+    name: candidate.name,
+    description: candidate.description,
+    href: candidate.href,
+  }));
 
   return (
     <>
@@ -149,6 +160,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
           description: searchCopy(tool, locale).description,
           href: tool.href,
           locale,
+          updatedAt: tool.updatedAt,
         })}
       />
       <NextIntlClientProvider
@@ -159,11 +171,10 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
           availableLocales={tool.availableLocales}
           account={{
             returnTo: tool.href,
-            user: session?.user ?? null,
           }}
           componentKey={tool.componentKey}
           templates={templates}
-          tools={tools}
+          tools={navTools}
         />
       </NextIntlClientProvider>
     </>

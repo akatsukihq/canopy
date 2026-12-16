@@ -39,6 +39,7 @@ import type { ErDiagramExportHandle, ErForeignKeyInfo, ErSchema } from "@/compon
 import { downloadResultContent } from "@/components/ResultView";
 import { SplitStack } from "@/components/Stacks";
 import type { WorkspaceProps } from "@/components/ToolWorkspace";
+import { useMobileWorkbench } from "@/components/ui/components/mobile-workbench-dock";
 import {
   Badge,
   Button,
@@ -504,6 +505,41 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
     saveContext.activeSave.slug,
   );
 
+  const mobileDock = useMobileWorkbench();
+  const isMobileDock = Boolean(mobileDock?.isMobile);
+  const setMobileFabAction = mobileDock?.setFabAction;
+  const hasTables = schema.tables.length > 0;
+
+  const regenerateRef = useRef<() => void>(() => {});
+  regenerateRef.current = () => {
+    const nextSeed = createRandomSeed();
+    commitSchema((prev) => ({ ...prev, seed: nextSeed }));
+    onSettingChangeRef.current("seed", nextSeed);
+    setRegenNonce((n) => n + 1);
+    toast.success(`Regenerated with seed "${nextSeed}"`);
+  };
+
+  useEffect(() => {
+    if (!isMobileDock || !setMobileFabAction) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      if (!hasTables) {
+        setMobileFabAction(null);
+        return;
+      }
+      setMobileFabAction({
+        kind: "regenerate",
+        label: "Regenerate dataset",
+        onAction: () => regenerateRef.current(),
+      });
+    });
+    return () => {
+      cancelled = true;
+      setMobileFabAction(null);
+    };
+  }, [hasTables, isMobileDock, lifecycle, setMobileFabAction]);
+
   // Register top workbench toolbar actions & live status telemetry (single Presets dropdown + Import Schema + Regenerate + Reset)
   useEffect(() => {
     const isEmpty = schema.tables.length === 0;
@@ -565,13 +601,7 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                   <Button
                     aria-label="Regenerate dataset with a new seed"
                     disabled={isEmpty}
-                    onClick={() => {
-                      const nextSeed = createRandomSeed();
-                      commitSchema((prev) => ({ ...prev, seed: nextSeed }));
-                      onSettingChangeRef.current("seed", nextSeed);
-                      setRegenNonce((n) => n + 1);
-                      toast.success(`Regenerated with seed "${nextSeed}"`);
-                    }}
+                    onClick={() => regenerateRef.current()}
                     size="xs"
                     type="button"
                     variant={
@@ -1135,6 +1165,259 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
     }
   }
 
+  const activeTabActions =
+    activeTab === "schema" && activeTable ? (
+      <div className="flex w-full items-center gap-1.5 md:w-auto">
+        <div className="min-w-0 flex-1 md:w-[150px] md:flex-none">
+          <Input
+            aria-label="Active table name"
+            code
+            leadingIcon={<Table2 className="size-3.5" />}
+            onBlur={(event) => handleRenameTable(activeTable.id, event.currentTarget.value)}
+            onChange={(event) => {
+              const nextVal = event.currentTarget.value;
+              updateActiveTable((tbl) => ({ ...tbl, name: nextVal }));
+            }}
+            size="xs"
+            value={activeTable.name}
+          />
+        </div>
+        <Button className="shrink-0" onClick={handleAddColumn} size="xs" type="button" variant="outline">
+          <Plus aria-hidden="true" className="size-3.5" />
+          Add Column
+        </Button>
+      </div>
+    ) : activeTab === "preview" && activeGeneratedTable ? (
+      <div className="flex w-full flex-wrap items-center gap-1.5 md:w-auto md:flex-nowrap">
+        <div className="relative min-w-[140px] flex-1 md:w-44 md:flex-none @2xl:w-56">
+          <Input
+            aria-label="Search generated rows"
+            leadingIcon={<Search className="size-3.5" />}
+            onChange={(event) => {
+              setPreviewSearch(event.currentTarget.value);
+              setPreviewPage(1);
+            }}
+            placeholder={`Search ${activeGeneratedTable.tableName}…`}
+            size="xs"
+            value={previewSearch}
+          />
+          {previewSearch ? (
+            <Button
+              aria-label="Clear search"
+              className="absolute top-1 right-1 !size-6 !min-h-6 !p-0"
+              onClick={() => {
+                setPreviewSearch("");
+                setPreviewPage(1);
+              }}
+              size="icon-xs"
+              type="button"
+              variant="ghost"
+            >
+              <X aria-hidden="true" className="size-3" />
+            </Button>
+          ) : null}
+        </div>
+        {previewSearch ? (
+          <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+            {filteredPreviewRows.length.toLocaleString()}/{activeGeneratedTable.rows.length.toLocaleString()}
+          </span>
+        ) : null}
+        <div className="w-[98px] shrink-0">
+          <Select
+            aria-label="Rows per page"
+            onChange={(event) => {
+              setPreviewPageSize(Number.parseInt(event.currentTarget.value, 10) || 50);
+              setPreviewPage(1);
+            }}
+            size="xs"
+            value={String(previewPageSize)}
+          >
+            {PREVIEW_PAGE_SIZES.map((sz) => (
+              <option key={sz} value={String(sz)}>
+                {sz} / page
+              </option>
+            ))}
+          </Select>
+        </div>
+        <Popover.Root>
+          <Popover.Trigger asChild>
+            <Button size="xs" type="button" variant="outline">
+              <BarChart3 aria-hidden="true" className="size-3.5" />
+              Stats
+            </Button>
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Content
+              align="end"
+              className="z-50 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-md outline-none"
+              collisionPadding={16}
+              sideOffset={8}
+            >
+              <div className="flex items-center justify-between border-b border-border bg-muted/30 px-3 py-2">
+                <span className="truncate text-xs font-semibold text-foreground">
+                  Column Stats · <span className="font-mono">{activeGeneratedTable.tableName}</span>
+                </span>
+                <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+                  {activeGeneratedTable.rows.length.toLocaleString()} rows
+                </span>
+              </div>
+              <div className="max-h-72 divide-y divide-border overflow-y-auto">
+                {activeGeneratedTable.stats.map((stat) => (
+                  <div className="flex items-center justify-between gap-3 px-3 py-1.5 text-xs" key={stat.columnName}>
+                    <span className="truncate font-mono font-medium text-foreground">{stat.columnName}</span>
+                    <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums">
+                      <span className="text-muted-foreground">{stat.nonNullPercent}% non-null</span>
+                      <span aria-hidden="true" className="text-border">
+                        ·
+                      </span>
+                      <span className="text-primary">{stat.uniqueCount.toLocaleString()} unique</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root>
+      </div>
+    ) : activeTab === "er" && schema.tables.length > 0 ? (
+      <div className="flex items-center gap-1.5">
+        <Button onClick={handleExportErSvg} size="xs" type="button" variant="outline">
+          <Download aria-hidden="true" className="size-3.5" />
+          Export SVG
+        </Button>
+        <Button onClick={() => void handleExportErPng()} size="xs" type="button" variant="default">
+          <Download aria-hidden="true" className="size-3.5" />
+          Export PNG
+        </Button>
+      </div>
+    ) : activeTab === "export" && exportPreview ? (
+      <div className="flex w-full flex-wrap items-center gap-1.5 md:w-auto md:flex-nowrap md:gap-1">
+        <div className="w-[98px] shrink-0">
+          <Select
+            aria-label="Export format"
+            onChange={(event) => setExportFormat(event.currentTarget.value as ExportFormat)}
+            size="xs"
+            value={exportFormat}
+          >
+            {EXPORT_FORMATS.map((fmt) => (
+              <option key={fmt.id} value={fmt.id}>
+                {fmt.label}
+              </option>
+            ))}
+          </Select>
+        </div>
+
+        {exportFormat !== "sqlite" && schema.tables.length > 0 ? (
+          <div className="w-[100px] shrink-0">
+            <Select
+              aria-label="Export table"
+              onChange={(event) => {
+                const nextVal = event.currentTarget.value;
+                if (nextVal === "__all__") {
+                  setExportScope("all");
+                } else {
+                  setExportScope("selected");
+                  setSelectedTableId(nextVal);
+                  setPreviewPage(1);
+                }
+              }}
+              size="xs"
+              value={
+                isMultiTableExportFormat && exportScope === "all" && schema.tables.length > 1
+                  ? "__all__"
+                  : (activeTable?.id ?? "")
+              }
+            >
+              {isMultiTableExportFormat && schema.tables.length > 1 ? (
+                <option value="__all__">All ({schema.tables.length})</option>
+              ) : null}
+              {schema.tables.map((tbl) => (
+                <option key={tbl.id} value={tbl.id}>
+                  {tbl.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ) : null}
+
+        {exportFormat === "sql" ? (
+          <div className="w-[94px] shrink-0">
+            <Select
+              aria-label="SQL dialect"
+              onChange={(event) => setSqlDialect(event.currentTarget.value as SqlDialect)}
+              size="xs"
+              value={sqlDialect}
+            >
+              <option value="postgresql">PostgreSQL</option>
+              <option value="sqlite">SQLite</option>
+              <option value="mysql">MySQL</option>
+            </Select>
+          </div>
+        ) : null}
+
+        {exportFormat === "json" ? (
+          <div className="w-[92px] shrink-0">
+            <Select
+              aria-label="JSON formatting"
+              onChange={(event) => setPrettyJson(event.currentTarget.value === "pretty")}
+              size="xs"
+              value={prettyJson ? "pretty" : "compact"}
+            >
+              <option value="pretty">Pretty</option>
+              <option value="compact">Compact</option>
+            </Select>
+          </div>
+        ) : null}
+
+        {exportFormat !== "sqlite" ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                aria-label="Copy output"
+                onClick={() => void handleCopyExport()}
+                size="icon-xs"
+                type="button"
+                variant="outline"
+              >
+                {copiedExport ? (
+                  <Check aria-hidden="true" className="size-3.5 text-success" />
+                ) : (
+                  <Copy aria-hidden="true" className="size-3.5" />
+                )}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{copiedExport ? "Copied!" : "Copy output"}</TooltipContent>
+          </Tooltip>
+        ) : null}
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              disabled={buildingSqlite}
+              onClick={() => void handleDownloadExport()}
+              size="xs"
+              type="button"
+              variant="default"
+            >
+              {buildingSqlite ? (
+                <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
+              ) : (
+                <Download aria-hidden="true" className="size-3.5" />
+              )}
+              {exportFormat === "sqlite" && buildingSqlite ? "Building…" : "Download"}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            Download{" "}
+            {exportFormat === "sqlite"
+              ? `${schema.tables.length === 1 ? schema.tables[0].name : "mock-dataset"}.sqlite`
+              : exportPreview.fileName}{" "}
+            ({exportPreview.totalRows.toLocaleString()} rows)
+          </TooltipContent>
+        </Tooltip>
+      </div>
+    ) : null;
+
   return (
     <TooltipProvider delayDuration={250}>
       <div className="flex h-full min-h-0 w-full flex-col bg-card text-foreground">
@@ -1146,6 +1429,7 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
           defaultSize={78}
           maxSize={85}
           minSize={68}
+          mobileSheetKind="sidebar"
           storageKey="canopy:mock-data-split-v2"
         >
           {/* Left Primary Workspace */}
@@ -1155,273 +1439,24 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
             value={activeTab}
           >
             <WorkspacePanelHeader
-              className="gap-1.5 px-2.5"
-              actions={
-                activeTab === "schema" && activeTable ? (
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-[150px]">
-                      <Input
-                        aria-label="Active table name"
-                        code
-                        leadingIcon={<Table2 className="size-3.5" />}
-                        onBlur={(event) => handleRenameTable(activeTable.id, event.currentTarget.value)}
-                        onChange={(event) => {
-                          const nextVal = event.currentTarget.value;
-                          updateActiveTable((tbl) => ({ ...tbl, name: nextVal }));
-                        }}
-                        size="xs"
-                        value={activeTable.name}
-                      />
-                    </div>
-                    <Button onClick={handleAddColumn} size="xs" type="button" variant="outline">
-                      <Plus aria-hidden="true" className="size-3.5" />
-                      Add Column
-                    </Button>
-                  </div>
-                ) : activeTab === "preview" && activeGeneratedTable ? (
-                  <div className="flex items-center gap-1.5">
-                    <div className="relative w-44 @2xl:w-56">
-                      <Input
-                        aria-label="Search generated rows"
-                        leadingIcon={<Search className="size-3.5" />}
-                        onChange={(event) => {
-                          setPreviewSearch(event.currentTarget.value);
-                          setPreviewPage(1);
-                        }}
-                        placeholder={`Search ${activeGeneratedTable.tableName}…`}
-                        size="xs"
-                        value={previewSearch}
-                      />
-                      {previewSearch ? (
-                        <Button
-                          aria-label="Clear search"
-                          className="absolute top-1 right-1 !size-6 !min-h-6 !p-0"
-                          onClick={() => {
-                            setPreviewSearch("");
-                            setPreviewPage(1);
-                          }}
-                          size="icon-xs"
-                          type="button"
-                          variant="ghost"
-                        >
-                          <X aria-hidden="true" className="size-3" />
-                        </Button>
-                      ) : null}
-                    </div>
-                    {previewSearch ? (
-                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
-                        {filteredPreviewRows.length.toLocaleString()}/
-                        {activeGeneratedTable.rows.length.toLocaleString()}
-                      </span>
-                    ) : null}
-                    <div className="w-[98px] shrink-0">
-                      <Select
-                        aria-label="Rows per page"
-                        onChange={(event) => {
-                          setPreviewPageSize(Number.parseInt(event.currentTarget.value, 10) || 50);
-                          setPreviewPage(1);
-                        }}
-                        size="xs"
-                        value={String(previewPageSize)}
-                      >
-                        {PREVIEW_PAGE_SIZES.map((sz) => (
-                          <option key={sz} value={String(sz)}>
-                            {sz} / page
-                          </option>
-                        ))}
-                      </Select>
-                    </div>
-                    <Popover.Root>
-                      <Popover.Trigger asChild>
-                        <Button size="xs" type="button" variant="outline">
-                          <BarChart3 aria-hidden="true" className="size-3.5" />
-                          Stats
-                        </Button>
-                      </Popover.Trigger>
-                      <Popover.Portal>
-                        <Popover.Content
-                          align="end"
-                          className="z-50 w-80 overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-md outline-none"
-                          collisionPadding={16}
-                          sideOffset={8}
-                        >
-                          <div className="flex items-center justify-between border-b border-border bg-muted/30 px-3 py-2">
-                            <span className="truncate text-xs font-semibold text-foreground">
-                              Column Stats · <span className="font-mono">{activeGeneratedTable.tableName}</span>
-                            </span>
-                            <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
-                              {activeGeneratedTable.rows.length.toLocaleString()} rows
-                            </span>
-                          </div>
-                          <div className="max-h-72 divide-y divide-border overflow-y-auto">
-                            {activeGeneratedTable.stats.map((stat) => (
-                              <div
-                                className="flex items-center justify-between gap-3 px-3 py-1.5 text-xs"
-                                key={stat.columnName}
-                              >
-                                <span className="truncate font-mono font-medium text-foreground">
-                                  {stat.columnName}
-                                </span>
-                                <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums">
-                                  <span className="text-muted-foreground">{stat.nonNullPercent}% non-null</span>
-                                  <span aria-hidden="true" className="text-border">
-                                    ·
-                                  </span>
-                                  <span className="text-primary">{stat.uniqueCount.toLocaleString()} unique</span>
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        </Popover.Content>
-                      </Popover.Portal>
-                    </Popover.Root>
-                  </div>
-                ) : activeTab === "er" && schema.tables.length > 0 ? (
-                  <div className="flex items-center gap-1.5">
-                    <Button onClick={handleExportErSvg} size="xs" type="button" variant="outline">
-                      <Download aria-hidden="true" className="size-3.5" />
-                      Export SVG
-                    </Button>
-                    <Button onClick={() => void handleExportErPng()} size="xs" type="button" variant="default">
-                      <Download aria-hidden="true" className="size-3.5" />
-                      Export PNG
-                    </Button>
-                  </div>
-                ) : activeTab === "export" && exportPreview ? (
-                  <div className="flex items-center gap-1">
-                    <div className="w-[98px] shrink-0">
-                      <Select
-                        aria-label="Export format"
-                        onChange={(event) => setExportFormat(event.currentTarget.value as ExportFormat)}
-                        size="xs"
-                        value={exportFormat}
-                      >
-                        {EXPORT_FORMATS.map((fmt) => (
-                          <option key={fmt.id} value={fmt.id}>
-                            {fmt.label}
-                          </option>
-                        ))}
-                      </Select>
-                    </div>
-
-                    {exportFormat !== "sqlite" && schema.tables.length > 0 ? (
-                      <div className="w-[100px] shrink-0">
-                        <Select
-                          aria-label="Export table"
-                          onChange={(event) => {
-                            const nextVal = event.currentTarget.value;
-                            if (nextVal === "__all__") {
-                              setExportScope("all");
-                            } else {
-                              setExportScope("selected");
-                              setSelectedTableId(nextVal);
-                              setPreviewPage(1);
-                            }
-                          }}
-                          size="xs"
-                          value={
-                            isMultiTableExportFormat && exportScope === "all" && schema.tables.length > 1
-                              ? "__all__"
-                              : (activeTable?.id ?? "")
-                          }
-                        >
-                          {isMultiTableExportFormat && schema.tables.length > 1 ? (
-                            <option value="__all__">All ({schema.tables.length})</option>
-                          ) : null}
-                          {schema.tables.map((tbl) => (
-                            <option key={tbl.id} value={tbl.id}>
-                              {tbl.name}
-                            </option>
-                          ))}
-                        </Select>
-                      </div>
-                    ) : null}
-
-                    {exportFormat === "sql" ? (
-                      <div className="w-[94px] shrink-0">
-                        <Select
-                          aria-label="SQL dialect"
-                          onChange={(event) => setSqlDialect(event.currentTarget.value as SqlDialect)}
-                          size="xs"
-                          value={sqlDialect}
-                        >
-                          <option value="postgresql">PostgreSQL</option>
-                          <option value="sqlite">SQLite</option>
-                          <option value="mysql">MySQL</option>
-                        </Select>
-                      </div>
-                    ) : null}
-
-                    {exportFormat === "json" ? (
-                      <div className="w-[92px] shrink-0">
-                        <Select
-                          aria-label="JSON formatting"
-                          onChange={(event) => setPrettyJson(event.currentTarget.value === "pretty")}
-                          size="xs"
-                          value={prettyJson ? "pretty" : "compact"}
-                        >
-                          <option value="pretty">Pretty</option>
-                          <option value="compact">Compact</option>
-                        </Select>
-                      </div>
-                    ) : null}
-
-                    {exportFormat !== "sqlite" ? (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            aria-label="Copy output"
-                            onClick={() => void handleCopyExport()}
-                            size="icon-xs"
-                            type="button"
-                            variant="outline"
-                          >
-                            {copiedExport ? (
-                              <Check aria-hidden="true" className="size-3.5 text-success" />
-                            ) : (
-                              <Copy aria-hidden="true" className="size-3.5" />
-                            )}
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>{copiedExport ? "Copied!" : "Copy output"}</TooltipContent>
-                      </Tooltip>
-                    ) : null}
-
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          disabled={buildingSqlite}
-                          onClick={() => void handleDownloadExport()}
-                          size="xs"
-                          type="button"
-                          variant="default"
-                        >
-                          {buildingSqlite ? (
-                            <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
-                          ) : (
-                            <Download aria-hidden="true" className="size-3.5" />
-                          )}
-                          {exportFormat === "sqlite" && buildingSqlite ? "Building…" : "Download"}
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        Download{" "}
-                        {exportFormat === "sqlite"
-                          ? `${schema.tables.length === 1 ? schema.tables[0].name : "mock-dataset"}.sqlite`
-                          : exportPreview.fileName}{" "}
-                        ({exportPreview.totalRows.toLocaleString()} rows)
-                      </TooltipContent>
-                    </Tooltip>
-                  </div>
-                ) : null
-              }
+              className="gap-1.5 px-2.5 py-0"
+              actions={activeTabActions ? <div className="hidden items-center md:flex">{activeTabActions}</div> : null}
             >
-              <TabsList className="shrink-0 gap-1.5 border-b-0 @[880px]:gap-2.5" variant="line">
-                <TabsTrigger className="h-[50px] flex-none gap-1.5 px-2 py-0 text-xs @[880px]:px-2.5" value="schema">
+              <TabsList
+                className="w-full max-w-full shrink-0 gap-1.5 border-b-0 md:w-fit @[880px]:gap-2.5"
+                variant="line"
+              >
+                <TabsTrigger
+                  className="h-[44px] flex-none gap-1.5 px-2 py-0 text-xs md:h-[50px] @[880px]:px-2.5"
+                  value="schema"
+                >
                   <Columns3 aria-hidden="true" className="size-3.5" />
                   Schema
                 </TabsTrigger>
-                <TabsTrigger className="h-[50px] flex-none gap-1.5 px-2 py-0 text-xs @[880px]:px-2.5" value="preview">
+                <TabsTrigger
+                  className="h-[44px] flex-none gap-1.5 px-2 py-0 text-xs md:h-[50px] @[880px]:px-2.5"
+                  value="preview"
+                >
                   <Table2 aria-hidden="true" className="size-3.5" />
                   Preview
                   {activeGeneratedTable ? (
@@ -1439,17 +1474,23 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                 </TabsTrigger>
                 <TabsTrigger
                   aria-label="Entity-Relationship diagram"
-                  className="h-[50px] flex-none gap-1.5 px-2 py-0 text-xs @[880px]:px-2.5"
+                  className="h-[44px] flex-none gap-1.5 px-2 py-0 text-xs md:h-[50px] @[880px]:px-2.5"
                   value="er"
                 >
                   <Network aria-hidden="true" className="size-3.5" />
                   ER
                 </TabsTrigger>
-                <TabsTrigger className="h-[50px] flex-none gap-1.5 px-2 py-0 text-xs @[880px]:px-2.5" value="export">
+                <TabsTrigger
+                  className="h-[44px] flex-none gap-1.5 px-2 py-0 text-xs md:h-[50px] @[880px]:px-2.5"
+                  value="export"
+                >
                   <Download aria-hidden="true" className="size-3.5" />
                   Export
                 </TabsTrigger>
-                <TabsTrigger className="h-[50px] flex-none gap-1.5 px-2 py-0 text-xs @[880px]:px-2.5" value="api">
+                <TabsTrigger
+                  className="h-[44px] flex-none gap-1.5 px-2 py-0 text-xs md:h-[50px] @[880px]:px-2.5"
+                  value="api"
+                >
                   <Globe aria-hidden="true" className="size-3.5" />
                   Live API
                   {isLiveApiActive ? (
@@ -1461,6 +1502,13 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                 </TabsTrigger>
               </TabsList>
             </WorkspacePanelHeader>
+
+            {/* Mobile-only contextual action strip below tabs so tabs never squish at 390px */}
+            {activeTabActions ? (
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border bg-muted/15 px-2.5 py-2 md:hidden">
+                {activeTabActions}
+              </div>
+            ) : null}
 
             {/* Warnings banner if any FK or cycle warning exists */}
             {dataset.warnings.length > 0 ? (
@@ -1497,7 +1545,17 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                     </EmptyDescription>
                   </EmptyHeader>
                   <EmptyContent className="flex w-full max-w-md flex-row flex-wrap items-center justify-center gap-2">
-                    <Button onClick={() => setShowNewTablePopover(true)} size="sm" type="button" variant="default">
+                    <Button
+                      onClick={() => {
+                        if (isMobileDock) {
+                          mobileDock?.openSheet("sidebar");
+                        }
+                        setShowNewTablePopover(true);
+                      }}
+                      size="sm"
+                      type="button"
+                      variant="default"
+                    >
                       <Plus aria-hidden="true" className="size-3.5" />
                       Create table
                     </Button>
@@ -1514,11 +1572,11 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
             {/* TAB 1: SCHEMA                                                     */}
             {/* ================================================================= */}
             {schema.tables.length > 0 && activeTab === "schema" && activeTable ? (
-              <div className="@container flex min-h-0 flex-1 flex-col">
-                {/* Dense flat column table */}
+              <div className="@container flex min-h-0 min-w-0 flex-1 flex-col">
+                {/* Dense flat column table on desktop; clean stacked cards on < md */}
                 <div className="min-h-0 flex-1 overflow-auto">
-                  <div className="min-w-[600px]">
-                    <div className="sticky top-0 z-10 grid grid-cols-[28px_minmax(100px,0.9fr)_minmax(168px,1.15fr)_minmax(160px,1.5fr)_56px_44px_32px] items-center gap-1.5 border-b border-border bg-muted/35 py-2 pr-9 pl-3 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase @[760px]:grid-cols-[28px_minmax(104px,0.85fr)_minmax(168px,1.1fr)_minmax(165px,1.35fr)_minmax(112px,0.85fr)_56px_44px_32px]">
+                  <div className="min-w-0 md:min-w-[600px]">
+                    <div className="sticky top-0 z-10 hidden items-center gap-1.5 border-b border-border bg-muted/35 py-2 pr-9 pl-3 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase md:grid md:grid-cols-[28px_minmax(100px,0.9fr)_minmax(168px,1.15fr)_minmax(160px,1.5fr)_56px_44px_32px] md:@[760px]:grid-cols-[28px_minmax(104px,0.85fr)_minmax(168px,1.1fr)_minmax(165px,1.35fr)_minmax(112px,0.85fr)_56px_44px_32px]">
                       <span aria-hidden="true" />
                       <span className="whitespace-nowrap">Column Name</span>
                       <span className="whitespace-nowrap">Generator</span>
@@ -1529,7 +1587,7 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                       <span aria-hidden="true" />
                     </div>
 
-                    <div className="divide-y divide-border">
+                    <div className="space-y-2.5 p-2.5 md:space-y-0 md:divide-y md:divide-border md:p-0">
                       {activeTable.columns.map((col, idx) => {
                         const meta = GENERATOR_MAP[col.generator];
                         const parsedFk =
@@ -1538,6 +1596,7 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                         const fkDist: ForeignKeyDistribution =
                           parsedFk?.distribution ?? col.fkDistribution ?? "uniform";
                         const hasLeadingKeyIcon = Boolean(col.primaryKey || col.generator === "foreign_key");
+                        const hasInteractiveOptions = col.generator === "foreign_key" || meta.hasOptions;
                         const sampleRow = activeGeneratedTable?.rows[0];
                         const sampleVal = sampleRow ? sampleRow[col.name] : undefined;
                         const sampleStr =
@@ -1547,11 +1606,11 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
 
                         return (
                           <div
-                            className="grid grid-cols-[28px_minmax(100px,0.9fr)_minmax(168px,1.15fr)_minmax(160px,1.5fr)_56px_44px_32px] items-center gap-1.5 py-1.5 pr-9 pl-3 hover:bg-muted/20 @[760px]:grid-cols-[28px_minmax(104px,0.85fr)_minmax(168px,1.1fr)_minmax(165px,1.35fr)_minmax(112px,0.85fr)_56px_44px_32px]"
+                            className="grid grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_32px] items-center gap-x-2 gap-y-2.5 rounded-xl border border-border bg-card p-3 md:grid-cols-[28px_minmax(100px,0.9fr)_minmax(168px,1.15fr)_minmax(160px,1.5fr)_56px_44px_32px] md:gap-1.5 md:rounded-none md:border-0 md:bg-transparent md:py-1.5 md:pr-9 md:pl-3 md:hover:bg-muted/20 md:@[760px]:grid-cols-[28px_minmax(104px,0.85fr)_minmax(168px,1.1fr)_minmax(165px,1.35fr)_minmax(112px,0.85fr)_56px_44px_32px]"
                             key={col.id}
                           >
                             {/* Compact vertically stacked reorder micro-control */}
-                            <div className="flex flex-col items-center justify-center gap-0">
+                            <div className="col-start-1 row-start-1 flex flex-col items-center justify-center gap-0 md:col-auto md:row-auto">
                               <Tooltip>
                                 <TooltipTrigger asChild>
                                   <button
@@ -1583,7 +1642,7 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                             </div>
 
                             {/* Column Name — key/FK icon inside Input so every row aligns on the exact same left edge */}
-                            <div className="relative min-w-0">
+                            <div className="relative col-span-2 col-start-2 row-start-1 min-w-0 md:col-auto md:row-auto">
                               {col.primaryKey ? (
                                 <Tooltip>
                                   <TooltipTrigger asChild>
@@ -1625,27 +1684,41 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                             </div>
 
                             {/* Generator Select */}
-                            <Select
-                              aria-label={`Generator for ${col.name}`}
-                              onChange={(event) =>
-                                handleChangeGenerator(col, event.currentTarget.value as GeneratorKind)
-                              }
-                              size="xs"
-                              value={col.generator}
-                            >
-                              {GENERATOR_GROUPS.map((group) => (
-                                <optgroup key={group} label={group}>
-                                  {GENERATOR_CATALOG.filter((g) => g.group === group).map((g) => (
-                                    <option key={g.id} value={g.id}>
-                                      {g.label}
-                                    </option>
-                                  ))}
-                                </optgroup>
-                              ))}
-                            </Select>
+                            <div className="col-span-4 min-w-0 md:col-auto">
+                              <span className="mb-1 block text-[10px] font-semibold tracking-wide text-muted-foreground uppercase md:hidden">
+                                Generator
+                              </span>
+                              <Select
+                                aria-label={`Generator for ${col.name}`}
+                                onChange={(event) =>
+                                  handleChangeGenerator(col, event.currentTarget.value as GeneratorKind)
+                                }
+                                size="xs"
+                                value={col.generator}
+                              >
+                                {GENERATOR_GROUPS.map((group) => (
+                                  <optgroup key={group} label={group}>
+                                    {GENERATOR_CATALOG.filter((g) => g.group === group).map((g) => (
+                                      <option key={g.id} value={g.id}>
+                                        {g.label}
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                ))}
+                              </Select>
+                            </div>
 
                             {/* Inline Options */}
-                            <div className="min-w-0">
+                            <div
+                              className={
+                                hasInteractiveOptions ? "col-span-4 min-w-0 md:col-auto" : "hidden min-w-0 md:block"
+                              }
+                            >
+                              {hasInteractiveOptions ? (
+                                <span className="mb-1 block text-[10px] font-semibold tracking-wide text-muted-foreground uppercase md:hidden">
+                                  {col.generator === "foreign_key" ? "Foreign key target" : "Options"}
+                                </span>
+                              ) : null}
                               {col.generator === "foreign_key" ? (
                                 <div className="flex items-center gap-1">
                                   <div className="min-w-0 flex-1">
@@ -1713,8 +1786,11 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                               )}
                             </div>
 
-                            {/* Live Sample Value (progressive container column) */}
-                            <div className="hidden min-w-0 @[760px]:block">
+                            {/* Live Sample Value (card footer on < md; progressive container column on desktop) */}
+                            <div className="order-last col-span-4 flex min-w-0 items-center justify-between gap-2 border-t border-border/60 pt-2 md:order-none md:col-auto md:hidden md:border-0 md:pt-0 md:@[760px]:block">
+                              <span className="shrink-0 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase md:hidden">
+                                Sample
+                              </span>
                               {sampleVal === null || sampleVal === undefined ? (
                                 <span className="inline-block rounded-md bg-muted/45 px-2 py-1 font-mono text-[11px] italic text-muted-foreground/70">
                                   NULL
@@ -1731,7 +1807,7 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                                 <Tooltip>
                                   <TooltipTrigger asChild>
                                     <span
-                                      className="block truncate rounded-md bg-muted/45 px-2 py-1 font-mono text-[11px] text-muted-foreground"
+                                      className="block min-w-0 truncate rounded-md bg-muted/45 px-2 py-1 font-mono text-[11px] text-muted-foreground"
                                       tabIndex={0}
                                     >
                                       {sampleStr}
@@ -1742,33 +1818,43 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                                   </TooltipContent>
                                 </Tooltip>
                               ) : (
-                                <span className="block truncate rounded-md bg-muted/45 px-2 py-1 font-mono text-[11px] text-muted-foreground">
+                                <span className="block min-w-0 truncate rounded-md bg-muted/45 px-2 py-1 font-mono text-[11px] text-muted-foreground">
                                   {sampleStr}
                                 </span>
                               )}
                             </div>
 
                             {/* Null % */}
-                            <Input
-                              aria-label={`Null percentage for ${col.name}`}
-                              className="!px-1.5 text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                              code
-                              disabled={Boolean(col.primaryKey)}
-                              max={95}
-                              min={0}
-                              onChange={(event) => {
-                                const parsed = Number.parseInt(event.currentTarget.value, 10);
-                                handleUpdateColumn(col.id, {
-                                  nullPercent: Number.isFinite(parsed) ? clampNullPercent(parsed) : 0,
-                                });
-                              }}
-                              size="xs"
-                              type="number"
-                              value={col.primaryKey ? 0 : col.nullPercent}
-                            />
+                            <div className="col-span-2 flex min-w-0 items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/20 px-2.5 py-1.5 md:col-auto md:block md:rounded-none md:border-0 md:bg-transparent md:p-0">
+                              <span className="shrink-0 text-[11px] font-medium text-muted-foreground md:hidden">
+                                Null %
+                              </span>
+                              <div className="w-14 shrink-0 md:w-full">
+                                <Input
+                                  aria-label={`Null percentage for ${col.name}`}
+                                  className="!px-1.5 text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                  code
+                                  disabled={Boolean(col.primaryKey)}
+                                  max={95}
+                                  min={0}
+                                  onChange={(event) => {
+                                    const parsed = Number.parseInt(event.currentTarget.value, 10);
+                                    handleUpdateColumn(col.id, {
+                                      nullPercent: Number.isFinite(parsed) ? clampNullPercent(parsed) : 0,
+                                    });
+                                  }}
+                                  size="xs"
+                                  type="number"
+                                  value={col.primaryKey ? 0 : col.nullPercent}
+                                />
+                              </div>
+                            </div>
 
                             {/* Unique */}
-                            <div className="flex items-center justify-center">
+                            <div className="col-span-2 flex min-w-0 items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/20 px-2.5 py-2 md:col-auto md:justify-center md:rounded-none md:border-0 md:bg-transparent md:p-0">
+                              <span className="shrink-0 text-[11px] font-medium text-muted-foreground md:hidden">
+                                {col.primaryKey ? "PK · Unique" : "Unique"}
+                              </span>
                               <CheckboxControl
                                 aria-label={`Enforce unique values for ${col.name}`}
                                 checked={Boolean(col.unique || col.primaryKey)}
@@ -1778,7 +1864,7 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                             </div>
 
                             {/* Delete column */}
-                            <div className="flex items-center justify-end">
+                            <div className="col-start-4 row-start-1 flex items-center justify-end md:col-auto md:row-auto">
                               <Tooltip>
                                 <TooltipTrigger asChild>
                                   <Button
@@ -1808,7 +1894,7 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
             {/* TAB 2: PREVIEW                                                    */}
             {/* ================================================================= */}
             {activeTab === "preview" && activeGeneratedTable ? (
-              <div className="flex min-h-0 flex-1 flex-col">
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                 {/* Paginated Data Grid */}
                 <div className="min-h-0 flex-1 overflow-auto">
                   <Table>
@@ -1896,7 +1982,7 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
 
                 {/* Pagination Footer — only shown when multiple pages exist */}
                 {totalPreviewPages > 1 ? (
-                  <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-muted/15 px-3 py-1.5 text-xs">
+                  <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/15 px-3 py-1.5 text-xs">
                     <Caption className="font-mono tabular-nums text-muted-foreground">
                       Showing {(pageStartIdx + 1).toLocaleString()}–
                       {Math.min(pageStartIdx + previewPageSize, filteredPreviewRows.length).toLocaleString()} of{" "}
@@ -1936,7 +2022,7 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
             {/* TAB 3: ER DIAGRAM                                                 */}
             {/* ================================================================= */}
             {schema.tables.length > 0 && activeTab === "er" ? (
-              <div className="min-h-0 flex-1 overflow-hidden">
+              <div className="min-h-[420px] min-w-0 flex-1 overflow-hidden md:min-h-0">
                 <ErDiagramView exportRef={erExportRef} onOpenTable={handleOpenTableFromEr} schema={erSchema} />
               </div>
             ) : null}
@@ -1945,9 +2031,9 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
             {/* TAB 4: EXPORT                                                     */}
             {/* ================================================================= */}
             {schema.tables.length > 0 && activeTab === "export" && exportPreview ? (
-              <div className="flex min-h-0 flex-1 flex-col">
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                 {/* Syntax-Highlighted Code Preview */}
-                <div className="min-h-0 flex-1 overflow-hidden">
+                <div className="min-h-[360px] min-w-0 flex-1 overflow-hidden md:min-h-0">
                   <CodeEditor
                     aria-label="Export preview"
                     language={exportPreview.language}
@@ -1970,7 +2056,7 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
           {/* Right Collapsible Tables & Settings Sidebar (Canopy convention: workspace left, settings right) */}
           <aside
             aria-label="Tables and settings"
-            className="flex h-full min-h-0 flex-col overflow-y-auto border-l border-border bg-card"
+            className="flex h-full min-h-0 flex-col overflow-y-auto bg-card md:border-l md:border-border"
           >
             <WorkspacePanelHeader
               className="px-3"
@@ -2082,8 +2168,8 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                               const colMeta = GENERATOR_MAP[col.generator];
                               return (
                                 <div className="space-y-2 px-3 py-2.5 transition-colors hover:bg-muted/20" key={col.id}>
-                                  <div className="flex items-center gap-2">
-                                    <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                                    <div className="min-w-[120px] flex-1">
                                       <Input
                                         aria-label={`Column ${idx + 1} name`}
                                         code
@@ -2099,7 +2185,7 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                                       />
                                     </div>
 
-                                    <div className="w-36 shrink-0">
+                                    <div className="min-w-0 flex-1 sm:w-36 sm:flex-none">
                                       <Select
                                         aria-label={`Column ${idx + 1} generator`}
                                         onChange={(event) => {
@@ -2196,7 +2282,7 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                                     </Button>
                                   </div>
 
-                                  <div className="grid grid-cols-2 gap-2">
+                                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                     {col.generator === "foreign_key" ? (
                                       <Select
                                         aria-label={`Column ${idx + 1} foreign key distribution`}
@@ -2698,7 +2784,7 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                 ) : null}
               </div>
 
-              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-muted/15 px-4 py-3">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/15 px-4 py-3">
                 <Muted className="text-xs">
                   Inferred column generators can be customized in the Schema tab after import.
                 </Muted>

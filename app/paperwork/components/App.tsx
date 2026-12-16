@@ -84,12 +84,15 @@ const TOOL_COMPONENTS: Record<
 };
 
 type DialogName = "clear" | "sample" | "upgrade";
+type PaperworkNavTool = Pick<ResolvedTool, "id" | "componentKey" | "slug" | "name" | "description"> & {
+  href?: string;
+};
 type AppProps = {
   availableLocales?: readonly Locale[];
   account: AccountNavigationProps;
   componentKey: string;
   templates: readonly DocumentTemplate[];
-  tools: readonly (ResolvedTool & { href?: string })[];
+  tools: readonly PaperworkNavTool[];
 };
 
 function AppDialog({
@@ -192,6 +195,7 @@ function AppContent({ availableLocales = ["en"], account, componentKey, template
   const terms = useTranslations("Terms");
   const about = useTranslations("About");
   const currentTool = tools.find((tool) => tool.componentKey === componentKey);
+  const toolTitle = currentTool?.name ?? t("shared.app.documentWorkspace");
   const [edited, setEdited] = useState(false);
   const isInvoice = componentKey === "invoice-generator";
   const isReceipt = componentKey === "receipt-generator";
@@ -787,7 +791,7 @@ function AppContent({ availableLocales = ["en"], account, componentKey, template
               className="bg-gradient-to-r from-slate-950 via-slate-800 to-blue-700 bg-clip-text text-2xl leading-tight font-bold tracking-[-0.03em] text-transparent sm:text-[1.75rem]"
               id="before-you-continue-heading"
             >
-              {workbench("beforeContinue")}
+              {workbench("beforeContinue", { tool: toolTitle })}
             </H2>
           </div>
           <div className="grid grid-cols-2 gap-3 max-[52rem]:grid-cols-1">
@@ -819,7 +823,7 @@ function AppContent({ availableLocales = ["en"], account, componentKey, template
               <h2 id="tool-faq-heading">
                 <Overline className="flex items-center gap-2">
                   <CircleHelp aria-hidden="true" className="size-4 text-primary" />
-                  {workbench("faq")}
+                  {workbench("faq", { tool: toolTitle })}
                 </Overline>
               </h2>
               <dl className="mt-3 grid grid-cols-2 gap-3 max-[52rem]:grid-cols-1">
@@ -840,7 +844,7 @@ function AppContent({ availableLocales = ["en"], account, componentKey, template
           <div className="mt-4 flex min-h-20 items-center justify-between gap-6 py-3 max-[52rem]:items-start max-[52rem]:flex-col">
             <div>
               <Overline>{workbench("relatedTools")}</Overline>
-              <H2 className="mt-1">{workbench("continueRelated")}</H2>
+              <H2 className="mt-1">{workbench("continueRelated", { tool: toolTitle })}</H2>
               <Muted className="mt-1">{workbench("relatedDescription")}</Muted>
             </div>
             <nav
@@ -851,7 +855,7 @@ function AppContent({ availableLocales = ["en"], account, componentKey, template
                 .filter((tool) => tool.componentKey !== componentKey)
                 .map((tool) => (
                   <Button asChild key={tool.id} size="sm" variant="outline" className="h-9 rounded-lg">
-                    <a href={localizeHref(`/paperwork/${tool.slug}`, locale)}>
+                    <a href={tool.href ?? localizeHref(`/paperwork/${tool.slug}`, locale)}>
                       {tool.name}
                       <ArrowUpRight aria-hidden="true" className="size-3.5" />
                     </a>

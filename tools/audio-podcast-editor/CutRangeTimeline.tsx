@@ -263,13 +263,13 @@ export function CutRangeTimeline({
   return (
     <TooltipProvider>
       <div
-        className={cn("shrink-0 border-t border-border bg-card px-4 py-2.5 select-none", className)}
+        className={cn("shrink-0 border-t border-border bg-card px-4 py-2.5 select-none max-md:px-2.5", className)}
         data-slot="cut-regions-list"
       >
         {/* Top compact control bar: cut selector chips (left) + active cut actions (right) */}
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           {/* Left: label + scrollable cut chips */}
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2 max-md:basis-full">
             <Overline className="shrink-0 text-muted-foreground">
               Cuts ({activeCutCount}/{cuts.length})
             </Overline>
@@ -328,7 +328,7 @@ export function CutRangeTimeline({
 
           {/* Right: active cut Set In / Set Out, duration readout pill, toggle, delete, Clear all */}
           {activeCut ? (
-            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5 max-md:w-full">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button

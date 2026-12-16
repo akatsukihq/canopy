@@ -6,6 +6,8 @@ import InformationPage from "@/app/paperwork/components/InformationPage";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { infoPageStructuredData } from "@/lib/seo/structuredData";
 
+export const revalidate = 3600;
+
 export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
   const [t, requestedLocale, inherited] = await Promise.all([getTranslations("Terms"), getLocale(), parent]);
   const locale = isLocale(requestedLocale) ? requestedLocale : defaultLocale;

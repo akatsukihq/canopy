@@ -19,7 +19,6 @@ import {
   resolveCategoryKey,
   TOOL_CATEGORY_GROUPS,
 } from "@/lib/tool-framework/categories";
-import { getOptionalSession } from "@/lib/auth/session.ts";
 import {
   Caption,
   H2,
@@ -41,7 +40,6 @@ import {
   buttonVariants,
 } from "@/components/ui/index.tsx";
 import { LayoutGrid, LockKeyhole, Search, ShieldCheck, Zap } from "lucide-react";
-import { headers } from "next/headers";
 
 function first(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? "";
@@ -79,6 +77,7 @@ export async function generateMetadata(
   const title = `${catalog("pdfMetadataTitle")} | SmartTools`;
   const description = catalog("pdfMetadataDescription");
   const url = localizeHref("/pdf", locale);
+  const parentImages = inherited.openGraph?.images?.length ? inherited.openGraph.images : inherited.twitter?.images;
   const openGraph: Metadata["openGraph"] = {
     title,
     description,
@@ -91,6 +90,7 @@ export async function generateMetadata(
     card: "summary_large_image",
     title,
     description,
+    images: parentImages?.length ? parentImages : undefined,
   };
 
   const q = first(params.q).trim();
@@ -110,6 +110,7 @@ export async function generateMetadata(
     return {
       title: { absolute: title },
       description,
+      robots: { index: false, follow: true },
       alternates: { canonical: url },
       openGraph,
       twitter,
@@ -138,7 +139,6 @@ export default async function PdfCatalogPage({
   ]);
   const locale = isLocale(requestedLocale) ? requestedLocale : defaultLocale;
   const catalog = await getTranslations("Catalog");
-  const requestHeaders = await headers();
   const params = await searchParams;
   const query = first(params.q).trim().slice(0, 80);
   const requestedCategory = first(params.category).slice(0, 80);
@@ -146,7 +146,7 @@ export default async function PdfCatalogPage({
   const category = resolveCategoryKey(requestedCategory, "pdf");
   const group = category ? "" : resolveCategoryGroupKey(requestedGroup, "pdf");
   const groupCategories = group ? new Set(categoriesForGroup(group)) : null;
-  const [tools, session] = await Promise.all([getToolListings("pdf", locale), getOptionalSession(requestHeaders)]);
+  const tools = await getToolListings("pdf", locale);
   const categoryLabel = category ? categories(category) : group ? TOOL_CATEGORY_GROUPS[group].label : "";
   const filteredTools = searchTools(
     tools.filter((tool) => {
@@ -163,8 +163,8 @@ export default async function PdfCatalogPage({
   return (
     <div className="min-h-screen bg-background text-foreground">
       <ProductHeader
-        account={{ returnTo: "/pdf", user: session?.user ?? null }}
-        actions={<AccountNavigation returnTo="/pdf" user={session?.user ?? null} />}
+        account={{ returnTo: "/pdf" }}
+        actions={<AccountNavigation returnTo="/pdf" />}
         href={localizeHref("/pdf", locale)}
         name={catalog("pdfOverline")}
       />

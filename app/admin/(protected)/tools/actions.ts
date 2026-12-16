@@ -247,6 +247,7 @@ export async function saveToolContentAction(
         relatedToolIds: lines(formData, "relatedToolIds"),
       });
       revalidate(toolId);
+      revalidatePath("/", "layout");
       return { status: "success", message: "Content saved." };
     } catch (error) {
       return failure(error);
@@ -274,6 +275,7 @@ export async function uploadToolIconAction(
         mimeType: file.type,
       });
       revalidate(toolId);
+      revalidatePath("/", "layout");
       return { status: "success", message: "Icon uploaded." };
     } catch (error) {
       return failure(error);
@@ -290,6 +292,7 @@ export async function removeToolIconAction(
     try {
       await removeToolIcon(await getActorUserId(), toolId);
       revalidate(toolId);
+      revalidatePath("/", "layout");
       return {
         status: "success",
         message: "Icon removed; the tool falls back to its generated identicon.",

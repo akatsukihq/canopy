@@ -249,6 +249,7 @@ test("admin crawl rules block all pages and do not expose the public sitemap", a
   expect(robots.status).toBe(200);
   expect(await robots.text()).toBe("User-agent: *\nDisallow: /\n");
   expect((await proxy(request("/sitemap.xml"))).status).toBe(404);
+  expect((await proxy(request("/sitemap/en.xml"))).status).toBe(404);
 });
 
 test("shared sessions retain suspension enforcement, recovery and logout on clean admin paths", async () => {

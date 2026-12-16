@@ -461,7 +461,10 @@ type ResultArtifact = {
   };
 };
 
-function resultArtifact(result: ToolResult | null, t: ReturnType<typeof useTranslations>): ResultArtifact | null {
+export function resultArtifact(
+  result: ToolResult | null,
+  t: ReturnType<typeof useTranslations>,
+): ResultArtifact | null {
   if (!result) return null;
 
   switch (result.render) {
@@ -554,7 +557,7 @@ function resultArtifact(result: ToolResult | null, t: ReturnType<typeof useTrans
   }
 }
 
-function firstStoredArtifact(result: ToolResult | null): StoredToolArtifact | null {
+export function firstStoredArtifact(result: ToolResult | null): StoredToolArtifact | null {
   if (!result) return null;
   if (result.render === "files" && result.files.length === 1) return result.files[0];
   const direct = result.artifacts?.find((artifact): artifact is StoredToolArtifact => artifact.storage !== "inline");

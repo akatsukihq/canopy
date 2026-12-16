@@ -46,12 +46,13 @@ function groupDefinitions(items: readonly WorkflowNodeDefinition[]): readonly Gr
 }
 
 export interface NodePickerContentProps {
+  readonly className?: string;
   readonly contextSourceKind?: PortKind | null;
   readonly onSelect: (typeId: string) => void;
   readonly onClose: () => void;
 }
 
-function NodePickerContent({ contextSourceKind, onSelect, onClose }: NodePickerContentProps) {
+export function NodePickerContent({ className, contextSourceKind, onSelect, onClose }: NodePickerContentProps) {
   const [query, setQuery] = useState("");
   const [family, setFamily] = useState<"all" | NodeFamily>("all");
   const [showAllInContext, setShowAllInContext] = useState(false);
@@ -151,7 +152,7 @@ function NodePickerContent({ contextSourceKind, onSelect, onClose }: NodePickerC
   let runningIndex = 0;
 
   return (
-    <div className="flex max-h-[420px] w-[340px] max-w-[92vw] flex-col" onKeyDown={handleKeyDown}>
+    <div className={cn("flex max-h-[420px] w-[340px] max-w-[92vw] flex-col", className)} onKeyDown={handleKeyDown}>
       {/* Context header when opened from a node's output '+' button */}
       {contextSourceKind ? (
         <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-slate-50/90 px-3 py-1.5 text-[11px]">
