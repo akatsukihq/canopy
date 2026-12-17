@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, Loader2, Upload, X } from "lucide-react";
+import { CircleCheck, CloudUpload, CornerUpLeft, ImageUp, LoaderCircle, RotateCw, Trash2, X } from "lucide-react";
 import type { BlogImage } from "@/lib/blog/document";
 import {
-  BackButton,
   Button,
   FieldLabel,
   Input,
@@ -183,17 +182,27 @@ function BlogImageInsertPanel({
 
   return (
     <div className="space-y-3.5">
-      <div className="flex items-center justify-between gap-2 border-b border-border pb-2.5">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           {!editingImage && (
-            <BackButton
-              label="Back to blocks"
-              disabled={busy}
-              onClick={() => {
-                void cancelImage("back");
-              }}
-              className="-ml-1.5"
-            />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
+                  className="-ml-1 text-muted-foreground"
+                  aria-label="Back to blocks"
+                  disabled={busy}
+                  onClick={() => {
+                    void cancelImage("back");
+                  }}
+                >
+                  <CornerUpLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Back to blocks</TooltipContent>
+            </Tooltip>
           )}
           <p className="text-sm font-semibold text-foreground">{editingImage ? "Edit image" : "Insert image"}</p>
         </div>
@@ -210,20 +219,18 @@ function BlogImageInsertPanel({
                 void cancelImage("close");
               }}
             >
-              <X aria-hidden="true" />
+              <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>{hasPendingImage ? "Cancel & delete image" : "Close"}</TooltipContent>
         </Tooltip>
       </div>
       {!editingImage && (
-        <div className="space-y-1.5">
-          <Label className="text-xs font-medium text-foreground" htmlFor={`${id}-image`}>
-            Article image
-          </Label>
+        <div>
           <input
             ref={fileInput}
             id={`${id}-image`}
+            aria-label="Article image"
             type="file"
             accept="image/jpeg,image/png,image/webp"
             disabled={busy}
@@ -236,8 +243,8 @@ function BlogImageInsertPanel({
           />
           {file && previewUrl ? (
             <div
-              className={`flex items-center gap-2.5 rounded-lg border p-2 transition-colors ${
-                draggingFile ? "border-primary bg-primary/5" : "border-border bg-muted/40"
+              className={`flex items-center gap-3 rounded-lg transition-colors ${
+                draggingFile ? "bg-primary/5 p-1.5 ring-1 ring-primary/40" : "py-0.5"
               }`}
               onDragOver={(event) => {
                 event.preventDefault();
@@ -253,19 +260,23 @@ function BlogImageInsertPanel({
               <img
                 src={previewUrl}
                 alt={alt.trim() || file.name}
-                className="h-12 w-14 shrink-0 rounded-md border border-border bg-card object-cover"
+                className="h-12 w-14 shrink-0 rounded-lg border border-border/70 bg-muted/30 object-cover"
               />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] font-medium text-foreground">{file.name}</p>
-                <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                   {uploading ? (
                     <>
-                      <Loader2 className="size-3 shrink-0 animate-spin text-primary" aria-hidden="true" />
+                      <LoaderCircle
+                        className="size-3.5 shrink-0 animate-spin text-primary"
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
                       <span>Uploading…</span>
                     </>
                   ) : uploadedImage ? (
                     <>
-                      <Check className="size-3 shrink-0 text-primary" aria-hidden="true" />
+                      <CircleCheck className="size-3.5 shrink-0 text-primary" strokeWidth={2} aria-hidden="true" />
                       <span>Uploaded · {formatImageSize(file.size)}</span>
                     </>
                   ) : (
@@ -273,27 +284,41 @@ function BlogImageInsertPanel({
                   )}
                 </p>
               </div>
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 items-center gap-0.5">
                 {!uploading && !uploadedImage ? (
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="outline"
-                    disabled={cancelling}
-                    onClick={() => startUpload(file)}
-                  >
-                    Retry
-                  </Button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        size="icon-xs"
+                        variant="ghost"
+                        className="text-muted-foreground"
+                        aria-label="Retry upload"
+                        disabled={cancelling}
+                        onClick={() => startUpload(file)}
+                      >
+                        <RotateCw className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Retry upload</TooltipContent>
+                  </Tooltip>
                 ) : (
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => fileInput.current?.click()}
-                  >
-                    Replace
-                  </Button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        size="icon-xs"
+                        variant="ghost"
+                        className="text-muted-foreground"
+                        aria-label="Replace image"
+                        disabled={busy}
+                        onClick={() => fileInput.current?.click()}
+                      >
+                        <CloudUpload className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Replace image</TooltipContent>
+                  </Tooltip>
                 )}
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -306,7 +331,7 @@ function BlogImageInsertPanel({
                       disabled={cancelling}
                       onClick={() => pickFile(null)}
                     >
-                      <X aria-hidden="true" />
+                      <Trash2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent>Remove & delete image</TooltipContent>
@@ -334,8 +359,8 @@ function BlogImageInsertPanel({
                 if (!busy) pickFile(event.dataTransfer.files?.[0] ?? null);
               }}
             >
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground">
-                <Upload className="size-4" aria-hidden="true" />
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-card text-muted-foreground">
+                <ImageUp className="size-4" strokeWidth={1.75} aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[13px] font-medium text-foreground">Choose or drop an image</span>
@@ -450,7 +475,21 @@ function BlogWorkflowInsertPanel({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2.5">
         <div className="flex items-center gap-1.5">
-          <BackButton label="Back to blocks" onClick={back} className="-ml-1.5" />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                className="-ml-1 text-muted-foreground"
+                aria-label="Back to blocks"
+                onClick={back}
+              >
+                <CornerUpLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Back to blocks</TooltipContent>
+          </Tooltip>
           <p className="text-sm font-semibold text-foreground">Insert workflow recipe</p>
         </div>
         <Tooltip>
@@ -463,7 +502,7 @@ function BlogWorkflowInsertPanel({
               aria-label="Close"
               onClick={() => close(false)}
             >
-              <X aria-hidden="true" />
+              <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>Close</TooltipContent>
