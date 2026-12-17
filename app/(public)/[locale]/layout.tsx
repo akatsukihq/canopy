@@ -4,6 +4,11 @@ import { isLocale } from "@/lib/i18n/config";
 
 export const metadata = documentMetadata;
 
+// Empty array keeps Docker builds DB-free while opting child routes into on-demand ISR.
+export function generateStaticParams() {
+  return [];
+}
+
 export default async function PublicLayout({
   children,
   params,

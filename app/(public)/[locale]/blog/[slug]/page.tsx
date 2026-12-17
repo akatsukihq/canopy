@@ -12,6 +12,9 @@ import { BlogArticle } from "@/components/blog/BlogArticle";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumbStructuredData } from "@/lib/seo/structuredData";
 
+export function generateStaticParams() {
+  return [];
+}
 export const revalidate = 3600;
 type Props = { params: Promise<{ slug: string }> };
 const loadPost = cache(async (slug: string) => {

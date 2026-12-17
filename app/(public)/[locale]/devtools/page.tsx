@@ -43,6 +43,9 @@ import {
 import { ArrowRight, ArrowUpRight, LayoutGrid, LockKeyhole, Search, ShieldCheck } from "lucide-react";
 import { CategoryFilter } from "@/app/devtools/components/CategoryFilter";
 
+// Hub supports server-filtered query params (?q, ?category, ?group, ?view).
+export const dynamic = "force-dynamic";
+
 const SECTION_HEADING_CLASS = "mb-8 items-end";
 
 function first(value: string | string[] | undefined): string {

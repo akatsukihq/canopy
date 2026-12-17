@@ -36,6 +36,9 @@ import {
 } from "@/components/ui/index.tsx";
 import { ArrowUpRight, LayoutGrid, Search } from "lucide-react";
 
+// Hub supports server-filtered query params (?q, ?category, ?view).
+export const dynamic = "force-dynamic";
+
 function first(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? "";
 }

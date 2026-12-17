@@ -13,6 +13,9 @@ import { getPaperworkTools } from "@/lib/tool-framework/catalog";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { toolStructuredData } from "@/lib/seo/structuredData";
 
+export function generateStaticParams() {
+  return [];
+}
 export const revalidate = 3600;
 
 const DOCUMENT_TYPE_BY_COMPONENT_KEY: Record<string, DocumentType | null> = {

@@ -13,9 +13,10 @@ import { loadSpecByDefinitionKey, relatedTools, resolveToolPage } from "@/lib/to
 import type { ToolSpec } from "@/lib/tool-framework/spec";
 import { toolMetadata } from "@/lib/tool-framework/metadata";
 
-// Deliberately no `generateStaticParams`: slugs and enablement live in
-// `managed_tools` and an admin toggles them at runtime, so prerendering would
-// need a redeploy per admin change.
+// Return [] so Docker builds stay DB-free and Next.js enables on-demand ISR (`revalidate`) at runtime.
+export function generateStaticParams() {
+  return [];
+}
 export const revalidate = 3600;
 export const generateMetadata = toolMetadata("media");
 

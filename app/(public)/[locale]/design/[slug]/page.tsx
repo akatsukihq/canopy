@@ -12,6 +12,9 @@ import { relatedTools, resolveToolPage } from "@/lib/tool-framework/catalog";
 import { toolMetadata } from "@/lib/tool-framework/metadata";
 import { loadRuntimeLimits } from "@/lib/tool-framework/systemLimits";
 
+export function generateStaticParams() {
+  return [];
+}
 export const revalidate = 3600;
 export const generateMetadata = toolMetadata("design");
 
