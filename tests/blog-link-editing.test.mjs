@@ -1,7 +1,10 @@
 import { expect, test } from "vitest";
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
-import { applyBlogLink, removeBlogLink } from "../app/admin/(protected)/blog/lib/linkEditing.ts";
+import {
+  applyEditorLink as applyBlogLink,
+  removeEditorLink as removeBlogLink,
+} from "../components/rich-editor/linkEditing.ts";
 
 const link = (href) => ({ type: "link", attrs: { href } });
 const text = (value, marks = []) => ({ type: "text", text: value, marks });

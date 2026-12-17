@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { getSchema } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
-import { blogFormattingExtensions } from "../app/admin/(protected)/blog/lib/formattingExtensions.ts";
+import { richFormattingExtensions as blogFormattingExtensions } from "../components/rich-editor/formattingExtensions.ts";
 import { BLOG_TITLE_WORD_LIMIT, blogTitleWordCount } from "../lib/blog/utils.ts";
 import {
   assertBlogPublishable,

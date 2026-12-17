@@ -79,14 +79,14 @@ function SegmentedControl({
       {...props}
     >
       <TabsList
-        className={size === "inline" ? "h-8 p-0" : size === "field" ? "w-full min-w-0 items-stretch p-1" : undefined}
+        className={size === "inline" ? "h-8 p-1" : size === "field" ? "w-full min-w-0 items-stretch p-1" : undefined}
         variant="segmented"
       >
         {items.map((item) => (
           <TabsTrigger
             className={
               size === "inline"
-                ? "h-8 px-2.5 py-0 before:absolute before:inset-x-0 before:-inset-y-1.5"
+                ? "h-6 px-2.5! py-0! text-xs before:absolute before:inset-x-0 before:-inset-y-1.5"
                 : size === "field"
                   ? "min-h-[37px] min-w-0 basis-0 whitespace-normal px-2! py-2.5! font-semibold leading-[17px]"
                   : undefined

@@ -1,7 +1,12 @@
 import { expect, test } from "vitest";
 import { getSchema } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
-import { blogMarkdownHtml, parseBlogClipboardText } from "../app/admin/(protected)/blog/lib/markdownPaste.ts";
+import {
+  markdownToEditorHtml as blogMarkdownHtml,
+  createMarkdownClipboardParser,
+} from "../components/rich-editor/markdownPaste.ts";
+
+const parseBlogClipboardText = createMarkdownClipboardParser({ minHeadingLevel: 2, allowImages: false });
 
 test("explicit plain paste keeps Markdown literal and preserves the insertion marks", () => {
   const schema = getSchema([StarterKit]);

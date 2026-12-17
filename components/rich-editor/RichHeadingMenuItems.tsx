@@ -2,10 +2,29 @@
 
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
-import { Heading2, Heading3, Heading4, Heading5, Heading6, Pilcrow } from "lucide-react";
+import { Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Pilcrow } from "lucide-react";
 import { Button, Popover } from "@/components/ui/index.tsx";
 
-export function BlogHeadingMenuItems({ editor }: { editor: Editor | null }) {
+const HEADINGS_WITHOUT_H1 = [
+  [0, Pilcrow],
+  [2, Heading2],
+  [3, Heading3],
+  [4, Heading4],
+  [5, Heading5],
+  [6, Heading6],
+] as const;
+
+const HEADINGS_WITH_H1 = [
+  [0, Pilcrow],
+  [1, Heading1],
+  [2, Heading2],
+  [3, Heading3],
+  [4, Heading4],
+  [5, Heading5],
+  [6, Heading6],
+] as const;
+
+export function RichHeadingMenuItems({ editor, includeH1 = false }: { editor: Editor | null; includeH1?: boolean }) {
   const level = useEditorState({
     editor,
     selector: ({ editor: current }) =>
@@ -15,18 +34,10 @@ export function BlogHeadingMenuItems({ editor }: { editor: Editor | null }) {
           ? 0
           : null,
   });
+  const items = includeH1 ? HEADINGS_WITH_H1 : HEADINGS_WITHOUT_H1;
   return (
     <div className="flex flex-col gap-1">
-      {(
-        [
-          [0, Pilcrow],
-          [2, Heading2],
-          [3, Heading3],
-          [4, Heading4],
-          [5, Heading5],
-          [6, Heading6],
-        ] as const
-      ).map(([heading, Icon]) => (
+      {items.map(([heading, Icon]) => (
         <Popover.Close key={heading} asChild>
           <Button
             size="xs"

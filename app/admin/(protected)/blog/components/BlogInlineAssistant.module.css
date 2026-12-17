@@ -1,31 +1,6 @@
-.toolbar {
-  z-index: 45;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: calc(var(--spacing) * 0.5);
-  width: max-content;
-  max-width: calc(100vw - calc(var(--spacing) * 6));
-  padding: calc(var(--spacing) * 1);
-  border: calc(var(--spacing) * 0.25) solid var(--border);
-  border-radius: var(--radius-xl);
-  background: var(--card);
-  color: var(--foreground);
-  box-shadow: var(--shadow-md);
-}
-.toolbar > button[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--color-accent-text);
-}
 .improve {
   background: var(--accent);
   color: var(--color-accent-text);
-}
-.separator {
-  width: calc(var(--spacing) * 0.25);
-  height: calc(var(--spacing) * 5.5);
-  margin: 0 calc(var(--spacing) * 0.5);
-  background: var(--border);
 }
 .menu {
   z-index: 50;
@@ -42,16 +17,6 @@
   background: var(--card);
   box-shadow: var(--shadow-md);
 }
-.menu > button {
-  justify-content: flex-start;
-  font-weight: 400;
-}
-.link {
-  width: calc(var(--spacing) * 75);
-  gap: calc(var(--spacing) * 2);
-  padding: calc(var(--spacing) * 3);
-}
-
 .improveMenu {
   width: calc(var(--spacing) * 66);
   border-color: var(--input);
@@ -135,9 +100,12 @@
     transform: translateX(calc(var(--spacing) * 84));
   }
 }
-
 .inlineBubble {
   border-radius: var(--radius-lg);
+  /* BubbleMenu writes max-content inline; the designed preview has a fixed preferred width. */
+  width: calc(var(--spacing) * 120) !important;
+  max-height: calc(100dvh - var(--spacing) * 6);
+  overflow-y: auto;
 }
 .inlineBubble > div {
   width: 100%;
@@ -150,33 +118,16 @@
     inset 0 0 0 calc(var(--spacing) * 0.25) var(--input),
     var(--shadow-md);
 }
-.inlineBubble {
-  /* BubbleMenu writes max-content inline; the designed preview has a fixed preferred width. */
-  width: calc(var(--spacing) * 120) !important;
-}
 .inlineBubble:has([aria-busy="true"]) {
   padding: calc(var(--spacing) * 3.5);
   border-radius: var(--radius-xl);
 }
-
 .working > p {
   font-size: var(--text-xs);
-}
-
-.inlineBubble {
-  max-height: calc(100dvh - var(--spacing) * 6);
-  overflow-y: auto;
 }
 .inlineResult > .suggestionText {
   max-height: 40dvh;
   overflow-y: auto;
-}
-@media (pointer: coarse), (max-width: 767px) {
-  .toolbar button,
-  .menu button {
-    min-width: calc(var(--spacing) * 11);
-    min-height: calc(var(--spacing) * 11);
-  }
 }
 .improveMenu > [role="menuitem"]:hover,
 .improveMenu > [role="menuitem"]:focus-visible,
@@ -184,7 +135,6 @@
 .improveMenu > [role="menuitem"]:focus-visible > svg {
   color: var(--accent-foreground);
 }
-
 .toneMenu {
   min-width: calc(var(--spacing) * 45);
 }
@@ -205,14 +155,7 @@
     min-height: calc(var(--spacing) * 11);
   }
 }
-
 .improveMenu,
 .toneMenu {
   max-height: var(--radix-dropdown-menu-content-available-height);
-}
-
-.headingMenu {
-  padding: calc(var(--spacing) * 2);
-  gap: 0;
-  box-shadow: var(--shadow-lg);
 }

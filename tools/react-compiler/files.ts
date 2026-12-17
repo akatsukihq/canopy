@@ -1,3 +1,5 @@
+import { buildFileTree, type FileTreeNode, validateFolderName } from "../../components/file-explorer/tree.ts";
+
 /** A single file inside a React Compiler project. */
 export type ReactProjectFile = {
   readonly name: string;
@@ -309,102 +311,25 @@ export function validateReactFolderName(
   existingFolders: readonly string[],
   existingFiles: readonly string[],
 ): { readonly ok: true; readonly path: string } | { readonly ok: false; readonly error: string } {
-  const trimmed = rawName
-    .trim()
-    .replace(/^\.\/+/, "")
-    .replace(/\/+$/, "");
-  if (!trimmed) {
-    return { ok: false, error: "Enter a folder name such as components or utils." };
-  }
-  if (trimmed.length > 64) {
-    return { ok: false, error: "Folder name must be 64 characters or fewer." };
-  }
-  if (trimmed.startsWith("/") || trimmed.includes("\\") || trimmed.includes("..")) {
-    return { ok: false, error: "Use a relative folder name without leading slashes or '..'." };
-  }
-  if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(trimmed) || trimmed.includes("//")) {
-    return { ok: false, error: "Use letters, numbers, dots, hyphens, underscores, or '/'." };
-  }
-  const lower = trimmed.toLowerCase();
-  if (existingFolders.some((folder) => folder.toLowerCase() === lower)) {
-    return { ok: false, error: `Folder "${trimmed}" already exists.` };
-  }
-  if (existingFiles.some((file) => file.toLowerCase() === lower)) {
-    return { ok: false, error: `A file named "${trimmed}" already exists.` };
-  }
-  return { ok: true, path: trimmed };
+  return validateFolderName(rawName, existingFolders, {
+    allowSpaces: false,
+    existingFiles,
+    maxLength: 64,
+    placeholderExample: "components or utils",
+  });
 }
 
-export type ReactFileTreeNode =
-  | {
-      readonly kind: "folder";
-      readonly name: string;
-      readonly path: string;
-      readonly children: ReactFileTreeNode[];
-    }
-  | {
-      readonly kind: "file";
-      readonly name: string;
-      readonly path: string;
-    };
+export type ReactFileTreeNode = FileTreeNode<ReactProjectFile>;
 
 /** Builds a sorted folder-first tree from project files and explicit (possibly empty) folders. */
 export function buildReactFileTree(
   files: readonly ReactProjectFile[],
   folders: readonly string[] = [],
 ): ReactFileTreeNode[] {
-  const root: ReactFileTreeNode[] = [];
-
-  const ensureFolder = (folderPath: string): Extract<ReactFileTreeNode, { kind: "folder" }> => {
-    const parts = folderPath.split("/").filter(Boolean);
-    let currentList = root;
-    let currentPath = "";
-    let node!: Extract<ReactFileTreeNode, { kind: "folder" }>;
-    for (const part of parts) {
-      currentPath = currentPath ? `${currentPath}/${part}` : part;
-      let existing = currentList.find(
-        (entry): entry is Extract<ReactFileTreeNode, { kind: "folder" }> =>
-          entry.kind === "folder" && entry.path.toLowerCase() === currentPath.toLowerCase(),
-      );
-      if (!existing) {
-        existing = { kind: "folder", name: part, path: currentPath, children: [] };
-        currentList.push(existing);
-      }
-      node = existing;
-      currentList = existing.children;
-    }
-    return node;
-  };
-
-  for (const folder of folders) {
-    const clean = folder.trim().replace(/^\/+|\/+$/g, "");
-    if (clean) ensureFolder(clean);
-  }
-
-  for (const file of files) {
-    const parts = file.name.split("/").filter(Boolean);
-    if (parts.length === 0) continue;
-    const fileName = parts[parts.length - 1];
-    if (parts.length === 1) {
-      root.push({ kind: "file", name: fileName, path: file.name });
-    } else {
-      const parent = ensureFolder(parts.slice(0, -1).join("/"));
-      parent.children.push({ kind: "file", name: fileName, path: file.name });
-    }
-  }
-
-  const sortNodes = (nodes: ReactFileTreeNode[]): ReactFileTreeNode[] => {
-    nodes.sort((a, b) => {
-      if (a.kind !== b.kind) return a.kind === "folder" ? -1 : 1;
-      return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
-    });
-    for (const node of nodes) {
-      if (node.kind === "folder") sortNodes(node.children);
-    }
-    return nodes;
-  };
-
-  return sortNodes(root);
+  return buildFileTree(files, {
+    folders,
+    getName: (file) => file.name,
+  });
 }
 
 /** Starter boilerplate when the user creates a new tab. */

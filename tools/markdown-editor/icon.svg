@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img" aria-label="Markdown Editor">
+  <title>Markdown Editor</title>
+  <path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5.5" stroke="#1A1A1A" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M13 3v4a1.5 1.5 0 0 0 1.5 1.5H18" stroke="#1A1A1A" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M13 3l5 5v2.2" stroke="#1A1A1A" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M7.2 15.8v-5.2l2.3 2.5 2.3-2.5v5.2" stroke="#0066FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M18.6 12.6a1.45 1.45 0 0 1 2.05 2.05l-4.7 4.7-2.65.65.65-2.65 4.65-4.75Z" stroke="#0066FF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

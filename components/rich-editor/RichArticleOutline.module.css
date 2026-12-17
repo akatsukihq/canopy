@@ -52,8 +52,18 @@
   background: var(--muted-foreground);
 }
 
+.marker[data-level="1"] {
+  width: calc(var(--spacing) * 5);
+}
+
 .marker[data-level="3"] {
   width: calc(var(--spacing) * 2.5);
+}
+
+.marker[data-level="4"],
+.marker[data-level="5"],
+.marker[data-level="6"] {
+  width: calc(var(--spacing) * 2);
 }
 
 .marker[data-active="true"] {
@@ -149,6 +159,12 @@
 
 .item[data-level="3"] {
   padding-left: calc(var(--spacing) * 3);
+}
+
+.item[data-level="4"],
+.item[data-level="5"],
+.item[data-level="6"] {
+  padding-left: calc(var(--spacing) * 5);
 }
 
 .item[aria-current="location"] {

@@ -161,6 +161,7 @@ const ACTION_HINTS: Readonly<Record<string, { hint: string; group: MatchedTool["
   "javascript-compiler": { hint: "Run JavaScript & view output", group: "run" },
   "typescript-compiler": { hint: "Run TypeScript & check output", group: "run" },
   "sql-compiler": { hint: "Execute SQL in browser", group: "run" },
+  "markdown-editor": { hint: "Edit in rich or split Markdown studio", group: "edit" },
   "markdown-previewer": { hint: "Preview formatted Markdown", group: "inspect" },
   "markdown-to-html": { hint: "Export clean HTML markup", group: "convert" },
   "diagram-generator": { hint: "Render & export Mermaid diagram", group: "inspect" },
@@ -261,7 +262,7 @@ const KIND_PRIORITY_KEYS: Readonly<Record<DetectedInputKind, readonly string[]>>
     "text-diff-checker",
   ],
   sql: ["sql-compiler", "whitespace-remover", "text-diff-checker"],
-  markdown: ["markdown-previewer", "markdown-to-html", "word-counter", "slug-generator"],
+  markdown: ["markdown-editor", "markdown-previewer", "markdown-to-html", "word-counter", "slug-generator"],
   mermaid: ["diagram-generator", "markdown-previewer"],
   regex: ["regex-tester", "regex-generator"],
   pdf: [

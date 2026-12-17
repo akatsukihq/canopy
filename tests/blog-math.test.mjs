@@ -7,7 +7,7 @@ import {
 } from "../lib/blog/document.ts";
 import { normalizeBlogMath } from "../lib/blog/math.ts";
 import { renderMath } from "../lib/markdown/math.ts";
-import { blogMarkdownHtml } from "../app/admin/(protected)/blog/lib/markdownPaste.ts";
+import { markdownToEditorHtml as blogMarkdownHtml } from "../components/rich-editor/markdownPaste.ts";
 
 const paragraph = (text) => ({ type: "paragraph", content: [{ type: "text", text }] });
 const document = (content) => ({ ...createBlogDocument("Math"), body: { type: "doc", content } });

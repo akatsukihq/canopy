@@ -5,9 +5,9 @@ import { NodeViewWrapper, useEditorState, type NodeViewProps } from "@tiptap/rea
 import { Button, Label, Popover, Textarea } from "@/components/ui/index.tsx";
 import { MAX_MATH_LENGTH, renderMath } from "@/lib/markdown/math";
 
-export function BlogMathView({ editor, node, updateAttributes }: NodeViewProps) {
+export function RichMathView({ editor, node, updateAttributes }: NodeViewProps) {
   const id = useId();
-  const editable = useEditorState({ editor, selector: ({ editor }) => editor.isEditable });
+  const editable = useEditorState({ editor, selector: ({ editor: current }) => current.isEditable });
   const [open, setOpen] = useState(false);
   const [source, setSource] = useState(String(node.attrs.latex ?? ""));
   const block = node.type.name === "blockMath";

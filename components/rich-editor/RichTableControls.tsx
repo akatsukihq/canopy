@@ -49,22 +49,22 @@ import {
   TooltipTrigger,
 } from "@/components/ui/index.tsx";
 import {
-  appendBlogTableAxis,
-  blogTableChangeFits,
-  deleteBlogTableAxis,
-  duplicateBlogTableAxis,
-  formatBlogTableCells,
-  getBlogTableContext,
-  getBlogTableDragDelta,
-  getBlogTableStateAtCell,
-  moveBlogTableAxis,
-  resizeBlogTableAxis,
-  selectBlogTableAxis,
-  setBlogTableColumnWidth,
-  type BlogTableAxis,
-} from "../lib/tableEditing";
-import tableStyles from "./BlogEditor.module.css";
-import { BlogColorPalette } from "./BlogColorPalette";
+  appendRichTableAxis,
+  deleteRichTableAxis,
+  duplicateRichTableAxis,
+  formatRichTableCells,
+  getRichTableContext,
+  getRichTableDragDelta,
+  getRichTableStateAtCell,
+  moveRichTableAxis,
+  resizeRichTableAxis,
+  richTableChangeFits,
+  selectRichTableAxis,
+  setRichTableColumnWidth,
+  type RichTableAxis,
+} from "./tableEditing";
+import tableStyles from "./RichEditor.module.css";
+import { RichColorPalette } from "./RichColorPalette";
 
 type Position = CSSProperties & { "--rail-length"?: string };
 type Layout = {
@@ -78,7 +78,7 @@ type Layout = {
   width: number;
 };
 type EdgeDrag = {
-  axis: BlogTableAxis;
+  axis: RichTableAxis;
   pointerId: number;
   button: HTMLButtonElement;
   origin: number;
@@ -106,10 +106,10 @@ const touchTargets =
 const menuClass = `z-[70] w-64 max-w-[var(--radix-popover-content-available-width)] max-h-[min(560px,var(--radix-popover-content-available-height))] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-2 text-foreground shadow-lg ${touchTargets}`;
 
 /** Table geometry comes from the live editor; portals keep handles outside its scroll clip. */
-export function BlogTableControls({ editor, disabled = false }: { editor: Editor | null; disabled?: boolean }) {
+export function RichTableControls({ editor, disabled = false }: { editor: Editor | null; disabled?: boolean }) {
   const id = useId();
   const [layout, setLayout] = useState<Layout | null>(null);
-  const [open, setOpen] = useState<BlogTableAxis | "cell" | null>(null);
+  const [open, setOpen] = useState<RichTableAxis | "cell" | null>(null);
   const [width, setWidth] = useState("");
   const [error, setError] = useState("");
   const returnFocus = useRef(false);
@@ -137,7 +137,7 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
     const coarsePointer = window.matchMedia("(pointer: coarse)");
     function measure() {
       frame = 0;
-      const controlsFocused = document.activeElement?.closest(`[data-blog-table-controls="${id}"]`);
+      const controlsFocused = document.activeElement?.closest(`[data-rich-table-controls="${id}"]`);
       const anchor = menuAnchor.current ?? hoveredCell.current;
       if (
         !editor ||
@@ -148,8 +148,8 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
         setLayout(null);
         return;
       }
-      const targetState = anchor === null ? editor.state : getBlogTableStateAtCell(editor.state, anchor);
-      const context = targetState && getBlogTableContext(targetState);
+      const targetState = anchor === null ? editor.state : getRichTableStateAtCell(editor.state, anchor);
+      const context = targetState && getRichTableContext(targetState);
       if (!context) {
         setLayout(null);
         setOpen(null);
@@ -171,7 +171,7 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
       }
       const bounds = table.getBoundingClientRect();
       const box = cell.getBoundingClientRect();
-      const focusedContext = getBlogTableContext(editor.state);
+      const focusedContext = getRichTableContext(editor.state);
       const showSelection =
         !!focusedContext &&
         focusedContext.tableStart === context.tableStart &&
@@ -194,7 +194,9 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
         bottom: Math.max(first.bottom, last.bottom),
       };
       const scroller = table.closest(".tableWrapper");
-      const editorScroll = editor.view.dom.closest("[data-blog-editor-scroll]")?.getBoundingClientRect();
+      const editorScroll = editor.view.dom
+        .closest("[data-rich-editor-scroll], [data-blog-editor-scroll]")
+        ?.getBoundingClientRect();
       const viewport = {
         left: Math.max(4, editorScroll?.left ?? 0),
         right: Math.min(window.innerWidth - 4, editorScroll?.right ?? window.innerWidth),
@@ -292,14 +294,14 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
     function pointer(event: PointerEvent) {
       if (!editor || editor.isDestroyed || menuAnchor.current !== null || drag.current) return;
       const element = event.target instanceof Element ? event.target : null;
-      if (element?.closest(`[data-blog-table-controls="${id}"]`)) return;
+      if (element?.closest(`[data-rich-table-controls="${id}"]`)) return;
       const table = element?.closest("table");
       if (table && editor.view.dom.contains(table)) {
         const cell = element?.closest("td, th") ?? table.querySelector("td, th");
         if (cell) {
           const position = editor.view.posAtDOM(cell, 0) - 1;
           if (hoveredCell.current === position) return;
-          if (getBlogTableStateAtCell(editor.state, position)) {
+          if (getRichTableStateAtCell(editor.state, position)) {
             hoveredTable = table;
             if (hoveredCell.current !== position) {
               hoveredCell.current = position;
@@ -328,7 +330,7 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
     }
     function focus() {
       if (
-        !document.activeElement?.closest(`[data-blog-table-controls="${id}"]`) &&
+        !document.activeElement?.closest(`[data-rich-table-controls="${id}"]`) &&
         !editor?.view.dom.contains(document.activeElement)
       ) {
         hoveredCell.current = null;
@@ -353,14 +355,14 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
       hoveredCell.current = null;
       hoveredTable = null;
       queue();
-      if (!event.altKey || !event.shiftKey || !editor || !getBlogTableContext(editor.state)) return;
+      if (!event.altKey || !event.shiftKey || !editor || !getRichTableContext(editor.state)) return;
       const axis =
         event.code === "KeyR" ? "row" : event.code === "KeyC" ? "column" : event.code === "KeyT" ? "cell" : null;
       if (!axis) return;
       event.preventDefault();
-      const initial = getBlogTableContext(editor.state)!;
+      const initial = getRichTableContext(editor.state)!;
       menuAnchor.current = initial.tableStart + initial.map.map[initial.top * initial.map.width + initial.left];
-      if (axis !== "cell") selectBlogTableAxis(axis)(editor.state, (transaction) => editor.view.dispatch(transaction));
+      if (axis !== "cell") selectRichTableAxis(axis)(editor.state, (transaction) => editor.view.dispatch(transaction));
       setError("");
       const position = menuAnchor.current!;
       const cell = editor.view.nodeDOM(position);
@@ -415,18 +417,18 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
 
   if (!editor || !layout || disabled || !editor.isEditable) return null;
   const currentEditor = editor;
-  const targetState = getBlogTableStateAtCell(editor.state, layout.cellPosition);
+  const targetState = getRichTableStateAtCell(editor.state, layout.cellPosition);
   const commandState = open ? editor.state : targetState;
-  const context = commandState && getBlogTableContext(commandState);
+  const context = commandState && getRichTableContext(commandState);
   if (!context) return null;
   function run(command: Command, keepOpen = false, fromTarget = false) {
     if (!currentEditor.isEditable || currentEditor.isDestroyed || disabled) return;
     const state =
-      fromTarget || !open ? getBlogTableStateAtCell(currentEditor.state, layout!.cellPosition) : currentEditor.state;
+      fromTarget || !open ? getRichTableStateAtCell(currentEditor.state, layout!.cellPosition) : currentEditor.state;
     if (!state) return;
     let tooLarge = false;
     const success = command(state, (transaction) => {
-      if (transaction.doc.nodeSize >= currentEditor.state.doc.nodeSize && !blogTableChangeFits(transaction.doc)) {
+      if (transaction.doc.nodeSize >= currentEditor.state.doc.nodeSize && !richTableChangeFits(transaction.doc)) {
         tooLarge = true;
         return;
       }
@@ -439,7 +441,7 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
       }
       setError(
         tooLarge
-          ? "This table would exceed the article limits. Use fewer columns or remove some content first."
+          ? "This table would exceed the document limits. Use fewer columns or remove some content first."
           : "This change is unavailable. Select another cell, split merged cells, or reduce the table size.",
       );
       setOpen(open ?? "cell");
@@ -452,11 +454,11 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
       currentEditor.commands.focus();
     }
   }
-  function startDrag(event: ReactPointerEvent<HTMLButtonElement>, axis: BlogTableAxis) {
+  function startDrag(event: ReactPointerEvent<HTMLButtonElement>, axis: RichTableAxis) {
     if (event.button !== 0) return;
     suppressClick.current = false;
-    const state = getBlogTableStateAtCell(currentEditor.state, layout!.cellPosition);
-    const target = state && getBlogTableContext(state);
+    const state = getRichTableStateAtCell(currentEditor.state, layout!.cellPosition);
+    const target = state && getRichTableContext(state);
     if (!target) return;
     const node = currentEditor.view.nodeDOM(target.tableStart - 1);
     const table = node instanceof Element ? (node.matches("table") ? node : node.querySelector("table")) : null;
@@ -469,7 +471,9 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
     menuAnchor.current = null;
     hoveredCell.current = layout!.cellPosition;
     setOpen(null);
-    const scroll = currentEditor.view.dom.closest("[data-blog-editor-scroll]")?.getBoundingClientRect();
+    const scroll = currentEditor.view.dom
+      .closest("[data-rich-editor-scroll], [data-blog-editor-scroll]")
+      ?.getBoundingClientRect();
     const clip = {
       left: Math.max(0, scroll?.left ?? 0),
       top: Math.max(0, scroll?.top ?? 0),
@@ -516,7 +520,7 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
     const distance = (active.axis === "row" ? event.clientY : event.clientX) - active.origin;
     if (!active.moved && Math.abs(distance) < 4) return;
     event.preventDefault();
-    const delta = getBlogTableDragDelta({
+    const delta = getRichTableDragDelta({
       axis: active.axis,
       distance,
       step: active.step,
@@ -537,7 +541,7 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
     if (!active || event.pointerId !== active.pointerId) return;
     cancelDrag();
     if (active.moved && active.delta && active.doc === currentEditor.state.doc)
-      run(resizeBlogTableAxis(active.axis, active.delta), false, true);
+      run(resizeRichTableAxis(active.axis, active.delta), false, true);
   }
   function item(label: string, icon: ReactNode, command: Command, blocked = false) {
     return (
@@ -559,16 +563,16 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
       setError("Enter a whole-number width from 25 to 10,000 pixels.");
       return;
     }
-    run(setBlogTableColumnWidth(value), true);
+    run(setRichTableColumnWidth(value), true);
   }
   function styles() {
     return (
       <div className="space-y-2 border-t border-border px-1 pt-3">
         <p className="text-xs font-normal">Background color</p>
-        <BlogColorPalette
+        <RichColorPalette
           colors={PALETTE}
           label="Background color"
-          onChange={(backgroundColor) => run(formatBlogTableCells({ backgroundColor }), true)}
+          onChange={(backgroundColor) => run(formatRichTableCells({ backgroundColor }), true)}
         />
         <div className="flex items-center gap-1" role="group" aria-label="Cell text alignment">
           {(
@@ -584,7 +588,7 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
                   variant="ghost"
                   size="icon-sm"
                   aria-label={`Align cells ${align}`}
-                  onClick={() => run(formatBlogTableCells({ align }), true)}
+                  onClick={() => run(formatRichTableCells({ align }), true)}
                 >
                   <Icon aria-hidden="true" />
                 </Button>
@@ -596,21 +600,21 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
       </div>
     );
   }
-  function menu(axis: BlogTableAxis | "cell", position: Position, label: string, icon?: ReactNode) {
+  function menu(axis: RichTableAxis | "cell", position: Position, label: string, icon?: ReactNode) {
     const row = axis === "row";
     const shortcut = `Alt+Shift+${row ? "R" : axis === "column" ? "C" : "T"}`;
-    const canDuplicate = axis === "cell" || duplicateBlogTableAxis(axis)(commandState!);
+    const canDuplicate = axis === "cell" || duplicateRichTableAxis(axis)(commandState!);
     return (
       <Popover.Root
         open={open === axis}
         onOpenChange={(value) => {
           setError("");
           if (value) {
-            const selected = axis === "cell" ? getBlogTableContext(currentEditor.state) : null;
+            const selected = axis === "cell" ? getRichTableContext(currentEditor.state) : null;
             menuAnchor.current = selected
               ? selected.tableStart + selected.map.map[selected.top * selected.map.width + selected.left]
               : layout!.cellPosition;
-            if (axis !== "cell") run(selectBlogTableAxis(axis), true, true);
+            if (axis !== "cell") run(selectRichTableAxis(axis), true, true);
             setWidth(String(layout!.width));
           } else menuAnchor.current = null;
           setOpen(value ? axis : null);
@@ -640,7 +644,7 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
         </Tooltip>
         <Popover.Portal>
           <Popover.Content
-            data-blog-table-controls={id}
+            data-rich-table-controls={id}
             aria-label={label}
             className={menuClass}
             side={row ? "right" : "bottom"}
@@ -671,19 +675,19 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
                 {item(
                   `Move ${axis} ${row ? "up" : "left"}`,
                   row ? <ArrowUp /> : <ArrowLeft />,
-                  moveBlogTableAxis(axis, -1),
-                  !moveBlogTableAxis(axis, -1)(commandState!),
+                  moveRichTableAxis(axis, -1),
+                  !moveRichTableAxis(axis, -1)(commandState!),
                 )}
                 {item(
                   `Move ${axis} ${row ? "down" : "right"}`,
                   row ? <ArrowDown /> : <ArrowRight />,
-                  moveBlogTableAxis(axis, 1),
-                  !moveBlogTableAxis(axis, 1)(commandState!),
+                  moveRichTableAxis(axis, 1),
+                  !moveRichTableAxis(axis, 1)(commandState!),
                 )}
                 <div className="my-2 border-t border-border" />
                 {item(`Insert ${axis} ${row ? "above" : "left"}`, <Plus />, row ? addRowBefore : addColumnBefore)}
                 {item(`Insert ${axis} ${row ? "below" : "right"}`, <Plus />, row ? addRowAfter : addColumnAfter)}
-                {item(`Duplicate ${axis}`, <Copy />, duplicateBlogTableAxis(axis), !canDuplicate)}
+                {item(`Duplicate ${axis}`, <Copy />, duplicateRichTableAxis(axis), !canDuplicate)}
                 {context!.merged && (
                   <p className="px-2 py-1 text-xs text-muted-foreground">
                     Split merged cells before duplicating a row or column.
@@ -691,7 +695,7 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
                 )}
                 {!context!.merged && !canDuplicate && (
                   <p className="px-2 py-1 text-xs text-muted-foreground">
-                    Duplication would exceed the article or 100-column limit.
+                    Duplication would exceed the document or 100-column limit.
                   </p>
                 )}
                 {item(
@@ -699,7 +703,7 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
                   row ? <Rows3 /> : <Columns3 />,
                   row ? toggleHeaderRow : toggleHeaderColumn,
                 )}
-                {item(`Delete ${axis}`, <Trash2 />, deleteBlogTableAxis(axis))}
+                {item(`Delete ${axis}`, <Trash2 />, deleteRichTableAxis(axis))}
                 {!row && (
                   <div className="my-2 border-t border-border px-1 pt-3">
                     <Label htmlFor={`${id}-column-width`}>Column width (px)</Label>
@@ -740,7 +744,7 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
       </Popover.Root>
     );
   }
-  function edge(label: string, axis: BlogTableAxis, position: Position) {
+  function edge(label: string, axis: RichTableAxis, position: Position) {
     return (
       <Tooltip>
         <TooltipTrigger asChild>
@@ -761,7 +765,7 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
             onClick={(event) => {
               const suppressed = suppressClick.current && event.detail !== 0;
               suppressClick.current = false;
-              if (!suppressed) run(appendBlogTableAxis(axis));
+              if (!suppressed) run(appendRichTableAxis(axis));
             }}
           >
             <Plus aria-hidden="true" />
@@ -804,7 +808,7 @@ export function BlogTableControls({ editor, disabled = false }: { editor: Editor
       }
     : undefined;
   return createPortal(
-    <div data-blog-table-controls={id} className={tableStyles.tableControls}>
+    <div data-rich-table-controls={id} className={tableStyles.tableControls}>
       <TooltipProvider>
         {layout.selection && <div aria-hidden="true" className={tableStyles.tableSelection} style={layout.selection} />}
         {menu("row", layout.row, "Row options", <Ellipsis aria-hidden="true" className="rotate-90" />)}

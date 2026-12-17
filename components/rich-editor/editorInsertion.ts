@@ -1,14 +1,14 @@
 import type { Editor, EditorEvents, JSONContent } from "@tiptap/core";
-import { createTable } from "@tiptap/extension-table";
+import { createTable as createTiptapTable } from "@tiptap/extension-table";
 
-export function createBlogTable(editor: Editor, columns: number, rows: number): JSONContent {
+export function createTable(editor: Editor, columns: number, rows: number): JSONContent {
   if (![columns, rows].every((value) => Number.isInteger(value) && value >= 1 && value <= 20))
     throw new RangeError("Table columns and rows must each be between 1 and 20.");
-  return createTable(editor.schema, rows, columns, true).toJSON();
+  return createTiptapTable(editor.schema, rows, columns, true).toJSON();
 }
 
-/** Keep an upload attached to its starting cursor while the article remains editable. */
-export function captureBlogInsertion(editor: Editor, atEnd = false, blockPosition?: number) {
+/** Keep a pending insertion attached to its starting cursor while the document remains editable. */
+export function captureEditorInsertion(editor: Editor, atEnd = false, blockPosition?: number) {
   let bookmark = editor.state.selection.getBookmark();
   const originalImage = editor.state.doc.nodeAt(editor.state.selection.from);
   let disposed = false;

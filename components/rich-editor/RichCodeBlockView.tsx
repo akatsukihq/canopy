@@ -9,7 +9,7 @@ import codeStyles from "@/components/content/codeHighlight.module.css";
 
 const PLAIN_LANGUAGE = "__plain__";
 
-const CODE_BLOCK_LANGUAGES: readonly { readonly value: string; readonly label: string }[] = [
+export const CODE_BLOCK_LANGUAGES: readonly { readonly value: string; readonly label: string }[] = [
   { value: PLAIN_LANGUAGE, label: "Plain text" },
   { value: "bash", label: "Bash" },
   { value: "c", label: "C" },
@@ -47,7 +47,7 @@ const CODE_BLOCK_LANGUAGES: readonly { readonly value: string; readonly label: s
   { value: "yaml", label: "YAML" },
 ];
 
-export function BlogCodeBlockView({ editor, node, updateAttributes }: NodeViewProps) {
+export function RichCodeBlockView({ editor, node, updateAttributes }: NodeViewProps) {
   const editable = useEditorState({ editor, selector: ({ editor: current }) => current.isEditable });
   const [showSource, setShowSource] = useState(false);
   const language = typeof node.attrs.language === "string" ? node.attrs.language.trim() : "";

@@ -19,10 +19,10 @@ import {
   TableMap,
 } from "@tiptap/pm/tables";
 
-export type BlogTableAxis = "row" | "column";
+export type RichTableAxis = "row" | "column";
 
 /** Shrink only after crossing real trailing cell boundaries, never an averaged size. */
-export function getBlogTableDragDelta({
+export function getRichTableDragDelta({
   axis,
   distance,
   step,
@@ -30,7 +30,7 @@ export function getBlogTableDragDelta({
   edges,
   end,
 }: {
-  axis: BlogTableAxis;
+  axis: RichTableAxis;
   distance: number;
   step: number;
   count: number;
@@ -70,18 +70,20 @@ const backgroundColor = {
       ? { style: `background-color: ${attrs.backgroundColor}` }
       : {},
 };
-export const BlogTableCell = TableCell.extend({
-  addAttributes() {
-    return { ...this.parent?.(), backgroundColor };
-  },
-});
-export const BlogTableHeader = TableHeader.extend({
+
+export const RichTableCell = TableCell.extend({
   addAttributes() {
     return { ...this.parent?.(), backgroundColor };
   },
 });
 
-export function getBlogTableContext(state: EditorState) {
+export const RichTableHeader = TableHeader.extend({
+  addAttributes() {
+    return { ...this.parent?.(), backgroundColor };
+  },
+});
+
+export function getRichTableContext(state: EditorState) {
   if (!isInTable(state)) return null;
   const context = selectedRect(state);
   let merged = false;
@@ -94,14 +96,14 @@ export function getBlogTableContext(state: EditorState) {
 }
 
 /** Resolve a hovered cell without moving the editor's live selection. */
-export function getBlogTableStateAtCell(state: EditorState, position: number) {
+export function getRichTableStateAtCell(state: EditorState, position: number) {
   if (!Number.isInteger(position) || position < 0 || position >= state.doc.content.size) return null;
   const name = state.doc.nodeAt(position)?.type.name;
   if (name !== "tableCell" && name !== "tableHeader") return null;
   return state.apply(state.tr.setSelection(CellSelection.create(state.doc, position)));
 }
 
-function selectAxis(transaction: Transaction, tableStart: number, axis: BlogTableAxis, index: number) {
+function selectAxis(transaction: Transaction, tableStart: number, axis: RichTableAxis, index: number) {
   const table = transaction.doc.nodeAt(tableStart - 1)!;
   const map = TableMap.get(table);
   const first = tableStart + map.map[axis === "row" ? index * map.width : index];
@@ -111,9 +113,9 @@ function selectAxis(transaction: Transaction, tableStart: number, axis: BlogTabl
   transaction.setSelection(selection(transaction.doc.resolve(first), transaction.doc.resolve(last)));
 }
 
-export function selectBlogTableAxis(axis: BlogTableAxis): Command {
+export function selectRichTableAxis(axis: RichTableAxis): Command {
   return (state, dispatch) => {
-    const context = getBlogTableContext(state);
+    const context = getRichTableContext(state);
     if (!context) return false;
     const transaction = state.tr;
     selectAxis(transaction, context.tableStart, axis, axis === "row" ? context.top : context.left);
@@ -123,9 +125,9 @@ export function selectBlogTableAxis(axis: BlogTableAxis): Command {
 }
 
 /** The outer plus rails always append at the table edge, regardless of the cursor. */
-export function appendBlogTableAxis(axis: BlogTableAxis): Command {
+export function appendRichTableAxis(axis: RichTableAxis): Command {
   return (state, dispatch) => {
-    const context = getBlogTableContext(state);
+    const context = getRichTableContext(state);
     if (!context) return false;
     const { map, tableStart } = context;
     const index =
@@ -135,16 +137,16 @@ export function appendBlogTableAxis(axis: BlogTableAxis): Command {
     (axis === "row" ? addRowAfter : addColumnAfter)(edgeState, (transaction) => {
       change = transaction;
     });
-    if (!change || !blogTableChangeFits(change.doc)) return false;
+    if (!change || !richTableChangeFits(change.doc)) return false;
     dispatch?.(change);
     return true;
   };
 }
 
 /** Commit one rail drag atomically; the UI previews changes until release. */
-export function resizeBlogTableAxis(axis: BlogTableAxis, delta: number): Command {
+export function resizeRichTableAxis(axis: RichTableAxis, delta: number): Command {
   return (state, dispatch) => {
-    const context = getBlogTableContext(state);
+    const context = getRichTableContext(state);
     if (!context || !Number.isInteger(delta) || Math.abs(delta) > 1000) return false;
     const size = axis === "row" ? context.map.height : context.map.width;
     if (size + delta < 1 || (axis === "column" && size + delta > 100)) return false;
@@ -154,11 +156,11 @@ export function resizeBlogTableAxis(axis: BlogTableAxis, delta: number): Command
     for (let count = 0; count < Math.abs(delta); count++) {
       const table = working.doc.nodeAt(context.tableStart - 1)!;
       const map = TableMap.get(table);
-      const edge = getBlogTableStateAtCell(working, context.tableStart + map.map[map.map.length - 1])!;
+      const edge = getRichTableStateAtCell(working, context.tableStart + map.map[map.map.length - 1])!;
       let change: Transaction | undefined;
       if (delta > 0) {
         if (
-          !appendBlogTableAxis(axis)(edge, (next) => {
+          !appendRichTableAxis(axis)(edge, (next) => {
             change = next;
           })
         )
@@ -177,16 +179,16 @@ export function resizeBlogTableAxis(axis: BlogTableAxis, delta: number): Command
     }
     const repair = fixTables(working, state);
     if (repair) for (const step of repair.steps) transaction.step(step);
-    if (!blogTableChangeFits(transaction.doc)) return false;
+    if (!richTableChangeFits(transaction.doc)) return false;
     // Keep both preceding edits and the next immediate keystroke outside this undo event.
     dispatch?.(closeHistory(transaction.setTime(0)));
     return true;
   };
 }
 
-export function moveBlogTableAxis(axis: BlogTableAxis, direction: -1 | 1): Command {
+export function moveRichTableAxis(axis: RichTableAxis, direction: -1 | 1): Command {
   return (state, dispatch) => {
-    const context = getBlogTableContext(state);
+    const context = getRichTableContext(state);
     if (!context) return false;
     const from = axis === "row" ? context.top : context.left;
     const to = direction === -1 ? from - 1 : axis === "row" ? context.bottom : context.right;
@@ -195,9 +197,9 @@ export function moveBlogTableAxis(axis: BlogTableAxis, direction: -1 | 1): Comma
   };
 }
 
-export function duplicateBlogTableAxis(axis: BlogTableAxis): Command {
+export function duplicateRichTableAxis(axis: RichTableAxis): Command {
   return (state, dispatch) => {
-    const context = getBlogTableContext(state);
+    const context = getRichTableContext(state);
     // A merged cell can cross the copied boundary. Require splitting it first.
     if (!context || context.merged || (axis === "column" && context.map.width >= 100)) return false;
     const { table, tableStart, map } = context;
@@ -215,13 +217,13 @@ export function duplicateBlogTableAxis(axis: BlogTableAxis): Command {
       }
     }
     selectAxis(transaction, tableStart, axis, index + 1);
-    if (!blogTableChangeFits(transaction.doc)) return false;
+    if (!richTableChangeFits(transaction.doc)) return false;
     dispatch?.(transaction.scrollIntoView());
     return true;
   };
 }
 
-export function blogTableChangeFits(doc: Node) {
+export function richTableChangeFits(doc: Node) {
   let nodes = 1;
   let fits = true;
   doc.descendants((node) => {
@@ -232,9 +234,9 @@ export function blogTableChangeFits(doc: Node) {
   return fits;
 }
 
-export function deleteBlogTableAxis(axis: BlogTableAxis): Command {
+export function deleteRichTableAxis(axis: RichTableAxis): Command {
   return (state, dispatch) => {
-    const context = getBlogTableContext(state);
+    const context = getRichTableContext(state);
     if (!context) return false;
     const all =
       axis === "row"
@@ -244,12 +246,12 @@ export function deleteBlogTableAxis(axis: BlogTableAxis): Command {
   };
 }
 
-export function formatBlogTableCells(attrs: {
+export function formatRichTableCells(attrs: {
   align?: "left" | "center" | "right" | null;
   backgroundColor?: string | null;
 }): Command {
   return (state, dispatch) => {
-    const context = getBlogTableContext(state);
+    const context = getRichTableContext(state);
     if (
       !context ||
       (attrs.backgroundColor != null && !/^#[0-9a-f]{6}$/i.test(attrs.backgroundColor)) ||
@@ -277,9 +279,9 @@ export function formatBlogTableCells(attrs: {
 }
 
 /** Keyboard-accessible alternative to dragging the column boundary. */
-export function setBlogTableColumnWidth(width: number): Command {
+export function setRichTableColumnWidth(width: number): Command {
   return (state, dispatch) => {
-    const context = getBlogTableContext(state);
+    const context = getRichTableContext(state);
     if (!context || !Number.isInteger(width) || width < 25 || width > 10000) return false;
     const transaction = state.tr;
     const offsets = new Set(

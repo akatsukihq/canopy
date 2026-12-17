@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { Editor, getSchema } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
-import { blogFormattingExtensions } from "../app/admin/(protected)/blog/lib/formattingExtensions.ts";
+import { richFormattingExtensions as blogFormattingExtensions } from "../components/rich-editor/formattingExtensions.ts";
 
 const extensions = [StarterKit, ...blogFormattingExtensions];
 const schema = getSchema(extensions);

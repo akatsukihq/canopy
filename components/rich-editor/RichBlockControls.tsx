@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Editor, EditorEvents } from "@tiptap/core";
 import { GripVertical } from "lucide-react";
 import { Button, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/index.tsx";
-import type { BlogImage } from "@/lib/blog/document";
-import { moveBlogBlock } from "../lib/blockMovement";
-import { BlogBlockMenu } from "./BlogFormattingToolbar";
-import styles from "./BlogEditor.module.css";
+import { moveRichBlock } from "./blockMovement";
+import { RichBlockMenu, type RichBlockMenuCustomViews } from "./RichFormattingToolbar";
+import styles from "./RichEditor.module.css";
 
 type Layout = { position: number; left: number; top: number; animate: boolean };
 type Drop = { position: number; left: number; top: number; width: number };
@@ -21,17 +20,27 @@ type Drag = {
   moved: boolean;
 };
 
-export function BlogBlockControls({
-  editor,
-  disabled = false,
-  onUploadImage,
-  onDeleteImage,
-}: {
+export type RichBlockControlsProps = {
   editor: Editor | null;
   disabled?: boolean;
-  onUploadImage: (file: File) => Promise<BlogImage | null>;
-  onDeleteImage?: (image: BlogImage) => Promise<void>;
-}) {
+  includeH1?: boolean;
+  onInsertImage?: () => void;
+  onInsertWorkflow?: () => void;
+  onInsertMathBlock?: () => void;
+  extraInsertItems?: ReactNode;
+  customViews?: RichBlockMenuCustomViews;
+};
+
+export function RichBlockControls({
+  editor,
+  disabled = false,
+  includeH1 = false,
+  onInsertImage,
+  onInsertWorkflow,
+  onInsertMathBlock,
+  extraInsertItems,
+  customViews,
+}: RichBlockControlsProps) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const handle = useRef<HTMLButtonElement>(null);
@@ -63,8 +72,8 @@ export function BlogBlockControls({
     }
     let frame = 0;
     const dom = editor.view.dom;
-    const scroller = dom.closest<HTMLElement>("[data-blog-editor-scroll]");
-    const mobileScroller = dom.closest<HTMLElement>("[data-blog-editor-workspace]");
+    const scroller = dom.closest<HTMLElement>("[data-rich-editor-scroll], [data-blog-editor-scroll]");
+    const mobileScroller = dom.closest<HTMLElement>("[data-rich-editor-workspace], [data-blog-editor-workspace]");
     const scrollElement = scroller && getComputedStyle(scroller).overflowY !== "visible" ? scroller : mobileScroller;
     function blocks() {
       const result: { position: number; size: number; box: DOMRect }[] = [];
@@ -119,7 +128,7 @@ export function BlogBlockControls({
             ? (previous.box.bottom + next.box.top) / 2
             : (next?.box.top ?? previous?.box.bottom ?? rect.top);
         setDrop(
-          active.moved && moveBlogBlock(active.from, active.to)(editor!.state)
+          active.moved && moveRichBlock(active.from, active.to)(editor!.state)
             ? {
                 position: active.to,
                 left: rect.left,
@@ -280,7 +289,7 @@ export function BlogBlockControls({
       active.moved &&
       editor.isEditable &&
       editor.state.doc === active.doc &&
-      moveBlogBlock(active.from, active.to)(editor.state, (tr) => editor.view.dispatch(tr))
+      moveRichBlock(active.from, active.to)(editor.state, (tr) => editor.view.dispatch(tr))
     ) {
       const size = active.doc.nodeAt(active.from)!.nodeSize;
       anchor.current = active.to > active.from ? active.to - size : active.to;
@@ -314,15 +323,19 @@ export function BlogBlockControls({
           className={styles.blockControls}
           style={{ transform: `translate3d(${layout.left}px, ${layout.top}px, 0)` }}
           data-animate={layout.animate && !drag.current}
-          data-blog-block-controls="true"
+          data-rich-block-controls="true"
           role="group"
           aria-label="Block controls"
         >
-          <BlogBlockMenu
+          <RichBlockMenu
             editor={editor}
+            includeH1={includeH1}
             blockPosition={layout.position}
-            onUploadImage={onUploadImage}
-            onDeleteImage={onDeleteImage}
+            onInsertImage={onInsertImage}
+            onInsertWorkflow={onInsertWorkflow}
+            onInsertMathBlock={onInsertMathBlock}
+            extraInsertItems={extraInsertItems}
+            customViews={customViews}
             onOpenChange={(value) => {
               menuOpen.current = value;
               refresh.current();

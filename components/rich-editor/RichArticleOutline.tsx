@@ -5,11 +5,29 @@ import type { Editor } from "@tiptap/react";
 import { ListTree, X } from "lucide-react";
 import { Button, Popover, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/index.tsx";
 
-import styles from "./BlogArticleOutline.module.css";
+import styles from "./RichArticleOutline.module.css";
 
 type Heading = { position: number; level: number; text: string };
 
-export function BlogArticleOutline({ editor, title }: { editor: Editor | null; title: string }) {
+const DEFAULT_HEADING_LEVELS: readonly number[] = [2, 3];
+
+export type RichArticleOutlineProps = {
+  editor: Editor | null;
+  title?: string;
+  headingLevels?: readonly number[];
+  scrollContainer?: HTMLElement | null;
+  onNavigate?: (position: number) => void;
+  label?: string;
+};
+
+export function RichArticleOutline({
+  editor,
+  title,
+  headingLevels = DEFAULT_HEADING_LEVELS,
+  scrollContainer,
+  onNavigate,
+  label = "In this guide",
+}: RichArticleOutlineProps) {
   const [headings, setHeadings] = useState<Heading[]>([]);
   const [activePosition, setActivePosition] = useState(-1);
   const [open, setOpen] = useState(false);
@@ -19,11 +37,16 @@ export function BlogArticleOutline({ editor, title }: { editor: Editor | null; t
   const content = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const labelId = useId();
+  const levelsKey = headingLevels.join(",");
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
-    const scroll = editor.view.dom.closest<HTMLElement>("[data-blog-editor-scroll]");
+    const scroll =
+      scrollContainer ?? editor.view.dom.closest<HTMLElement>("[data-rich-editor-scroll], [data-blog-editor-scroll]");
     if (!scroll) return;
+    const allowedLevels = new Set(levelsKey.split(",").map(Number));
+    const hasSyntheticTitle = title !== undefined;
+    const minimumEntries = hasSyntheticTitle ? 2 : 1;
     let entries: Heading[] = [];
     let frame = 0;
 
@@ -31,7 +54,7 @@ export function BlogArticleOutline({ editor, title }: { editor: Editor | null; t
       if (!scroll || !editor || editor.isDestroyed) return;
       // Scroll offsets round to CSS pixels while text layout can land on a fractional pixel.
       const top = scroll.getBoundingClientRect().top + 24 + 2;
-      let position = -1;
+      let position = entries[0]?.position ?? -1;
       for (const entry of entries) {
         if (entry.position < 0) continue;
         const element = editor.view.nodeDOM(entry.position);
@@ -45,14 +68,14 @@ export function BlogArticleOutline({ editor, title }: { editor: Editor | null; t
 
     function updateHeadings() {
       if (!editor || editor.isDestroyed) return;
-      entries = [{ position: -1, level: 1, text: title.trim() || "Untitled post" }];
+      entries = hasSyntheticTitle ? [{ position: -1, level: 1, text: title.trim() || "Untitled post" }] : [];
       editor.state.doc.descendants((node, position) => {
-        if (node.type.name === "heading" && (node.attrs.level === 2 || node.attrs.level === 3)) {
+        if (node.type.name === "heading" && allowedLevels.has(Number(node.attrs.level))) {
           entries.push({ position, level: node.attrs.level, text: node.textContent.trim() || "Untitled section" });
         }
       });
       setHeadings(entries);
-      if (entries.length < 2) {
+      if (entries.length < minimumEntries) {
         setOpen(false);
         pinned.current = false;
       }
@@ -72,7 +95,7 @@ export function BlogArticleOutline({ editor, title }: { editor: Editor | null; t
       scroll.removeEventListener("scroll", updateActive);
       resize.disconnect();
     };
-  }, [editor, title]);
+  }, [editor, title, levelsKey, scrollContainer]);
 
   useEffect(
     () => () => {
@@ -106,7 +129,13 @@ export function BlogArticleOutline({ editor, title }: { editor: Editor | null; t
 
   function navigate(heading: Heading) {
     if (!editor || editor.isDestroyed) return;
-    const scroll = editor.view.dom.closest<HTMLElement>("[data-blog-editor-scroll]");
+    if (onNavigate) {
+      onNavigate(heading.position);
+      close(true);
+      return;
+    }
+    const scroll =
+      scrollContainer ?? editor.view.dom.closest<HTMLElement>("[data-rich-editor-scroll], [data-blog-editor-scroll]");
     if (!scroll) return;
     const element = heading.position < 0 ? null : editor.view.nodeDOM(heading.position);
     if (heading.position >= 0 && !(element instanceof HTMLElement)) return;
@@ -121,7 +150,8 @@ export function BlogArticleOutline({ editor, title }: { editor: Editor | null; t
     close(true);
   }
 
-  if (!editor || headings.length < 2) return null;
+  const minimumEntries = title !== undefined ? 2 : 1;
+  if (!editor || headings.length < minimumEntries) return null;
 
   return (
     <div className={styles.rail}>
@@ -137,7 +167,7 @@ export function BlogArticleOutline({ editor, title }: { editor: Editor | null; t
             variant="ghost"
             size="icon"
             className={styles.trigger}
-            aria-label="Article outline"
+            aria-label="Document outline"
             onPointerEnter={(event) => {
               if (event.pointerType !== "touch") reveal();
             }}
@@ -200,17 +230,22 @@ export function BlogArticleOutline({ editor, title }: { editor: Editor | null; t
             }}
           >
             <div className={styles.header}>
-              <h2 id={labelId}>In this guide</h2>
+              <h2 id={labelId}>{label}</h2>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon-sm" aria-label="Close article outline" onClick={() => close(true)}>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Close document outline"
+                    onClick={() => close(true)}
+                  >
                     <X aria-hidden="true" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>Close outline (Escape)</TooltipContent>
               </Tooltip>
             </div>
-            <nav aria-label="Article sections" className={styles.list}>
+            <nav aria-label="Document sections" className={styles.list}>
               {headings.map((heading) => (
                 <Button
                   key={heading.position}

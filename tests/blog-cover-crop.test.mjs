@@ -119,13 +119,14 @@ vi.mock("@/app/admin/(protected)/blog/lib/imageNode", () => ({
   },
   blogEditorImageSource: (media) => "https://example.test/" + media.entry.publicId,
 }));
-vi.mock("@/app/admin/(protected)/blog/lib/formattingExtensions", () => ({ blogFormattingExtensions: [] }));
+vi.mock("@/components/rich-editor/formattingExtensions", () => ({ richFormattingExtensions: [] }));
 vi.mock("@/lib/markdown/codeHighlight", () => ({ codeLowlight: {} }));
 vi.mock("@/lib/blog/math", () => ({ normalizeBlogMath: (node) => node }));
-vi.mock("@/app/admin/(protected)/blog/lib/mathExtensions", () => ({ BlogInlineMath: {}, BlogBlockMath: {} }));
+vi.mock("@/components/rich-editor/mathExtensions", () => ({ RichInlineMath: {}, RichBlockMath: {} }));
 vi.mock("@/app/admin/(protected)/blog/lib/imagePaste", () => ({ pasteBlogImages: () => {} }));
-vi.mock("@/app/admin/(protected)/blog/lib/tableEditing", () => ({ BlogTableCell: {}, BlogTableHeader: {} }));
+vi.mock("@/components/rich-editor/tableEditing", () => ({ RichTableCell: {}, RichTableHeader: {} }));
 vi.mock("katex/dist/katex.min.css", () => ({ default: {} }));
+vi.mock("@/components/rich-editor/RichEditor.module.css", () => ({ default: {} }));
 vi.mock("@/app/admin/(protected)/blog/components/BlogEditor.module.css", () => ({ default: {} }));
 vi.mock("@/components/content/codeHighlight.module.css", () => ({ default: {} }));
 vi.mock("@/components/content/content.module.css", () => ({ default: {} }));
@@ -135,8 +136,8 @@ vi.mock("@/app/admin/(protected)/blog/components/BlogEditorShell", () => ({
 vi.mock("@/app/admin/(protected)/blog/components/BlogAssistantPanel", () => ({
   BlogAssistantPanel: function BlogAssistantPanel() {},
 }));
-vi.mock("@/app/admin/(protected)/blog/components/BlogArticleOutline", () => ({
-  BlogArticleOutline: function BlogArticleOutline() {},
+vi.mock("@/components/rich-editor/RichArticleOutline", () => ({
+  RichArticleOutline: function RichArticleOutline() {},
 }));
 vi.mock("@/app/admin/(protected)/blog/components/BlogSelectionToolbar", () => ({
   BlogSelectionToolbar: function BlogSelectionToolbar() {},
@@ -144,23 +145,29 @@ vi.mock("@/app/admin/(protected)/blog/components/BlogSelectionToolbar", () => ({
 vi.mock("@/app/admin/(protected)/blog/components/BlogHistoryPanel", () => ({
   BlogHistoryPanel: function BlogHistoryPanel() {},
 }));
-vi.mock("@/app/admin/(protected)/blog/components/BlogTableControls", () => ({
-  BlogTableControls: function BlogTableControls() {},
+vi.mock("@/components/rich-editor/RichTableControls", () => ({
+  RichTableControls: function RichTableControls() {},
 }));
-vi.mock("@/app/admin/(protected)/blog/components/BlogBlockControls", () => ({
-  BlogBlockControls: function BlogBlockControls() {},
+vi.mock("@/components/rich-editor/RichBlockControls", () => ({
+  RichBlockControls: function RichBlockControls() {},
 }));
 vi.mock("@/app/admin/(protected)/blog/components/BlogImageView", () => ({
   BlogImageView: function BlogImageView() {},
 }));
-vi.mock("@/app/admin/(protected)/blog/components/BlogTaskItemView", () => ({
-  BlogTaskItemView: function BlogTaskItemView() {},
+vi.mock("@/components/rich-editor/RichTaskItemView", () => ({
+  RichTaskItemView: function RichTaskItemView() {},
 }));
-vi.mock("@/app/admin/(protected)/blog/components/BlogCodeBlockView", () => ({
-  BlogCodeBlockView: function BlogCodeBlockView() {},
+vi.mock("@/components/rich-editor/RichCodeBlockView", () => ({
+  RichCodeBlockView: function RichCodeBlockView() {},
+}));
+vi.mock("@/app/admin/(protected)/blog/components/BlogWorkflowView", () => ({
+  BlogWorkflowRecipeNode: {},
 }));
 vi.mock("@/app/admin/(protected)/blog/components/BlogImageCropDialog", () => ({
   BlogImageCropDialog: function BlogImageCropDialog() {},
+}));
+vi.mock("@/app/admin/(protected)/blog/components/BlogInsertPanels", () => ({
+  useBlogInsertCustomViews: () => ({}),
 }));
 vi.mock("@/app/admin/(protected)/blog/components/BlogPostSettings", () => ({
   BlogPostSettings: function BlogPostSettings() {},
@@ -168,9 +175,9 @@ vi.mock("@/app/admin/(protected)/blog/components/BlogPostSettings", () => ({
 vi.mock("@/app/admin/(protected)/blog/components/BlogPublishPanel", () => ({
   BlogPublishPanel: function BlogPublishPanel() {},
 }));
-vi.mock("@/app/admin/(protected)/blog/components/BlogFormattingToolbar", () => ({
-  BlogFormattingToolbar: function BlogFormattingToolbar() {},
-  BlogBlockMenu: function BlogBlockMenu() {},
+vi.mock("@/components/rich-editor/RichFormattingToolbar", () => ({
+  RichFormattingToolbar: function RichFormattingToolbar() {},
+  RichBlockMenu: function RichBlockMenu() {},
 }));
 
 const { BlogEditor } = await import("@/app/admin/(protected)/blog/components/BlogEditor.tsx");

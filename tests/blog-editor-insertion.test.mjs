@@ -2,7 +2,10 @@ import { expect, test } from "vitest";
 import { Editor, Node } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { TableKit, createTable } from "@tiptap/extension-table";
-import { captureBlogInsertion, createBlogTable } from "../app/admin/(protected)/blog/lib/editorInsertion.ts";
+import {
+  captureEditorInsertion as captureBlogInsertion,
+  createTable as createBlogTable,
+} from "../components/rich-editor/editorInsertion.ts";
 
 const Image = Node.create({
   name: "image",

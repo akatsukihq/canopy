@@ -6,21 +6,21 @@ import { TableMap } from "@tiptap/pm/tables";
 import { EditorState } from "@tiptap/pm/state";
 import { history, undo, undoDepth } from "@tiptap/pm/history";
 import {
-  BlogTableCell,
-  BlogTableHeader,
-  appendBlogTableAxis,
-  blogTableChangeFits,
-  deleteBlogTableAxis,
-  duplicateBlogTableAxis,
-  formatBlogTableCells,
-  getBlogTableContext,
-  getBlogTableDragDelta,
-  getBlogTableStateAtCell,
-  moveBlogTableAxis,
-  resizeBlogTableAxis,
-  selectBlogTableAxis,
-  setBlogTableColumnWidth,
-} from "../app/admin/(protected)/blog/lib/tableEditing.ts";
+  RichTableCell as BlogTableCell,
+  RichTableHeader as BlogTableHeader,
+  appendRichTableAxis as appendBlogTableAxis,
+  richTableChangeFits as blogTableChangeFits,
+  deleteRichTableAxis as deleteBlogTableAxis,
+  duplicateRichTableAxis as duplicateBlogTableAxis,
+  formatRichTableCells as formatBlogTableCells,
+  getRichTableContext as getBlogTableContext,
+  getRichTableDragDelta as getBlogTableDragDelta,
+  getRichTableStateAtCell as getBlogTableStateAtCell,
+  moveRichTableAxis as moveBlogTableAxis,
+  resizeRichTableAxis as resizeBlogTableAxis,
+  selectRichTableAxis as selectBlogTableAxis,
+  setRichTableColumnWidth as setBlogTableColumnWidth,
+} from "../components/rich-editor/tableEditing.ts";
 
 const cell = (text, attrs = {}) => ({
   type: "tableCell",

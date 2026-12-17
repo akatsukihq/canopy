@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { getSchema } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { createDraftPersistence } from "../app/admin/(protected)/blog/lib/draftPersistence.ts";
-import { blogFormattingExtensions } from "../app/admin/(protected)/blog/lib/formattingExtensions.ts";
+import { richFormattingExtensions as blogFormattingExtensions } from "../components/rich-editor/formattingExtensions.ts";
 import { createBlogDocument } from "../lib/blog/document.ts";
 
 function setup(request) {

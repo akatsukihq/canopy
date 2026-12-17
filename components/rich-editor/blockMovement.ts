@@ -2,7 +2,7 @@ import { NodeSelection, TextSelection, type Command } from "@tiptap/pm/state";
 import { closeHistory } from "@tiptap/pm/history";
 
 /** Move only complete top-level blocks; never split a list, image, or table. */
-export function moveBlogBlock(from: number, to: number): Command {
+export function moveRichBlock(from: number, to: number): Command {
   return (state, dispatch) => {
     const { doc, selection } = state;
     if (![from, to].every((value) => Number.isInteger(value) && value >= 0 && value <= doc.content.size)) return false;

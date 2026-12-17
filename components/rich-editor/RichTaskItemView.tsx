@@ -3,11 +3,11 @@
 import { useId } from "react";
 import { NodeViewContent, NodeViewWrapper, useEditorState, type NodeViewProps } from "@tiptap/react";
 import { CheckboxControl } from "@/components/ui/index.tsx";
-import styles from "./BlogEditor.module.css";
+import styles from "./RichEditor.module.css";
 
-export function BlogTaskItemView({ editor, node, updateAttributes }: NodeViewProps) {
+export function RichTaskItemView({ editor, node, updateAttributes }: NodeViewProps) {
   const labelId = useId();
-  const editable = useEditorState({ editor, selector: ({ editor }) => editor.isEditable });
+  const editable = useEditorState({ editor, selector: ({ editor: current }) => current.isEditable });
 
   return (
     <NodeViewWrapper className={styles.taskItemRow}>

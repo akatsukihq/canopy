@@ -1,8 +1,8 @@
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
-import { safeLink } from "../../../../../lib/content/links.ts";
+import { safeLink } from "@/lib/content/links";
 
-export function applyBlogLink(editor: Editor, href: string, text?: string): boolean {
+export function applyEditorLink(editor: Editor, href: string, text?: string): boolean {
   if (editor.isDestroyed || !editor.isEditable || !(editor.state.selection instanceof TextSelection)) return false;
   let url: string;
   try {
@@ -29,7 +29,7 @@ export function applyBlogLink(editor: Editor, href: string, text?: string): bool
   return editor.chain().extendMarkRange("link").setLink(attrs).run();
 }
 
-export function removeBlogLink(editor: Editor): boolean {
+export function removeEditorLink(editor: Editor): boolean {
   if (editor.isDestroyed || !editor.isEditable || !(editor.state.selection instanceof TextSelection)) return false;
   return editor.chain().extendMarkRange("link").unsetLink().run();
 }

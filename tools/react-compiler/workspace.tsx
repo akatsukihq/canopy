@@ -9,13 +9,9 @@ import {
   Copy,
   FileCode2,
   FileJson,
-  FilePlus,
   Files,
   FileText,
-  Folder,
   FolderArchive,
-  FolderOpen,
-  FolderPlus,
   Info,
   Maximize2,
   Minimize2,
@@ -40,6 +36,7 @@ import { type IframeHTMLAttributes, type KeyboardEvent, useEffect, useRef, useSt
 
 import { RunSplitButton } from "@/components/code-runner/RunSplitButton";
 import { CodeEditor } from "@/components/content/CodeEditor";
+import { FileExplorer, type FileExplorerCreateResult } from "@/components/file-explorer/FileExplorer";
 import { downloadResultContent } from "@/components/ResultView";
 import { SplitStack } from "@/components/Stacks";
 import { WorkspaceSurface } from "@/components/Surfaces";
@@ -97,8 +94,8 @@ import {
   upsertPackageJsonDependency,
   validateReactFileName,
   validateReactFolderName,
-  type ReactFileTreeNode,
   type ReactProject,
+  type ReactProjectFile,
 } from "./files";
 
 const PREVIEW_ACK_TIMEOUT_MS = 800;
@@ -110,7 +107,6 @@ const CREDENTIALLESS_IFRAME_PROPS = {
 
 type PreviewViewport = "full" | "tablet" | "mobile";
 type SidebarPanel = "files" | "packages" | null;
-type CreateDraft = { readonly kind: "file" | "folder"; readonly parentDir: string } | null;
 
 const PREVIEW_VIEWPORTS = [
   { key: "full", label: "Full width", width: null, icon: Monitor },
@@ -190,10 +186,6 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
   const [sidebar, setSidebar] = useState<SidebarPanel>("files");
   const [mobileDrawer, setMobileDrawer] = useState<SidebarPanel>(null);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
-  const [collapsedFolders, setCollapsedFolders] = useState<Readonly<Record<string, boolean>>>({});
-  const [createDraft, setCreateDraft] = useState<CreateDraft>(null);
-  const [createValue, setCreateValue] = useState("");
-  const [createError, setCreateError] = useState<string | null>(null);
   const [newPkgInput, setNewPkgInput] = useState("");
   const [newPkgError, setNewPkgError] = useState<string | null>(null);
   const [copiedPkg, setCopiedPkg] = useState<string | null>(null);
@@ -209,7 +201,6 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
 
   const frame = useRef<HTMLIFrameElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const createInputRef = useRef<HTMLInputElement>(null);
   const seeded = useRef(false);
   const previewReady = useRef(false);
   const runIdRef = useRef(0);
@@ -271,12 +262,6 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
     }
   }, [onInputChange, onSeedBaseline, starter]);
 
-  useEffect(() => {
-    if (createDraft) {
-      createInputRef.current?.focus();
-    }
-  }, [createDraft]);
-
   const updateProject = (next: ReactProject) => {
     onInputChange({ ...latest.current, text: stringifyReactProject(next) });
   };
@@ -300,59 +285,18 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
     setSidebar((current) => (current === panel ? null : panel));
   };
 
-  const startCreate = (kind: "file" | "folder", parentDir = "") => {
-    if (isMobileViewport) {
-      setMobileDrawer("files");
-    } else {
-      setSidebar("files");
-    }
-    if (parentDir) {
-      setCollapsedFolders((current) => ({ ...current, [parentDir]: false }));
-    }
-    setCreateError(null);
-    setCreateValue("");
-    setCreateDraft({ kind, parentDir });
-  };
-
-  const cancelCreate = () => {
-    setCreateDraft(null);
-    setCreateValue("");
-    setCreateError(null);
-  };
-
-  const commitCreate = () => {
-    if (!createDraft) return;
-    const raw = createValue.trim().replace(/^\/+/, "");
-    const combined = createDraft.parentDir && raw ? `${createDraft.parentDir}/${raw}` : raw;
-
-    if (createDraft.kind === "folder") {
-      const validation = validateReactFolderName(
-        combined,
-        project.folders ?? [],
-        project.files.map((file) => file.name),
-      );
-      if (!validation.ok) {
-        setCreateError(validation.error);
-        return;
-      }
-      const nextFolders = [...(project.folders ?? []), validation.path];
-      updateProject({ ...project, folders: nextFolders });
-      setCollapsedFolders((current) => ({ ...current, [validation.path]: false }));
-      cancelCreate();
-      return;
-    }
-
+  const handleCreateFile = (rawName: string, parentDir: string): FileExplorerCreateResult => {
     if (!canAddFile) {
-      setCreateError(`Up to ${MAX_REACT_FILES} files per project.`);
-      return;
+      return { ok: false, error: `Up to ${MAX_REACT_FILES} files per project.` };
     }
+    const raw = rawName.trim().replace(/^\/+/, "");
+    const combined = parentDir && raw ? `${parentDir}/${raw}` : raw;
     const validation = validateReactFileName(
       combined,
       project.files.map((file) => file.name),
     );
     if (!validation.ok) {
-      setCreateError(validation.error);
-      return;
+      return { ok: false, error: validation.error };
     }
     const nextFile = { name: validation.name, content: templateForNewFile(validation.name) };
     updateProject({
@@ -360,7 +304,22 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
       files: [...project.files, nextFile],
     });
     openFile(nextFile.name);
-    cancelCreate();
+    return { ok: true };
+  };
+
+  const handleCreateFolder = (rawName: string, parentDir: string): FileExplorerCreateResult => {
+    const raw = rawName.trim().replace(/^\/+/, "");
+    const combined = parentDir && raw ? `${parentDir}/${raw}` : raw;
+    const validation = validateReactFolderName(
+      combined,
+      project.folders ?? [],
+      project.files.map((file) => file.name),
+    );
+    if (!validation.ok) {
+      return { ok: false, error: validation.error };
+    }
+    updateProject({ ...project, folders: [...(project.folders ?? []), validation.path] });
+    return { ok: true };
   };
 
   const deleteFile = (name: string) => {
@@ -662,270 +621,64 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
     }
   };
 
-  const renderTreeNodes = (nodes: readonly ReactFileTreeNode[], depth = 0) =>
-    nodes.map((node) => {
-      const padLeft = 8 + depth * 12;
-      if (node.kind === "folder") {
-        const isCollapsed = Boolean(collapsedFolders[node.path]);
-        const FolderIcon = isCollapsed ? Folder : FolderOpen;
-        const containsEntry = entryFile
-          ? entryFile.name.toLowerCase().startsWith(`${node.path.toLowerCase()}/`)
-          : false;
-        return (
-          <div key={`folder:${node.path}`}>
-            <div
-              className="group flex h-7 items-center gap-1 pr-1.5 text-xs text-foreground hover:bg-muted/60"
-              style={{ paddingLeft: `${padLeft}px` }}
-            >
-              <button
-                aria-expanded={!isCollapsed}
-                className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-                onClick={() => setCollapsedFolders((current) => ({ ...current, [node.path]: !current[node.path] }))}
-                type="button"
-              >
-                <ChevronRight
-                  aria-hidden="true"
-                  className={
-                    isCollapsed
-                      ? "size-3 shrink-0 text-muted-foreground transition-transform duration-150"
-                      : "size-3 shrink-0 rotate-90 text-muted-foreground transition-transform duration-150"
-                  }
-                />
-                <FolderIcon aria-hidden="true" className="size-3.5 shrink-0 text-primary/80" />
-                <span className="truncate font-medium">{node.name}</span>
-              </button>
-              <div className="flex shrink-0 items-center opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      aria-label={`New file in ${node.path}`}
-                      className="size-5 text-muted-foreground hover:text-foreground"
-                      disabled={!canAddFile}
-                      onClick={() => startCreate("file", node.path)}
-                      size="icon-xs"
-                      type="button"
-                      variant="ghost"
-                    >
-                      <FilePlus aria-hidden="true" className="size-3" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{`New file in ${node.path}`}</TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      aria-label={`New folder in ${node.path}`}
-                      className="size-5 text-muted-foreground hover:text-foreground"
-                      onClick={() => startCreate("folder", node.path)}
-                      size="icon-xs"
-                      type="button"
-                      variant="ghost"
-                    >
-                      <FolderPlus aria-hidden="true" className="size-3" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{`New folder in ${node.path}`}</TooltipContent>
-                </Tooltip>
-                {!containsEntry ? (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        aria-label={`Delete folder ${node.path}`}
-                        className="size-5 text-muted-foreground hover:text-destructive"
-                        onClick={() => deleteFolder(node.path)}
-                        size="icon-xs"
-                        type="button"
-                        variant="ghost"
-                      >
-                        <Trash2 aria-hidden="true" className="size-3" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>{`Delete ${node.path}`}</TooltipContent>
-                  </Tooltip>
-                ) : null}
-              </div>
-            </div>
-            <AnimatePresence initial={false}>
-              {!isCollapsed ? (
-                <motion.div
-                  animate={{ height: "auto", opacity: 1 }}
-                  className="overflow-hidden"
-                  exit={{ height: 0, opacity: 0 }}
-                  initial={{ height: 0, opacity: 0 }}
-                  transition={microTransition}
-                >
-                  {renderTreeNodes(node.children, depth + 1)}
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
-          </div>
-        );
-      }
-
-      const active = node.path === currentFile.name;
-      const isEntry = entryFile?.name === node.path;
-      const { Icon, className: iconClass } = fileIconFor(node.name);
-
-      return (
-        <div
-          className={
-            active
-              ? "group flex h-7 items-center gap-1 bg-accent pr-1.5 text-xs font-medium text-accent-foreground"
-              : "group flex h-7 items-center gap-1 pr-1.5 text-xs text-foreground hover:bg-muted/60"
-          }
-          key={`file:${node.path}`}
-          style={{ paddingLeft: `${padLeft + 14}px` }}
-        >
-          <button
-            className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-            onClick={() => openFile(node.path)}
-            type="button"
-          >
-            <Icon aria-hidden="true" className={`size-3.5 shrink-0 ${iconClass}`} />
-            <span className="truncate font-mono text-[11.5px]">{node.name}</span>
-          </button>
-          {!isEntry ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  aria-label={`Delete ${node.path}`}
-                  className="size-5 shrink-0 text-muted-foreground opacity-100 transition-opacity hover:text-destructive md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100"
-                  onClick={() => deleteFile(node.path)}
-                  size="icon-xs"
-                  type="button"
-                  variant="ghost"
-                >
-                  <Trash2 aria-hidden="true" className="size-3" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{`Delete ${node.path}`}</TooltipContent>
-            </Tooltip>
-          ) : null}
-        </div>
-      );
-    });
-
   const renderFilesPanelContent = (showCloseButton: boolean) => (
-    <TooltipProvider>
-      <div className="flex h-[50px] shrink-0 items-center justify-between border-b border-border px-2.5">
-        <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Files</span>
-        <div className="flex items-center gap-0.5">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                aria-label="New file"
-                className="text-muted-foreground hover:text-foreground"
-                disabled={!canAddFile}
-                onClick={() => startCreate("file")}
-                size="icon-xs"
-                type="button"
-                variant="ghost"
-              >
-                <FilePlus aria-hidden="true" className="size-3.5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{canAddFile ? "New file" : `Up to ${MAX_REACT_FILES} files`}</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                aria-label="New folder"
-                className="text-muted-foreground hover:text-foreground"
-                onClick={() => startCreate("folder")}
-                size="icon-xs"
-                type="button"
-                variant="ghost"
-              >
-                <FolderPlus aria-hidden="true" className="size-3.5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>New folder</TooltipContent>
-          </Tooltip>
-          {showCloseButton ? (
-            <Button
-              aria-label="Close file explorer"
-              className="text-muted-foreground hover:text-foreground"
-              onClick={() => setMobileDrawer(null)}
-              size="icon-xs"
-              type="button"
-              variant="ghost"
-            >
-              <X aria-hidden="true" className="size-3.5" />
-            </Button>
-          ) : null}
-        </div>
-      </div>
-
-      <AnimatePresence initial={false}>
-        {createDraft ? (
-          <motion.div
-            animate={{ height: "auto", opacity: 1 }}
-            className="overflow-hidden border-b border-border bg-muted/30"
-            exit={{ height: 0, opacity: 0 }}
-            initial={{ height: 0, opacity: 0 }}
-            transition={microTransition}
+    <FileExplorer<ReactProjectFile>
+      activeFileId={currentFile.name}
+      canCreateFile={canAddFile}
+      canDeleteFolder={(folderPath) =>
+        !(entryFile ? entryFile.name.toLowerCase().startsWith(`${folderPath.toLowerCase()}/`) : false)
+      }
+      createFileDisabledTooltip={`Up to ${MAX_REACT_FILES} files`}
+      filePlaceholder="Badge.tsx"
+      folderPlaceholder="components"
+      getFileId={(file) => file.name}
+      getFileLabel={(file) => file.name.split("/").pop() ?? file.name}
+      headerActions={
+        showCloseButton ? (
+          <Button
+            aria-label="Close file explorer"
+            className="text-muted-foreground hover:text-foreground"
+            onClick={() => setMobileDrawer(null)}
+            size="icon-xs"
+            type="button"
+            variant="ghost"
           >
-            <div className="space-y-1.5 p-2">
-              <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
-                <span className="truncate">
-                  {createDraft.kind === "folder" ? "New folder" : "New file"}
-                  {createDraft.parentDir ? ` in ${createDraft.parentDir}/` : ""}
-                </span>
-                <button
-                  aria-label="Cancel creation"
-                  className="text-muted-foreground hover:text-foreground"
-                  onClick={cancelCreate}
-                  type="button"
-                >
-                  <X aria-hidden="true" className="size-3" />
-                </button>
-              </div>
-              <div className="flex items-center gap-1">
-                <Input
-                  aria-invalid={createError ? true : undefined}
-                  aria-label={createDraft.kind === "folder" ? "New folder name" : "New file name"}
-                  className="min-w-0 flex-1"
-                  code
-                  onChange={(event) => {
-                    setCreateValue(event.currentTarget.value);
-                    if (createError) setCreateError(null);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      commitCreate();
-                    } else if (event.key === "Escape") {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      cancelCreate();
-                    }
-                  }}
-                  placeholder={createDraft.kind === "folder" ? "components" : "Badge.tsx"}
-                  ref={createInputRef}
-                  size="xs"
-                  spellCheck={false}
-                  type="text"
-                  value={createValue}
-                />
-                <Button
-                  aria-label="Confirm creation"
-                  onClick={commitCreate}
-                  size="icon-xs"
-                  type="button"
-                  variant="ghost"
-                >
-                  <Check aria-hidden="true" className="size-3.5 text-primary" />
-                </Button>
-              </div>
-              {createError ? <p className="text-[11px] text-destructive">{createError}</p> : null}
-            </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
-
-      <div className="min-h-0 flex-1 overflow-y-auto py-1">{renderTreeNodes(fileTree)}</div>
-    </TooltipProvider>
+            <X aria-hidden="true" className="size-3.5" />
+          </Button>
+        ) : null
+      }
+      headerClassName="h-[50px]"
+      monoLabels
+      nodes={fileTree}
+      onCreateFile={handleCreateFile}
+      onCreateFolder={handleCreateFolder}
+      onDeleteFolder={deleteFolder}
+      onSelectFile={(file) => openFile(file.name)}
+      renderFileActions={(file) =>
+        entryFile?.name === file.name ? null : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                aria-label={`Delete ${file.name}`}
+                className="!size-5 !min-h-0 !p-0 shrink-0 text-muted-foreground opacity-100 transition-opacity hover:text-destructive md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100"
+                onClick={() => deleteFile(file.name)}
+                size="icon-xs"
+                type="button"
+                variant="ghost"
+              >
+                <Trash2 aria-hidden="true" className="size-3" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{`Delete ${file.name}`}</TooltipContent>
+          </Tooltip>
+        )
+      }
+      renderFileIcon={(file) => {
+        const { Icon, className: iconClass } = fileIconFor(file.name);
+        return <Icon aria-hidden="true" className={`size-3.5 shrink-0 ${iconClass}`} />;
+      }}
+      title="Files"
+    />
   );
 
   const renderPackagesPanelContent = (showCloseButton: boolean) => (

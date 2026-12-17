@@ -4,7 +4,7 @@ import { TableKit } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
 import { EditorState, TextSelection, NodeSelection } from "@tiptap/pm/state";
 import { history, undo, redo } from "@tiptap/pm/history";
-import { moveBlogBlock } from "../app/admin/(protected)/blog/lib/blockMovement.ts";
+import { moveRichBlock as moveBlogBlock } from "../components/rich-editor/blockMovement.ts";
 
 const schema = getSchema([StarterKit]);
 const paragraph = (text) => schema.node("paragraph", null, text ? schema.text(text) : null);

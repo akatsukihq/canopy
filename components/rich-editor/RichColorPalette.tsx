@@ -3,7 +3,7 @@
 import { CircleOff } from "lucide-react";
 import { Button, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/index.tsx";
 
-export const BLOG_HIGHLIGHT_COLORS = [
+export const RICH_HIGHLIGHT_COLORS = [
   ["Green", "#dcfce7"],
   ["Blue", "#dbeafe"],
   ["Pink", "#fce7f3"],
@@ -11,7 +11,7 @@ export const BLOG_HIGHLIGHT_COLORS = [
   ["Yellow", "#fef08a"],
 ] as const;
 
-export function BlogColorPalette({
+export function RichColorPalette({
   colors,
   label,
   value,

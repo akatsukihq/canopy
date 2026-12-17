@@ -42,7 +42,7 @@ const marks = (
 );
 
 const alignment = Extension.create({
-  name: "blogAlignment",
+  name: "richAlignment",
   addGlobalAttributes() {
     return [
       {
@@ -67,6 +67,7 @@ const taskList = Node.create({
   parseHTML: () => [{ tag: 'ul[data-type="taskList"]' }],
   renderHTML: ({ HTMLAttributes }) => ["ul", mergeAttributes(HTMLAttributes, { "data-type": "taskList" }), 0],
 });
+
 const taskItem = Node.create({
   name: "taskItem",
   content: "paragraph block*",
@@ -96,4 +97,4 @@ const taskItem = Node.create({
   },
 });
 
-export const blogFormattingExtensions = [...marks, alignment, taskList, taskItem];
+export const richFormattingExtensions = [...marks, alignment, taskList, taskItem];

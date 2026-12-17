@@ -12,7 +12,7 @@ import { TableKit } from "@tiptap/extension-table";
 import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
 import { codeLowlight } from "@/lib/markdown/codeHighlight";
 import { normalizeBlogMath } from "@/lib/blog/math";
-import { BlogInlineMath, BlogBlockMath } from "../lib/mathExtensions";
+import { RichInlineMath, RichBlockMath } from "@/components/rich-editor/mathExtensions";
 import "katex/dist/katex.min.css";
 import {
   AlertBanner,
@@ -41,27 +41,29 @@ import { deleteBlogImageUploadAction, mutateBlogAction } from "../actions";
 import { uploadBlogImageDirect } from "../lib/imageUpload.ts";
 import { BlogEditorShell } from "./BlogEditorShell";
 import { BlogAssistantPanel } from "./BlogAssistantPanel";
-import { BlogArticleOutline } from "./BlogArticleOutline";
+import { RichArticleOutline } from "@/components/rich-editor/RichArticleOutline";
 import { BlogSelectionToolbar } from "./BlogSelectionToolbar";
-import { BlogFormattingToolbar } from "./BlogFormattingToolbar";
+import { RichFormattingToolbar } from "@/components/rich-editor/RichFormattingToolbar";
 import { BlogHistoryPanel } from "./BlogHistoryPanel";
-import { BlogTableControls } from "./BlogTableControls";
-import { BlogBlockControls } from "./BlogBlockControls";
+import { RichTableControls } from "@/components/rich-editor/RichTableControls";
+import { RichBlockControls } from "@/components/rich-editor/RichBlockControls";
 import { BlogImageView } from "./BlogImageView";
-import { BlogTaskItemView } from "./BlogTaskItemView";
-import { BlogCodeBlockView } from "./BlogCodeBlockView";
+import { RichTaskItemView } from "@/components/rich-editor/RichTaskItemView";
+import { RichCodeBlockView } from "@/components/rich-editor/RichCodeBlockView";
 import { BlogWorkflowRecipeNode } from "./BlogWorkflowView";
 import { BlogImageCropDialog } from "./BlogImageCropDialog";
+import { useBlogInsertCustomViews } from "./BlogInsertPanels";
 import { mediaUrl } from "@/lib/media";
 import { BlogImageNode as BaseBlogImageNode, blogEditorImageSource as imageSource } from "../lib/imageNode";
-import { blogFormattingExtensions } from "../lib/formattingExtensions";
+import { richFormattingExtensions } from "@/components/rich-editor/formattingExtensions";
 import { pasteBlogImages } from "../lib/imagePaste";
-import { parseBlogClipboardText } from "../lib/markdownPaste.ts";
-import { BlogTableCell, BlogTableHeader } from "../lib/tableEditing";
+import { createMarkdownClipboardParser } from "@/components/rich-editor/markdownPaste";
+import { RichTableCell, RichTableHeader } from "@/components/rich-editor/tableEditing";
 import { BlogPostSettings } from "./BlogPostSettings";
 import { BlogPublishPanel, type BlogScheduleValue } from "./BlogPublishPanel";
 import { createDraftPersistence, type DraftSaveState } from "../lib/draftPersistence";
 import { useBlogTaxonomyOptions, type TaxonomyOptions } from "../lib/useBlogTaxonomyOptions";
+import richStyles from "@/components/rich-editor/RichEditor.module.css";
 import styles from "./BlogEditor.module.css";
 import highlightStyles from "@/components/content/codeHighlight.module.css";
 import contentStyles from "@/components/content/content.module.css";
@@ -80,9 +82,11 @@ const BlogImageNode = BaseBlogImageNode.extend({
   },
 });
 
+const parseBlogClipboardText = createMarkdownClipboardParser({ minHeadingLevel: 2, allowImages: false });
+
 const BlogCodeBlock = CodeBlockLowlight.extend({
   addNodeView() {
-    return ReactNodeViewRenderer(BlogCodeBlockView);
+    return ReactNodeViewRenderer(RichCodeBlockView);
   },
 });
 
@@ -275,11 +279,11 @@ export function BlogEditor({
 
   const editor = useEditor({
     extensions: [
-      ...blogFormattingExtensions.map((extension) =>
+      ...richFormattingExtensions.map((extension) =>
         extension instanceof TiptapNode && extension.name === "taskItem"
           ? extension.extend({
               addNodeView() {
-                return ReactNodeViewRenderer(BlogTaskItemView, { as: "li", attrs: { "data-type": "taskItem" } });
+                return ReactNodeViewRenderer(RichTaskItemView, { as: "li", attrs: { "data-type": "taskItem" } });
               },
             })
           : extension,
@@ -291,11 +295,11 @@ export function BlogEditor({
         dropcursor: { color: "var(--success)", width: 2 },
       }),
       BlogCodeBlock.configure({ lowlight: codeLowlight }),
-      BlogInlineMath,
-      BlogBlockMath,
+      RichInlineMath,
+      RichBlockMath,
       TableKit.configure({ table: { resizable: true }, tableCell: false, tableHeader: false }),
-      BlogTableCell,
-      BlogTableHeader,
+      RichTableCell,
+      RichTableHeader,
       BlogImageNode.configure({ onUploadImage: uploadInlineImage }),
       BlogWorkflowRecipeNode,
     ],
@@ -631,6 +635,14 @@ export function BlogEditor({
     setReview(false);
   }
 
+  const insertCustomViews = useBlogInsertCustomViews({
+    disabled: !editable || publishing,
+    onUploadImage: uploadInlineImage,
+    onDeleteImage: deleteInlineImage,
+    imageRequest,
+    onImageRequestHandled: () => setImageRequest(0),
+  });
+
   if (review)
     return (
       <div className={styles.review} data-schedule={mode === "schedule"}>
@@ -792,7 +804,7 @@ export function BlogEditor({
             )
           : undefined
       }
-      outline={<BlogArticleOutline editor={editor} title={document.title} />}
+      outline={<RichArticleOutline editor={editor} title={document.title} />}
       status={status}
       saveState={saveState}
       busy={publishing || uploading}
@@ -884,13 +896,12 @@ export function BlogEditor({
         />
       }
       toolbar={
-        <BlogFormattingToolbar
+        <RichFormattingToolbar
           editor={editor}
           disabled={!editable || publishing}
-          onUploadImage={uploadInlineImage}
-          onDeleteImage={deleteInlineImage}
-          imageRequest={imageRequest}
-          onImageRequestHandled={() => setImageRequest(0)}
+          includeH1={false}
+          ariaLabel="Article formatting"
+          customViews={insertCustomViews}
         />
       }
       settings={
@@ -1222,15 +1233,15 @@ export function BlogEditor({
           Uploading article image…
         </p>
       )}
-      <EditorContent className={styles.editorBody} editor={editor} />
+      <EditorContent className={`${richStyles.editorBody} ${styles.editorBody}`} editor={editor} />
       <BlogSelectionToolbar editor={editor} disabled={!editable || publishing || uploading} postId={post.id} />
-      <BlogBlockControls
+      <RichBlockControls
         editor={editor}
         disabled={!editable || publishing}
-        onUploadImage={uploadInlineImage}
-        onDeleteImage={deleteInlineImage}
+        includeH1={false}
+        customViews={insertCustomViews}
       />
-      <BlogTableControls editor={editor} disabled={!editable || publishing || uploading} />
+      <RichTableControls editor={editor} disabled={!editable || publishing || uploading} />
       <AlertDialog
         open={lifecycle !== null}
         onOpenChange={(open) => {

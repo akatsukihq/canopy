@@ -11,7 +11,7 @@ import type { AssistantRun, AssistantRunRequest } from "@/lib/assistant/types";
 import { activeRun, assistantRequest, streamAssistantRun } from "@/lib/assistant/client";
 import type { BlogProposalData } from "@/lib/blog/assistantTypes";
 import { captureAssistantSelection } from "../lib/assistantSelection";
-import styles from "./BlogSelectionToolbar.module.css";
+import styles from "./BlogInlineAssistant.module.css";
 
 type Props = {
   editor: Editor;

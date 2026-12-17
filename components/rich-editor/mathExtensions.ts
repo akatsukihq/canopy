@@ -1,12 +1,12 @@
 import { InputRule } from "@tiptap/core";
 import { BlockMath, InlineMath } from "@tiptap/extension-mathematics";
 import { ReactNodeViewRenderer } from "@tiptap/react";
-import { matchInlineMath } from "../../../../../lib/markdown/math.ts";
-import { BlogMathView } from "../components/BlogMathView";
+import { matchInlineMath } from "@/lib/markdown/math";
+import { RichMathView } from "./RichMathView";
 
-export const BlogInlineMath = InlineMath.extend({
+export const RichInlineMath = InlineMath.extend({
   addNodeView() {
-    return ReactNodeViewRenderer(BlogMathView);
+    return ReactNodeViewRenderer(RichMathView);
   },
   addInputRules() {
     return [
@@ -22,9 +22,9 @@ export const BlogInlineMath = InlineMath.extend({
   },
 });
 
-export const BlogBlockMath = BlockMath.extend({
+export const RichBlockMath = BlockMath.extend({
   addNodeView() {
-    return ReactNodeViewRenderer(BlogMathView);
+    return ReactNodeViewRenderer(RichMathView);
   },
   addInputRules() {
     return [

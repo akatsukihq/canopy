@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "tool_id": "devtools.markdown-editor",
+  "summary": "Create Markdown Editor studio tool with rich text and split editing, multi-document local storage, math, diagrams, diff comparison, URL sharing, and HTML or PDF export",
+  "operations": [
+    {
+      "op": "create",
+      "on": "managed_tools",
+      "ifExists": "skip",
+      "data": {
+        "app": "devtools",
+        "slug": "markdown-editor",
+        "name": "Markdown Editor",
+        "description": "Write, preview, and compare Markdown locally with rich text and split editing, math formulas, diagrams, private URL sharing, and HTML or PDF export.",
+        "enabled": true,
+        "archived": false,
+        "spec": {
+          "toolId": "devtools.markdown-editor",
+          "app": "devtools",
+          "slug": "markdown-editor",
+          "category": "web-markup-tools",
+          "keywords": [
+            "markdown editor",
+            "online markdown editor",
+            "wysiwyg markdown editor",
+            "markdown to pdf",
+            "markdown split view",
+            "compare markdown documents",
+            "browser markdown workspace",
+            "markdown editor with math and diagrams"
+          ],
+          "name": "Markdown Editor",
+          "description": "Write, preview, and compare Markdown locally with rich text and split editing, math formulas, diagrams, private URL sharing, and HTML or PDF export.",
+          "input": {
+            "kind": "text",
+            "label": "Markdown document",
+            "language": "markdown",
+            "showLineNumbers": true,
+            "placeholder": "Start writing Markdown, import a .md file, or pick a starter template...",
+            "maxLength": 262144,
+            "acceptFiles": {
+              "accept": ".md,.markdown,.txt,text/markdown,text/plain",
+              "maxBytes": 262144
+            }
+          },
+          "settings": {
+            "fields": {}
+          },
+          "trigger": {
+            "mode": "live",
+            "debounceMs": 150
+          },
+          "capabilities": {
+            "copy": true,
+            "download": true
+          },
+          "workbenchMark": {
+            "text": "MD"
+          },
+          "labels": {
+            "result": "Rendered document",
+            "empty": "Start writing Markdown, import a .md file, or pick a starter template.",
+            "ready": "Your Markdown document is ready to copy, share, or export.",
+            "running": "Updating preview..."
+          },
+          "content": {
+            "seoTitle": "Free Online Markdown Editor: WYSIWYG, Split View & PDF",
+            "howToUse": [
+              "Start writing directly in the blank editor, import an existing .md or .txt file from your computer, or open a starter template for a README, meeting notes, technical spec, or syntax cheat sheet.",
+              "Switch between rich visual editing, split source and live preview, or clean preview mode while keeping formatting, tables, task lists, code blocks, math equations, and diagrams in sync.",
+              "Manage multiple drafts in the document sidebar, compare two documents side by side to inspect changes, and track live word, heading, and reading time counts.",
+              "Export your finished work as Markdown (.md), standalone styled HTML (.html), a clean paginated PDF, a printed page, or a private URL-hash share link."
+            ],
+            "limitations": [
+              "Documents are saved locally in your browser storage and stay on your device; clearing browser site data removes local drafts unless you export .md backups.",
+              "Private URL-hash share links work best for short and medium documents; very large notes exceed safe browser URL length limits and should be exported as .md files instead.",
+              "Direct PDF export uses built-in document fonts for fast offline output without fetching external web fonts or remote images.",
+              "Raw embedded HTML scripts are escaped in rendered previews and HTML exports to keep documents safe."
+            ],
+            "faq": [
+              {
+                "q": "Are my Markdown documents uploaded to a server?",
+                "a": "No. Editing, formatting, previewing, document storage, URL-hash compression, and PDF or HTML export all run locally in your browser."
+              },
+              {
+                "q": "Can I switch between visual WYSIWYG editing and raw Markdown source?",
+                "a": "Yes. You can write in visual rich-text mode, edit raw Markdown beside a live preview in split view, or read the formatted document in preview mode without losing headings, tables, task lists, code blocks, math, or diagrams."
+              },
+              {
+                "q": "How do private share links work without an account?",
+                "a": "When you create a share link, your document is compressed into the URL fragment after the # symbol. Browsers do not send URL fragments to servers, so only people with the link can open and decode it locally."
+              },
+              {
+                "q": "What export formats are supported?",
+                "a": "You can download raw Markdown (.md), a self-contained responsive HTML page (.html) with syntax highlighting and print styles, a paginated PDF file, or send the formatted document directly to your browser's print dialog."
+              }
+            ],
+            "examples": [],
+            "relatedToolIds": [
+              "devtools.markdown-previewer",
+              "devtools.markdown-to-html",
+              "pdf.markdown-to-pdf",
+              "design.diagram-generator"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

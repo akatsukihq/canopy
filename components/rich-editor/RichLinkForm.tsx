@@ -4,10 +4,10 @@ import { useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { AssistantLinkForm } from "@/components/assistant/AssistantLinkForm";
 import { safeLink } from "@/lib/content/links";
-import { applyBlogLink, removeBlogLink } from "../lib/linkEditing";
+import { applyEditorLink, removeEditorLink } from "./linkEditing";
 
 // Editor commands and selection state stay separate from the shared form UI.
-export function BlogEditorLinkForm({
+export function RichLinkForm({
   editor,
   onClose,
   onInsert,
@@ -42,7 +42,7 @@ export function BlogEditorLinkForm({
       onRemove={
         existing
           ? () => {
-              if (removeBlogLink(editor)) finish();
+              if (removeEditorLink(editor)) finish();
             }
           : undefined
       }
@@ -54,7 +54,7 @@ export function BlogEditorLinkForm({
           setError("Enter a valid web address, email link, /path, or #anchor.");
           return;
         }
-        if (onInsert ? onInsert(href, text.trim() || href) : applyBlogLink(editor, href, text)) finish();
+        if (onInsert ? onInsert(href, text.trim() || href) : applyEditorLink(editor, href, text)) finish();
         else setError("Links cannot be added to this selection. Select ordinary text and try again.");
       }}
     />

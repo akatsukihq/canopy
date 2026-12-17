@@ -2,7 +2,7 @@ import type { Editor, JSONContent } from "@tiptap/core";
 import { Plugin, PluginKey, type SelectionBookmark } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { BlogImage } from "@/lib/blog/document";
-import { captureBlogInsertion } from "./editorInsertion.ts";
+import { captureEditorInsertion } from "@/components/rich-editor/editorInsertion";
 
 /** Upload clipboard files through the same validated path as the image picker. */
 export function pasteBlogImages(
@@ -21,7 +21,7 @@ export function pasteBlogImages(
   const files = items.length ? items : Array.from(data.files ?? []).filter((file) => file.type.startsWith("image/"));
   if (!files.length) return false;
   event.preventDefault();
-  const destination = captureBlogInsertion(editor);
+  const destination = captureEditorInsertion(editor);
   const key = new PluginKey<SelectionBookmark>(`blogImageUpload-${crypto.randomUUID()}`);
   const urls: string[] = [];
   let active = true;
