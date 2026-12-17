@@ -2,8 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronUp } from "lucide-react";
-import { Button, CheckboxControl, Toaster } from "@/components/ui/index.tsx";
+import { CheckboxControl, Toaster } from "@/components/ui/index.tsx";
 import { MermaidDiagram } from "./MermaidDiagram";
 import { CopyCode } from "./CopyCode";
 import { WorkflowRecipeCard } from "./WorkflowRecipeCard";
@@ -19,94 +18,6 @@ export function isWorkflowCodeLanguage(className: string | null | undefined): bo
   return Boolean(className && WORKFLOW_CODE_LANGUAGE_PATTERN.test(className));
 }
 
-const CODE_LANGUAGE_LABELS: Record<string, string> = {
-  bash: "Bash",
-  c: "C",
-  "c#": "C#",
-  "c++": "C++",
-  cc: "C++",
-  cjs: "JavaScript",
-  console: "Shell",
-  cpp: "C++",
-  cs: "C#",
-  csharp: "C#",
-  css: "CSS",
-  csv: "CSV",
-  cts: "TypeScript",
-  cxx: "C++",
-  dbml: "DBML",
-  diff: "Diff",
-  docker: "Dockerfile",
-  dockerfile: "Dockerfile",
-  dotenv: ".env",
-  env: ".env",
-  go: "Go",
-  golang: "Go",
-  gql: "GraphQL",
-  graphql: "GraphQL",
-  htm: "HTML",
-  html: "HTML",
-  http: "HTTP",
-  ini: "INI",
-  java: "Java",
-  javascript: "JavaScript",
-  js: "JavaScript",
-  json: "JSON",
-  json5: "JSON5",
-  jsonc: "JSONC",
-  jsx: "JSX",
-  kotlin: "Kotlin",
-  kt: "Kotlin",
-  less: "Less",
-  markdown: "Markdown",
-  md: "Markdown",
-  mdx: "MDX",
-  mjs: "JavaScript",
-  mts: "TypeScript",
-  mysql: "MySQL",
-  nginx: "Nginx",
-  patch: "Diff",
-  pgsql: "PostgreSQL",
-  php: "PHP",
-  plain: "Plain text",
-  plaintext: "Plain text",
-  postgres: "PostgreSQL",
-  postgresql: "PostgreSQL",
-  powershell: "PowerShell",
-  prisma: "Prisma",
-  ps1: "PowerShell",
-  pwsh: "PowerShell",
-  py: "Python",
-  python: "Python",
-  rb: "Ruby",
-  regex: "Regex",
-  regexp: "Regex",
-  robots: "robots.txt",
-  rs: "Rust",
-  ruby: "Ruby",
-  rust: "Rust",
-  sass: "Sass",
-  scss: "SCSS",
-  sh: "Shell",
-  shell: "Shell",
-  shellsession: "Shell",
-  sql: "SQL",
-  sqlite: "SQLite",
-  svg: "SVG",
-  swift: "Swift",
-  text: "Plain text",
-  toml: "TOML",
-  ts: "TypeScript",
-  tsv: "TSV",
-  tsx: "TSX",
-  txt: "Plain text",
-  typescript: "TypeScript",
-  xml: "XML",
-  yaml: "YAML",
-  yml: "YAML",
-  zsh: "Zsh",
-};
-
 export function countCodeLines(source: string): number {
   if (!source) return 0;
   const normalized = source.replace(/\r\n?/g, "\n");
@@ -114,26 +25,9 @@ export function countCodeLines(source: string): number {
   return trimmed.split("\n").length;
 }
 
-export function formatCodeLineCount(lineCount: number): string | null {
-  if (lineCount <= 0) return null;
-  return `${lineCount} ${lineCount === 1 ? "line" : "lines"}`;
-}
-
 export function extractCodeLanguage(className: string | null | undefined): string | null {
   if (!className) return null;
   return /\blanguage-([^\s]+)/i.exec(className)?.[1] ?? null;
-}
-
-export function formatCodeLanguageLabel(language: string | null | undefined): string {
-  const cleaned = language?.trim();
-  if (!cleaned) return "Code";
-  const mapped = CODE_LANGUAGE_LABELS[cleaned.toLowerCase()];
-  if (mapped) return mapped;
-  return cleaned
-    .split(/[-_]+/)
-    .filter(Boolean)
-    .map((part) => part[0]!.toUpperCase() + part.slice(1))
-    .join(" ");
 }
 
 export function isCollapsibleCodeBlock(
@@ -148,13 +42,9 @@ type CollapsibleCodeEnhancement = {
   key: string;
   container: HTMLElement;
   original: HTMLElement;
-  headerSlot: HTMLElement;
   viewport: HTMLElement;
-  footerSlot: HTMLElement | null;
   source: string;
-  languageLabel: string;
   lineCount: number;
-  collapsible: boolean;
   codeId: string;
   previousId: string | null;
 };
@@ -179,81 +69,30 @@ type Enhancement =
       | { kind: "checkbox"; checked: boolean }
     ));
 
-function CollapsibleCodeBlockChrome({ entry }: { entry: CollapsibleCodeEnhancement }) {
+function CollapsibleCodeControls({ entry }: { entry: CollapsibleCodeEnhancement }) {
   const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
-    if (!entry.collapsible) return;
     entry.viewport.dataset.collapsed = expanded ? "false" : "true";
   }, [entry, expanded]);
 
-  const toggle = () => setExpanded((current) => !current);
-  const lineCountText = formatCodeLineCount(entry.lineCount);
-
-  return (
+  return createPortal(
     <>
-      {createPortal(
-        <div className={codeStyles.codeHeader} contentEditable={false}>
-          <div className={codeStyles.codeMeta}>
-            <span className={codeStyles.codeLanguage}>{entry.languageLabel}</span>
-            {lineCountText && (
-              <>
-                <span aria-hidden="true" className={codeStyles.codeMetaSeparator}>
-                  ·
-                </span>
-                <span className={codeStyles.codeLineCount}>{lineCountText}</span>
-              </>
-            )}
-          </div>
-          <div className={codeStyles.codeActions}>
-            {entry.collapsible && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="text-muted-foreground"
-                aria-expanded={expanded}
-                aria-controls={entry.codeId}
-                onClick={toggle}
-              >
-                {expanded ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
-                <span>{expanded ? "Collapse" : "Expand"}</span>
-              </Button>
-            )}
-            <CopyCode code={entry.source} variant="inline" />
-          </div>
-        </div>,
-        entry.headerSlot,
-      )}
-      {entry.collapsible &&
-        entry.footerSlot &&
-        createPortal(
-          <div className={codeStyles.codeFooter} contentEditable={false}>
-            <Button
-              type="button"
-              variant="card-action"
-              size="default"
-              className={codeStyles.codeToggle}
-              aria-expanded={expanded}
-              aria-controls={entry.codeId}
-              onClick={toggle}
-            >
-              {expanded ? (
-                <>
-                  <ChevronUp aria-hidden="true" />
-                  <span>Collapse</span>
-                </>
-              ) : (
-                <>
-                  <ChevronDown aria-hidden="true" />
-                  <span>{`Show all ${entry.lineCount} lines`}</span>
-                </>
-              )}
-            </Button>
-          </div>,
-          entry.footerSlot,
-        )}
-    </>
+      <CopyCode code={entry.source} />
+      <div className={codeStyles.codeExpandBar} contentEditable={false}>
+        <button
+          type="button"
+          className={codeStyles.codeExpandButton}
+          aria-expanded={expanded}
+          aria-controls={entry.codeId}
+          onClick={() => setExpanded((current) => !current)}
+        >
+          {expanded ? "Show less" : `Show all ${entry.lineCount} lines`}
+        </button>
+      </div>
+    </>,
+    entry.container,
+    entry.key,
   );
 }
 
@@ -367,45 +206,35 @@ export function RichContent({
             container,
             original: pre,
           });
-        } else if (collapsibleCodeBlocks) {
+        } else if (collapsibleCodeBlocks && isCollapsibleCodeBlock(countCodeLines(source))) {
           const lineCount = countCodeLines(source);
-          const collapsible = isCollapsibleCodeBlock(lineCount);
-          const languageLabel = formatCodeLanguageLabel(extractCodeLanguage(element.className));
           const previousId = pre.getAttribute("id");
           const codeId = previousId ?? `${instanceId}-code-${codeBlockIndex++}`;
           if (previousId === null) pre.id = codeId;
 
-          container.className = codeStyles.codeCard;
+          container.className = codeStyles.codeBlock;
+          container.dataset.collapsible = "true";
           if (deferSections) {
             const estimate = Number.parseFloat(pre.style.getPropertyValue("--content-intrinsic-block-size"));
             if (Number.isFinite(estimate)) {
-              const cardHeight = collapsible ? Math.min(estimate, 260) + 84 : estimate + 42;
-              container.style.setProperty("--content-intrinsic-block-size", `${cardHeight}px`);
+              container.style.setProperty("--content-intrinsic-block-size", `${Math.min(estimate, 260) + 36}px`);
             }
           }
 
-          const headerSlot = document.createElement("div");
           const viewport = document.createElement("div");
           viewport.className = codeStyles.codeViewport;
-          if (collapsible) viewport.dataset.collapsed = "true";
+          viewport.dataset.collapsed = "true";
           viewport.append(pre);
-
-          const footerSlot = collapsible ? document.createElement("div") : null;
-          container.append(headerSlot, viewport);
-          if (footerSlot) container.append(footerSlot);
+          container.append(viewport);
 
           entries.push({
             kind: "collapsible-code",
             key,
             container,
             original: pre,
-            headerSlot,
             viewport,
-            footerSlot,
             source,
-            languageLabel,
             lineCount,
-            collapsible,
             codeId,
             previousId,
           });
@@ -588,7 +417,7 @@ export function RichContent({
       />
       {enhancements.map((entry) =>
         entry.kind === "collapsible-code" ? (
-          <CollapsibleCodeBlockChrome key={entry.key} entry={entry} />
+          <CollapsibleCodeControls key={entry.key} entry={entry} />
         ) : (
           createPortal(
             entry.kind === "code" ? (

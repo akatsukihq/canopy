@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Node as TiptapNode } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, useEditorState, type NodeViewProps } from "@tiptap/react";
-import { Check, FileJson, FileUp, Loader2, Pencil, Trash2, X } from "lucide-react";
+import { Check, FileJson, FileUp, Loader2, Pencil, Trash2, Workflow, X } from "lucide-react";
 import {
   Button,
   FieldLabel,
@@ -18,17 +18,19 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-  Textarea,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/index.tsx";
+import { CodeEditor } from "@/components/content/CodeEditor";
 import { WorkflowRecipeCard } from "@/components/content/WorkflowRecipeCard";
 import { MAX_WORKFLOW_RECIPE_JSON_LENGTH } from "@/lib/blog/document";
 import { parseWorkflowJson, serializeWorkflow } from "@/tools/data-pipeline/workflowTypes";
 import { summarizeWorkflowGraph } from "@/tools/data-pipeline/workflowShare";
 import type { WorkflowTemplate } from "@/tools/data-pipeline/templates";
+
+let cachedWorkflowTemplates: readonly WorkflowTemplate[] | null = null;
 
 export interface BlogWorkflowRecipeValue {
   workflowJson: string;
@@ -125,19 +127,21 @@ export function WorkflowRecipeForm({
   const [draggingFile, setDraggingFile] = useState(false);
   const [loadingTemplates, setLoadingTemplates] = useState(false);
   const [templateError, setTemplateError] = useState("");
-  const [templates, setTemplates] = useState<readonly WorkflowTemplate[] | null>(null);
+  const [templateReloadCount, setTemplateReloadCount] = useState(0);
+  const [templates, setTemplates] = useState<readonly WorkflowTemplate[] | null>(() => cachedWorkflowTemplates);
 
   const hasTypedJson = workflowJson.trim().length > 0;
   const validation = validateWorkflowRecipeDraft(workflowJson);
   const selectedTemplate = templates?.find((tpl) => tpl.id === templateId) ?? null;
 
   useEffect(() => {
-    if (sourceTab !== "template" || templates || loadingTemplates) return;
+    if (sourceTab !== "template" || templates) return;
     let active = true;
     setLoadingTemplates(true);
     setTemplateError("");
     void import("@/tools/data-pipeline/templates")
       .then((mod) => {
+        cachedWorkflowTemplates = mod.WORKFLOW_TEMPLATES;
         if (active) setTemplates(mod.WORKFLOW_TEMPLATES);
       })
       .catch(() => {
@@ -149,7 +153,7 @@ export function WorkflowRecipeForm({
     return () => {
       active = false;
     };
-  }, [sourceTab, templates, loadingTemplates]);
+  }, [sourceTab, templates, templateReloadCount]);
 
   function applyTemplate(nextTemplateId: string) {
     const template = templates?.find((item) => item.id === nextTemplateId);
@@ -207,14 +211,14 @@ export function WorkflowRecipeForm({
   const body = (
     <>
       <Tabs value={sourceTab} onValueChange={(next) => setSourceTab(next as SourceTab)} className="gap-3">
-        <TabsList variant="segmented" className="grid w-full grid-cols-3">
-          <TabsTrigger value="json" className="px-2 py-1.5 text-xs">
+        <TabsList variant="segmented" className={compact ? "grid w-full grid-cols-3" : "inline-grid w-fit grid-cols-3"}>
+          <TabsTrigger value="json" className="px-3 py-1.5 text-xs">
             Paste JSON
           </TabsTrigger>
-          <TabsTrigger value="upload" className="px-2 py-1.5 text-xs">
+          <TabsTrigger value="upload" className="px-3 py-1.5 text-xs">
             Upload .json
           </TabsTrigger>
-          <TabsTrigger value="template" className="px-2 py-1.5 text-xs">
+          <TabsTrigger value="template" className="px-3 py-1.5 text-xs">
             Template
           </TabsTrigger>
         </TabsList>
@@ -223,22 +227,31 @@ export function WorkflowRecipeForm({
           <FieldLabel htmlFor={`${id}-json`} className="text-xs font-medium text-foreground" required>
             Workflow JSON
           </FieldLabel>
-          <Textarea
-            id={`${id}-json`}
-            rows={compact ? 4 : 6}
-            maxLength={MAX_WORKFLOW_RECIPE_JSON_LENGTH}
-            disabled={disabled}
-            value={workflowJson}
-            aria-invalid={hasTypedJson && !validation.ok}
-            aria-describedby={jsonHelpId}
-            placeholder='{"version":2,"nodes":[...],"edges":[...]}'
-            className="field-sizing-fixed h-[104px] min-h-[88px] max-h-[160px] resize-y px-3 py-2 font-mono text-xs leading-relaxed"
-            onChange={(event) => {
-              setWorkflowJson(event.target.value);
-              setTemplateId(null);
-              setFileError("");
-            }}
-          />
+          <div
+            className={`flex w-full flex-col overflow-hidden rounded-lg border bg-card ${
+              hasTypedJson && !validation.ok ? "border-destructive" : "border-input"
+            } ${compact ? "h-[144px]" : "h-[188px]"}`}
+          >
+            <CodeEditor
+              id={`${id}-json`}
+              aria-label="Workflow JSON"
+              aria-invalid={hasTypedJson && !validation.ok}
+              aria-describedby={jsonHelpId}
+              className="min-h-0 min-w-0 flex-1"
+              disabled={disabled}
+              fadeToolbar
+              language="json"
+              maxLength={MAX_WORKFLOW_RECIPE_JSON_LENGTH}
+              placeholder='{"version":2,"nodes":[...],"edges":[...]}'
+              showLineNumbers
+              value={workflowJson}
+              onChange={(nextValue) => {
+                setWorkflowJson(nextValue);
+                setTemplateId(null);
+                setFileError("");
+              }}
+            />
+          </div>
           {hasTypedJson && !validation.ok && (
             <p id={jsonHelpId} role="alert" className="my-0! text-xs text-destructive">
               {validation.error}
@@ -346,9 +359,19 @@ export function WorkflowRecipeForm({
               <span>Loading templates…</span>
             </div>
           ) : templateError ? (
-            <p role="alert" className="my-0! text-xs text-destructive">
-              {templateError}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
+              <p role="alert" className="my-0! text-xs text-destructive">
+                {templateError}
+              </p>
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => setTemplateReloadCount((count) => count + 1)}
+              >
+                Retry
+              </Button>
+            </div>
           ) : (
             <Select value={templateId ?? ""} onValueChange={applyTemplate} disabled={disabled}>
               <SelectTrigger id={`${id}-template`} size="default">
@@ -369,7 +392,7 @@ export function WorkflowRecipeForm({
         </TabsContent>
       </Tabs>
 
-      <div className="space-y-2.5 border-t border-border pt-3">
+      <div className={`grid gap-3 border-t border-border/70 pt-3 ${compact ? "grid-cols-1" : "sm:grid-cols-2"}`}>
         <div className="space-y-1">
           <Label htmlFor={`${id}-title`} className="text-xs font-medium text-foreground">
             Title <span className="font-normal text-muted-foreground">(optional)</span>
@@ -392,14 +415,13 @@ export function WorkflowRecipeForm({
           <Label htmlFor={`${id}-description`} className="text-xs font-medium text-foreground">
             Description <span className="font-normal text-muted-foreground">(optional)</span>
           </Label>
-          <Textarea
+          <Input
             id={`${id}-description`}
-            rows={2}
+            size="default"
             maxLength={300}
             disabled={disabled}
             value={description}
-            placeholder="One sentence explaining what this workflow takes in and outputs"
-            className="field-sizing-fixed h-[60px] min-h-[60px] resize-none px-3 py-2 text-[13px] leading-snug"
+            placeholder="One sentence explaining inputs and output"
             onChange={(event) => {
               setDescription(event.target.value);
               setDescriptionTouched(true);
@@ -411,23 +433,18 @@ export function WorkflowRecipeForm({
   );
 
   const footer = (
-    <div
-      className={
-        compact
-          ? "flex shrink-0 items-center justify-between gap-2 border-t border-border bg-muted/20 px-4 py-2.5"
-          : "flex items-center justify-between gap-2 border-t border-border pt-3"
-      }
-    >
+    <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-muted/20 px-4 py-2.5">
       <div className="min-w-0 text-xs" role="status">
         {validation.ok ? (
-          <span className="inline-flex items-center gap-1 font-medium text-success">
+          <span className="inline-flex items-center gap-1.5 font-medium text-success">
             <Check aria-hidden="true" className="size-3.5 shrink-0" />
             <span className="truncate">
-              {validation.nodeCount} {validation.nodeCount === 1 ? "node" : "nodes"} ready
+              {validation.nodeCount} {validation.nodeCount === 1 ? "node" : "nodes"} · {validation.inputCount}{" "}
+              {validation.inputCount === 1 ? "input" : "inputs"} ready
             </span>
           </span>
         ) : (
-          <span className="text-muted-foreground">Add a workflow to insert</span>
+          <span className="text-muted-foreground">Add a workflow to continue</span>
         )}
       </div>
       <div className="flex shrink-0 items-center gap-2">
@@ -451,8 +468,8 @@ export function WorkflowRecipeForm({
   }
 
   return (
-    <div className="space-y-3">
-      {body}
+    <div className="flex flex-col">
+      <div className="space-y-3.5 px-4 py-3.5">{body}</div>
       {footer}
     </div>
   );
@@ -471,14 +488,17 @@ export function BlogWorkflowView({ editor, node, updateAttributes, deleteNode }:
   return (
     <NodeViewWrapper as="div" className="my-4" contentEditable={false}>
       {editing && editable ? (
-        <div className="rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs">
-          <div className="mb-3 flex items-center justify-between gap-2 border-b border-border pb-2.5">
-            <p className="my-0! text-sm font-semibold text-foreground">Edit workflow recipe</p>
+        <div className="overflow-hidden rounded-xl border border-border bg-card text-card-foreground">
+          <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/35 px-4 py-2.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <Workflow aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+              <p className="my-0! truncate text-[13px] font-semibold text-foreground">Edit workflow recipe</p>
+            </div>
             <Button
               type="button"
               size="xs"
               variant="ghost"
-              className="text-destructive"
+              className="text-muted-foreground hover:text-destructive"
               aria-label="Delete workflow recipe"
               onClick={() => deleteNode()}
             >

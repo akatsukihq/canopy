@@ -298,7 +298,7 @@ test("RichContent enhances workflowRecipe sections into WorkflowRecipeCard witho
     expect(card?.textContent).toContain("Runs locally");
     expect(card?.textContent).toContain("Bank Statements");
     expect(card?.textContent).toContain("Unlock Statement");
-    expect(card?.textContent).toContain("(bypassed)");
+    expect(card?.textContent).toContain("Off");
     expect(card?.textContent).toContain("Merge PDFs");
     expect(card?.textContent).toContain("Merged Statement");
 
@@ -353,7 +353,29 @@ test("RichContent enhances workflow and canopy-workflow fenced code blocks and h
   expect(errorCard?.querySelector('[role="alert"]')?.textContent).toMatch(/valid JSON/i);
   expect(errorCard?.querySelector("pre > code")?.textContent).toBe("{broken json");
 
-  // Regular JSON code block still renders via collapsibleCodeBlocks header.
-  expect(container.textContent).toContain("JSON");
-  expect(container.textContent).toContain("1 line");
+  // Regular JSON code block stays a standard code block with copy control.
+  const regularCode = container.querySelector("pre > code.language-json");
+  expect(regularCode?.textContent).toBe('{"regular": true}');
+  expect(container.querySelector('button[aria-label="Copy code"]')).not.toBeNull();
+});
+
+test("WorkflowRecipeForm Template tab loads built-in templates instead of staying stuck in loading state", async () => {
+  const { WorkflowRecipeForm } = await import("../app/admin/(protected)/blog/components/BlogWorkflowView.tsx");
+  await act(() => {
+    root.render(
+      React.createElement(WorkflowRecipeForm, {
+        initialValue: { templateId: "csv-fanout", workflowJson: SAMPLE_WORKFLOW_JSON },
+        submitLabel: "Save changes",
+        onSubmit: () => {},
+        onCancel: () => {},
+      }),
+    );
+  });
+  await act(async () => {
+    await import("../tools/data-pipeline/templates.ts");
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  });
+
+  expect(container.textContent).not.toContain("Loading templates");
+  expect(container.querySelector('button[role="combobox"]')).not.toBeNull();
 });

@@ -11,12 +11,8 @@
   position: absolute;
   top: 4px;
   right: 4px;
-  z-index: 1;
+  z-index: 2;
   opacity: 0;
-}
-.copyControlInline {
-  display: inline-flex;
-  align-items: center;
 }
 .codeBlock:hover .copyControl,
 .codeBlock:focus-within .copyControl,
@@ -30,70 +26,21 @@
   }
 }
 
-.highlight .codeCard {
-  position: relative;
-  margin-block: 16px;
+.highlight .codeBlock[data-collapsible="true"] {
+  margin-block: 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg, 0.5rem);
+  border-radius: 0.5rem;
   background: var(--content-code-background, var(--muted));
   overflow: hidden;
 }
-.highlight > .codeCard:first-child {
-  margin-top: 0;
-}
-.codeHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 38px;
-  padding-block: 6px;
-  padding-inline: 14px 10px;
-  border-bottom: 1px solid var(--border);
-  background: var(--card);
-  font-family: var(--font-sans);
-}
-.codeMeta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.codeLanguage {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--foreground);
-  white-space: nowrap;
-}
-.codeMetaSeparator {
-  color: var(--muted-foreground);
-  font-size: 12px;
-  line-height: 1;
-  user-select: none;
-}
-.codeLineCount {
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--muted-foreground);
-  white-space: nowrap;
-}
-.codeActions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-.codeViewport {
-  position: relative;
-}
-.highlight .codeCard pre {
+.highlight .codeBlock[data-collapsible="true"] pre {
   margin-block: 0;
-  padding: 12px 14px;
   border: 0;
   border-radius: 0;
   background: transparent;
+}
+.codeViewport {
+  position: relative;
 }
 .highlight .codeViewport[data-collapsed="true"] pre {
   max-height: 260px;
@@ -105,19 +52,34 @@
   position: absolute;
   inset-inline: 0;
   bottom: 0;
-  height: 64px;
+  height: 56px;
   pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--content-code-background, var(--muted)));
 }
-.codeFooter {
-  border-top: 1px solid var(--border);
-  background: var(--card);
+.codeExpandBar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 2px 10px 8px;
 }
-.codeToggle {
-  width: 100%;
-  justify-content: center;
+.codeExpandButton {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
   color: var(--primary);
+  font-family: var(--font-sans);
+  font-size: 12px;
   font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.codeExpandButton:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.codeExpandButton:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 .highlight :global(.hljs-keyword),

@@ -7,8 +7,6 @@ import {
   RichContent,
   countCodeLines,
   extractCodeLanguage,
-  formatCodeLanguageLabel,
-  formatCodeLineCount,
   isCollapsibleCodeBlock,
 } from "../components/content/RichContent.tsx";
 
@@ -39,7 +37,7 @@ afterEach(async () => {
 
 const makeLines = (count) => Array.from({ length: count }, (_, index) => `line ${index + 1}`).join("\n");
 
-test("countCodeLines and formatCodeLineCount handle trailing newlines, CRLF, and empty strings", () => {
+test("countCodeLines handles trailing newlines, CRLF, and empty strings", () => {
   expect(countCodeLines("")).toBe(0);
   expect(countCodeLines("const x = 1;")).toBe(1);
   expect(countCodeLines("const x = 1;\n")).toBe(1);
@@ -47,29 +45,13 @@ test("countCodeLines and formatCodeLineCount handle trailing newlines, CRLF, and
   expect(countCodeLines("a\nb\n")).toBe(2);
   expect(countCodeLines("a\r\nb\r\nc\r\n")).toBe(3);
   expect(countCodeLines("a\nb\n\n")).toBe(3);
-
-  expect(formatCodeLineCount(0)).toBeNull();
-  expect(formatCodeLineCount(1)).toBe("1 line");
-  expect(formatCodeLineCount(114)).toBe("114 lines");
 });
 
-test("extractCodeLanguage and formatCodeLanguageLabel format common and fallback languages", () => {
+test("extractCodeLanguage reads language class names", () => {
   expect(extractCodeLanguage("language-json")).toBe("json");
   expect(extractCodeLanguage("hljs language-typescript")).toBe("typescript");
   expect(extractCodeLanguage("")).toBeNull();
   expect(extractCodeLanguage(undefined)).toBeNull();
-
-  expect(formatCodeLanguageLabel("json")).toBe("JSON");
-  expect(formatCodeLanguageLabel("ts")).toBe("TypeScript");
-  expect(formatCodeLanguageLabel("typescript")).toBe("TypeScript");
-  expect(formatCodeLanguageLabel("bash")).toBe("Bash");
-  expect(formatCodeLanguageLabel("sh")).toBe("Shell");
-  expect(formatCodeLanguageLabel("cpp")).toBe("C++");
-  expect(formatCodeLanguageLabel("csharp")).toBe("C#");
-  expect(formatCodeLanguageLabel("elixir")).toBe("Elixir");
-  expect(formatCodeLanguageLabel("my-dsl")).toBe("My Dsl");
-  expect(formatCodeLanguageLabel(null)).toBe("Code");
-  expect(formatCodeLanguageLabel("")).toBe("Code");
 });
 
 test("isCollapsibleCodeBlock applies the >18 line threshold", () => {
@@ -92,20 +74,20 @@ test("RichContent preserves default non-collapsible behavior unless collapsibleC
   expect(container.querySelector('button[aria-label="Copy code"]')).not.toBeNull();
 });
 
-test("RichContent collapsibleCodeBlocks shows header without collapse controls for short blocks (<=18 lines)", async () => {
+test("RichContent collapsibleCodeBlocks keeps short blocks (<=18 lines) as plain code blocks without extra chrome", async () => {
   const source = `${makeLines(18)}\n`;
   const html = `<pre><code class="language-ts">${source}</code></pre>`;
 
   await act(() => root.render(React.createElement(RichContent, { html, collapsibleCodeBlocks: true })));
 
-  expect(container.textContent).toContain("TypeScript");
-  expect(container.textContent).toContain("18 lines");
+  expect(container.querySelector("[data-collapsible]")).toBeNull();
   expect(container.querySelector("[data-collapsed]")).toBeNull();
   expect(container.querySelector("button[aria-expanded]")).toBeNull();
+  expect(container.querySelector('button[aria-label="Copy code"]')).not.toBeNull();
   expect(container.querySelector("pre > code")?.textContent).toBe(source);
 });
 
-test("RichContent collapsibleCodeBlocks collapses >18 line blocks, toggles cleanly, copies full source, and cleans up", async () => {
+test("RichContent collapsibleCodeBlocks collapses >18 line blocks with a bottom-right expand toggle, copies full source, and cleans up", async () => {
   const source = `${makeLines(24)}\n`;
   const html = `<pre><code class="language-json">${source}</code></pre>`;
   const copied = [];
@@ -128,16 +110,15 @@ test("RichContent collapsibleCodeBlocks collapses >18 line blocks, toggles clean
     const viewport = container.querySelector("[data-collapsed]");
     const copyButton = container.querySelector('button[aria-label="Copy code"]');
     const toggles = Array.from(container.querySelectorAll("button[aria-expanded]"));
-    const footerToggle = toggles.find((button) => button.textContent?.includes("Show all 24 lines"));
+    const toggle = toggles[0];
 
-    expect(container.textContent).toContain("JSON");
-    expect(container.textContent).toContain("24 lines");
+    expect(toggles).toHaveLength(1);
     expect(pre?.id).toBeTruthy();
     expect(pre?.querySelector("code")?.textContent).toBe(source);
     expect(viewport?.getAttribute("data-collapsed")).toBe("true");
-    expect(footerToggle).toBeTruthy();
-    expect(footerToggle?.getAttribute("aria-expanded")).toBe("false");
-    expect(footerToggle?.getAttribute("aria-controls")).toBe(pre?.id);
+    expect(toggle?.textContent).toBe("Show all 24 lines");
+    expect(toggle?.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle?.getAttribute("aria-controls")).toBe(pre?.id);
 
     // Copying while collapsed still copies the complete original code block.
     await act(async () => {
@@ -146,21 +127,21 @@ test("RichContent collapsibleCodeBlocks collapses >18 line blocks, toggles clean
     });
     expect(copied).toEqual([source]);
 
-    // Expanding updates state, aria-expanded, labels, and viewport data attribute.
+    // Expanding updates state, aria-expanded, label, and viewport data attribute.
     await act(() => {
-      footerToggle?.click();
+      toggle?.click();
     });
     expect(viewport?.getAttribute("data-collapsed")).toBe("false");
-    expect(footerToggle?.getAttribute("aria-expanded")).toBe("true");
-    expect(footerToggle?.textContent).toContain("Collapse");
+    expect(toggle?.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle?.textContent).toBe("Show less");
 
     // Collapsing back restores collapsed state.
     await act(() => {
-      footerToggle?.click();
+      toggle?.click();
     });
     expect(viewport?.getAttribute("data-collapsed")).toBe("true");
-    expect(footerToggle?.getAttribute("aria-expanded")).toBe("false");
-    expect(footerToggle?.textContent).toContain("Show all 24 lines");
+    expect(toggle?.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle?.textContent).toBe("Show all 24 lines");
 
     // Switching off collapsibleCodeBlocks cleans up generated pre id and wrappers cleanly.
     await act(() => root.render(React.createElement(RichContent, { html, collapsibleCodeBlocks: false })));
@@ -172,13 +153,4 @@ test("RichContent collapsibleCodeBlocks collapses >18 line blocks, toggles clean
     if (originalNavigator) Object.defineProperty(globalThis, "navigator", originalNavigator);
     else delete globalThis.navigator;
   }
-});
-
-test("RichContent collapsibleCodeBlocks falls back to 'Code' when no language class is present", async () => {
-  const html = "<pre><code>echo hello\n</code></pre>";
-
-  await act(() => root.render(React.createElement(RichContent, { html, collapsibleCodeBlocks: true })));
-
-  expect(container.textContent).toContain("Code");
-  expect(container.textContent).toContain("1 line");
 });

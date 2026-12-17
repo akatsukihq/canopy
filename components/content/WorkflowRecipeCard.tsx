@@ -1,31 +1,26 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { useLocale } from "next-intl";
-import {
-  AlertCircle,
-  ArrowUpRight,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  Download,
-  Eye,
-  FileArchive,
-  FileText,
-  Image as ImageIcon,
-  Layers,
-  Upload,
-  Video,
-  Workflow,
-} from "lucide-react";
+import { AlertCircle, ArrowUpRight, Check, ChevronDown, ChevronUp, Copy, Download, Workflow } from "lucide-react";
 import { toast } from "@/components/ui/index.tsx";
+import { LIGHT_CANVAS_DOT_GRID } from "@/components/CanvasHud";
 import { SyntaxHighlight } from "@/components/content/SyntaxHighlight";
 import { defaultLocale, isLocale, localizeHref, type Locale } from "@/lib/i18n/config";
 import {
+  WORKFLOW_NODE_HEIGHT,
+  WORKFLOW_NODE_WIDTH,
+  WorkflowNodeCard,
+  buildWorkflowNodeSubtitle,
+  workflowPortTopPercent,
+} from "@/tools/data-pipeline/WorkflowNodeCard";
+import {
   parseWorkflowJson,
   topologicalSort,
+  type NodeFamily,
+  type PortDefinition,
   type WorkflowGraph,
+  type WorkflowNodeDefinition,
   type WorkflowNodeRecord,
 } from "@/tools/data-pipeline/workflowTypes";
 import {
@@ -34,6 +29,13 @@ import {
   getWorkflowNodeDisplayLabel,
   summarizeWorkflowGraph,
 } from "@/tools/data-pipeline/workflowShare";
+
+type NodeCatalogModule = {
+  readonly getNodeDefinition: (typeId: string) => WorkflowNodeDefinition | undefined;
+  readonly summarizeNode: (node: WorkflowNodeRecord) => string;
+};
+
+let cachedNodeCatalog: NodeCatalogModule | null = null;
 
 export interface WorkflowRecipeCardProps {
   workflowJson: string;
@@ -45,12 +47,12 @@ export interface WorkflowRecipeCardProps {
   headerActions?: ReactNode;
 }
 
-const NODE_W = 152;
-const NODE_H = 44;
-const COL_GAP = 40;
-const ROW_GAP = 16;
-const PAD_X = 20;
-const PAD_Y = 18;
+const NODE_W = WORKFLOW_NODE_WIDTH;
+const NODE_H = WORKFLOW_NODE_HEIGHT;
+const COL_GAP = 56;
+const ROW_GAP = 24;
+const PAD_X = 28;
+const PAD_Y = 24;
 
 const INPUT_TYPES = new Set(["input.files", "input.text"]);
 const OUTPUT_TYPES = new Set(["output.preview", "output.zip"]);
@@ -62,6 +64,30 @@ function useSafeLocale(): Locale {
   } catch {
     return defaultLocale;
   }
+}
+
+function useLazyNodeCatalog(): NodeCatalogModule | null {
+  const [catalog, setCatalog] = useState<NodeCatalogModule | null>(() => cachedNodeCatalog);
+  useEffect(() => {
+    if (catalog) return;
+    let active = true;
+    void import("@/tools/data-pipeline/nodeCatalog")
+      .then((mod) => {
+        const resolved: NodeCatalogModule = {
+          getNodeDefinition: mod.getNodeDefinition,
+          summarizeNode: mod.summarizeNode,
+        };
+        cachedNodeCatalog = resolved;
+        if (active) setCatalog(resolved);
+      })
+      .catch(() => {
+        // Fallback labels and icons stay visible if the optional catalog chunk fails to load.
+      });
+    return () => {
+      active = false;
+    };
+  }, [catalog]);
+  return catalog;
 }
 
 function formatPrettyJson(source: string): string {
@@ -80,71 +106,82 @@ function resolveDownloadFilename(filename?: string | null): string {
   return cleaned.toLowerCase().endsWith(".json") ? cleaned : `${cleaned}.json`;
 }
 
-function getNodeCategory(typeId: string): "input" | "output" | "image" | "pdf" | "video" | "data" {
-  if (INPUT_TYPES.has(typeId)) return "input";
-  if (OUTPUT_TYPES.has(typeId)) return "output";
+function inferFallbackFamily(typeId: string): NodeFamily {
+  if (INPUT_TYPES.has(typeId) || typeId.startsWith("input.")) return "input";
+  if (OUTPUT_TYPES.has(typeId) || typeId.startsWith("output.")) return "output";
   const prefix = typeId.split(".")[0]?.toLowerCase() ?? "";
   if (prefix === "image") return "image";
   if (prefix === "pdf") return "pdf";
-  if (prefix === "video" || prefix === "audio") return "video";
+  if (prefix === "video" || prefix === "audio") return "video-audio";
   return "data";
 }
 
-function getNodeSubtitle(node: WorkflowNodeRecord): string {
-  if (node.disabled) return "Bypassed";
-  if (node.typeId === "input.files") {
-    const acceptKind = typeof node.settings?.acceptKind === "string" ? node.settings.acceptKind : "";
-    return acceptKind ? `${acceptKind.toUpperCase()} input` : "File input";
-  }
-  if (node.typeId === "input.text") return "Text input";
-  if (node.typeId === "output.preview") return "Output";
+function inferFallbackIconName(typeId: string): string {
+  if (typeId === "output.zip") return "filearchive";
+  if (typeId === "output.preview") return "eye";
+  if (typeId === "input.files") return "upload";
+  if (typeId === "input.text") return "type";
+  const family = inferFallbackFamily(typeId);
+  if (family === "image") return "image";
+  if (family === "pdf") return "filetext";
+  if (family === "video-audio") return "video";
+  return "layers";
+}
+
+function getFallbackSubtitle(node: WorkflowNodeRecord): string {
+  if (node.typeId === "output.preview") return "Preview & download";
   if (node.typeId === "output.zip") return "ZIP archive";
   const typeLabel = formatWorkflowNodeTypeLabel(node.typeId);
   const displayLabel = getWorkflowNodeDisplayLabel(node);
   if (displayLabel.toLowerCase() !== typeLabel.toLowerCase()) return typeLabel;
-  const family = node.typeId.split(".")[0]?.toLowerCase();
+  const family = inferFallbackFamily(node.typeId);
   if (family === "pdf") return "PDF";
   if (family === "image") return "Image";
-  if (family === "video") return "Video";
-  if (family === "audio") return "Audio";
+  if (family === "video-audio") return "Video & Audio";
   return "Transform";
 }
 
-function NodeGlyph({ typeId, disabled }: { typeId: string; disabled: boolean }) {
-  const category = getNodeCategory(typeId);
-  const base = disabled
-    ? "text-muted-foreground"
-    : category === "input" || category === "output"
-      ? "text-primary"
-      : "text-foreground/75";
-  if (typeId === "output.zip") return <FileArchive aria-hidden="true" className={`size-3.5 shrink-0 ${base}`} />;
-  if (category === "input") return <Upload aria-hidden="true" className={`size-3.5 shrink-0 ${base}`} />;
-  if (category === "output") return <Eye aria-hidden="true" className={`size-3.5 shrink-0 ${base}`} />;
-  if (category === "image") return <ImageIcon aria-hidden="true" className={`size-3.5 shrink-0 ${base}`} />;
-  if (category === "pdf") return <FileText aria-hidden="true" className={`size-3.5 shrink-0 ${base}`} />;
-  if (category === "video") return <Video aria-hidden="true" className={`size-3.5 shrink-0 ${base}`} />;
-  return <Layers aria-hidden="true" className={`size-3.5 shrink-0 ${base}`} />;
+function buildSmoothStepPath(x1: number, y1: number, x2: number, y2: number): string {
+  if (Math.abs(y2 - y1) < 1) {
+    return `M ${x1} ${y1} L ${x2} ${y2}`;
+  }
+  const midX = x2 - x1 > COL_GAP + 24 ? x2 - Math.round(COL_GAP / 2) : (x1 + x2) / 2;
+  const dy = y2 - y1;
+  const sign = dy > 0 ? 1 : -1;
+  const r = Math.min(8, Math.abs(midX - x1), Math.abs(x2 - midX), Math.abs(dy) / 2);
+  return [
+    `M ${x1} ${y1}`,
+    `L ${midX - r} ${y1}`,
+    `Q ${midX} ${y1} ${midX} ${y1 + sign * r}`,
+    `L ${midX} ${y2 - sign * r}`,
+    `Q ${midX} ${y2} ${midX + r} ${y2}`,
+    `L ${x2} ${y2}`,
+  ].join(" ");
 }
 
 type LayoutNode = {
   readonly node: WorkflowNodeRecord;
-  readonly label: string;
+  readonly definition?: WorkflowNodeDefinition;
+  readonly title: string;
   readonly subtitle: string;
-  readonly category: ReturnType<typeof getNodeCategory>;
+  readonly fallbackFamily: NodeFamily;
+  readonly fallbackIconName: string;
+  readonly inputs: readonly Pick<PortDefinition, "id" | "label">[];
+  readonly outputs: readonly Pick<PortDefinition, "id" | "label">[];
   readonly x: number;
   readonly y: number;
-  readonly hasIn: boolean;
-  readonly hasOut: boolean;
 };
 
 type LayoutEdge = {
   readonly id: string;
   readonly path: string;
   readonly dashed: boolean;
-  readonly highlighted: boolean;
 };
 
-function layoutWorkflowCanvas(graph: WorkflowGraph): {
+function layoutWorkflowCanvas(
+  graph: WorkflowGraph,
+  catalog: NodeCatalogModule | null,
+): {
   readonly width: number;
   readonly height: number;
   readonly nodes: readonly LayoutNode[];
@@ -209,15 +246,35 @@ function layoutWorkflowCanvas(graph: WorkflowGraph): {
 
     for (let row = 0; row < list.length; row += 1) {
       const node = list[row];
+      const definition = catalog?.getNodeDefinition(node.typeId);
+      const summary = catalog ? catalog.summarizeNode(node) : getFallbackSubtitle(node);
+      const title =
+        node.label?.trim() || definition?.shortName || definition?.name || getWorkflowNodeDisplayLabel(node);
+      const subtitle = buildWorkflowNodeSubtitle({ node, definition, summary });
+      const hasIn = (incomingByTarget.get(node.id)?.length ?? 0) > 0;
+      const hasOut = (outgoingBySource.get(node.id)?.length ?? 0) > 0;
+      const inputs: readonly Pick<PortDefinition, "id" | "label">[] = definition
+        ? definition.inputs
+        : hasIn
+          ? [{ id: "in", label: "In" }]
+          : [];
+      const outputs: readonly Pick<PortDefinition, "id" | "label">[] = definition
+        ? definition.outputs
+        : hasOut
+          ? [{ id: "out", label: "Out" }]
+          : [];
+
       const item: LayoutNode = {
         node,
-        label: getWorkflowNodeDisplayLabel(node),
-        subtitle: getNodeSubtitle(node),
-        category: getNodeCategory(node.typeId),
+        definition,
+        title,
+        subtitle,
+        fallbackFamily: inferFallbackFamily(node.typeId),
+        fallbackIconName: inferFallbackIconName(node.typeId),
+        inputs,
+        outputs,
         x,
         y: startY + row * (NODE_H + ROW_GAP),
-        hasIn: (incomingByTarget.get(node.id)?.length ?? 0) > 0,
-        hasOut: (outgoingBySource.get(node.id)?.length ?? 0) > 0,
       };
       positionedById.set(node.id, item);
       layoutNodes.push(item);
@@ -229,17 +286,24 @@ function layoutWorkflowCanvas(graph: WorkflowGraph): {
     const src = positionedById.get(edge.source);
     const dst = positionedById.get(edge.target);
     if (!src || !dst) continue;
+    const srcPortIdx = Math.max(
+      0,
+      src.outputs.findIndex((port) => port.id === edge.sourceHandle),
+    );
+    const dstPortIdx = Math.max(
+      0,
+      dst.inputs.findIndex((port) => port.id === edge.targetHandle),
+    );
+    const srcTopPct = workflowPortTopPercent(srcPortIdx, src.outputs.length);
+    const dstTopPct = workflowPortTopPercent(dstPortIdx, dst.inputs.length);
     const x1 = src.x + NODE_W;
-    const y1 = src.y + NODE_H / 2;
+    const y1 = src.y + (srcTopPct / 100) * NODE_H;
     const x2 = dst.x;
-    const y2 = dst.y + NODE_H / 2;
-    const dx = Math.max(24, Math.abs(x2 - x1) * 0.5);
-    const path = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+    const y2 = dst.y + (dstTopPct / 100) * NODE_H;
     layoutEdges.push({
       id: edge.id,
-      path,
+      path: buildSmoothStepPath(x1, y1, x2, y2),
       dashed: Boolean(src.node.disabled || dst.node.disabled),
-      highlighted: dst.category === "output",
     });
   }
 
@@ -256,6 +320,7 @@ export function WorkflowRecipeCard({
   headerActions,
 }: WorkflowRecipeCardProps) {
   const locale = useSafeLocale();
+  const catalog = useLazyNodeCatalog();
   const jsonPanelId = useId();
   const [jsonOpen, setJsonOpen] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState<{ source: string; status: "copied" | "failed" } | null>(null);
@@ -292,7 +357,7 @@ export function WorkflowRecipeCard({
   }
 
   const summary = summarizeWorkflowGraph(parsed.graph);
-  const canvas = layoutWorkflowCanvas(parsed.graph);
+  const canvas = layoutWorkflowCanvas(parsed.graph, catalog);
   const prettyJson = formatPrettyJson(workflowJson);
   const lineCount = prettyJson ? prettyJson.replace(/\r\n?/g, "\n").split("\n").length : 0;
   const studioHref = localizeHref(
@@ -373,12 +438,14 @@ export function WorkflowRecipeCard({
         )}
       </div>
 
-      {/* Real visual node graph canvas */}
+      {/* Exact Workflow Studio canvas surface + shared WorkflowNodeCard nodes */}
       <div
-        className="overflow-x-auto bg-muted/25"
+        className="overflow-x-auto"
         style={{
-          backgroundImage: "radial-gradient(color-mix(in srgb, var(--border) 85%, transparent) 1px, transparent 1px)",
-          backgroundSize: "16px 16px",
+          colorScheme: "light",
+          backgroundColor: LIGHT_CANVAS_DOT_GRID.bgColor,
+          backgroundImage: `radial-gradient(${LIGHT_CANVAS_DOT_GRID.color} ${LIGHT_CANVAS_DOT_GRID.size}px, transparent ${LIGHT_CANVAS_DOT_GRID.size}px)`,
+          backgroundSize: `${LIGHT_CANVAS_DOT_GRID.gap}px ${LIGHT_CANVAS_DOT_GRID.gap}px`,
         }}
       >
         <div className="relative mx-auto" style={{ width: canvas.width, height: canvas.height }}>
@@ -394,8 +461,8 @@ export function WorkflowRecipeCard({
                 key={edge.id}
                 d={edge.path}
                 fill="none"
-                stroke={edge.highlighted ? "var(--primary)" : "var(--muted-foreground)"}
-                strokeOpacity={edge.dashed ? 0.35 : edge.highlighted ? 0.75 : 0.45}
+                stroke="#94a3b8"
+                strokeOpacity={edge.dashed ? 0.55 : 0.9}
                 strokeWidth={1.5}
                 strokeDasharray={edge.dashed ? "4 3" : undefined}
               />
@@ -403,63 +470,29 @@ export function WorkflowRecipeCard({
           </svg>
 
           <ol aria-label="Workflow steps" className="m-0! list-none! p-0!">
-            {canvas.nodes.map((item) => {
-              const isInput = item.category === "input";
-              const isOutput = item.category === "output";
-              const isDisabled = Boolean(item.node.disabled);
-              return (
-                <li
-                  key={item.node.id}
-                  className="m-0! p-0!"
-                  style={{
-                    position: "absolute",
-                    left: item.x,
-                    top: item.y,
-                    width: NODE_W,
-                    height: NODE_H,
-                  }}
-                >
-                  <div
-                    className={`relative flex h-full w-full items-center gap-2 rounded-lg border bg-card px-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ${
-                      isDisabled
-                        ? "border-dashed border-border/90 bg-card/80 opacity-75"
-                        : isOutput
-                          ? "border-primary/45"
-                          : isInput
-                            ? "border-primary/30"
-                            : "border-border"
-                    }`}
-                  >
-                    {item.hasIn && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute -left-[4px] top-1/2 size-2 -translate-y-1/2 rounded-full border border-muted-foreground/60 bg-card"
-                      />
-                    )}
-                    <span
-                      aria-hidden="true"
-                      className={`flex size-6 shrink-0 items-center justify-center rounded-md ${
-                        isDisabled ? "bg-muted" : isInput || isOutput ? "bg-accent" : "bg-muted/70"
-                      }`}
-                    >
-                      <NodeGlyph typeId={item.node.typeId} disabled={isDisabled} />
-                    </span>
-                    <div className="min-w-0 flex-1 leading-tight">
-                      <p className="my-0! truncate text-[11.5px] font-medium text-foreground">{item.label}</p>
-                      <p className="my-0! truncate text-[10px] text-muted-foreground">
-                        {isDisabled ? "(bypassed)" : item.subtitle}
-                      </p>
-                    </div>
-                    {item.hasOut && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute -right-[4px] top-1/2 size-2 -translate-y-1/2 rounded-full border border-muted-foreground/60 bg-card"
-                      />
-                    )}
-                  </div>
-                </li>
-              );
-            })}
+            {canvas.nodes.map((item) => (
+              <li
+                key={item.node.id}
+                className="m-0! p-0!"
+                style={{
+                  position: "absolute",
+                  left: item.x,
+                  top: item.y,
+                  width: NODE_W,
+                }}
+              >
+                <WorkflowNodeCard
+                  definition={item.definition}
+                  fallbackFamily={item.fallbackFamily}
+                  fallbackIconName={item.fallbackIconName}
+                  isDisabled={Boolean(item.node.disabled)}
+                  staticInputs={item.inputs}
+                  staticOutputs={item.outputs}
+                  subtitle={item.subtitle}
+                  title={item.title}
+                />
+              </li>
+            ))}
           </ol>
         </div>
       </div>
