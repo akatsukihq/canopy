@@ -646,14 +646,17 @@ export function AdminCompanionPetTray({
         statusPillExpanded ? "rounded-[22px] px-3.5 py-2.5" : "rounded-full px-4 py-2.5",
       )}
     >
-      {/* Top-left hover × dismiss circle (stops active run if streaming and clears task card back to 2-button dock) */}
+      {/* Top-left hover × button (hides the bubble without cancelling active/pending runs; clears completed/error cards) */}
       <Tooltip>
         <TooltipTrigger asChild>
           <button
             type="button"
-            aria-label={isStreaming ? "Stop and dismiss" : "Dismiss"}
+            aria-label={isStreaming || hasPendingApproval ? "Hide" : "Dismiss"}
             onClick={() => {
-              if (isStreaming) void assistant.stop(assistant.stream?.run);
+              if (isStreaming || hasPendingApproval) {
+                onDismissTray();
+                return;
+              }
               onDismissActivity();
             }}
             className="absolute -top-2 -left-2 z-10 inline-flex h-5 w-5 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 shadow-sm transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100"
@@ -661,7 +664,7 @@ export function AdminCompanionPetTray({
             <X className="size-3" aria-hidden="true" />
           </button>
         </TooltipTrigger>
-        <TooltipContent side="top">{isStreaming ? "Stop and dismiss" : "Dismiss"}</TooltipContent>
+        <TooltipContent side="top">{isStreaming || hasPendingApproval ? "Hide" : "Dismiss"}</TooltipContent>
       </Tooltip>
 
       {hasPendingApproval ? (
