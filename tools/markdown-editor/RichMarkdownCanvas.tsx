@@ -2,7 +2,7 @@
 
 import "katex/dist/katex.min.css";
 
-import { type CSSProperties, type RefObject, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { Node as TiptapNode } from "@tiptap/core";
 import { EditorContent, ReactNodeViewRenderer, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -76,6 +76,7 @@ export interface RichMarkdownCanvasProps {
   compact?: boolean;
   disabled?: boolean;
   ariaLabel?: string;
+  toolbarLeading?: ReactNode;
   onScrollProgress?: (progress: number) => void;
   scrollContainerRef?: RefObject<HTMLDivElement | null>;
 }
@@ -89,6 +90,7 @@ export function RichMarkdownCanvas({
   compact = false,
   disabled = false,
   ariaLabel = "Markdown document editor",
+  toolbarLeading,
   onScrollProgress,
   scrollContainerRef,
 }: RichMarkdownCanvasProps) {
@@ -318,6 +320,12 @@ export function RichMarkdownCanvas({
       <div className={styles.richWorkspace} data-rich-editor-workspace="true">
         <div className={styles.richCanvas}>
           <div className={styles.richToolbarBar}>
+            {toolbarLeading ? (
+              <div className="flex shrink-0 items-center gap-2">
+                {toolbarLeading}
+                <span aria-hidden="true" className="h-4 w-px bg-border" />
+              </div>
+            ) : null}
             <div className={`${styles.richToolbarInner}${compact ? ` ${styles.richToolbarInnerCompact}` : ""}`}>
               <RichFormattingToolbar
                 editor={editor}

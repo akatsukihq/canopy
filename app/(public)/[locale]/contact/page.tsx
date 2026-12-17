@@ -65,11 +65,11 @@ export default async function ContactPage() {
       />
       <div className="mx-auto grid w-full max-w-[1440px] gap-12 px-6 py-16 lg:grid-cols-[440px_minmax(0,1fr)] lg:gap-[72px] lg:px-[150px] lg:py-20">
         <section className="flex flex-col gap-6">
-          <header>
+          <div>
             <Overline className="block text-primary">{t("eyebrow")}</Overline>
             <Display className="mt-2">{t("heading")}</Display>
             <Muted className="mt-3 text-muted-foreground">{t("description")}</Muted>
-          </header>
+          </div>
 
           <div className="flex flex-col gap-3.5">
             {methods.map(({ key, icon: Icon }) => {

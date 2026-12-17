@@ -19,7 +19,6 @@ import {
   PanelLeftOpen,
   Pencil,
   Printer,
-  Share2,
   SplitSquareHorizontal,
   Trash2,
 } from "lucide-react";
@@ -59,12 +58,10 @@ import {
   createDocFromTemplate,
   createFolder,
   createInitialDocState,
-  decodeSharedDoc,
   deleteDoc,
   deleteFolder,
   deleteMarkdownDocument,
   duplicateDoc,
-  encodeSharedDoc,
   importMarkdownFile,
   loadMarkdownDocState,
   renameDoc,
@@ -85,7 +82,6 @@ import { RichMarkdownCanvas } from "./RichMarkdownCanvas";
 import styles from "./MarkdownEditor.module.css";
 
 type ViewMode = "rich" | "split" | "source" | "compare";
-type SaveStatus = "saved" | "saving" | "error";
 
 const ACCEPTED_IMPORT_EXTENSIONS = /\.(?:markdown|mdown|mkd|md|txt)$/i;
 const MAX_IMPORT_BYTES = 512 * 1024;
@@ -103,14 +99,6 @@ function storageModeLabel(kind: ClientDbKind): string {
   if (kind === "remote") return "Online sync";
   if (kind === "memory") return "Session memory";
   return "IndexedDB local";
-}
-
-function saveStatusLabel(status: SaveStatus, kind: ClientDbKind): string {
-  if (status === "saving") return "Saving...";
-  if (status === "error") return "Save failed";
-  if (kind === "remote") return "Synced";
-  if (kind === "memory") return "Session only";
-  return "Saved locally";
 }
 
 function isImportableFile(file: File): boolean {
@@ -135,7 +123,6 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
 
   const adapterRef = useRef<ClientDbAdapter | null>(dbAdapter ?? null);
   const [storageKind, setStorageKind] = useState<ClientDbKind>(dbAdapter?.kind ?? "indexeddb");
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [hydrated, setHydrated] = useState(false);
 
   const [viewMode, setViewMode] = useState<ViewMode>("rich");
@@ -159,8 +146,14 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
   const pendingSaveDocIdRef = useRef<string | null>(null);
   const lastSyncedInputRef = useRef<string>(props.input.text);
   const initialInputTextRef = useRef<string>(props.input.text);
+  const initialHasSavedSnapshotRef = useRef<boolean>(Boolean(props.hasSavedSnapshot));
+  const initialSaveTitleRef = useRef<string | null>(props.saveContext?.activeSave?.title ?? null);
   const onInputChangeRef = useRef(props.onInputChange);
   onInputChangeRef.current = props.onInputChange;
+  const onSeedBaselineRef = useRef(props.onSeedBaseline);
+  onSeedBaselineRef.current = props.onSeedBaseline;
+  const onToolbarActionsChangeRef = useRef(props.onToolbarActionsChange);
+  onToolbarActionsChangeRef.current = props.onToolbarActionsChange;
   const inputRef = useRef(props.input);
   inputRef.current = props.input;
 
@@ -224,12 +217,9 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
   async function runPersist(work: (adapter: ClientDbAdapter) => Promise<void>) {
     const adapter = adapterRef.current;
     if (!adapter) return;
-    setSaveStatus("saving");
     try {
       await work(adapter);
-      setSaveStatus("saved");
     } catch {
-      setSaveStatus("error");
       toast.error("Could not save your changes locally. Export a .md backup to keep your work.");
     }
   }
@@ -250,7 +240,6 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
 
   function scheduleDocumentSave(docId: string) {
     pendingSaveDocIdRef.current = docId;
-    setSaveStatus("saving");
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(() => {
       flushPendingSave();
@@ -266,7 +255,7 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
     };
   }, []);
 
-  // Hydrate from ClientDbAdapter, then apply URL #doc= hash or workbench input handoff
+  // Hydrate from ClientDbAdapter, then apply saved snapshot or workbench input handoff
   useEffect(() => {
     let active = true;
 
@@ -287,48 +276,44 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
       let nextState = loaded ?? createInitialDocState();
       let shouldPersistNewDoc: MarkdownDoc | null = null;
 
-      // 1. Check for shared #doc=... URL fragment
-      const hash = typeof window !== "undefined" ? window.location.hash : "";
-      const shared = hash ? decodeSharedDoc(hash) : null;
-      if (shared) {
+      // Apply initial handoff text from saved snapshot (/devtools/markdown-editor/<slug>) or smart paste
+      const handoffText = initialInputTextRef.current;
+      if (handoffText.trim()) {
+        const incomingTitle = initialSaveTitleRef.current?.trim() || "Imported note";
         const currentActive = nextState.docs.find((doc) => doc.id === nextState.activeId) ?? nextState.docs[0];
-        const alreadyLoaded =
-          currentActive && currentActive.title === shared.title && currentActive.content === shared.content;
-        if (!alreadyLoaded) {
-          const importedDoc: MarkdownDoc = {
-            ...createBlankDoc(shared.title),
-            content: shared.content,
-          };
-          const isSingleBlank =
-            nextState.docs.length === 1 &&
-            !nextState.docs[0]!.content.trim() &&
-            nextState.docs[0]!.title === "Untitled document";
-          nextState = isSingleBlank
-            ? { docs: [importedDoc], activeId: importedDoc.id, folders: nextState.folders ?? [] }
-            : { docs: [importedDoc, ...nextState.docs], activeId: importedDoc.id, folders: nextState.folders ?? [] };
-          shouldPersistNewDoc = importedDoc;
-          toast.success(`Loaded shared document "${shared.title}".`);
-        }
-      } else {
-        // 2. Check for initial handoff text from workbench input (e.g. smart paste or saved snapshot)
-        const handoffText = initialInputTextRef.current;
-        if (handoffText.trim()) {
-          const currentActive = nextState.docs.find((doc) => doc.id === nextState.activeId) ?? nextState.docs[0];
-          if (!currentActive || currentActive.content !== handoffText) {
-            if (currentActive && !currentActive.content.trim() && currentActive.title === "Untitled document") {
-              nextState = updateDocContent(nextState, currentActive.id, handoffText);
-              shouldPersistNewDoc = nextState.docs.find((doc) => doc.id === currentActive.id) ?? null;
-            } else {
-              const handoffDoc: MarkdownDoc = { ...createBlankDoc("Imported note"), content: handoffText };
-              nextState = {
-                docs: [handoffDoc, ...nextState.docs],
-                activeId: handoffDoc.id,
-                folders: nextState.folders ?? [],
-              };
-              shouldPersistNewDoc = handoffDoc;
-            }
+        const matchesCurrent =
+          currentActive &&
+          currentActive.content === handoffText &&
+          (!initialHasSavedSnapshotRef.current || currentActive.title === incomingTitle);
+
+        if (!matchesCurrent) {
+          if (currentActive && !currentActive.content.trim() && currentActive.title === "Untitled document") {
+            const populated: MarkdownDoc = {
+              ...currentActive,
+              title: incomingTitle,
+              content: handoffText,
+              updatedAt: Date.now(),
+            };
+            nextState = {
+              ...nextState,
+              docs: nextState.docs.map((doc) => (doc.id === currentActive.id ? populated : doc)),
+            };
+            shouldPersistNewDoc = populated;
+          } else {
+            const handoffDoc: MarkdownDoc = { ...createBlankDoc(incomingTitle), content: handoffText };
+            nextState = {
+              docs: [handoffDoc, ...nextState.docs],
+              activeId: handoffDoc.id,
+              folders: nextState.folders ?? [],
+            };
+            shouldPersistNewDoc = handoffDoc;
           }
         }
+      }
+
+      const activeAfterHydrate = nextState.docs.find((doc) => doc.id === nextState.activeId) ?? nextState.docs[0]!;
+      if (!initialHasSavedSnapshotRef.current) {
+        onSeedBaselineRef.current?.({ files: [], text: activeAfterHydrate.content });
       }
 
       docStateRef.current = nextState;
@@ -348,30 +333,6 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
       active = false;
     };
   }, [dbAdapter]);
-
-  // Support opening another #doc=... hash while the editor is already mounted
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    function handleHashChange() {
-      const shared = decodeSharedDoc(window.location.hash);
-      if (!shared) return;
-      const state = docStateRef.current;
-      const current = state.docs.find((doc) => doc.id === state.activeId);
-      if (current && current.title === shared.title && current.content === shared.content) return;
-      const importedDoc: MarkdownDoc = { ...createBlankDoc(shared.title), content: shared.content };
-      const nextState: MarkdownDocState = {
-        docs: [importedDoc, ...state.docs],
-        activeId: importedDoc.id,
-        folders: state.folders ?? [],
-      };
-      docStateRef.current = nextState;
-      setDocState(nextState);
-      void runPersist((adapter) => saveMarkdownDocument(adapter, importedDoc, getMeta(nextState)));
-      toast.success(`Loaded shared document "${shared.title}".`);
-    }
-    window.addEventListener("hashchange", handleHashChange);
-    return () => window.removeEventListener("hashchange", handleHashChange);
-  }, []);
 
   // Keep workbench runtime input synced with active document content (without echo loops)
   useEffect(() => {
@@ -667,20 +628,20 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
     }
   }
 
-  async function handleShare() {
-    const encoded = encodeSharedDoc({ title: activeDoc.title, content: activeDoc.content });
-    if (encoded.tooLarge) {
-      toast.error("This document is too large for a URL share link. Export it as a .md file to share instead.");
-      return;
-    }
-    try {
-      const shareUrl = new URL(window.location.href);
-      shareUrl.hash = encoded.hash;
-      window.history.replaceState(null, "", shareUrl.href);
-      await navigator.clipboard.writeText(shareUrl.href);
-      toast.success("Private share link copied to clipboard. Your document stays in the URL hash.");
-    } catch {
-      toast.success("Share link added to the browser address bar. Copy the URL to share.");
+  function handleResetActiveDoc() {
+    flushPendingSave();
+    const state = docStateRef.current;
+    const current = state.docs.find((doc) => doc.id === state.activeId) ?? state.docs[0];
+    if (!current) return;
+    const nextState = updateDocContent(state, current.id, "");
+    lastSyncedInputRef.current = "";
+    if (nextState !== state) {
+      docStateRef.current = nextState;
+      setDocState(nextState);
+      const cleared = nextState.docs.find((doc) => doc.id === current.id);
+      if (cleared) {
+        void runPersist((adapter) => saveMarkdownDocument(adapter, cleared, getMeta(nextState)));
+      }
     }
   }
 
@@ -788,8 +749,155 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
     },
   ];
 
-  const statusDotClass =
-    saveStatus === "error" ? "bg-destructive" : saveStatus === "saving" ? "bg-status-warning" : "bg-success";
+  const toolbarHandlersRef = useRef({
+    commitRename,
+    handleCopyText,
+    handleExportPdf,
+    handlePrint,
+    handleResetActiveDoc,
+    handleViewModeChange,
+  });
+  toolbarHandlersRef.current = {
+    commitRename,
+    handleCopyText,
+    handleExportPdf,
+    handlePrint,
+    handleResetActiveDoc,
+    handleViewModeChange,
+  };
+
+  function renderExportDropdown() {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            size="sm"
+            variant="default"
+            loading={exportingPdf}
+            disabled={props.disabled || exportingPdf}
+          >
+            <Download aria-hidden="true" />
+            <span>{exportingPdf ? "Exporting..." : "Export"}</span>
+            <ChevronDown aria-hidden="true" className="size-3" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuItem onSelect={() => downloadMarkdownFile(activeDoc.title, activeDoc.content)}>
+            <FileText aria-hidden="true" className="size-3.5 text-muted-foreground" />
+            Download Markdown (.md)
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => downloadHtmlFile(activeDoc.title, activeDoc.content)}>
+            <FileCode2 aria-hidden="true" className="size-3.5 text-muted-foreground" />
+            Download HTML (.html)
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={exportingPdf || !activeDoc.content.trim()}
+            onSelect={() => void toolbarHandlersRef.current.handleExportPdf()}
+          >
+            <Download aria-hidden="true" className="size-3.5 text-muted-foreground" />
+            Export PDF (.pdf)
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!activeDoc.content.trim()}
+            onSelect={() => toolbarHandlersRef.current.handlePrint()}
+          >
+            <Printer aria-hidden="true" className="size-3.5 text-muted-foreground" />
+            Print formatted document
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onSelect={() => void toolbarHandlersRef.current.handleCopyText(activeDoc.content, "Markdown")}
+          >
+            <Copy aria-hidden="true" className="size-3.5 text-muted-foreground" />
+            Copy Markdown
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() =>
+              void toolbarHandlersRef.current.handleCopyText(
+                buildStandaloneHtml(activeDoc.title, activeDoc.content),
+                "HTML",
+              )
+            }
+          >
+            <Copy aria-hidden="true" className="size-3.5 text-muted-foreground" />
+            Copy HTML
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
+  function renderSidebarToggle() {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="ghost"
+            className="!size-7 !min-h-0 shrink-0 text-muted-foreground hover:text-foreground"
+            aria-label={sidebarOpen ? "Hide documents sidebar" : "Show documents sidebar"}
+            aria-expanded={sidebarOpen}
+            aria-controls={`${instanceId}-docs-sidebar`}
+            onClick={() => setSidebarOpen((open) => !open)}
+          >
+            {sidebarOpen ? (
+              <PanelLeftClose aria-hidden="true" className="size-3.5" />
+            ) : (
+              <PanelLeftOpen aria-hidden="true" className="size-3.5" />
+            )}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{sidebarOpen ? "Hide files" : "Show files"}</TooltipContent>
+      </Tooltip>
+    );
+  }
+
+  // Merge document controls into WorkbenchShell's top toolbar on desktop (md+)
+  useEffect(() => {
+    onToolbarActionsChangeRef.current?.({
+      primaryActionInWorkspace: true,
+      onReset: () => toolbarHandlersRef.current.handleResetActiveDoc(),
+      leading: (
+        <Input
+          size="sm"
+          aria-label="Document title"
+          value={titleDraft}
+          disabled={props.disabled}
+          maxLength={140}
+          className="h-8 w-28 min-w-0 border-transparent bg-transparent px-2 text-sm font-semibold shadow-none hover:border-border/70 focus-visible:border-primary focus-visible:bg-card lg:w-44 xl:w-52"
+          onChange={(event) => setTitleDraft(event.target.value)}
+          onBlur={() => toolbarHandlersRef.current.commitRename(activeDoc.id, titleDraft)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              toolbarHandlersRef.current.commitRename(activeDoc.id, titleDraft);
+              event.currentTarget.blur();
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              setTitleDraft(activeDoc.title);
+              event.currentTarget.blur();
+            }
+          }}
+        />
+      ),
+      before: (
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          <SegmentedControl
+            aria-label="Editor view mode"
+            size="inline"
+            value={viewMode}
+            onValueChange={(next) => toolbarHandlersRef.current.handleViewModeChange(next)}
+            items={viewModeItems}
+          />
+          {renderExportDropdown()}
+        </div>
+      ),
+    });
+  }, [activeDoc.content, activeDoc.id, activeDoc.title, exportingPdf, props.disabled, titleDraft, viewMode]);
+
+  useEffect(() => () => onToolbarActionsChangeRef.current?.(null), []);
 
   return (
     <TooltipProvider>
@@ -811,17 +919,17 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
           onChange={handleFileInputChange}
         />
 
-        {/* Compact Top Document Bar */}
+        {/* Mobile Document Bar (desktop md+ merges these controls into WorkbenchShell's top toolbar) */}
         <header
           aria-label="Document controls"
-          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2 md:hidden"
         >
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   type="button"
-                  size="icon-xs"
+                  size="icon-sm"
                   variant="ghost"
                   aria-label={sidebarOpen ? "Hide documents sidebar" : "Show documents sidebar"}
                   aria-expanded={sidebarOpen}
@@ -844,7 +952,7 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
               value={titleDraft}
               disabled={props.disabled}
               maxLength={140}
-              className="h-8 min-w-[8rem] max-w-[16rem] border-transparent bg-transparent px-2 text-sm font-semibold shadow-none hover:border-border/70 focus-visible:border-primary focus-visible:bg-card"
+              className="h-8 min-w-[7rem] max-w-[14rem] border-transparent bg-transparent px-2 text-sm font-semibold shadow-none hover:border-border/70 focus-visible:border-primary focus-visible:bg-card"
               onChange={(event) => setTitleDraft(event.target.value)}
               onBlur={() => commitRename(activeDoc.id, titleDraft)}
               onKeyDown={(event) => {
@@ -859,18 +967,9 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
                 }
               }}
             />
-
-            <span
-              role="status"
-              aria-live="polite"
-              className="hidden shrink-0 items-center gap-1.5 text-xs text-muted-foreground sm:inline-flex"
-            >
-              <span aria-hidden="true" className={`size-1.5 rounded-full ${statusDotClass}`} />
-              <span>{saveStatusLabel(saveStatus, storageKind)}</span>
-            </span>
           </div>
 
-          <div className="shrink-0">
+          <div className="flex shrink-0 items-center gap-1.5">
             <SegmentedControl
               aria-label="Editor view mode"
               size="inline"
@@ -878,72 +977,7 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
               onValueChange={handleViewModeChange}
               items={viewModeItems}
             />
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={props.disabled}
-                  onClick={() => void handleShare()}
-                >
-                  <Share2 aria-hidden="true" />
-                  <span>Share</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Copy a private share link encoded in the URL hash</TooltipContent>
-            </Tooltip>
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="default"
-                  loading={exportingPdf}
-                  disabled={props.disabled || exportingPdf}
-                >
-                  <Download aria-hidden="true" />
-                  <span>{exportingPdf ? "Exporting..." : "Export"}</span>
-                  <ChevronDown aria-hidden="true" className="size-3" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuItem onSelect={() => downloadMarkdownFile(activeDoc.title, activeDoc.content)}>
-                  <FileText aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                  Download Markdown (.md)
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => downloadHtmlFile(activeDoc.title, activeDoc.content)}>
-                  <FileCode2 aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                  Download HTML (.html)
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={exportingPdf || !activeDoc.content.trim()}
-                  onSelect={() => void handleExportPdf()}
-                >
-                  <Download aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                  Export PDF (.pdf)
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled={!activeDoc.content.trim()} onSelect={handlePrint}>
-                  <Printer aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                  Print formatted document
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => void handleCopyText(activeDoc.content, "Markdown")}>
-                  <Copy aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                  Copy Markdown
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() => void handleCopyText(buildStandaloneHtml(activeDoc.title, activeDoc.content), "HTML")}
-                >
-                  <Copy aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                  Copy HTML
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {renderExportDropdown()}
           </div>
         </header>
 
@@ -968,6 +1002,7 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
                 getFileId={(doc) => doc.id}
                 getFileLabel={(doc) => doc.title}
                 headerClassName="h-10"
+                headerLeading={renderSidebarToggle()}
                 filePlaceholder="Meeting Notes"
                 folderPlaceholder="work or docs/specs"
                 disabled={props.disabled}
@@ -1140,13 +1175,17 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
                 markdown={activeDoc.content}
                 onChange={(next) => handleDocContentChange(activeDoc.id, next)}
                 disabled={props.disabled}
+                toolbarLeading={!sidebarOpen ? renderSidebarToggle() : undefined}
                 showOutline
               />
             ) : viewMode === "split" ? (
               <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-border overflow-hidden lg:grid-cols-2 lg:divide-x lg:divide-y-0">
                 <section aria-label="Markdown source" className="flex min-h-0 min-w-0 flex-col overflow-hidden">
-                  <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/30 px-3">
-                    <span className="text-xs font-medium text-muted-foreground">Markdown</span>
+                  <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/30 px-2.5">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      {!sidebarOpen ? renderSidebarToggle() : null}
+                      <span className="text-xs font-medium text-muted-foreground">Markdown</span>
+                    </div>
                     <div className="flex items-center gap-2">
                       <Switch
                         id={`${instanceId}-split-sync`}
@@ -1205,18 +1244,37 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
                 </section>
               </div>
             ) : viewMode === "source" ? (
-              <div className="min-h-0 flex-1 overflow-hidden">
-                <CodeEditor
-                  aria-label="Markdown source editor"
-                  language="markdown"
-                  value={activeDoc.content}
-                  onChange={(next) => handleDocContentChange(activeDoc.id, next)}
-                  disabled={props.disabled}
-                  showLineNumbers
-                  wrap="soft"
-                  placeholder="Start writing Markdown, import a .md file, or pick a template..."
-                />
-              </div>
+              <section aria-label="Markdown source" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+                <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/30 px-2.5">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    {!sidebarOpen ? renderSidebarToggle() : null}
+                    <span className="text-xs font-medium text-muted-foreground">Markdown</span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    className="!h-7 !min-h-0 px-2 text-xs text-muted-foreground hover:text-foreground"
+                    disabled={!activeDoc.content}
+                    onClick={() => void handleCopyText(activeDoc.content, "Markdown")}
+                  >
+                    <Copy aria-hidden="true" className="size-3.5" />
+                    <span>Copy</span>
+                  </Button>
+                </div>
+                <div className="min-h-0 flex-1 overflow-hidden">
+                  <CodeEditor
+                    aria-label="Markdown source editor"
+                    language="markdown"
+                    value={activeDoc.content}
+                    onChange={(next) => handleDocContentChange(activeDoc.id, next)}
+                    disabled={props.disabled}
+                    showLineNumbers
+                    wrap="soft"
+                    placeholder="Start writing Markdown, import a .md file, or pick a template..."
+                  />
+                </div>
+              </section>
             ) : (
               <CompareView
                 docs={docState.docs}
@@ -1226,6 +1284,7 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
                 onSelectRight={setCompareRightId}
                 onChangeDoc={handleDocContentChange}
                 onCreateSecondDoc={handleCreateSecondDocForCompare}
+                toolbarLeading={!sidebarOpen ? renderSidebarToggle() : undefined}
                 disabled={props.disabled}
               />
             )}

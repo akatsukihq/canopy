@@ -31,6 +31,7 @@ export interface FileExplorerProps<TFile> {
   renderFileIcon?: (file: TFile) => ReactNode;
   renderFileActions?: (file: TFile) => ReactNode;
   renderFileRow?: (file: TFile, defaultRow: ReactNode, context: FileExplorerRowContext) => ReactNode;
+  headerLeading?: ReactNode;
   headerActions?: ReactNode;
   headerClassName?: string;
   monoLabels?: boolean;
@@ -69,6 +70,7 @@ export function FileExplorer<TFile>({
   renderFileIcon,
   renderFileActions,
   renderFileRow,
+  headerLeading,
   headerActions,
   headerClassName = "h-10",
   monoLabels = false,
@@ -319,9 +321,12 @@ export function FileExplorer<TFile>({
         <div
           className={`flex shrink-0 items-center justify-between gap-1 border-b border-border px-2.5 ${headerClassName}`}
         >
-          <span className="truncate text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            {title}
-          </span>
+          <div className="flex min-w-0 items-center gap-1.5">
+            {headerLeading}
+            <span className="truncate text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+              {title}
+            </span>
+          </div>
           <div className="flex shrink-0 items-center gap-0.5">
             {onCreateFile ? (
               <Tooltip>

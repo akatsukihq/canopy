@@ -618,7 +618,7 @@ export function ToolPageHeader({
   ) : null;
 
   return (
-    <header
+    <div
       className={cn(
         "mb-8 flex flex-col gap-5 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between",
         className,
@@ -639,7 +639,7 @@ export function ToolPageHeader({
         {description ? <Muted className="text-muted-foreground">{description}</Muted> : null}
       </div>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
-    </header>
+    </div>
   );
 }
 

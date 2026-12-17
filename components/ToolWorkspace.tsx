@@ -64,6 +64,7 @@ export interface WorkspaceMobileOverflowAction {
 
 export interface WorkspaceToolbarActions {
   readonly primaryActionInWorkspace?: boolean;
+  readonly leading?: ReactNode;
   readonly afterExample?: ReactNode;
   readonly before?: ReactNode;
   readonly exampleControl?: ReactNode;

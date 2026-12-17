@@ -116,7 +116,7 @@ export default async function BlogPage({ searchParams }: Props) {
         />
       )}
       {!filters.search && (
-        <header className="order-0 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-center lg:gap-14">
+        <div className="order-0 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-center lg:gap-14">
           <div className="space-y-2">
             <Overline className="font-sans text-xs font-normal leading-normal tracking-normal text-accent-text">
               {t("brandHeading")}
@@ -132,7 +132,7 @@ export default async function BlogPage({ searchParams }: Props) {
               <span className="hidden lg:inline">{t("longDescription")}</span>
             </P>
           </div>
-        </header>
+        </div>
       )}
 
       <section

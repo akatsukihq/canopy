@@ -1635,6 +1635,7 @@ function ToolPageState({
         title={title}
         BreadcrumbActions={ToolSaveHeaderActions}
         Toolbar={ToolToolbar}
+        toolbarLeading={toolbarActions?.leading}
         workbenchIcon={icon.kind === "url" ? <ToolIcon icon={icon} size={28} /> : undefined}
         workbenchMark={spec.workbenchMark}
         Workspace={ToolWorkspaceSlot}

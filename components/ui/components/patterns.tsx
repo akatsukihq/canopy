@@ -116,14 +116,14 @@ function ToolPageIntro({
   description,
   title,
   ...props
-}: HTMLAttributes<HTMLElement> & {
+}: HTMLAttributes<HTMLDivElement> & {
   badge?: ReactNode;
   category: ReactNode;
   description: ReactNode;
   title: ReactNode;
 }) {
   return (
-    <header
+    <div
       data-slot="tool-page-intro"
       className={cn("flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4", className)}
       {...props}
@@ -134,7 +134,7 @@ function ToolPageIntro({
         <Muted className="text-muted-foreground max-sm:text-xs max-sm:leading-snug">{description}</Muted>
       </div>
       {badge}
-    </header>
+    </div>
   );
 }
 
@@ -537,7 +537,7 @@ function UniversalProductHeader({
   navigation,
   title,
   ...props
-}: HTMLAttributes<HTMLElement> & {
+}: HTMLAttributes<HTMLDivElement> & {
   actions?: ReactNode;
   category: ReactNode;
   description: ReactNode;
@@ -546,7 +546,7 @@ function UniversalProductHeader({
   title: ReactNode;
 }) {
   return (
-    <header
+    <div
       data-slot="universal-product-header"
       className={cn("flex items-center justify-between gap-7", className)}
       {...props}
@@ -576,7 +576,7 @@ function UniversalProductHeader({
           Free, focused tools for everyday work — private by default.
         </Muted>
       </div>
-    </header>
+    </div>
   );
 }
 
@@ -586,13 +586,13 @@ function InlineProductHeader({
   icon,
   title,
   ...props
-}: HTMLAttributes<HTMLElement> & {
+}: HTMLAttributes<HTMLDivElement> & {
   description: ReactNode;
   icon: ReactNode;
   title: ReactNode;
 }) {
   return (
-    <header
+    <div
       data-slot="inline-product-header"
       className={cn(
         "flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card px-[22px] py-4 shadow-sm",
@@ -621,7 +621,7 @@ function InlineProductHeader({
           <Muted className="mt-1.5 text-muted-foreground">Friendly tools for getting small jobs done.</Muted>
         </div>
       </div>
-    </header>
+    </div>
   );
 }
 

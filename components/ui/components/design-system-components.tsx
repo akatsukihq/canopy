@@ -19,6 +19,7 @@ import {
   WorkbenchLayoutControl,
   WorkbenchViewControl,
   useWorkbenchFocus,
+  useWorkbenchPresentation,
 } from "./workbench-presentation.tsx";
 import {
   MobileWorkbenchProvider,
@@ -266,6 +267,8 @@ function WorkbenchShellContent({
 }: WorkbenchShellProps & { mobileOutputStatus?: MobileOutputStatus }) {
   const containerRef = useRef<HTMLElement>(null);
   const { focused, placeholderHeight } = useWorkbenchFocus(containerRef);
+  const presentation = useWorkbenchPresentation();
+  const hasPaneView = Boolean(focused && presentation?.hasPanes);
   const mobileDock = useMobileWorkbench();
   const dockEnabled = Boolean(autoDock);
   const headerScrolledPast = useHeaderScrolledPast(dockEnabled);
@@ -313,7 +316,7 @@ function WorkbenchShellContent({
           data-slot="workbench-toolbar"
           className={cn(
             "shrink-0 items-center gap-2 border-b border-border px-3 py-2 sm:px-5",
-            focused
+            hasPaneView
               ? "hidden md:grid md:grid-cols-[auto_minmax(0,1fr)] min-[64rem]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
               : "hidden md:flex md:flex-nowrap md:justify-between",
           )}
@@ -327,7 +330,7 @@ function WorkbenchShellContent({
               ) : null}
             </div>
           </div>
-          {focused ? (
+          {hasPaneView ? (
             <div className="order-3 col-span-2 justify-self-center min-[64rem]:order-none min-[64rem]:col-span-1">
               <WorkbenchViewControl />
             </div>

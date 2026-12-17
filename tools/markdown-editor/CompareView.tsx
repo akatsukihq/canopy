@@ -2,7 +2,7 @@
 
 import "katex/dist/katex.min.css";
 
-import { useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, useId, useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { CodeEditor } from "@/components/content/CodeEditor";
@@ -40,6 +40,7 @@ export interface CompareViewProps {
   onSelectRight: (id: string) => void;
   onChangeDoc: (id: string, content: string) => void;
   onCreateSecondDoc: () => void;
+  toolbarLeading?: ReactNode;
   disabled?: boolean;
 }
 
@@ -89,6 +90,7 @@ export function CompareView({
   onSelectRight,
   onChangeDoc,
   onCreateSecondDoc,
+  toolbarLeading,
   disabled = false,
 }: CompareViewProps) {
   const id = useId();
@@ -154,9 +156,10 @@ export function CompareView({
       <div
         role="toolbar"
         aria-label="Compare controls"
-        className="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-3 py-1"
+        className="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-2.5 py-1"
       >
         <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {toolbarLeading}
           <Select value={leftDoc.id} onValueChange={onSelectLeft} disabled={disabled}>
             <SelectTrigger size="xs" aria-label="Left document" className="w-40 max-w-[12rem] bg-card">
               <SelectValue />

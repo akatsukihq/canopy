@@ -100,25 +100,28 @@ export function CopyBlogLlmsTxt({ slug }: { slug: string }) {
   const primaryLabel =
     status === "copied" ? t("llmsTxtCopied") : status === "loading" ? t("copyingLlmsTxt") : t("copyAsLlmsTxt");
 
+  const isManual = status === "manual" && Boolean(manualText);
+
   return (
-    <div className="flex shrink-0 items-center" role="group" aria-label={t("copyAsLlmsTxtTooltip")}>
+    <div className="inline-flex shrink-0 items-center" role="group" aria-label={t("copyAsLlmsTxtTooltip")}>
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
-              variant="ghost"
+              variant="outline"
+              size="sm"
               disabled={status === "loading"}
-              className="h-10 gap-2 rounded-e-none bg-muted px-3 text-[13px] font-medium text-foreground"
+              className="rounded-e-none border-e-0 text-xs font-medium text-foreground"
               onClick={() => {
                 void copy();
               }}
             >
               {status === "copied" ? (
-                <Check aria-hidden="true" className="size-4 text-primary" />
+                <Check aria-hidden="true" className="text-primary" />
               ) : status === "loading" ? (
-                <Loader2 aria-hidden="true" className="size-4 animate-spin text-muted-foreground" />
+                <Loader2 aria-hidden="true" className="animate-spin text-muted-foreground" />
               ) : (
-                <FileText aria-hidden="true" className="size-4 text-muted-foreground" />
+                <FileText aria-hidden="true" className="text-muted-foreground" />
               )}
               <span>{primaryLabel}</span>
             </Button>
@@ -130,12 +133,17 @@ export function CopyBlogLlmsTxt({ slug }: { slug: string }) {
             <TooltipTrigger asChild>
               <Popover.Trigger asChild>
                 <Button
-                  variant="ghost"
-                  size="icon"
+                  variant="outline"
+                  size="icon-sm"
                   aria-label={t("llmsTxtMenu")}
-                  className="h-10 w-8 rounded-s-none border-s border-border bg-muted text-muted-foreground"
+                  className="w-7 rounded-s-none text-muted-foreground hover:text-foreground"
                 >
-                  <ChevronDown aria-hidden="true" className="size-4" />
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={
+                      open ? "rotate-180 transition-transform duration-150" : "transition-transform duration-150"
+                    }
+                  />
                 </Button>
               </Popover.Trigger>
             </TooltipTrigger>
@@ -144,13 +152,17 @@ export function CopyBlogLlmsTxt({ slug }: { slug: string }) {
           <Popover.Portal>
             <Popover.Content
               align="end"
-              sideOffset={8}
+              sideOffset={6}
               aria-label={t("llmsTxtMenu")}
-              className="z-50 w-80 max-w-[calc(100vw-32px)] rounded-lg border border-input bg-popover p-3 text-popover-foreground shadow-md"
+              className={`z-50 max-w-[calc(100vw-32px)] rounded-lg border border-input bg-popover text-popover-foreground shadow-md data-[state=open]:animate-[canopy-pop-in_var(--duration-ui)_var(--ease-out)] data-[state=closed]:animate-[canopy-pop-out_var(--duration-ui-exit)_var(--ease-out)] ${
+                isManual ? "w-72 p-2.5" : "w-48 p-1"
+              }`}
             >
-              {status === "manual" && manualText && (
-                <div className="mb-3 space-y-2">
-                  <Label htmlFor="article-llms-txt">{t("selectCopyLlmsTxt")}</Label>
+              {isManual && (
+                <div className="mb-2 space-y-1.5">
+                  <Label htmlFor="article-llms-txt" className="text-xs">
+                    {t("selectCopyLlmsTxt")}
+                  </Label>
                   <Textarea
                     id="article-llms-txt"
                     readOnly
@@ -161,21 +173,31 @@ export function CopyBlogLlmsTxt({ slug }: { slug: string }) {
                   />
                 </div>
               )}
-              <Button
-                variant="ghost"
-                disabled={status === "loading"}
-                className="w-full justify-start text-foreground"
-                onClick={() => {
-                  void copy();
-                }}
-              >
-                <FileText aria-hidden="true" /> {status === "manual" ? t("retryCopy") : t("copyAsLlmsTxt")}
-              </Button>
-              <Button asChild variant="ghost" className="w-full justify-start text-foreground">
-                <a href={llmsUrl} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink aria-hidden="true" /> {t("viewLlmsTxt")}
-                </a>
-              </Button>
+              <div className="flex flex-col gap-0.5">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={status === "loading"}
+                  className="w-full justify-start gap-2 rounded-md px-2.5 text-[13px] font-normal text-foreground hover:bg-accent hover:text-accent-foreground [&_svg]:text-muted-foreground"
+                  onClick={() => {
+                    void copy();
+                  }}
+                >
+                  <FileText aria-hidden="true" />
+                  {status === "manual" ? t("retryCopy") : t("copyAsLlmsTxt")}
+                </Button>
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="sm"
+                  className="w-full justify-start gap-2 rounded-md px-2.5 text-[13px] font-normal text-foreground hover:bg-accent hover:text-accent-foreground [&_svg]:text-muted-foreground"
+                >
+                  <a href={llmsUrl} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>
+                    <ExternalLink aria-hidden="true" />
+                    {t("viewLlmsTxt")}
+                  </a>
+                </Button>
+              </div>
             </Popover.Content>
           </Popover.Portal>
         </Popover.Root>

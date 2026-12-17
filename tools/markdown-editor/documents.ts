@@ -1,8 +1,5 @@
-import { gunzipSync, gzipSync } from "fflate";
-
 import { normalizeFolderPath, validateFolderName } from "../../components/file-explorer/tree.ts";
 import type { ClientDbAdapter } from "../../lib/client-db/adapter.ts";
-import { base64ToBytes, bytesToBase64 } from "../../lib/devtools/shared/encoding.ts";
 
 export type MarkdownDoc = {
   id: string;
@@ -35,20 +32,6 @@ export type MarkdownStats = {
   readingMinutes: number;
 };
 
-export type SharedMarkdownDoc = {
-  title: string;
-  content: string;
-};
-
-export type EncodedSharedDocResult = {
-  hash: string;
-  tooLarge: boolean;
-};
-
-export const SHARED_DOC_HASH_PARAM = "doc";
-export const SHARED_DOC_HASH_PREFIX = `#${SHARED_DOC_HASH_PARAM}=`;
-export const MAX_SHARED_DOC_HASH_LENGTH = 24_000;
-const MAX_DECOMPRESSED_DOC_BYTES = 512_000;
 const DEFAULT_DOC_TITLE = "Untitled document";
 const WORDS_PER_MINUTE = 200;
 
@@ -558,106 +541,6 @@ export function computeMarkdownStats(content: string): MarkdownStats {
     lines,
     headings,
     readingMinutes,
-  };
-}
-
-function bytesToBase64Url(bytes: Uint8Array): string {
-  return bytesToBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function extractSharedDocToken(hash: string): string | null {
-  const trimmed = hash.trim();
-  if (!trimmed) return null;
-  const withoutHash = trimmed.startsWith("#") ? trimmed.slice(1) : trimmed;
-  if (!withoutHash) return null;
-
-  for (const part of withoutHash.split("&")) {
-    if (part.startsWith(`${SHARED_DOC_HASH_PARAM}=`)) {
-      const value = part.slice(SHARED_DOC_HASH_PARAM.length + 1).trim();
-      if (!value) return null;
-      try {
-        return decodeURIComponent(value);
-      } catch {
-        return value;
-      }
-    }
-  }
-  return null;
-}
-
-/**
- * Encodes a document into a private `#doc=` URL hash using gzip + base64url.
- * Returns `{ hash: "", tooLarge: true }` when the encoded hash exceeds the safe URL budget.
- */
-export function encodeSharedDoc(doc: SharedMarkdownDoc): EncodedSharedDocResult {
-  const payload = JSON.stringify({
-    v: 1,
-    t: normalizeTitle(doc.title),
-    c: doc.content,
-  });
-  const compressed = gzipSync(new TextEncoder().encode(payload), { level: 9 });
-  const hash = `${SHARED_DOC_HASH_PREFIX}${bytesToBase64Url(compressed)}`;
-  if (hash.length > MAX_SHARED_DOC_HASH_LENGTH) {
-    return { hash: "", tooLarge: true };
-  }
-  return { hash, tooLarge: false };
-}
-
-/** Decodes a `#doc=` URL hash safely, returning `null` for missing, corrupt, or oversized input. */
-export function decodeSharedDoc(hash: string): SharedMarkdownDoc | null {
-  const token = extractSharedDocToken(hash);
-  if (!token || token.length > MAX_SHARED_DOC_HASH_LENGTH * 2) {
-    return null;
-  }
-
-  let compressed: Uint8Array;
-  try {
-    compressed = base64ToBytes(token);
-  } catch {
-    return null;
-  }
-
-  let decompressed: Uint8Array;
-  try {
-    decompressed = gunzipSync(compressed);
-  } catch {
-    return null;
-  }
-
-  if (decompressed.byteLength > MAX_DECOMPRESSED_DOC_BYTES) {
-    return null;
-  }
-
-  let jsonText: string;
-  try {
-    jsonText = new TextDecoder("utf-8", { fatal: true }).decode(decompressed);
-  } catch {
-    return null;
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(jsonText);
-  } catch {
-    return null;
-  }
-
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return null;
-  }
-
-  const record = parsed as Record<string, unknown>;
-  const rawTitle = typeof record.t === "string" ? record.t : typeof record.title === "string" ? record.title : null;
-  const rawContent =
-    typeof record.c === "string" ? record.c : typeof record.content === "string" ? record.content : null;
-
-  if (rawTitle === null || rawContent === null) {
-    return null;
-  }
-
-  return {
-    title: normalizeTitle(rawTitle),
-    content: rawContent,
   };
 }
 

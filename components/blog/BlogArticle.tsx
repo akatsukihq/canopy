@@ -54,7 +54,7 @@ export function BlogArticle({ document, publication }: Props) {
   return (
     <article className={styles.article}>
       <BlogPageContainer>
-        <header className={styles.introduction}>
+        <div className={styles.introduction}>
           <div className="flex items-center gap-3">
             {publication && <BackButton href={localizeHref("/blog", locale)} label={t("allStories")} />}
             <Overline className={`${styles.category} ms-auto min-w-0 break-words text-end`}>
@@ -103,7 +103,7 @@ export function BlogArticle({ document, publication }: Props) {
               </Caption>
             </div>
             {url && publication && (
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <CopyBlogLlmsTxt slug={publication.slug} />
                 <CopyBlogLink url={url} title={document.title} />
               </div>
@@ -119,7 +119,7 @@ export function BlogArticle({ document, publication }: Props) {
                 </time>
               </Caption>
             )}
-        </header>
+        </div>
         {document.coverImage && (
           <figure className={styles.cover}>
             <img

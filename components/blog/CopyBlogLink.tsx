@@ -56,24 +56,26 @@ export function CopyBlogLink({ url, title }: { url: string; title: string }) {
     }
   }
 
+  const isManual = status === "manual";
+
   return (
-    <div className="flex shrink-0 items-center gap-1 sm:gap-2" role="group" aria-label={t("shareArticle")}>
+    <div className="inline-flex shrink-0 items-center gap-1.5" role="group" aria-label={t("shareArticle")}>
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
-              variant="ghost"
-              size="icon"
-              className="size-10 text-muted-foreground max-sm:hidden"
+              variant="outline"
+              size="icon-sm"
+              className="text-muted-foreground hover:text-foreground max-sm:hidden"
               aria-label={status === "copied" ? t("linkCopied") : t("copyArticleLink")}
               onClick={() => {
                 void copy();
               }}
             >
               {status === "copied" ? (
-                <Check aria-hidden="true" className="size-[18px]" />
+                <Check aria-hidden="true" className="text-primary" />
               ) : (
-                <LinkIcon aria-hidden="true" className="size-[18px]" />
+                <LinkIcon aria-hidden="true" />
               )}
             </Button>
           </TooltipTrigger>
@@ -83,8 +85,9 @@ export function CopyBlogLink({ url, title }: { url: string; title: string }) {
       <Popover.Root open={open} onOpenChange={setOpen}>
         <Popover.Trigger asChild>
           <Button
-            variant="ghost"
-            className="h-10 gap-2 bg-muted px-3 text-[13px] font-medium text-foreground"
+            variant="outline"
+            size="sm"
+            className="text-xs font-medium text-foreground"
             disabled={sharing}
             onClick={(event) => {
               if (typeof navigator.share === "function") {
@@ -93,37 +96,54 @@ export function CopyBlogLink({ url, title }: { url: string; title: string }) {
               }
             }}
           >
-            <Share2 aria-hidden="true" className="size-4 text-muted-foreground" />
+            <Share2 aria-hidden="true" className="text-muted-foreground" />
             {t("share")}
           </Button>
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Content
             align="end"
-            sideOffset={8}
+            sideOffset={6}
             aria-label={t("shareArticle")}
-            className="z-50 w-72 max-w-[calc(100vw-32px)] rounded-lg border border-input bg-popover p-3 text-popover-foreground shadow-md"
+            className={`z-50 max-w-[calc(100vw-32px)] rounded-lg border border-input bg-popover text-popover-foreground shadow-md data-[state=open]:animate-[canopy-pop-in_var(--duration-ui)_var(--ease-out)] data-[state=closed]:animate-[canopy-pop-out_var(--duration-ui-exit)_var(--ease-out)] ${
+              isManual ? "w-72 p-2.5" : "w-44 p-1"
+            }`}
           >
-            {status === "manual" && (
-              <div className="mb-3 space-y-2">
-                <Label htmlFor="article-share-url">{t("selectCopyLink")}</Label>
+            {isManual && (
+              <div className="mb-2 space-y-1.5">
+                <Label htmlFor="article-share-url" className="text-xs">
+                  {t("selectCopyLink")}
+                </Label>
                 <Input id="article-share-url" readOnly value={url} onFocus={(event) => event.currentTarget.select()} />
               </div>
             )}
-            <Button
-              variant="ghost"
-              className="w-full justify-start text-foreground"
-              onClick={() => {
-                void copy();
-              }}
-            >
-              <LinkIcon aria-hidden="true" /> {status === "manual" ? t("retryCopy") : t("copyLink")}
-            </Button>
-            <Button asChild variant="ghost" className="w-full justify-start text-foreground">
-              <a href={`mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(url)}`}>
-                <Mail aria-hidden="true" /> {t("shareEmail")}
-              </a>
-            </Button>
+            <div className="flex flex-col gap-0.5">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start gap-2 rounded-md px-2.5 text-[13px] font-normal text-foreground hover:bg-accent hover:text-accent-foreground [&_svg]:text-muted-foreground"
+                onClick={() => {
+                  void copy();
+                }}
+              >
+                <LinkIcon aria-hidden="true" />
+                {status === "manual" ? t("retryCopy") : t("copyLink")}
+              </Button>
+              <Button
+                asChild
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start gap-2 rounded-md px-2.5 text-[13px] font-normal text-foreground hover:bg-accent hover:text-accent-foreground [&_svg]:text-muted-foreground"
+              >
+                <a
+                  href={`mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(url)}`}
+                  onClick={() => setOpen(false)}
+                >
+                  <Mail aria-hidden="true" />
+                  {t("shareEmail")}
+                </a>
+              </Button>
+            </div>
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>

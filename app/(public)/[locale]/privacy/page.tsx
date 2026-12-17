@@ -53,13 +53,13 @@ export default async function PrivacyPage() {
         })}
       />
       <article className="mx-auto w-full max-w-[760px] px-6 py-16 lg:py-[72px]">
-        <header>
+        <div>
           <Overline className="block text-primary">
             <time dateTime="2026-09">{t("updated")}</time>
           </Overline>
           <Display className="mt-2">{t("heading")}</Display>
           <Muted className="mt-3 text-muted-foreground">{t("description")}</Muted>
-        </header>
+        </div>
         <div className="mt-8 flex flex-col gap-8">
           <AnalyticsPreferences />
           {sections.map((section) => (

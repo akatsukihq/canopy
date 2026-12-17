@@ -69,6 +69,7 @@ type UniversalWorkbenchProps<Input, Settings extends ToolSettings, Result> = Omi
   validationReason?: string | null;
   BreadcrumbActions?: ComponentType;
   Toolbar: ComponentType;
+  toolbarLeading?: ReactNode;
   workbenchIcon?: ReactNode;
   workbenchMark?: ToolWorkbenchMark;
   Workspace: ComponentType;
@@ -188,6 +189,7 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
   title,
   BreadcrumbActions,
   Toolbar,
+  toolbarLeading,
   workbenchIcon,
   workbenchMark,
   Workspace,
@@ -323,7 +325,7 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
                   ? "error"
                   : "idle"
           }
-          workspaceTitle={title}
+          workspaceTitle={toolbarLeading ? undefined : title}
           aria-busy={isBusy || undefined}
           data-definition-key={definition.definitionKey}
           data-testid="tool-workspace"
@@ -371,20 +373,28 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
           statusTrailing={StatusTrailing ? <StatusTrailing /> : undefined}
           tabIndex={-1}
           toolbar={
-            <IconTile
-              aria-hidden="true"
-              className="size-[34px] bg-transparent text-foreground"
-              tone={workbenchMarkText ? workbenchMark?.tone : undefined}
-            >
-              {workbenchIcon ??
-                (workbenchMarkText ? (
-                  <Caption>
-                    <Strong>{workbenchMarkText}</Strong>
-                  </Caption>
-                ) : (
-                  <Wrench />
-                ))}
-            </IconTile>
+            <>
+              <IconTile
+                aria-hidden="true"
+                className="size-[34px] bg-transparent text-foreground"
+                tone={workbenchMarkText ? workbenchMark?.tone : undefined}
+              >
+                {workbenchIcon ??
+                  (workbenchMarkText ? (
+                    <Caption>
+                      <Strong>{workbenchMarkText}</Strong>
+                    </Caption>
+                  ) : (
+                    <Wrench />
+                  ))}
+              </IconTile>
+              {toolbarLeading ? (
+                <>
+                  <span aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
+                  {toolbarLeading}
+                </>
+              ) : null}
+            </>
           }
           toolbarActions={
             <div

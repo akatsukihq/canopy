@@ -10,19 +10,15 @@ import {
   MARKDOWN_DOCS_COLLECTION,
   MARKDOWN_META_COLLECTION,
   MARKDOWN_TEMPLATES,
-  MAX_SHARED_DOC_HASH_LENGTH,
-  SHARED_DOC_HASH_PREFIX,
   computeMarkdownStats,
   createBlankDoc,
   createDocFromTemplate,
   createFolder,
   createInitialDocState,
-  decodeSharedDoc,
   deleteDoc,
   deleteFolder,
   deleteMarkdownDocument,
   duplicateDoc,
-  encodeSharedDoc,
   importMarkdownFile,
   loadMarkdownDocState,
   renameDoc,
@@ -174,36 +170,6 @@ describe("markdown-editor documents", () => {
 
     const longContent = Array.from({ length: 450 }, () => "word").join(" ");
     expect(computeMarkdownStats(longContent).readingMinutes).toBe(3);
-  });
-
-  it("round-trips shared #doc= URL hashes and guards against corrupt or oversized payloads", () => {
-    const original = {
-      title: "Architecture Notes",
-      content: "# System Overview\n\nSupports Unicode: cafe, 日本語, and math $a^2 + b^2 = c^2$.\n",
-    };
-
-    const encoded = encodeSharedDoc(original);
-    expect(encoded.tooLarge).toBe(false);
-    expect(encoded.hash.startsWith(SHARED_DOC_HASH_PREFIX)).toBe(true);
-    expect(encoded.hash.length).toBeLessThanOrEqual(MAX_SHARED_DOC_HASH_LENGTH);
-
-    expect(decodeSharedDoc(encoded.hash)).toEqual(original);
-    expect(decodeSharedDoc(`#foo=1&${encoded.hash.slice(1)}&bar=2`)).toEqual(original);
-
-    // Invalid / corrupt inputs return null safely
-    expect(decodeSharedDoc("")).toBeNull();
-    expect(decodeSharedDoc("#other=123")).toBeNull();
-    expect(decodeSharedDoc("#doc=not-valid-base64!!!")).toBeNull();
-    expect(decodeSharedDoc("#doc=SGVsbG8")).toBeNull();
-
-    // High-entropy oversized content exceeds URL budget
-    const randomChunks = Array.from(
-      { length: 4_000 },
-      (_, i) => `${((i * 2654435761) >>> 0).toString(36)}-${((i * 2246822519) >>> 0).toString(36)}`,
-    ).join(" ");
-    const oversized = encodeSharedDoc({ title: "Huge", content: randomChunks });
-    expect(oversized.tooLarge).toBe(true);
-    expect(oversized.hash).toBe("");
   });
 
   it("slugifies export filenames cleanly", () => {
