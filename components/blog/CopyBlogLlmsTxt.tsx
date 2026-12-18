@@ -111,7 +111,7 @@ export function CopyBlogLlmsTxt({ slug }: { slug: string }) {
               variant="outline"
               size="sm"
               disabled={status === "loading"}
-              className="rounded-e-none border-e-0 text-xs font-medium text-foreground"
+              className="rounded-e-none border-e-0 text-xs font-medium text-foreground max-sm:hidden"
               onClick={() => {
                 void copy();
               }}
@@ -135,19 +135,29 @@ export function CopyBlogLlmsTxt({ slug }: { slug: string }) {
                 <Button
                   variant="outline"
                   size="icon-sm"
-                  aria-label={t("llmsTxtMenu")}
-                  className="w-7 rounded-s-none text-muted-foreground hover:text-foreground"
+                  disabled={status === "loading"}
+                  aria-label={status === "copied" ? t("llmsTxtCopied") : t("llmsTxtMenu")}
+                  className="text-muted-foreground hover:text-foreground max-sm:border-0 max-sm:bg-transparent sm:w-7 sm:rounded-s-none"
                 >
+                  {status === "copied" ? (
+                    <Check aria-hidden="true" className="text-primary sm:hidden" />
+                  ) : status === "loading" ? (
+                    <Loader2 aria-hidden="true" className="animate-spin sm:hidden" />
+                  ) : (
+                    <FileText aria-hidden="true" className="sm:hidden" />
+                  )}
                   <ChevronDown
                     aria-hidden="true"
                     className={
-                      open ? "rotate-180 transition-transform duration-150" : "transition-transform duration-150"
+                      open
+                        ? "rotate-180 transition-transform duration-150 max-sm:hidden"
+                        : "transition-transform duration-150 max-sm:hidden"
                     }
                   />
                 </Button>
               </Popover.Trigger>
             </TooltipTrigger>
-            <TooltipContent>{t("llmsTxtMenu")}</TooltipContent>
+            <TooltipContent>{status === "copied" ? t("llmsTxtCopied") : t("llmsTxtMenu")}</TooltipContent>
           </Tooltip>
           <Popover.Portal>
             <Popover.Content
@@ -155,7 +165,7 @@ export function CopyBlogLlmsTxt({ slug }: { slug: string }) {
               sideOffset={6}
               aria-label={t("llmsTxtMenu")}
               className={`z-50 max-w-[calc(100vw-32px)] rounded-lg border border-input bg-popover text-popover-foreground shadow-md data-[state=open]:animate-[canopy-pop-in_var(--duration-ui)_var(--ease-out)] data-[state=closed]:animate-[canopy-pop-out_var(--duration-ui-exit)_var(--ease-out)] ${
-                isManual ? "w-72 p-2.5" : "w-48 p-1"
+                isManual ? "w-72 p-2.5" : "w-auto p-1"
               }`}
             >
               {isManual && (

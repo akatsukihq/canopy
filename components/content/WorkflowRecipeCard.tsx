@@ -405,7 +405,7 @@ export function WorkflowRecipeCard({
     >
       {/* Minimalistic top bar */}
       <div className="border-b border-border/70 px-3.5 py-2">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="inline-flex min-w-0 items-center gap-1.5 leading-none">
               <Workflow aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
@@ -413,9 +413,10 @@ export function WorkflowRecipeCard({
                 {displayTitle}
               </span>
             </span>
-            <span className="text-xs leading-none text-muted-foreground">
+            <span className="shrink-0 text-xs leading-none text-muted-foreground">
               {summary.nodeCount} {summary.nodeCount === 1 ? "node" : "nodes"} · {summary.inputCount}{" "}
-              {summary.inputCount === 1 ? "input" : "inputs"} · Runs locally
+              {summary.inputCount === 1 ? "input" : "inputs"}
+              <span className="max-sm:hidden"> · Runs locally</span>
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -423,9 +424,12 @@ export function WorkflowRecipeCard({
               href={studioHref}
               target={preview ? "_blank" : undefined}
               rel={preview ? "noopener noreferrer" : undefined}
+              aria-label="Open in Workflow Studio"
               className="inline-flex items-center gap-1 text-xs font-medium text-primary! no-underline! transition-colors hover:underline! focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
             >
-              <span>Open in Workflow Studio</span>
+              <span>
+                Open<span className="max-sm:hidden"> in Workflow Studio</span>
+              </span>
               <ArrowUpRight aria-hidden="true" className="size-3.5" />
             </a>
             {headerActions && (
@@ -502,14 +506,18 @@ export function WorkflowRecipeCard({
         <button
           type="button"
           onClick={downloadJson}
+          aria-label="Download workflow JSON"
           className="inline-flex items-center gap-1 transition-colors hover:text-foreground focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
         >
           <Download aria-hidden="true" className="size-3" />
-          <span>Download .json</span>
+          <span>
+            Download<span className="max-sm:hidden"> .json</span>
+          </span>
         </button>
         <button
           type="button"
           onClick={() => void copyJson()}
+          aria-label="Copy workflow JSON"
           className="inline-flex items-center gap-1 transition-colors hover:text-foreground focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
         >
           {copyStatus === "copied" ? (
@@ -517,7 +525,15 @@ export function WorkflowRecipeCard({
           ) : (
             <Copy aria-hidden="true" className="size-3" />
           )}
-          <span>{copyStatus === "copied" ? "Copied" : "Copy JSON"}</span>
+          <span>
+            {copyStatus === "copied" ? (
+              "Copied"
+            ) : (
+              <>
+                Copy<span className="max-sm:hidden"> JSON</span>
+              </>
+            )}
+          </span>
         </button>
         <button
           type="button"
@@ -531,7 +547,17 @@ export function WorkflowRecipeCard({
           ) : (
             <ChevronDown aria-hidden="true" className="size-3" />
           )}
-          <span>{jsonOpen ? "Hide JSON" : `View JSON (${lineCount} ${lineCount === 1 ? "line" : "lines"})`}</span>
+          <span>
+            {jsonOpen ? (
+              <>
+                Hide<span className="max-sm:hidden"> JSON</span>
+              </>
+            ) : (
+              <>
+                View<span className="max-sm:hidden"> JSON</span> ({lineCount} {lineCount === 1 ? "line" : "lines"})
+              </>
+            )}
+          </span>
         </button>
         <span role="status" className="sr-only">
           {copyStatus === "copied" ? "Workflow JSON copied to clipboard." : ""}

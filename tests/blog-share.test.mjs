@@ -50,9 +50,7 @@ const render = () => {
 };
 const copyButton = () =>
   render().find((n) => n.type === "button" && /Copy article link|Link copied/.test(n.props["aria-label"] ?? "")).props;
-const shareButton = () =>
-  render().find((n) => n.type === "button" && Array.isArray(n.props.children) && n.props.children.includes("Share"))
-    .props;
+const shareButton = () => render().find((n) => n.type === "button" && n.props["aria-label"] === "Share article").props;
 const announcement = () => render().find((n) => n.props.role === "status").props.children;
 
 test("article sharing copies the canonical URL, resets feedback, and recovers from clipboard and native-share failures", async () => {

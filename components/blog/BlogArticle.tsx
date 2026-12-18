@@ -21,6 +21,7 @@ import { blogCanonicalUrl } from "@/lib/blog/publication";
 import { CanopyFooter } from "@/components/canopy/CanopyFooter";
 import { CopyBlogLink } from "./CopyBlogLink";
 import { CopyBlogLlmsTxt } from "./CopyBlogLlmsTxt";
+import { BlogMobileOutline } from "./BlogMobileOutline";
 import { BlogPageContainer } from "./BlogPageContainer";
 import { RichContent } from "@/components/content/RichContent";
 import styles from "./article.module.css";
@@ -76,8 +77,8 @@ export function BlogArticle({ document, publication }: Props) {
           <P dir="auto" className={styles.excerpt}>
             {document.excerpt}
           </P>
-          <div className={styles.byline}>
-            <Avatar className="size-10 shrink-0">
+          <div className={`${styles.byline} sm:flex-wrap sm:gap-3`}>
+            <Avatar className="size-9 shrink-0 sm:size-10">
               <AvatarFallback className="bg-accent text-primary">
                 {document.authorName
                   .split(/\s+/)
@@ -86,7 +87,7 @@ export function BlogArticle({ document, publication }: Props) {
                   .join("")}
               </AvatarFallback>
             </Avatar>
-            <div className="min-w-[160px] flex-1">
+            <div className="min-w-0 flex-1">
               <P dir="auto" className={styles.author}>
                 {document.authorName}
               </P>
@@ -103,7 +104,7 @@ export function BlogArticle({ document, publication }: Props) {
               </Caption>
             </div>
             {url && publication && (
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <CopyBlogLlmsTxt slug={publication.slug} />
                 <CopyBlogLink url={url} title={document.title} />
               </div>
@@ -135,18 +136,31 @@ export function BlogArticle({ document, publication }: Props) {
         )}
         <div className={styles.readingLayout}>
           {content.headings.length > 0 && (
-            <nav aria-label={t("onPage")} className={styles.contents}>
-              <Overline className={styles.contentsLabel}>{t("inGuide")}</Overline>
-              <ul>
-                {content.headings.map((heading) => (
-                  <li key={heading.id} className={heading.level > 2 ? "ps-3" : ""}>
-                    <TextLink href={`#${heading.id}`} className={`${styles.contentsLink} no-underline hover:underline`}>
-                      {heading.text || t("untitledSection")}
-                    </TextLink>
-                  </li>
-                ))}
-              </ul>
-            </nav>
+            <>
+              <BlogMobileOutline
+                headings={content.headings}
+                label={t("inGuide")}
+                navLabel={t("onPage")}
+                untitledLabel={t("untitledSection")}
+                floating={Boolean(publication)}
+                className={styles.mobileOutline}
+              />
+              <nav aria-label={t("onPage")} className={styles.contents}>
+                <Overline className={styles.contentsLabel}>{t("inGuide")}</Overline>
+                <ul>
+                  {content.headings.map((heading) => (
+                    <li key={heading.id} className={heading.level > 2 ? "ps-3" : ""}>
+                      <TextLink
+                        href={`#${heading.id}`}
+                        className={`${styles.contentsLink} no-underline hover:underline`}
+                      >
+                        {heading.text || t("untitledSection")}
+                      </TextLink>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            </>
           )}
           <div className={styles.main}>
             <div dir="auto">

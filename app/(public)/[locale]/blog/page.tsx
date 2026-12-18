@@ -137,67 +137,74 @@ export default async function BlogPage({ searchParams }: Props) {
 
       <section
         aria-label={t("findArticles")}
-        className="order-2 flex min-w-0 flex-col gap-3 lg:order-1 lg:flex-row lg:items-end lg:gap-8"
+        className={`order-2 flex min-w-0 flex-col gap-3 lg:order-1 lg:flex-row lg:items-center lg:gap-8 ${
+          categories.items.length === 0 && !categoryCursor && !filters.category ? "lg:justify-end" : ""
+        }`}
       >
-        <nav
-          aria-label={t("categories")}
-          className="flex min-w-0 flex-1 flex-wrap items-center gap-1 border-b border-border"
-        >
-          <Button
-            asChild
-            variant="ghost"
-            className={`rounded-none px-2 ${!filters.category ? "border-b-2 border-primary text-foreground" : "text-muted-foreground"}`}
+        {(categories.items.length > 0 || categoryCursor || filters.category) && (
+          <nav
+            aria-label={t("categories")}
+            className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto border-b border-border"
           >
-            <a
-              aria-current={!filters.category ? "page" : undefined}
-              href={listingHref(filters, { category: undefined, cursor: undefined })}
-            >
-              {t("allStories")}
-            </a>
-          </Button>
-          {categories.items.slice(0, 3).map((category) => (
             <Button
               asChild
-              key={category.id}
               variant="ghost"
-              className={`max-w-full rounded-none px-2 ${category.slug === filters.category ? "border-b-2 border-primary text-foreground" : "text-muted-foreground"}`}
+              className={`-mb-px shrink-0 rounded-none px-2.5 ${!filters.category ? "border-b-2 border-primary text-foreground" : "border-b-2 border-transparent text-muted-foreground"}`}
             >
               <a
-                className="truncate"
-                aria-current={category.slug === filters.category ? "page" : undefined}
-                href={listingHref(filters, { category: category.slug, cursor: undefined })}
+                aria-current={!filters.category ? "page" : undefined}
+                href={listingHref(filters, { category: undefined, cursor: undefined })}
               >
-                {category.name}
+                {t("allStories")}
               </a>
             </Button>
-          ))}
-          {(categories.items.length > 3 || categories.nextCursor || categoryCursor) && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost">
-                  {t("moreTopics")} <ChevronDown aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
-                {categories.items.slice(3).map((category) => (
-                  <DropdownMenuItem asChild key={category.id}>
-                    <a href={listingHref(filters, { category: category.slug, cursor: undefined })}>{category.name}</a>
-                  </DropdownMenuItem>
-                ))}
-                {categoryCursor && (
-                  <DropdownMenuItem asChild>
-                    <a href={listingHref(filters, { categoryCursor: undefined })}>{t("firstTopics")}</a>
-                  </DropdownMenuItem>
-                )}
-                {categories.nextCursor && (
-                  <DropdownMenuItem asChild>
-                    <a href={listingHref(filters, { categoryCursor: categories.nextCursor })}>{t("moreTopics")} →</a>
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </nav>
+            {categories.items.slice(0, 3).map((category) => (
+              <Button
+                asChild
+                key={category.id}
+                variant="ghost"
+                className={`-mb-px max-w-full shrink-0 rounded-none px-2.5 ${category.slug === filters.category ? "border-b-2 border-primary text-foreground" : "border-b-2 border-transparent text-muted-foreground"}`}
+              >
+                <a
+                  className="truncate"
+                  aria-current={category.slug === filters.category ? "page" : undefined}
+                  href={listingHref(filters, { category: category.slug, cursor: undefined })}
+                >
+                  {category.name}
+                </a>
+              </Button>
+            ))}
+            {(categories.items.length > 3 || categories.nextCursor || categoryCursor) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    className="-mb-px shrink-0 rounded-none border-b-2 border-transparent px-2.5 text-muted-foreground"
+                  >
+                    {t("moreTopics")} <ChevronDown aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64">
+                  {categories.items.slice(3).map((category) => (
+                    <DropdownMenuItem asChild key={category.id}>
+                      <a href={listingHref(filters, { category: category.slug, cursor: undefined })}>{category.name}</a>
+                    </DropdownMenuItem>
+                  ))}
+                  {categoryCursor && (
+                    <DropdownMenuItem asChild>
+                      <a href={listingHref(filters, { categoryCursor: undefined })}>{t("firstTopics")}</a>
+                    </DropdownMenuItem>
+                  )}
+                  {categories.nextCursor && (
+                    <DropdownMenuItem asChild>
+                      <a href={listingHref(filters, { categoryCursor: categories.nextCursor })}>{t("moreTopics")} →</a>
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </nav>
+        )}
         <form
           action={href("/blog")}
           method="get"
@@ -206,15 +213,12 @@ export default async function BlogPage({ searchParams }: Props) {
         >
           {filters.category && <input type="hidden" name="category" value={filters.category} />}
           {filters.tag && <input type="hidden" name="tag" value={filters.tag} />}
-          <Label
-            htmlFor="blog-search"
-            className={`mb-2 block text-xs font-normal ${filters.search ? "" : "lg:sr-only"}`}
-          >
+          <Label htmlFor="blog-search" className="sr-only">
             {t("searchBlog")}
           </Label>
           <div className="relative">
             <Input
-              className="pe-12"
+              className="pe-10"
               id="blog-search"
               name="search"
               type="search"
@@ -223,13 +227,13 @@ export default async function BlogPage({ searchParams }: Props) {
               placeholder={t("searchPlaceholder")}
             />
             <Button
-              className="absolute end-1 top-1 h-9 w-9"
+              className="absolute end-1 top-1/2 -translate-y-1/2 text-muted-foreground"
               type="submit"
-              size="icon"
+              size="icon-xs"
               variant="ghost"
               aria-label={t("searchArticles")}
             >
-              <Search aria-hidden="true" />
+              <Search aria-hidden="true" className="size-4" />
             </Button>
           </div>
         </form>

@@ -32,25 +32,25 @@
 }
 .byline {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 .author {
   font-size: 15px;
-  line-height: 1.6;
+  line-height: 1.4;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 .date {
   font-family: var(--font-sans);
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.45;
   color: var(--muted-foreground);
 }
 .cover {
   margin: 0;
-  padding: 0 0 28px;
+  padding: 0 0 20px;
 }
 .cover img {
   display: block;
@@ -69,10 +69,15 @@
 .readingLayout {
   display: grid;
   min-width: 0;
-  gap: 24px;
+  gap: 16px;
   padding: 0 0 28px;
 }
+.mobileOutline {
+  display: block;
+  min-width: 0;
+}
 .contents {
+  display: none;
   min-width: 0;
 }
 .contentsLabel {
@@ -139,7 +144,11 @@
     gap: 32px;
     padding: 0 0 32px;
   }
+  .mobileOutline {
+    display: none;
+  }
   .contents {
+    display: block;
     align-self: start;
     position: sticky;
     top: 96px;

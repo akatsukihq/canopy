@@ -12,6 +12,7 @@ import {
   useViewport,
   type Connection,
   type Edge,
+  type EdgeTypes,
   type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -52,6 +53,7 @@ import { NodePickerContent, NodePickerPopover } from "./NodePickerPopover.tsx";
 import { WORKFLOW_TEMPLATES, type WorkflowTemplate } from "./templates.ts";
 import { cleanupWorkflowArtifacts, createIdleSnapshot, runWorkflow, type WorkflowCache } from "./workflowEngine.ts";
 import { findMissingWorkflowInputs, type MissingWorkflowInput } from "./workflowInputs.ts";
+import { WorkflowEdge, type WorkflowCanvasEdge } from "./WorkflowEdge.tsx";
 import { getIconBadgeTone, WorkflowNode, WorkflowNodeIcon, type WorkflowCanvasNode } from "./WorkflowNode.tsx";
 import {
   buildWorkflowStudioHref,
@@ -75,6 +77,10 @@ import {
 
 const NODE_TYPES: NodeTypes = {
   workflowNode: WorkflowNode,
+};
+
+const EDGE_TYPES: EdgeTypes = {
+  workflowEdge: WorkflowEdge,
 };
 
 type QuickAddState = {
@@ -156,10 +162,17 @@ interface WorkflowCanvasInnerProps {
   readonly missingInputs: readonly MissingWorkflowInput[];
   readonly layoutVersion: number;
   readonly focusRequest: { readonly nodeId: string; readonly nonce: number } | null;
+  readonly revealRequest: { readonly nodeId: string; readonly nonce: number } | null;
   readonly onSelectNode: (nodeId: string | null) => void;
   readonly onSelectEdge: (edgeId: string | null) => void;
   readonly onNodePositionCommit: (nodeId: string, position: WorkflowNodePosition) => void;
   readonly onConnectEdge: (connection: Connection) => void;
+  readonly onDeleteEdge: (edgeId: string) => void;
+  readonly onReconnectEdge: (oldEdgeId: string, connection: Connection) => void;
+  readonly onRunNode: (nodeId: string) => void;
+  readonly onToggleNodeDisabled: (nodeId: string) => void;
+  readonly onDuplicateNode: (nodeId: string) => void;
+  readonly onDeleteNode: (nodeId: string) => void;
   readonly onAutoLayout: () => void;
   readonly onQuickAddFromNode: (
     nodeId: string,
@@ -182,10 +195,17 @@ function WorkflowCanvasInner({
   missingInputs,
   layoutVersion,
   focusRequest,
+  revealRequest,
   onSelectNode,
   onSelectEdge,
   onNodePositionCommit,
   onConnectEdge,
+  onDeleteEdge,
+  onReconnectEdge,
+  onRunNode,
+  onToggleNodeDisabled,
+  onDuplicateNode,
+  onDeleteNode,
   onAutoLayout,
   onQuickAddFromNode,
   onDropFilesOnNode,
@@ -198,12 +218,26 @@ function WorkflowCanvasInner({
   const [showMiniMap, setShowMiniMap] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [nodes, setNodes, onNodesChange] = useNodesState<WorkflowCanvasNode>([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<WorkflowCanvasEdge>([]);
+  const canvasWrapperRef = useRef<HTMLDivElement>(null);
+  const hadNodesRef = useRef(graph.nodes.length > 0);
+  const edgeReconnectSuccessfulRef = useRef(true);
+  const reconnectingEdgeIdRef = useRef<string | null>(null);
 
   const quickAddRef = useRef(onQuickAddFromNode);
   quickAddRef.current = onQuickAddFromNode;
   const dropFilesRef = useRef(onDropFilesOnNode);
   dropFilesRef.current = onDropFilesOnNode;
+  const deleteEdgeRef = useRef(onDeleteEdge);
+  deleteEdgeRef.current = onDeleteEdge;
+  const runNodeRef = useRef(onRunNode);
+  runNodeRef.current = onRunNode;
+  const toggleDisableRef = useRef(onToggleNodeDisabled);
+  toggleDisableRef.current = onToggleNodeDisabled;
+  const duplicateNodeRef = useRef(onDuplicateNode);
+  duplicateNodeRef.current = onDuplicateNode;
+  const deleteNodeRef = useRef(onDeleteNode);
+  deleteNodeRef.current = onDeleteNode;
 
   const missingNodeIds = new Set(missingInputs.map((item) => item.nodeId));
   const missingInputCount = missingInputs.length;
@@ -228,21 +262,26 @@ function WorkflowCanvasInner({
           needsInput: missingNodeIds.has(node.id),
           attachedFilesCount: files.length,
           attachedFilesBytes,
+          isWorkflowRunning: isRunning,
           onQuickAdd: (nId, handle, kind, el) => quickAddRef.current(nId, handle, kind, el),
           onDropFiles:
             def?.binding.kind === "input-files" && !isRunning
               ? (nId, dropped) => dropFilesRef.current(nId, dropped)
               : undefined,
+          onRunNode: (nId) => runNodeRef.current(nId),
+          onToggleDisable: (nId) => toggleDisableRef.current(nId),
+          onDuplicateNode: (nId) => duplicateNodeRef.current(nId),
+          onDeleteNode: (nId) => deleteNodeRef.current(nId),
         },
       };
     });
 
-    const nextEdges: Edge[] = graph.edges.map((edge) => {
+    const nextEdges: WorkflowCanvasEdge[] = graph.edges.map((edge) => {
       const sourceResult = snapshot.results[edge.source];
       const isSelected = edge.id === selectedEdgeId;
       const isConnectedToSelected =
         selectedNodeId !== null && (edge.source === selectedNodeId || edge.target === selectedNodeId);
-      const isRunning = sourceResult?.status === "running";
+      const isEdgeRunning = sourceResult?.status === "running";
       const isError = sourceResult?.status === "error";
       const isDone = sourceResult?.status === "done" || sourceResult?.status === "cached";
 
@@ -250,7 +289,7 @@ function WorkflowCanvasInner({
         ? "#2563eb"
         : isError
           ? "#ef4444"
-          : isRunning || isConnectedToSelected
+          : isEdgeRunning || isConnectedToSelected
             ? "#2563eb"
             : isDone
               ? "#64748b"
@@ -262,12 +301,16 @@ function WorkflowCanvasInner({
         sourceHandle: edge.sourceHandle,
         target: edge.target,
         targetHandle: edge.targetHandle,
-        type: "smoothstep",
-        animated: isRunning,
+        type: "workflowEdge",
+        animated: isEdgeRunning,
         selected: isSelected,
+        data: {
+          isRunning,
+          onDeleteEdge: (eId) => deleteEdgeRef.current(eId),
+        },
         style: {
           stroke,
-          strokeWidth: isSelected || isConnectedToSelected || isRunning ? 2 : 1.5,
+          strokeWidth: isSelected || isConnectedToSelected || isEdgeRunning ? 2 : 1.5,
         },
       };
     });
@@ -277,25 +320,79 @@ function WorkflowCanvasInner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [graph, snapshot, selectedNodeId, selectedEdgeId, inputFilesByNode, missingInputs, isRunning]);
 
-  // Fit view smoothly when template changes or Auto-layout is triggered
+  // Fit view only on explicit whole-graph changes (template load, import, Auto-layout) or first node on an empty canvas
   useEffect(() => {
     if (graph.nodes.length === 0) return;
     const timer = window.setTimeout(() => {
       void reactFlow.fitView({ padding: 0.22, maxZoom: 1, duration: 220 });
     }, 40);
     return () => window.clearTimeout(timer);
-  }, [layoutVersion, reactFlow, graph.nodes.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layoutVersion, reactFlow]);
 
-  // Smoothly focus a node when clicked from the Inspector execution trace
+  useEffect(() => {
+    const hasNodes = graph.nodes.length > 0;
+    const transitionedFromEmpty = !hadNodesRef.current && hasNodes;
+    hadNodesRef.current = hasNodes;
+    if (!transitionedFromEmpty) return;
+    const timer = window.setTimeout(() => {
+      void reactFlow.fitView({ padding: 0.22, maxZoom: 1, duration: 220 });
+    }, 40);
+    return () => window.clearTimeout(timer);
+  }, [graph.nodes.length, reactFlow]);
+
+  // Gently pan (preserving current zoom) only if a newly added or duplicated node falls outside the viewport
+  useEffect(() => {
+    if (!revealRequest) return;
+    const target = graph.nodes.find((node) => node.id === revealRequest.nodeId);
+    const wrapper = canvasWrapperRef.current;
+    if (!target || !wrapper) return;
+
+    const timer = window.setTimeout(() => {
+      const rect = wrapper.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const viewport = reactFlow.getViewport();
+      const nodeW = 250;
+      const nodeH = 84;
+      const left = target.position.x * viewport.zoom + viewport.x;
+      const right = (target.position.x + nodeW) * viewport.zoom + viewport.x;
+      const top = target.position.y * viewport.zoom + viewport.y;
+      const bottom = (target.position.y + nodeH) * viewport.zoom + viewport.y;
+
+      const padX = 56;
+      const padTop = 64;
+      const padBottom = 88;
+      let dx = 0;
+      let dy = 0;
+
+      if (right > rect.width - padX) {
+        dx = rect.width - padX - right;
+      } else if (left < padX) {
+        dx = padX - left;
+      }
+
+      if (bottom > rect.height - padBottom) {
+        dy = rect.height - padBottom - bottom;
+      } else if (top < padTop) {
+        dy = padTop - top;
+      }
+
+      if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+      void reactFlow.setViewport({ x: viewport.x + dx, y: viewport.y + dy, zoom: viewport.zoom }, { duration: 200 });
+    }, 30);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealRequest?.nonce]);
+
+  // Smoothly center a node when clicked from the Inspector execution trace without zooming out
   useEffect(() => {
     if (!focusRequest) return;
-    const exists = graph.nodes.some((node) => node.id === focusRequest.nodeId);
-    if (!exists) return;
+    const target = graph.nodes.find((node) => node.id === focusRequest.nodeId);
+    if (!target) return;
     const timer = window.setTimeout(() => {
-      void reactFlow.fitView({
-        nodes: [{ id: focusRequest.nodeId }],
-        padding: 0.7,
-        maxZoom: 1.05,
+      const currentZoom = reactFlow.getViewport().zoom;
+      void reactFlow.setCenter(target.position.x + 125, target.position.y + 40, {
+        zoom: Math.max(currentZoom, 0.9),
         duration: 220,
       });
     }, 20);
@@ -321,7 +418,11 @@ function WorkflowCanvasInner({
 
     if (!arePortsCompatible(sourcePort.kind, targetPort.kind)) return false;
 
-    const duplicate = graph.edges.some(
+    const edgesToCheck = reconnectingEdgeIdRef.current
+      ? graph.edges.filter((edge) => edge.id !== reconnectingEdgeIdRef.current)
+      : graph.edges;
+
+    const duplicate = edgesToCheck.some(
       (edge) =>
         edge.source === candidate.source &&
         edge.sourceHandle === sourcePort.id &&
@@ -330,7 +431,7 @@ function WorkflowCanvasInner({
     );
     if (duplicate) return false;
 
-    if (wouldCreateCycle(graph.nodes, graph.edges, candidate.source, candidate.target)) {
+    if (wouldCreateCycle(graph.nodes, edgesToCheck, candidate.source, candidate.target)) {
       return false;
     }
 
@@ -350,6 +451,7 @@ function WorkflowCanvasInner({
 
   return (
     <div
+      ref={canvasWrapperRef}
       className={
         fullscreen
           ? "fixed inset-0 z-50 h-full w-full min-w-0 bg-[#fcfcfd]"
@@ -374,6 +476,8 @@ function WorkflowCanvasInner({
           className="light bg-[#fcfcfd]"
           deleteKeyCode={null}
           edges={edges}
+          edgesReconnectable={!isRunning}
+          edgeTypes={EDGE_TYPES}
           fitView
           fitViewOptions={{ padding: 0.22, maxZoom: 1 }}
           isValidConnection={handleIsValidConnection}
@@ -396,6 +500,22 @@ function WorkflowCanvasInner({
           onPaneClick={() => {
             onSelectNode(null);
             onSelectEdge(null);
+          }}
+          onReconnect={(oldEdge, newConnection) => {
+            edgeReconnectSuccessfulRef.current = true;
+            reconnectingEdgeIdRef.current = null;
+            onReconnectEdge(oldEdge.id, newConnection);
+          }}
+          onReconnectEnd={(_event, edge) => {
+            reconnectingEdgeIdRef.current = null;
+            if (!edgeReconnectSuccessfulRef.current) {
+              onDeleteEdge(edge.id);
+            }
+            edgeReconnectSuccessfulRef.current = true;
+          }}
+          onReconnectStart={(_event, edge) => {
+            edgeReconnectSuccessfulRef.current = false;
+            reconnectingEdgeIdRef.current = edge.id;
           }}
           proOptions={{ hideAttribution: true }}
           style={LIGHT_CANVAS_STYLE}
@@ -508,6 +628,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
   const [quickAdd, setQuickAdd] = useState<QuickAddState | null>(null);
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [focusRequest, setFocusRequest] = useState<{ readonly nodeId: string; readonly nonce: number } | null>(null);
+  const [revealRequest, setRevealRequest] = useState<{ readonly nodeId: string; readonly nonce: number } | null>(null);
   const [isDesktop, setIsDesktop] = useState(true);
   const mobileDock = useMobileWorkbench();
   const isMobileDock = Boolean(mobileDock?.isMobile);
@@ -769,13 +890,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
 
       if (selectedEdgeId) {
         event.preventDefault();
-        const nextGraph: WorkflowGraph = {
-          version: 2,
-          nodes: graphRef.current.nodes,
-          edges: graphRef.current.edges.filter((edge) => edge.id !== selectedEdgeId),
-        };
-        setSelectedEdgeId(null);
-        commitGraph(nextGraph);
+        handleDeleteEdge(selectedEdgeId);
         return;
       }
 
@@ -842,6 +957,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
     commitGraph(nextGraph);
     setSelectedEdgeId(null);
     setSelectedNodeId(newNode.id);
+    setRevealRequest((prev) => ({ nodeId: newNode.id, nonce: (prev?.nonce ?? 0) + 1 }));
   }
 
   function handleQuickAddSelect(typeId: string) {
@@ -874,6 +990,76 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
     commitGraph(nextGraph);
     setSelectedEdgeId(null);
     setSelectedNodeId(newNode.id);
+    setRevealRequest((prev) => ({ nodeId: newNode.id, nonce: (prev?.nonce ?? 0) + 1 }));
+  }
+
+  function handleDeleteEdge(edgeId: string) {
+    if (snapshotRef.current.status === "running") return;
+    const current = graphRef.current;
+    if (!current.edges.some((edge) => edge.id === edgeId)) return;
+    commitGraph({
+      version: 2,
+      nodes: current.nodes,
+      edges: current.edges.filter((edge) => edge.id !== edgeId),
+    });
+    setSelectedEdgeId((prev) => (prev === edgeId ? null : prev));
+  }
+
+  function handleReconnectEdge(oldEdgeId: string, connection: Connection) {
+    if (snapshotRef.current.status === "running") return;
+    if (!connection.source || !connection.target) return;
+    const current = graphRef.current;
+    const remainingEdges = current.edges.filter((edge) => edge.id !== oldEdgeId);
+    const sourceNode = current.nodes.find((node) => node.id === connection.source);
+    const targetNode = current.nodes.find((node) => node.id === connection.target);
+    if (!sourceNode || !targetNode) return;
+
+    const sourceDef = getNodeDefinition(sourceNode.typeId);
+    const targetDef = getNodeDefinition(targetNode.typeId);
+    const sourcePort = sourceDef?.outputs.find((port) => port.id === connection.sourceHandle) ?? sourceDef?.outputs[0];
+    const targetPort = targetDef?.inputs.find((port) => port.id === connection.targetHandle) ?? targetDef?.inputs[0];
+    if (!sourcePort || !targetPort) return;
+
+    if (!arePortsCompatible(sourcePort.kind, targetPort.kind)) {
+      toast.error("Those ports carry incompatible data types.");
+      return;
+    }
+    if (wouldCreateCycle(current.nodes, remainingEdges, sourceNode.id, targetNode.id)) {
+      toast.error("Circular connections aren't allowed — data flows left to right.");
+      return;
+    }
+
+    const duplicate = remainingEdges.some(
+      (edge) =>
+        edge.source === sourceNode.id &&
+        edge.sourceHandle === sourcePort.id &&
+        edge.target === targetNode.id &&
+        edge.targetHandle === targetPort.id,
+    );
+    if (duplicate) {
+      commitGraph({ version: 2, nodes: current.nodes, edges: remainingEdges });
+      setSelectedEdgeId((prev) => (prev === oldEdgeId ? null : prev));
+      return;
+    }
+
+    const filteredEdges = targetPort.multiple
+      ? remainingEdges
+      : remainingEdges.filter((edge) => !(edge.target === targetNode.id && edge.targetHandle === targetPort.id));
+
+    const nextEdge: WorkflowEdgeRecord = {
+      id: makeEdgeId(sourceNode.id, sourcePort.id, targetNode.id, targetPort.id),
+      source: sourceNode.id,
+      sourceHandle: sourcePort.id,
+      target: targetNode.id,
+      targetHandle: targetPort.id,
+    };
+
+    commitGraph({
+      version: 2,
+      nodes: current.nodes,
+      edges: [...filteredEdges, nextEdge],
+    });
+    setSelectedEdgeId((prev) => (prev === oldEdgeId ? nextEdge.id : prev));
   }
 
   function handleConnectEdge(connection: Connection) {
@@ -1026,21 +1212,59 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
   }
 
   function handleToggleNodeDisabled(nodeId: string) {
+    if (snapshotRef.current.status === "running") return;
+    const current = graphRef.current;
     const nextGraph: WorkflowGraph = {
       version: 2,
-      nodes: graph.nodes.map((node) =>
+      nodes: current.nodes.map((node) =>
         node.id === nodeId ? { ...node, disabled: node.disabled ? undefined : true } : node,
       ),
-      edges: graph.edges,
+      edges: current.edges,
     };
     commitGraph(nextGraph);
   }
 
+  function handleDuplicateNode(nodeId: string) {
+    if (snapshotRef.current.status === "running") return;
+    const current = graphRef.current;
+    const source = current.nodes.find((node) => node.id === nodeId);
+    if (!source) return;
+    const base = createWorkflowNode(source.typeId, {
+      x: Math.round(source.position.x + 36),
+      y: Math.round(source.position.y + 100),
+    });
+    const duplicated: WorkflowNodeRecord = {
+      ...base,
+      label: source.label,
+      settings: { ...source.settings },
+      ...(source.disabled ? { disabled: true } : {}),
+    };
+    const existingFiles = inputFilesRef.current[nodeId];
+    if (existingFiles && existingFiles.length > 0) {
+      handleUpdateNodeFiles(duplicated.id, [...existingFiles]);
+    }
+    commitGraph({
+      version: 2,
+      nodes: [...current.nodes, duplicated],
+      edges: current.edges,
+    });
+    setSelectedEdgeId(null);
+    setSelectedNodeId(duplicated.id);
+    setRevealRequest((prev) => ({ nodeId: duplicated.id, nonce: (prev?.nonce ?? 0) + 1 }));
+  }
+
+  function handleRunFromNode(nodeId: string) {
+    if (snapshotRef.current.status === "running") return;
+    void executeGraph(graphRef.current, nodeId);
+  }
+
   function handleDeleteNode(nodeId: string) {
+    if (snapshotRef.current.status === "running") return;
+    const current = graphRef.current;
     const nextGraph: WorkflowGraph = {
       version: 2,
-      nodes: graph.nodes.filter((node) => node.id !== nodeId),
-      edges: graph.edges.filter((edge) => edge.source !== nodeId && edge.target !== nodeId),
+      nodes: current.nodes.filter((node) => node.id !== nodeId),
+      edges: current.edges.filter((edge) => edge.source !== nodeId && edge.target !== nodeId),
     };
     cacheRef.current.delete(nodeId);
     setInputFilesByNode((prev) => {
@@ -1050,7 +1274,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
       inputFilesRef.current = next;
       return next;
     });
-    if (selectedNodeId === nodeId) setSelectedNodeId(null);
+    setSelectedNodeId((prev) => (prev === nodeId ? null : prev));
     commitGraph(nextGraph);
   }
 
@@ -1442,7 +1666,10 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
         missingInputs={missingInputs}
         onAutoLayout={handleAutoLayout}
         onConnectEdge={handleConnectEdge}
+        onDeleteEdge={handleDeleteEdge}
+        onDeleteNode={handleDeleteNode}
         onDropFilesOnNode={handleDropFilesOnNode}
+        onDuplicateNode={handleDuplicateNode}
         onMissingInputClick={() => void handleOpenMissingInputs(missingInputs)}
         onNodePositionCommit={handleNodePositionCommit}
         onOpenAddPicker={handleOpenAddPicker}
@@ -1460,6 +1687,8 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
             },
           });
         }}
+        onReconnectEdge={handleReconnectEdge}
+        onRunNode={handleRunFromNode}
         onSelectEdge={setSelectedEdgeId}
         onSelectNode={(nodeId) => {
           setSelectedNodeId(nodeId);
@@ -1467,6 +1696,8 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
             mobileDock?.openSheet("sidebar");
           }
         }}
+        onToggleNodeDisabled={handleToggleNodeDisabled}
+        revealRequest={revealRequest}
         selectedEdgeId={selectedEdgeId}
         selectedNodeId={selectedNodeId}
         snapshot={snapshot}

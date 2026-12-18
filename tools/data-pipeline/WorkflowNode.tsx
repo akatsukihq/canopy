@@ -1,9 +1,10 @@
 "use client";
 
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import { Plus } from "lucide-react";
+import { Copy, Play, Plus, Power, Trash2 } from "lucide-react";
 import { type DragEvent, memo, useState } from "react";
 
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/index.tsx";
 import { cn } from "@/components/ui/lib/utils.ts";
 import {
   buildWorkflowNodeSubtitle,
@@ -25,6 +26,7 @@ export type WorkflowNodeData = {
   readonly needsInput?: boolean;
   readonly attachedFilesCount?: number;
   readonly attachedFilesBytes?: number;
+  readonly isWorkflowRunning?: boolean;
   readonly onQuickAdd?: (
     nodeId: string,
     sourceHandle: string,
@@ -32,18 +34,40 @@ export type WorkflowNodeData = {
     anchorElement: HTMLElement,
   ) => void;
   readonly onDropFiles?: (nodeId: string, files: readonly File[]) => void;
+  readonly onRunNode?: (nodeId: string) => void;
+  readonly onToggleDisable?: (nodeId: string) => void;
+  readonly onDuplicateNode?: (nodeId: string) => void;
+  readonly onDeleteNode?: (nodeId: string) => void;
 };
 
 export type WorkflowCanvasNode = Node<WorkflowNodeData, "workflowNode">;
 
 export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: NodeProps<WorkflowCanvasNode>) {
-  const { node, definition, runResult, needsInput = false, onQuickAdd, onDropFiles } = data;
+  const {
+    node,
+    definition,
+    runResult,
+    needsInput = false,
+    isWorkflowRunning = false,
+    onQuickAdd,
+    onDropFiles,
+    onRunNode,
+    onToggleDisable,
+    onDuplicateNode,
+    onDeleteNode,
+  } = data;
   const [isDragOver, setIsDragOver] = useState(false);
   const status = node.disabled ? "disabled" : (runResult?.status ?? "idle");
   const isError = status === "error";
   const isRunning = status === "running";
   const isDisabled = node.disabled === true;
-  const canDropFiles = definition?.binding.kind === "input-files" && !isDisabled && !isRunning && Boolean(onDropFiles);
+  const hasQuickActions = Boolean(onRunNode || onToggleDisable || onDuplicateNode || onDeleteNode);
+  const canDropFiles =
+    definition?.binding.kind === "input-files" &&
+    !isDisabled &&
+    !isRunning &&
+    !isWorkflowRunning &&
+    Boolean(onDropFiles);
 
   const title = node.label?.trim() || definition?.shortName || definition?.name || node.typeId;
   const subtitle = isDragOver ? "Drop to attach files" : buildWorkflowNodeSubtitle(data);
@@ -98,6 +122,102 @@ export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: N
       subtitle={subtitle}
       title={title}
     >
+      {/* Floating quick-action pill above the node on hover or selection */}
+      {hasQuickActions ? (
+        <div
+          className={cn(
+            "nodrag nopan absolute right-0 bottom-full z-20 pb-2 transition-[opacity,transform] duration-150",
+            selected
+              ? "pointer-events-auto translate-y-0 opacity-100"
+              : "pointer-events-none translate-y-0.5 opacity-0 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100",
+          )}
+        >
+          <div className="flex items-center gap-0.5 rounded-lg border border-slate-200/90 bg-white/95 p-0.5 shadow-[0_2px_8px_rgba(15,23,42,0.08)] backdrop-blur-xs">
+            {onRunNode ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    aria-label={`Run from ${title}`}
+                    className="flex size-6 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-accent hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:pointer-events-none disabled:opacity-40"
+                    disabled={isWorkflowRunning || isRunning || isDisabled}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onRunNode(id);
+                    }}
+                    type="button"
+                  >
+                    <Play aria-hidden="true" className="size-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>Run from here</TooltipContent>
+              </Tooltip>
+            ) : null}
+            {onToggleDisable ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    aria-label={isDisabled ? `Enable ${title}` : `Disable ${title}`}
+                    className={cn(
+                      "flex size-6 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:pointer-events-none disabled:opacity-40",
+                      isDisabled
+                        ? "bg-amber-50 text-amber-600 hover:bg-amber-100"
+                        : "text-slate-600 hover:bg-accent hover:text-foreground",
+                    )}
+                    disabled={isWorkflowRunning || isRunning}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onToggleDisable(id);
+                    }}
+                    type="button"
+                  >
+                    <Power aria-hidden="true" className="size-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{isDisabled ? "Enable node" : "Disable node"}</TooltipContent>
+              </Tooltip>
+            ) : null}
+            {onDuplicateNode ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    aria-label={`Duplicate ${title}`}
+                    className="flex size-6 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:pointer-events-none disabled:opacity-40"
+                    disabled={isWorkflowRunning || isRunning}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onDuplicateNode(id);
+                    }}
+                    type="button"
+                  >
+                    <Copy aria-hidden="true" className="size-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>Duplicate</TooltipContent>
+              </Tooltip>
+            ) : null}
+            {onDeleteNode ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    aria-label={`Delete ${title}`}
+                    className="flex size-6 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:pointer-events-none disabled:opacity-40"
+                    disabled={isWorkflowRunning || isRunning}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onDeleteNode(id);
+                    }}
+                    type="button"
+                  >
+                    <Trash2 aria-hidden="true" className="size-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>Delete node</TooltipContent>
+              </Tooltip>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       {/* Invisible right-edge hover bridge so moving from card to quick-add button keeps hover active */}
       {outputs.length > 0 && onQuickAdd ? (
         <div
