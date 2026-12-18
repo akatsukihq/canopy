@@ -15,7 +15,6 @@ import {
   FEATURED_TOOL_IDS,
   resolveCategoryGroupKey,
   resolveCategoryKey,
-  TOOL_CATEGORY_GROUPS,
 } from "@/lib/tool-framework/categories";
 import { getToolListings, type CatalogToolListing } from "@/lib/tool-framework/catalog";
 import { searchTools } from "@/lib/tool-catalog/index";
@@ -184,7 +183,7 @@ export default async function HomePage({
   const hasFilter = Boolean(query || category || group);
   const showAllTools = !hasFilter && (first(params.view) === "all" || featuredTools.length === 0);
   const structuredTools = hasFilter ? filteredTools : tools;
-  const categoryLabel = category ? categories(category) : group ? TOOL_CATEGORY_GROUPS[group].label : "";
+  const categoryLabel = category ? categories(category) : group ? categories(group) : "";
   const searchForm = (
     <FamilyToolSearch family="devtools" initialQuery={query}>
       <form

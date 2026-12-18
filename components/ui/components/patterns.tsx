@@ -380,7 +380,7 @@ function HowItWorks({
     >
       {steps.map((step, index) => (
         <li
-          className="flex items-center gap-3 px-[22px] py-5 md:border-l md:border-border md:first:border-l-0"
+          className="flex items-center gap-3 px-[22px] py-5 md:border-s md:border-border md:first:border-s-0"
           key={index}
         >
           <Caption className="grid size-7 shrink-0 place-items-center rounded-full bg-accent text-primary">
@@ -668,7 +668,7 @@ function ProductFooter({
           <nav
             aria-label="Footer"
             className={cn(
-              "grid w-full min-w-0 grid-cols-2 gap-8 @min-[768px]/footer:ml-auto @min-[768px]/footer:max-w-[560px]",
+              "grid w-full min-w-0 grid-cols-2 gap-8 @min-[768px]/footer:ms-auto @min-[768px]/footer:max-w-[560px]",
               columns.length >= 3 && "@min-[640px]/footer:grid-cols-3",
             )}
           >

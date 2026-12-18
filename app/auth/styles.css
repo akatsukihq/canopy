@@ -229,7 +229,7 @@
 }
 
 .auth-search-popover {
-  left: 0;
+  inset-inline-start: 0;
   width: min(360px, calc(100vw - 32px));
   max-height: min(480px, 70dvh);
   overflow-y: auto;
@@ -429,7 +429,7 @@
 }
 
 .auth-category-popover {
-  left: 0;
+  inset-inline-start: 0;
   width: 180px;
   padding: 5px;
 }
@@ -709,7 +709,7 @@
     border-radius: 8px;
     transform: scale(0.84);
     transform-origin: left center;
-    margin-right: -8px;
+    margin-inline-end: -8px;
   }
 
   .auth-category-nav,

@@ -61,6 +61,7 @@ export function AuthPanel({
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [pending, setPending] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [verificationEmail, setVerificationEmail] = useState<string>();
   const [feedback, setFeedback] = useState<Feedback>(initialError ? { kind: "error", text: initialError } : null);
 
@@ -125,6 +126,7 @@ export function AuthPanel({
       const result = await authClient.signIn.email({
         email,
         password,
+        rememberMe,
         callbackURL: returnTo,
       });
       if (result.error) {
@@ -372,7 +374,12 @@ export function AuthPanel({
               ) : (
                 <div className="auth-options-row">
                   <Label>
-                    <CheckboxControl aria-label="Remember me" defaultChecked />
+                    <CheckboxControl
+                      aria-label="Remember me"
+                      checked={rememberMe}
+                      disabled={pending}
+                      onCheckedChange={(checked) => setRememberMe(checked === true)}
+                    />
                     <Text>Remember me</Text>
                   </Label>
                   <button onClick={() => chooseMode("forgot")} type="button">

@@ -105,7 +105,7 @@ export function AdminSignInScreen({
           </p>
         </div>
       </main>
-      <footer className="flex min-h-16 shrink-0 flex-col items-center justify-center gap-1 px-4 py-4 text-center text-[13px] leading-5 text-muted-foreground sm:flex-row sm:justify-between sm:px-10 sm:text-left">
+      <footer className="flex min-h-16 shrink-0 flex-col items-center justify-center gap-1 px-4 py-4 text-center text-[13px] leading-5 text-muted-foreground sm:flex-row sm:justify-between sm:px-10 sm:text-start">
         <p>SmartTools · Admin workspace</p>
         <p>Authorized team members only</p>
       </footer>

@@ -404,7 +404,7 @@ export function ToolPageShell({
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <a
-        className="fixed top-3 left-3 z-[100] -translate-y-[180%] rounded-lg bg-primary px-3.5 py-2.5 font-bold text-primary-foreground shadow-sm focus:translate-y-0"
+        className="fixed top-3 start-3 z-[100] -translate-y-[180%] rounded-lg bg-primary px-3.5 py-2.5 font-bold text-primary-foreground shadow-sm focus:translate-y-0"
         href={skipHref}
       >
         {skipLabel ?? t("skipWorkspace")}
@@ -430,10 +430,10 @@ export function ToolPageShell({
                 return (
                   <div className="flex min-w-0 flex-1 items-center sm:hidden">
                     <a
-                      className="-ml-1 inline-flex min-h-9 min-w-0 max-w-full items-center gap-1 rounded-md px-1 py-1 text-[13px] font-medium text-primary outline-none transition-colors hover:bg-accent/60 active:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      className="-ms-1 inline-flex min-h-9 min-w-0 max-w-full items-center gap-1 rounded-md px-1 py-1 text-[13px] font-medium text-primary outline-none transition-colors hover:bg-accent/60 active:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                       href={localizeHref(useCategory ? categoryHref : productHref, locale)}
                     >
-                      <ChevronLeft aria-hidden="true" className="size-4 shrink-0" />
+                      <ChevronLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
                       <span className="truncate">{useCategory ? category : productName}</span>
                     </a>
                   </div>
@@ -815,7 +815,7 @@ export function CatalogCard({
         {...props}
       >
         {icon || status ? (
-          <span className="flex items-center justify-between gap-3 pr-12">
+          <span className="flex items-center justify-between gap-3 pe-12">
             {icon ? (
               <span
                 aria-hidden="true"
@@ -827,7 +827,7 @@ export function CatalogCard({
             {status ? <span className="min-w-0">{status}</span> : null}
           </span>
         ) : null}
-        <Large className={icon || status ? undefined : "pr-12"}>{title}</Large>
+        <Large className={icon || status ? undefined : "pe-12"}>{title}</Large>
         <OverflowTooltip
           className={cn(typographyStyles.caption, "-mt-2 line-clamp-2 text-muted-foreground")}
           data-slot="typography-caption"
@@ -837,7 +837,7 @@ export function CatalogCard({
         </OverflowTooltip>
         <Caption className="mt-auto text-primary group-hover:underline">{action}</Caption>
       </a>
-      <div className="absolute top-5 right-5">
+      <div className="absolute top-5 end-5">
         <SaveToolButton href={props.href} iconOnly />
       </div>
     </div>

@@ -67,7 +67,7 @@ export function CanopyFooter({ publicOrigin }: { publicOrigin?: string } = {}) {
       badge={
         <p className="inline-flex items-center gap-2 text-xs font-medium text-on-ink/80">
           <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0 text-emerald-400" />
-          <span>{catalog("mediaPrivacy")}</span>
+          <span>{catalog("developerPrivacy")}</span>
         </p>
       }
       brand="SmartTools"

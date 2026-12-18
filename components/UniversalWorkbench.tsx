@@ -219,7 +219,7 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
             key={`${fact.label}-${fact.value}-${index}`}
           >
             {index > 0 ? (
-              <span aria-hidden="true" className="mr-1.5 text-border">
+              <span aria-hidden="true" className="me-1.5 text-border">
                 ·
               </span>
             ) : null}
@@ -451,7 +451,7 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
                       {item.eyebrow}
                     </Overline>
                   </h3>
-                  <List className="mt-1.5 list-disc space-y-1 pl-4 text-muted-foreground">
+                  <List className="mt-1.5 list-disc space-y-1 ps-4 text-muted-foreground">
                     {item.items.map((text, index) => (
                       <li key={`${item.eyebrow}-${index}`}>{text}</li>
                     ))}
@@ -480,7 +480,7 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
                 <Button className="h-9 rounded-lg" asChild key={tool.href} size="sm" variant="outline">
                   <a href={tool.href}>
                     {tool.label}
-                    <ArrowUpRight aria-hidden="true" className="size-3.5" />
+                    <ArrowUpRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
                   </a>
                 </Button>
               ))}
@@ -549,7 +549,7 @@ function ToolFaqSection({
                 <button
                   aria-controls={panelId}
                   aria-expanded={isOpen}
-                  className="group flex w-full cursor-pointer items-center justify-between gap-4 py-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group flex w-full cursor-pointer items-center justify-between gap-4 py-4 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   id={triggerId}
                   onClick={() => setOpenIndex((current) => (current === index ? null : index))}
                   type="button"

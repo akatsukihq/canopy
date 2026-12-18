@@ -307,8 +307,8 @@ export function SuiteBentoShowcase({
   const [includeTax, setIncludeTax] = useState(false);
   const [invoicePaid, setInvoicePaid] = useState(true);
 
-  const devCount = tools.filter((t) => t.app === "devtools").length;
-  const mediaCount = tools.filter((t) => t.app === "media").length;
+  const devCount = tools.filter((t) => t.app === "devtools" || t.app === "design").length;
+  const mediaCount = tools.filter((t) => t.app === "media" || t.app === "pdf").length;
   const paperworkCount = tools.filter((t) => t.app === "paperwork").length;
 
   const { rowOne, rowTwo } = useMemo(() => {
@@ -849,14 +849,14 @@ export function SuiteBentoShowcase({
               <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
                   <span aria-hidden="true" className="size-1.5 rounded-full bg-[#0066FF]" />
-                  {barDevCount} Dev
+                  {barDevCount} Dev &amp; Design
                 </span>
                 <span aria-hidden="true" className="text-border">
                   ·
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <span aria-hidden="true" className="size-1.5 rounded-full bg-[#2B85FF]" />
-                  {barMediaCount} Media
+                  {barMediaCount} Media &amp; PDF
                 </span>
                 <span aria-hidden="true" className="text-border">
                   ·

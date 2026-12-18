@@ -17,7 +17,6 @@ import {
   groupsForApp,
   resolveCategoryGroupKey,
   resolveCategoryKey,
-  TOOL_CATEGORY_GROUPS,
 } from "@/lib/tool-framework/categories";
 import {
   Caption,
@@ -150,7 +149,7 @@ export default async function DesignCatalogPage({
   const group = category ? "" : resolveCategoryGroupKey(requestedGroup, "design");
   const groupCategories = group ? new Set(categoriesForGroup(group)) : null;
   const tools = await getToolListings("design", locale);
-  const categoryLabel = category ? categories(category) : group ? TOOL_CATEGORY_GROUPS[group].label : "";
+  const categoryLabel = category ? categories(category) : group ? categories(group) : "";
   const filteredTools = searchTools(
     tools.filter((tool) => {
       if (category) return tool.category === category;
@@ -230,7 +229,7 @@ export default async function DesignCatalogPage({
                     href={localizeHref(`/design?group=${encodeURIComponent(groupKey)}`, locale)}
                     key={groupKey}
                   >
-                    {TOOL_CATEGORY_GROUPS[groupKey].label} ({count})
+                    {categories(groupKey)} ({count})
                   </a>
                 );
               })}

@@ -302,7 +302,7 @@ function WorkbenchShellContent({
           "max-md:h-auto max-md:min-h-[calc(100dvh-220px)] max-md:overflow-visible",
           "md:h-dvh md:overflow-hidden",
           "[&_[data-slot=button]:not([data-variant=card-action])]:h-8 [&_[data-slot=button]:not([data-variant=card-action])]:min-h-8 [&_[data-slot=button]:not([data-variant=card-action])]:gap-1.5 [&_[data-slot=button]:not([data-variant=card-action])]:px-2.5 [&_[data-slot=button][data-size^=icon]]:size-8 [&_[data-slot=button][data-size^=icon]]:px-0 [&_[data-slot=button]_svg:not([class*=size-])]:size-3.5",
-          "[&_[data-slot=input]:not([data-variant=expression])]:h-8 [&_[data-slot=input]:not([data-variant=expression])]:min-h-8 [&_[data-slot=input]:not([type=range]):not([data-leading-icon])]:pl-2.5 [&_[data-slot=input]:not([type=range]):not([data-suffix])]:pr-2.5",
+          "[&_[data-slot=input]:not([data-variant=expression])]:h-8 [&_[data-slot=input]:not([data-variant=expression])]:min-h-8 [&_[data-slot=input]:not([type=range]):not([data-leading-icon])]:ps-2.5 [&_[data-slot=input]:not([type=range]):not([data-suffix])]:pe-2.5",
           "[&_[data-slot=select-trigger]]:h-8 [&_[data-slot=select-trigger]]:min-h-8 [&_[data-slot=select-trigger]]:px-2.5 [&_[data-slot=select-trigger]>svg]:size-3.5",
           "[&_[data-slot=workbench-status]_[role=status]>span.text-success]:text-foreground",
           variant === "media" ? "shadow-sm" : variant === "conversion" ? "shadow-md" : "shadow-lg",
@@ -337,7 +337,7 @@ function WorkbenchShellContent({
           ) : null}
           <div
             data-slot="workbench-toolbar-actions"
-            className="ml-auto flex min-w-0 items-center justify-end gap-1.5 sm:gap-2"
+            className="ms-auto flex min-w-0 items-center justify-end gap-1.5 sm:gap-2"
           >
             {compactToolbarActions}
             <WorkbenchLayoutControl />
@@ -368,11 +368,9 @@ function WorkbenchShellContent({
           >
             {status}
             {statusMeta !== undefined && statusMeta !== null ? (
-              <Caption className="ml-auto shrink-0 text-right text-muted-foreground max-sm:hidden">
-                {statusMeta}
-              </Caption>
+              <Caption className="ms-auto shrink-0 text-end text-muted-foreground max-sm:hidden">{statusMeta}</Caption>
             ) : null}
-            {statusTrailing ? <div className="ml-auto flex shrink-0 items-center sm:ml-3">{statusTrailing}</div> : null}
+            {statusTrailing ? <div className="ms-auto flex shrink-0 items-center sm:ms-3">{statusTrailing}</div> : null}
           </div>
         ) : null}
       </section>

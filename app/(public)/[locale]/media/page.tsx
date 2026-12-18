@@ -17,7 +17,6 @@ import {
   groupsForApp,
   resolveCategoryGroupKey,
   resolveCategoryKey,
-  TOOL_CATEGORY_GROUPS,
 } from "@/lib/tool-framework/categories";
 import {
   Caption,
@@ -150,7 +149,7 @@ export default async function HomePage({
   const group = category ? "" : resolveCategoryGroupKey(requestedGroup, "media");
   const groupCategories = group ? new Set(categoriesForGroup(group)) : null;
   const tools = await getToolListings("media", locale);
-  const categoryLabel = category ? categories(category) : group ? TOOL_CATEGORY_GROUPS[group].label : "";
+  const categoryLabel = category ? categories(category) : group ? categories(group) : "";
   const filteredTools = searchTools(
     tools.filter((tool) => {
       if (category) return tool.category === category;
@@ -228,7 +227,7 @@ export default async function HomePage({
                     href={localizeHref(`/media?group=${encodeURIComponent(groupKey)}`, locale)}
                     key={groupKey}
                   >
-                    {TOOL_CATEGORY_GROUPS[groupKey].label} ({count})
+                    {categories(groupKey)} ({count})
                   </a>
                 );
               })}
@@ -237,7 +236,7 @@ export default async function HomePage({
         </section>
 
         <section aria-label={t("mediaFacts")} className="border-b border-border bg-card">
-          <AppContainer className="grid grid-cols-2 divide-x divide-y divide-border py-6 sm:grid-cols-4 sm:divide-y-0">
+          <AppContainer className="grid grid-cols-2 divide-x divide-y divide-border py-6 rtl:divide-x-reverse sm:grid-cols-4 sm:divide-y-0">
             {[
               [`${tools.length}`, t("enabledTools")],
               ["100%", t("onDevice")],

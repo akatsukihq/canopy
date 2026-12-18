@@ -513,7 +513,7 @@ function ToolUnsavedStatus(): ReactElement | null {
   return (
     <Button
       aria-keyshortcuts="Meta+S Control+S"
-      className="-mr-1.5 px-2 text-xs font-medium text-warning hover:bg-warning-soft/70 hover:text-warning"
+      className="-me-1.5 px-2 text-xs font-medium text-warning hover:bg-warning-soft/70 hover:text-warning"
       data-testid="tool-unsaved-indicator"
       onClick={() => chrome.triggerSaveRef.current?.()}
       size="xs"
