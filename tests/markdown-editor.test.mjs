@@ -40,6 +40,8 @@ import { RichTableCell, RichTableHeader } from "../components/rich-editor/tableE
 import { MarkdownImageNode } from "../components/rich-editor/MarkdownImageNode.ts";
 import { isSafeMarkdownImageSrc, markdownToEditorHtml } from "../components/rich-editor/markdownPaste.ts";
 import { serializeRichDocToMarkdown } from "../components/rich-editor/markdownSerialize.ts";
+import { getCodeBlockLanguageLabel, resolveCodeBlockLanguage } from "../components/rich-editor/RichCodeBlockView.tsx";
+import { CODE_FENCE_INPUT_REGEX } from "../components/rich-editor/codeBlockExtension.ts";
 
 function buildRichMarkdownSchema() {
   return getSchema([
@@ -530,5 +532,27 @@ describe("markdown-editor export & tool run", () => {
       });
       expect(populatedResult.stats?.find((s) => s.label === "Headings")?.value).toBe("1");
     }
+  });
+
+  it("normalizes common code fence language aliases to canonical labels", () => {
+    expect(resolveCodeBlockLanguage("ts")).toBe("typescript");
+    expect(getCodeBlockLanguageLabel("ts")).toBe("TypeScript");
+    expect(resolveCodeBlockLanguage("TSX")).toBe("typescript");
+    expect(resolveCodeBlockLanguage("sh")).toBe("bash");
+    expect(getCodeBlockLanguageLabel("zsh")).toBe("Bash");
+    expect(resolveCodeBlockLanguage("yml")).toBe("yaml");
+    expect(getCodeBlockLanguageLabel("yml")).toBe("YAML");
+    expect(resolveCodeBlockLanguage("mmd")).toBe("mermaid");
+    expect(getCodeBlockLanguageLabel("Mermaid")).toBe("Mermaid");
+    expect(getCodeBlockLanguageLabel("")).toBe("Plain text");
+    expect(getCodeBlockLanguageLabel("plaintext")).toBe("Plain text");
+    expect(resolveCodeBlockLanguage("elixir")).toBe("elixir");
+    expect(getCodeBlockLanguageLabel("elixir")).toBe("elixir");
+
+    expect("```\n".match(CODE_FENCE_INPUT_REGEX)?.[2]).toBeUndefined();
+    expect("```ts ".match(CODE_FENCE_INPUT_REGEX)?.[2]).toBe("ts");
+    expect("```c++\n".match(CODE_FENCE_INPUT_REGEX)?.[2]).toBe("c++");
+    expect("```C#\n".match(CODE_FENCE_INPUT_REGEX)?.[2]).toBe("C#");
+    expect("~~~robots.txt ".match(CODE_FENCE_INPUT_REGEX)?.[2]).toBe("robots.txt");
   });
 });

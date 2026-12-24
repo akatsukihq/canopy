@@ -449,7 +449,13 @@ export function BlogMobileOutline({
         createPortal(
           <AnimatePresence>
             {showIsland && !open && activeHeading && (
-              <div className="pointer-events-none fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-40 flex justify-center px-4 md:hidden">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center bg-gradient-to-t from-background/90 via-background/55 to-transparent px-4 pt-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] md:hidden"
+              >
                 <motion.button
                   ref={pillRef}
                   type="button"
@@ -469,7 +475,7 @@ export function BlogMobileOutline({
                   }
                   onClick={() => setOpen(true)}
                   aria-label={`${label}: ${activeHeadingText}`}
-                  className="pointer-events-auto flex max-w-[min(340px,calc(100vw-32px))] items-center gap-2.5 overflow-hidden rounded-full border border-border/90 bg-card/95 py-2 ps-2.5 pe-3 text-start shadow-lg shadow-foreground/8 backdrop-blur-md transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="pointer-events-auto flex max-w-[min(340px,calc(100vw-32px))] items-center gap-2.5 overflow-hidden rounded-full border border-border/90 bg-card/85 py-2 ps-2.5 pe-3 text-start shadow-[0_8px_24px_color-mix(in_srgb,var(--foreground)_12%,transparent)] backdrop-blur-lg transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <ProgressRing progress={progress} className="size-5" />
                   <motion.span
@@ -489,7 +495,7 @@ export function BlogMobileOutline({
                     <ChevronUp className="size-3.5" aria-hidden="true" />
                   </span>
                 </motion.button>
-              </div>
+              </motion.div>
             )}
           </AnimatePresence>,
           document.body,

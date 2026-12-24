@@ -30,7 +30,7 @@ afterAll(() => {
 });
 const walk = (node) =>
   Array.isArray(node) ? node.flatMap(walk) : node?.props ? [node, ...walk(node.props.children)] : [];
-const render = (code) => walk(CopyCode({ code }));
+const render = (code, inline = false) => walk(CopyCode({ code, inline }));
 const button = (nodes) => nodes.find((node) => node.type === "button").props;
 const status = (nodes) => nodes.find((node) => node.props.role === "status").props.children;
 
@@ -66,4 +66,9 @@ test("code copy preserves source, reports success, resets for edits, and recover
   button(render(source)).onClick();
   await setImmediate();
   expect(status(render(source))).toBe("Code copied to clipboard.");
+
+  const overlayRoot = CopyCode({ code: source });
+  const inlineRoot = CopyCode({ code: source, inline: true });
+  expect(inlineRoot.props.className).not.toBe(overlayRoot.props.className);
+  expect(button(render(source, true)).className).not.toContain("bg-muted");
 });

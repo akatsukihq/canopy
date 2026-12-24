@@ -87,6 +87,7 @@ type EdgeDrag = {
   position: number;
   doc: Editor["state"]["doc"];
   bounds: DOMRect;
+  visibleRight: number;
   clip: { left: number; top: number; right: number; bottom: number };
   edges: number[];
   delta: number;
@@ -103,7 +104,29 @@ const PALETTE = [
 ] as const;
 const touchTargets =
   "[@media(pointer:coarse)]:[&_button]:min-h-11 [@media(pointer:coarse)]:[&_button]:min-w-11 [@media(pointer:coarse)]:[&_input]:min-h-11";
-const menuClass = `z-[70] w-64 max-w-[var(--radix-popover-content-available-width)] max-h-[min(560px,var(--radix-popover-content-available-height))] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-2 text-foreground shadow-lg ${touchTargets}`;
+const menuClass = `z-[70] w-[200px] max-w-[min(200px,var(--radix-popover-content-available-width))] max-h-[min(560px,var(--radix-popover-content-available-height))] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-1.5 text-foreground shadow-lg ${touchTargets}`;
+
+const COLUMN_ADD_MAX_STEP = 80;
+
+function getColumnEdges(editor: Editor, target: NonNullable<ReturnType<typeof getRichTableContext>>): number[] {
+  const edges: number[] = [];
+  for (let col = 0; col < target.map.width; col++) {
+    let left: number | null = null;
+    for (let row = 0; row < target.map.height; row++) {
+      const offset = target.map.map[row * target.map.width + col];
+      const cellRect = target.map.findCell(offset);
+      if (cellRect.left !== col) continue;
+      const dom = editor.view.nodeDOM(target.tableStart + offset);
+      if (dom instanceof Element) {
+        left = dom.getBoundingClientRect().left;
+        break;
+      }
+    }
+    if (left === null) return [];
+    edges.push(left);
+  }
+  return edges;
+}
 
 /** Table geometry comes from the live editor; portals keep handles outside its scroll clip. */
 export function RichTableControls({ editor, disabled = false }: { editor: Editor | null; disabled?: boolean }) {
@@ -264,7 +287,7 @@ export function RichTableControls({ editor, disabled = false }: { editor: Editor
       setLayout({
         row: vertical(Math.max(active.top, clip.top), Math.min(active.bottom, clip.bottom), left - gap),
         column: horizontal(Math.max(active.left, clip.left), Math.min(active.right, clip.right), bounds.top - gap),
-        addColumn: bounds.right <= clip.right + 1 ? vertical(top, bottom, right + gap) : null,
+        addColumn: vertical(top, bottom, right + gap),
         addRow: bounds.bottom <= clip.bottom + 1 ? horizontal(left, right, bounds.bottom + gap) : null,
         cell: fit(selected.right - target / 2, (selected.top + selected.bottom - target) / 2, target, target),
         cellPosition,
@@ -313,11 +336,16 @@ export function RichTableControls({ editor, disabled = false }: { editor: Editor
       }
       // The rails sit outside the table; keep the target while crossing that gap.
       const bounds = hoveredTable?.isConnected ? hoveredTable.getBoundingClientRect() : null;
+      const wrapperBounds = hoveredTable?.isConnected
+        ? hoveredTable.closest(".tableWrapper")?.getBoundingClientRect()
+        : null;
+      const visibleRight = bounds && wrapperBounds ? Math.min(bounds.right, wrapperBounds.right) : bounds?.right;
       const margin = coarsePointer.matches ? 48 : 28;
       if (
         bounds &&
+        visibleRight !== undefined &&
         event.clientX >= bounds.left - margin &&
-        event.clientX <= bounds.right + margin &&
+        event.clientX <= visibleRight + margin &&
         event.clientY >= bounds.top - margin &&
         event.clientY <= bounds.bottom + margin
       )
@@ -454,6 +482,20 @@ export function RichTableControls({ editor, disabled = false }: { editor: Editor
       currentEditor.commands.focus();
     }
   }
+  function scrollTableToRight(cellPosition: number) {
+    requestAnimationFrame(() => {
+      if (currentEditor.isDestroyed) return;
+      const state = getRichTableStateAtCell(currentEditor.state, cellPosition);
+      const target = state && getRichTableContext(state);
+      if (!target) return;
+      const node = currentEditor.view.nodeDOM(target.tableStart - 1);
+      const wrapper =
+        node instanceof Element ? (node.matches(".tableWrapper") ? node : node.closest(".tableWrapper")) : null;
+      if (wrapper instanceof HTMLElement && wrapper.scrollWidth > wrapper.clientWidth) {
+        wrapper.scrollLeft = wrapper.scrollWidth;
+      }
+    });
+  }
   function startDrag(event: ReactPointerEvent<HTMLButtonElement>, axis: RichTableAxis) {
     if (event.button !== 0) return;
     suppressClick.current = false;
@@ -480,23 +522,27 @@ export function RichTableControls({ editor, disabled = false }: { editor: Editor
       right: Math.min(window.innerWidth, scroll?.right ?? window.innerWidth),
       bottom: Math.min(window.innerHeight, scroll?.bottom ?? window.innerHeight),
     };
-    const edges = Array.from(
-      table.querySelectorAll(axis === "row" ? ":scope > tbody > tr, :scope > tr" : ":scope > colgroup > col"),
-      (element) => {
-        const rect = element.getBoundingClientRect();
-        return axis === "row" ? rect.top : rect.left;
-      },
-    );
     const count = axis === "row" ? target.map.height : target.map.width;
     const bounds = table.getBoundingClientRect();
-    const step = Math.max(
-      24,
+    const tableWrapperBounds = table.closest(".tableWrapper")?.getBoundingClientRect() ?? bounds;
+    const visibleRight = Math.min(bounds.right, tableWrapperBounds.right);
+    const atTrailingEdge = axis === "row" || bounds.right <= Math.min(clip.right, tableWrapperBounds.right) + 1;
+    const edges =
+      axis === "row"
+        ? Array.from(
+            table.querySelectorAll(":scope > tbody > tr, :scope > tr"),
+            (element) => element.getBoundingClientRect().top,
+          )
+        : atTrailingEdge
+          ? getColumnEdges(currentEditor, target)
+          : [];
+    const rawStep =
       edges.length === count
         ? (axis === "row" ? bounds.bottom : bounds.right) - edges.at(-1)!
         : axis === "row"
           ? box.height / cell.attrs.rowspan
-          : box.width / cell.attrs.colspan,
-    );
+          : box.width / cell.attrs.colspan;
+    const step = axis === "column" ? Math.max(24, Math.min(COLUMN_ADD_MAX_STEP, rawStep)) : Math.max(24, rawStep);
     drag.current = {
       axis,
       pointerId: event.pointerId,
@@ -507,6 +553,7 @@ export function RichTableControls({ editor, disabled = false }: { editor: Editor
       position: layout!.cellPosition,
       doc: currentEditor.state.doc,
       bounds,
+      visibleRight,
       clip,
       edges,
       delta: 0,
@@ -540,15 +587,21 @@ export function RichTableControls({ editor, disabled = false }: { editor: Editor
     const active = drag.current;
     if (!active || event.pointerId !== active.pointerId) return;
     cancelDrag();
-    if (active.moved && active.delta && active.doc === currentEditor.state.doc)
+    if (active.moved && active.delta && active.doc === currentEditor.state.doc) {
       run(resizeRichTableAxis(active.axis, active.delta), false, true);
+      if (active.axis === "column" && active.delta > 0) scrollTableToRight(active.position);
+    }
   }
-  function item(label: string, icon: ReactNode, command: Command, blocked = false) {
+  function item(label: string, icon: ReactNode, command: Command, blocked = false, destructive = false) {
     return (
       <Button
         variant="ghost"
         size="sm"
-        className="w-full justify-start font-normal"
+        className={
+          destructive
+            ? "w-full justify-start font-medium text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/15 active:text-destructive [&_svg]:text-destructive"
+            : "w-full justify-start font-normal"
+        }
         disabled={blocked}
         onClick={() => run(command)}
       >
@@ -572,6 +625,7 @@ export function RichTableControls({ editor, disabled = false }: { editor: Editor
         <RichColorPalette
           colors={PALETTE}
           label="Background color"
+          scrollable
           onChange={(backgroundColor) => run(formatRichTableCells({ backgroundColor }), true)}
         />
         <div className="flex items-center gap-1" role="group" aria-label="Cell text alignment">
@@ -703,17 +757,19 @@ export function RichTableControls({ editor, disabled = false }: { editor: Editor
                   row ? <Rows3 /> : <Columns3 />,
                   row ? toggleHeaderRow : toggleHeaderColumn,
                 )}
-                {item(`Delete ${axis}`, <Trash2 />, deleteRichTableAxis(axis))}
+                <div className="my-1.5 border-t border-border" />
+                {item(`Delete ${axis}`, <Trash2 />, deleteRichTableAxis(axis), false, true)}
                 {!row && (
                   <div className="my-2 border-t border-border px-1 pt-3">
                     <Label htmlFor={`${id}-column-width`}>Column width (px)</Label>
-                    <div className="mt-1 flex gap-2">
+                    <div className="mt-1 flex items-center gap-1.5">
                       <Input
                         id={`${id}-column-width`}
                         type="number"
                         min={25}
                         max={10000}
                         size="sm"
+                        className="w-20 shrink-0"
                         value={width}
                         onChange={(event) => setWidth(event.target.value)}
                         onKeyDown={(event) => {
@@ -735,7 +791,8 @@ export function RichTableControls({ editor, disabled = false }: { editor: Editor
               <>
                 {item("Merge selected cells", <Columns3 />, mergeCells, !mergeCells(currentEditor.state))}
                 {item("Split merged cell", <Columns3 />, splitCell, !splitCell(currentEditor.state))}
-                {item("Delete table", <Trash2 />, deleteTable)}
+                <div className="my-1.5 border-t border-border" />
+                {item("Delete table", <Trash2 />, deleteTable, false, true)}
               </>
             )}
             {styles()}
@@ -765,7 +822,10 @@ export function RichTableControls({ editor, disabled = false }: { editor: Editor
             onClick={(event) => {
               const suppressed = suppressClick.current && event.detail !== 0;
               suppressClick.current = false;
-              if (!suppressed) run(appendRichTableAxis(axis));
+              if (!suppressed) {
+                run(appendRichTableAxis(axis));
+                if (axis === "column") scrollTableToRight(layout!.cellPosition);
+              }
             }}
           >
             <Plus aria-hidden="true" />
@@ -777,17 +837,21 @@ export function RichTableControls({ editor, disabled = false }: { editor: Editor
       </Tooltip>
     );
   }
+  const previewAnchorX = dragPreview
+    ? dragPreview.delta < 0
+      ? dragPreview.bounds.right
+      : dragPreview.visibleRight
+    : 0;
   const previewEdge = dragPreview
     ? dragPreview.delta < 0 && dragPreview.edges.length === dragPreview.count
       ? dragPreview.edges[dragPreview.count + dragPreview.delta]
-      : (dragPreview.axis === "row" ? dragPreview.bounds.bottom : dragPreview.bounds.right) +
-        dragPreview.delta * dragPreview.step
+      : (dragPreview.axis === "row" ? dragPreview.bounds.bottom : previewAnchorX) + dragPreview.delta * dragPreview.step
     : 0;
   const previewStyle = dragPreview
     ? {
         left: Math.max(
           dragPreview.clip.left,
-          dragPreview.axis === "row" ? dragPreview.bounds.left : Math.min(dragPreview.bounds.right, previewEdge),
+          dragPreview.axis === "row" ? dragPreview.bounds.left : Math.min(previewAnchorX, previewEdge),
         ),
         top: Math.max(
           dragPreview.clip.top,
@@ -797,7 +861,7 @@ export function RichTableControls({ editor, disabled = false }: { editor: Editor
           window.innerWidth -
           Math.min(
             dragPreview.clip.right,
-            dragPreview.axis === "row" ? dragPreview.bounds.right : Math.max(dragPreview.bounds.right, previewEdge),
+            dragPreview.axis === "row" ? dragPreview.visibleRight : Math.max(previewAnchorX, previewEdge),
           ),
         bottom:
           window.innerHeight -
@@ -834,7 +898,7 @@ export function RichTableControls({ editor, disabled = false }: { editor: Editor
                   8,
                   Math.min(
                     window.innerWidth - 288,
-                    dragPreview.axis === "row" ? dragPreview.bounds.left : dragPreview.bounds.right + 8,
+                    dragPreview.axis === "row" ? dragPreview.bounds.left : previewAnchorX + 8,
                   ),
                 ),
                 top: Math.max(

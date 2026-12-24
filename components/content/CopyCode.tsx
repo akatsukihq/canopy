@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/index.tsx";
 import styles from "./codeHighlight.module.css";
 
-export function CopyCode({ code }: { code: string }) {
+export function CopyCode({ code, inline = false }: { code: string; inline?: boolean }) {
   const [feedback, setFeedback] = useState<{ code: string; status: "copied" | "failed" } | null>(null);
   const status = feedback?.code === code ? feedback.status : null;
   const label = status === "copied" ? "Copied" : status === "failed" ? "Retry copying code" : "Copy code";
@@ -29,14 +29,18 @@ export function CopyCode({ code }: { code: string }) {
   }
 
   return (
-    <div className={styles.copyControl} contentEditable={false} data-feedback={status ?? undefined}>
+    <div
+      className={inline ? styles.copyControlInline : styles.copyControl}
+      contentEditable={false}
+      data-feedback={status ?? undefined}
+    >
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
             <ToolActionButton
               action="copy"
               iconOnly
-              className="bg-muted"
+              className={inline ? "!size-6 !min-h-6 rounded-md" : "bg-muted"}
               type="button"
               aria-label={label}
               icon={

@@ -17,6 +17,9 @@ import {
   SelectTrigger,
   SelectValue,
   Switch,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from "@/components/ui/index.tsx";
 import { renderMarkdown } from "@/lib/markdown/render";
 
@@ -156,12 +159,16 @@ export function CompareView({
       <div
         role="toolbar"
         aria-label="Compare controls"
-        className="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-2.5 py-1"
+        className="grid shrink-0 grid-cols-1 items-center gap-2 border-b border-border bg-muted/30 px-2.5 py-1.5 lg:h-10 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-3 lg:py-0"
       >
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {toolbarLeading}
           <Select value={leftDoc.id} onValueChange={onSelectLeft} disabled={disabled}>
-            <SelectTrigger size="xs" aria-label="Left document" className="w-40 max-w-[12rem] bg-card">
+            <SelectTrigger
+              size="xs"
+              aria-label="Left document"
+              className="!h-7 !min-h-7 w-40 max-w-[12rem] bg-card !px-2 text-xs [&>svg]:!size-3.5"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -174,13 +181,14 @@ export function CompareView({
           </Select>
           <SegmentedControl
             size="inline"
+            className="my-0 py-0 [&_[data-slot=tabs-list]]:h-7 [&_[data-slot=tabs-list]]:p-0.5 [&_[data-slot=tabs-trigger]]:h-6 [&_[data-slot=tabs-trigger]]:px-2!"
             value={leftMode}
             onValueChange={(value) => setLeftMode(value as ComparePaneMode)}
             items={PANE_MODE_ITEMS}
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-center gap-2">
           <Switch
             id={`${id}-sync-scroll`}
             size="xs"
@@ -193,9 +201,13 @@ export function CompareView({
           </Label>
         </div>
 
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 lg:justify-end">
           <Select value={rightDoc.id} onValueChange={onSelectRight} disabled={disabled}>
-            <SelectTrigger size="xs" aria-label="Right document" className="w-40 max-w-[12rem] bg-card">
+            <SelectTrigger
+              size="xs"
+              aria-label="Right document"
+              className="!h-7 !min-h-7 w-40 max-w-[12rem] bg-card !px-2 text-xs [&>svg]:!size-3.5"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -206,8 +218,27 @@ export function CompareView({
               ))}
             </SelectContent>
           </Select>
+          {onlyOneDoc && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  className="!h-7 !min-h-7 !px-2 text-xs"
+                  disabled={disabled}
+                  onClick={onCreateSecondDoc}
+                >
+                  <Plus aria-hidden="true" />
+                  New doc
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Create a second document to compare side by side</TooltipContent>
+            </Tooltip>
+          )}
           <SegmentedControl
             size="inline"
+            className="my-0 py-0 [&_[data-slot=tabs-list]]:h-7 [&_[data-slot=tabs-list]]:p-0.5 [&_[data-slot=tabs-trigger]]:h-6 [&_[data-slot=tabs-trigger]]:px-2!"
             value={rightMode}
             onValueChange={(value) => setRightMode(value as ComparePaneMode)}
             items={PANE_MODE_ITEMS}
@@ -252,16 +283,6 @@ export function CompareView({
         </section>
 
         <section aria-label={`Right pane: ${rightDoc.title}`} className="flex min-h-0 min-w-0 flex-col overflow-hidden">
-          {onlyOneDoc && (
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-accent/40 px-3 py-1.5 text-xs text-muted-foreground">
-              <span>Comparing one document across views. Add a second document to compare two drafts.</span>
-              <Button type="button" size="xs" variant="outline" disabled={disabled} onClick={onCreateSecondDoc}>
-                <Plus aria-hidden="true" />
-                New doc to compare
-              </Button>
-            </div>
-          )}
-
           {rightMode === "rich" ? (
             <RichMarkdownCanvas
               docId={rightDoc.id}

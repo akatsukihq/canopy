@@ -27,7 +27,6 @@
   background: var(--card);
   padding: 0 10px;
   overflow-x: auto;
-  scrollbar-width: thin;
 }
 
 .richToolbarInner {

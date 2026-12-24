@@ -50,6 +50,7 @@ import { RichBlockControls } from "@/components/rich-editor/RichBlockControls";
 import { BlogImageView } from "./BlogImageView";
 import { RichTaskItemView } from "@/components/rich-editor/RichTaskItemView";
 import { RichCodeBlockView } from "@/components/rich-editor/RichCodeBlockView";
+import { createCodeFenceInputRule } from "@/components/rich-editor/codeBlockExtension";
 import { BlogWorkflowRecipeNode } from "./BlogWorkflowView";
 import { BlogImageCropDialog } from "./BlogImageCropDialog";
 import { useBlogInsertCustomViews } from "./BlogInsertPanels";
@@ -85,6 +86,9 @@ const BlogImageNode = BaseBlogImageNode.extend({
 const parseBlogClipboardText = createMarkdownClipboardParser({ minHeadingLevel: 2, allowImages: false });
 
 const BlogCodeBlock = CodeBlockLowlight.extend({
+  addInputRules() {
+    return [createCodeFenceInputRule(this.type)];
+  },
   addNodeView() {
     return ReactNodeViewRenderer(RichCodeBlockView);
   },
@@ -297,7 +301,7 @@ export function BlogEditor({
       BlogCodeBlock.configure({ lowlight: codeLowlight }),
       RichInlineMath,
       RichBlockMath,
-      TableKit.configure({ table: { resizable: true }, tableCell: false, tableHeader: false }),
+      TableKit.configure({ table: { resizable: true, cellMinWidth: 120 }, tableCell: false, tableHeader: false }),
       RichTableCell,
       RichTableHeader,
       BlogImageNode.configure({ onUploadImage: uploadInlineImage }),

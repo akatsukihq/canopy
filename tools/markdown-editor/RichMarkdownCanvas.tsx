@@ -18,6 +18,7 @@ import { RichTableCell, RichTableHeader } from "@/components/rich-editor/tableEd
 import { MarkdownImageNode } from "@/components/rich-editor/MarkdownImageNode";
 import { readLocalImageAsDataUrl } from "@/components/rich-editor/MarkdownImageView";
 import { RichCodeBlockView } from "@/components/rich-editor/RichCodeBlockView";
+import { createCodeFenceInputRule } from "@/components/rich-editor/codeBlockExtension";
 import { RichTaskItemView } from "@/components/rich-editor/RichTaskItemView";
 import {
   createMarkdownClipboardParser,
@@ -52,6 +53,9 @@ import {
 import styles from "./MarkdownEditor.module.css";
 
 const MarkdownCodeBlock = CodeBlockLowlight.extend({
+  addInputRules() {
+    return [createCodeFenceInputRule(this.type)];
+  },
   addNodeView() {
     return ReactNodeViewRenderer(RichCodeBlockView);
   },
@@ -145,7 +149,7 @@ export function RichMarkdownCanvas({
       MarkdownCodeBlock.configure({ lowlight: codeLowlight }),
       RichInlineMath,
       RichBlockMath,
-      TableKit.configure({ table: { resizable: true }, tableCell: false, tableHeader: false }),
+      TableKit.configure({ table: { resizable: true, cellMinWidth: 120 }, tableCell: false, tableHeader: false }),
       RichTableCell,
       RichTableHeader,
       MarkdownImageNode,

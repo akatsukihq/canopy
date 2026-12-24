@@ -45,7 +45,7 @@ import {
   TooltipTrigger,
   toast,
 } from "@/components/ui/index.tsx";
-import type { ClientDbAdapter, ClientDbKind } from "@/lib/client-db/adapter";
+import type { ClientDbAdapter } from "@/lib/client-db/adapter";
 import { resolveClientDbAdapter } from "@/lib/client-db/indexedDbAdapter";
 import { renderMarkdown } from "@/lib/markdown/render";
 
@@ -95,12 +95,6 @@ function pluralize(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-function storageModeLabel(kind: ClientDbKind): string {
-  if (kind === "remote") return "Online sync";
-  if (kind === "memory") return "Session memory";
-  return "IndexedDB local";
-}
-
 function isImportableFile(file: File): boolean {
   return (
     ACCEPTED_IMPORT_EXTENSIONS.test(file.name) ||
@@ -122,7 +116,6 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
   docStateRef.current = docState;
 
   const adapterRef = useRef<ClientDbAdapter | null>(dbAdapter ?? null);
-  const [storageKind, setStorageKind] = useState<ClientDbKind>(dbAdapter?.kind ?? "indexeddb");
   const [hydrated, setHydrated] = useState(false);
 
   const [viewMode, setViewMode] = useState<ViewMode>("rich");
@@ -263,7 +256,6 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
       const adapter = dbAdapter ?? (await resolveClientDbAdapter());
       if (!active) return;
       adapterRef.current = adapter;
-      setStorageKind(adapter.kind);
 
       let loaded: MarkdownDocState | null = null;
       try {
@@ -782,7 +774,7 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
             <ChevronDown aria-hidden="true" className="size-3" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuContent align="end" className="w-auto [&_[data-slot=dropdown-menu-item]]:whitespace-nowrap">
           <DropdownMenuItem onSelect={() => downloadMarkdownFile(activeDoc.title, activeDoc.content)}>
             <FileText aria-hidden="true" className="size-3.5 text-muted-foreground" />
             Download Markdown (.md)
@@ -854,11 +846,52 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
     );
   }
 
-  // Merge document controls into WorkbenchShell's top toolbar on desktop (md+)
+  const comparingSameDoc = viewMode === "compare" && compareLeftId === compareRightId;
+
+  // Merge document controls and unified status into WorkbenchShell on desktop (md+)
   useEffect(() => {
+    const statusText = comparingSameDoc
+      ? "Comparing one document across views"
+      : !activeDoc.content.trim()
+        ? "Ready to write"
+        : docState.docs.length > 1
+          ? `Ready · ${pluralize(docState.docs.length, "document", "documents")}`
+          : "Ready";
+    const readingLabel = stats.readingMinutes === 0 ? "< 1 min" : `${stats.readingMinutes} min`;
+    const statDetails = `${stats.lines.toLocaleString()} ${stats.lines === 1 ? "line" : "lines"} · ${stats.headings.toLocaleString()} ${stats.headings === 1 ? "heading" : "headings"}`;
+
     onToolbarActionsChangeRef.current?.({
       primaryActionInWorkspace: true,
       onReset: () => toolbarHandlersRef.current.handleResetActiveDoc(),
+      status: statusText,
+      statusMeta: (
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                tabIndex={0}
+                aria-label={`Document statistics: ${stats.words} words, ${stats.characters} characters, ${readingLabel} read, ${statDetails}`}
+                className="inline-flex cursor-default items-center gap-2.5 rounded-md px-1.5 py-0.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <span>
+                  <span className="font-medium text-foreground">{stats.words.toLocaleString()}</span>{" "}
+                  {stats.words === 1 ? "word" : "words"}
+                </span>
+                <span aria-hidden="true" className="h-3 w-px bg-border" />
+                <span>
+                  <span className="font-medium text-foreground">{stats.characters.toLocaleString()}</span>{" "}
+                  {stats.characters === 1 ? "char" : "chars"}
+                </span>
+                <span aria-hidden="true" className="h-3 w-px bg-border" />
+                <span>
+                  <span className="font-medium text-foreground">{readingLabel}</span> read
+                </span>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>{statDetails}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      ),
       leading: (
         <Input
           size="sm"
@@ -895,7 +928,22 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
         </div>
       ),
     });
-  }, [activeDoc.content, activeDoc.id, activeDoc.title, exportingPdf, props.disabled, titleDraft, viewMode]);
+  }, [
+    activeDoc.content,
+    activeDoc.id,
+    activeDoc.title,
+    comparingSameDoc,
+    docState.docs.length,
+    exportingPdf,
+    props.disabled,
+    stats.characters,
+    stats.headings,
+    stats.lines,
+    stats.readingMinutes,
+    stats.words,
+    titleDraft,
+    viewMode,
+  ]);
 
   useEffect(() => () => onToolbarActionsChangeRef.current?.(null), []);
 
@@ -1290,34 +1338,6 @@ export default function MarkdownEditorWorkspace({ dbAdapter, ...props }: Markdow
             )}
           </main>
         </div>
-
-        {/* Compact Bottom Status Bar */}
-        <footer
-          aria-label="Document statistics"
-          className="flex h-8 shrink-0 items-center justify-between gap-3 border-t border-border bg-muted/30 px-3 text-xs text-muted-foreground"
-        >
-          <div className="flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap tabular-nums">
-            <span>{pluralize(stats.words, "word", "words")}</span>
-            <span aria-hidden="true">·</span>
-            <span>{pluralize(stats.characters, "character", "characters")}</span>
-            <span aria-hidden="true" className="hidden sm:inline">
-              ·
-            </span>
-            <span className="hidden sm:inline">{pluralize(stats.headings, "heading", "headings")}</span>
-            <span aria-hidden="true" className="hidden md:inline">
-              ·
-            </span>
-            <span className="hidden md:inline">{stats.readingMinutes} min read</span>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2 whitespace-nowrap tabular-nums">
-            <span className="hidden sm:inline">{storageModeLabel(storageKind)}</span>
-            <span aria-hidden="true" className="hidden sm:inline">
-              ·
-            </span>
-            <span>{pluralize(docState.docs.length, "document", "documents")}</span>
-          </div>
-        </footer>
 
         {/* Drag-and-Drop Overlay */}
         {dragActive && (

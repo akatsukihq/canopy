@@ -18,6 +18,7 @@ export function RichColorPalette({
   onChange,
   disabled = false,
   separateClear = false,
+  scrollable = false,
 }: {
   colors: readonly (readonly [string, string])[];
   label: string;
@@ -25,10 +26,15 @@ export function RichColorPalette({
   onChange: (color: string | null) => void;
   disabled?: boolean;
   separateClear?: boolean;
+  scrollable?: boolean;
 }) {
   return (
     <div
-      className="flex flex-wrap items-center gap-2 [@media(pointer:coarse)]:[&_button]:min-h-11 [@media(pointer:coarse)]:[&_button]:min-w-11"
+      className={
+        scrollable
+          ? "flex flex-nowrap items-center gap-1.5 overflow-x-auto pt-0.5 pb-1.5 [@media(pointer:coarse)]:[&_button]:min-h-11 [@media(pointer:coarse)]:[&_button]:min-w-11"
+          : "flex flex-wrap items-center gap-1.5 [@media(pointer:coarse)]:[&_button]:min-h-11 [@media(pointer:coarse)]:[&_button]:min-w-11"
+      }
       role="group"
       aria-label={label}
     >
