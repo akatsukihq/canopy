@@ -738,6 +738,7 @@ export default function PdfEditorWorkspace(props: WorkspaceProps) {
           : undefined
       }
       fit="page"
+      onClose={fullScreen ? () => setExpanded(false) : undefined}
       onExpand={fullScreen ? undefined : () => setExpanded(true)}
       onPageChange={setCurrentPage}
       outline={pages.map((page) => ({
@@ -1599,6 +1600,7 @@ export default function PdfEditorWorkspace(props: WorkspaceProps) {
       {/* Fullscreen Expanded Preview Modal */}
       <MediaPreview
         description={t("mediaOriginalPdfPosition", { page: currentPage, count: pages.length })}
+        hideHeader
         open={expanded}
         title={file?.name ?? t("mediaSourcePdf")}
         viewportClassName="bg-card p-0 text-foreground sm:p-0"

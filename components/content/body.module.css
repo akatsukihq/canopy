@@ -83,15 +83,37 @@
   max-width: 100%;
   overflow-x: auto;
   border-collapse: collapse;
-  font-size: 16px;
+  font-size: 15px;
+  line-height: 1.5;
 }
 .body :is(td, th) {
   border: 1px solid var(--border);
-  padding: 0.75rem;
+  padding: 0.625rem 0.75rem;
   text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+  word-break: normal;
+  min-width: 7.5rem;
+}
+.body :is(td, th) > :first-child {
+  margin-top: 0;
+}
+.body :is(td, th) > :last-child {
+  margin-bottom: 0;
 }
 .body th {
   background: var(--muted);
+}
+@media (max-width: 639px) {
+  .body table {
+    font-size: 14px;
+  }
+  .body :is(td, th) {
+    padding: 0.5rem 0.625rem;
+  }
+  .body [role="region"] > table:has(tr > :nth-child(3)) {
+    min-width: 34rem !important;
+  }
 }
 .body img {
   display: block;

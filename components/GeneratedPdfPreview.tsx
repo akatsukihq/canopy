@@ -67,7 +67,9 @@ export function GeneratedPdfPreview({
       currentPage={currentPage}
       fit={fill ? "page" : "width"}
       fileName={file.name}
+      onClose={onExpand ? undefined : () => setExpanded(false)}
       onExpand={onExpand}
+      rightChildren={onExpand ? undefined : <ArtifactDownloadButton file={file} size="xs" />}
       onPageChange={setCurrentPage}
       outline={pages.map((entry) => ({
         id: `page-${entry.pageNumber}`,
@@ -117,9 +119,9 @@ export function GeneratedPdfPreview({
       <MediaPreview
         open={expanded}
         onOpenChange={setExpanded}
+        hideHeader
         title={file.name}
         description={t("mediaGeneratedPdfPosition", { page: currentPage, count: pages.length })}
-        actions={<ArtifactDownloadButton file={file} size="sm" />}
         viewportClassName="bg-card p-0 text-foreground sm:p-0"
       >
         {viewer()}

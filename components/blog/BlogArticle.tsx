@@ -24,6 +24,7 @@ import { CopyBlogLlmsTxt } from "./CopyBlogLlmsTxt";
 import { BlogMobileOutline } from "./BlogMobileOutline";
 import { BlogPageContainer } from "./BlogPageContainer";
 import { RichContent } from "@/components/content/RichContent";
+import { PreviewableImage } from "@/components/content/ImagePreview";
 import styles from "./article.module.css";
 
 type Props = {
@@ -123,8 +124,9 @@ export function BlogArticle({ document, publication }: Props) {
         </div>
         {document.coverImage && (
           <figure className={styles.cover}>
-            <img
+            <PreviewableImage
               alt={document.coverImage.alt}
+              caption={document.coverImage.caption}
               {...blogImageDelivery(document.coverImage)}
               sizes="(min-width: 1440px) 1280px, (min-width: 1024px) calc(100vw - 160px), (min-width: 640px) calc(100vw - 64px), calc(100vw - 40px)"
               width={document.coverImage.media.width}
@@ -164,7 +166,7 @@ export function BlogArticle({ document, publication }: Props) {
           )}
           <div className={styles.main}>
             <div dir="auto">
-              <RichContent showToaster html={html} collapsibleCodeBlocks />
+              <RichContent showToaster html={html} collapsibleCodeBlocks previewImages />
             </div>
             {relatedToolLinks.length > 0 && (
               <Card className={styles.toolHandoff}>

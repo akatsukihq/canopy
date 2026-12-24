@@ -17,6 +17,10 @@ import {
   FileChip,
   MediaPreview,
   PdfViewer,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
   WorkspacePanelHeader,
   toast,
 } from "@/components/ui/index.tsx";
@@ -314,12 +318,14 @@ function SourcePdfPreview({
   requestThumbnails,
   error,
   onRetry,
+  actions,
 }: {
   file: File;
   previews: readonly ToolPagePreview[];
   requestThumbnails: (pageNumbers: readonly number[], renderWidth?: number) => void;
   error?: string;
   onRetry: () => void;
+  actions?: ReactNode;
 }) {
   const t = useTranslations("Workbench");
   const pages = usePdfPageImages(previews);
@@ -331,6 +337,7 @@ function SourcePdfPreview({
       currentPage={currentPage}
       fileName={file.name}
       fit="page"
+      onClose={fullScreen ? () => setExpanded(false) : undefined}
       onExpand={fullScreen ? undefined : () => setExpanded(true)}
       onPageChange={setCurrentPage}
       outline={pages.map((page) => ({
@@ -352,6 +359,7 @@ function SourcePdfPreview({
           />
         ),
       }))}
+      rightChildren={fullScreen ? undefined : actions}
     />
   );
   return (
@@ -377,6 +385,7 @@ function SourcePdfPreview({
       <MediaPreview
         open={expanded}
         onOpenChange={setExpanded}
+        hideHeader
         title={file.name}
         description={t("mediaSourcePdfPosition", { page: currentPage, count: pages.length })}
         viewportClassName="bg-card p-0 text-foreground sm:p-0"
@@ -676,6 +685,58 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
       ? "audio"
       : "video"
     : null;
+  const sourcePdfReady = hasSourcePdfPreview && !previewError && previews.length > 0;
+  const pdfToolbarActions = sourcePdfReady ? (
+    <>
+      <input
+        accept={fileInputSpec?.accept}
+        aria-label={t("upload")}
+        className="sr-only"
+        disabled={props.disabled}
+        multiple={fileInputSpec?.multiple}
+        onChange={(event) => {
+          if (event.currentTarget.files) addFiles(Array.from(event.currentTarget.files));
+          event.currentTarget.value = "";
+        }}
+        ref={fileInputRef}
+        tabIndex={-1}
+        type="file"
+      />
+      <Button
+        className="h-[30px] px-2.5"
+        disabled={props.disabled}
+        onClick={() => fileInputRef.current?.click()}
+        size="xs"
+        type="button"
+        variant="outline"
+      >
+        <Upload aria-hidden="true" />
+        <span>{t("upload")}</span>
+      </Button>
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              aria-label={t("removeFile", { name: props.input.files[0].name })}
+              className="size-[30px]"
+              disabled={props.disabled}
+              onClick={() => {
+                if (props.disabled) return;
+                setInputIssue("");
+                props.onInputChange({ ...props.input, files: [] });
+              }}
+              size="icon-xs"
+              type="button"
+              variant="outline"
+            >
+              <X aria-hidden="true" className="size-3.5" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{t("removeFile", { name: props.input.files[0].name })}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    </>
+  ) : undefined;
   const inputSurface = fileInputSpec ? (
     <Stack
       className={
@@ -720,7 +781,7 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
           onFiles={addFiles}
           title={t("mediaInputFiles")}
         />
-      ) : (props.compactFileToolbar || hasSourcePdfPreview || hasSourceMediaPreview) &&
+      ) : sourcePdfReady ? null : (props.compactFileToolbar || hasSourcePdfPreview || hasSourceMediaPreview) &&
         props.input.files.length === 1 ? (
         <WorkspacePanelHeader
           aria-label={fileInputSpec.engine === "pdf" ? t("mediaSourcePdf") : t("mediaSourceImage")}
@@ -808,8 +869,21 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
     />
   );
   const inputContent = hasSourcePdfPreview ? (
-    <Stack className="h-full min-h-0 max-[1025px]:h-[28rem]">
-      {inputSurface}
+    <Stack
+      className="h-full min-h-0 max-[1025px]:h-[28rem]"
+      onDragOver={(event) => {
+        if (!props.disabled && Array.from(event.dataTransfer.types).includes("Files")) {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "copy";
+        }
+      }}
+      onDrop={(event) => {
+        if (props.disabled || !event.dataTransfer.files.length) return;
+        event.preventDefault();
+        addFiles(Array.from(event.dataTransfer.files));
+      }}
+    >
+      {!sourcePdfReady || inputIssue ? inputSurface : null}
       <SourcePdfPreview
         key={filesKey}
         file={props.input.files[0]}
@@ -817,6 +891,7 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
         requestThumbnails={requestThumbnails}
         error={previewError}
         onRetry={retryPreview}
+        actions={pdfToolbarActions}
       />
     </Stack>
   ) : hasSourceMediaPreview && sourceMediaKind ? (

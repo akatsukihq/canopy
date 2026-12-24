@@ -47,11 +47,9 @@ export default async function BlogPreviewPage({
   };
   return (
     <div className="flex h-full flex-col bg-background">
-      <header className="flex shrink-0 flex-wrap items-center gap-3 bg-muted p-5 md:flex-nowrap md:bg-background md:px-7 md:py-4">
-        <BackButton href={appHref(`/admin/blog/${id}`)} label="Back to editor" />
-        <p className="order-first min-w-0 basis-full break-words text-sm font-semibold md:order-none md:flex-1 md:basis-auto md:text-base">
-          {document.title}
-        </p>
+      <header className="flex shrink-0 flex-nowrap items-center gap-2 bg-muted px-3 py-3 md:gap-3 md:bg-background md:px-7 md:py-4">
+        <BackButton href={appHref(`/admin/blog/${id}`)} label="Back to editor" className="shrink-0" />
+        <p className="min-w-0 flex-1 truncate text-sm font-semibold md:text-base">{document.title}</p>
         <TooltipProvider>
           <ButtonGroup aria-label="Preview width" className="hidden md:flex">
             <Tooltip>
@@ -86,7 +84,7 @@ export default async function BlogPreviewPage({
             </Tooltip>
           </ButtonGroup>
         </TooltipProvider>
-        <Button asChild size="sm" variant="outline">
+        <Button asChild size="sm" variant="outline" className="shrink-0">
           <Link href={appHref(`/admin/blog/${id}?review=1`)}>Review &amp; publish</Link>
         </Button>
       </header>

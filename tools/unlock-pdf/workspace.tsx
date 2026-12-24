@@ -258,12 +258,13 @@ export default function UnlockPdfWorkspace(props: WorkspaceProps) {
           >
             <Button
               aria-label={t("removeFile", { name: file?.name ?? "" })}
+              className="size-[30px]"
               disabled={props.disabled}
               onClick={removeFile}
               size="icon-xs"
               variant="outline"
             >
-              <X aria-hidden="true" />
+              <X aria-hidden="true" className="size-3.5" />
             </Button>
           </span>
         </TooltipTrigger>
@@ -294,6 +295,7 @@ export default function UnlockPdfWorkspace(props: WorkspaceProps) {
       fileName={file?.name ?? t("mediaSourcePdf")}
       fileSize={file ? formatBytes(file.size) : undefined}
       fit="page"
+      onClose={fullScreen ? () => setExpanded(false) : undefined}
       onExpand={fullScreen ? undefined : () => setExpanded(true)}
       onPageChange={setCurrentPage}
       outline={pages.map((page) => ({
@@ -315,22 +317,38 @@ export default function UnlockPdfWorkspace(props: WorkspaceProps) {
       pagePreviewDetail={t("mediaOriginalPdfUnchanged")}
       rightChildren={
         <>
-          {removeFileControl}
           {fullScreen ? (
             <Button
+              className="h-[30px] px-2.5"
               disabled={props.disabled}
               onClick={() => {
                 setExpanded(false);
                 fileInput.current?.click();
               }}
-              size="sm"
+              size="xs"
+              type="button"
               variant="outline"
             >
-              {t("mediaReplacePdf")}
+              <Upload aria-hidden="true" />
+              <span>{t("mediaReplacePdf")}</span>
             </Button>
           ) : (
-            fileControls
+            <Button
+              className="h-[30px] px-2.5"
+              disabled={props.disabled}
+              onClick={() => {
+                setExpanded(false);
+                fileInput.current?.click();
+              }}
+              size="xs"
+              type="button"
+              variant="outline"
+            >
+              <Upload aria-hidden="true" />
+              <span>{t("upload")}</span>
+            </Button>
           )}
+          {removeFileControl}
         </>
       }
       renderPagePreview={(number) => {
@@ -646,6 +664,7 @@ export default function UnlockPdfWorkspace(props: WorkspaceProps) {
       <MediaPreview
         open={expanded}
         onOpenChange={setExpanded}
+        hideHeader
         title={file?.name ?? t("mediaSourcePdf")}
         description={t("mediaOriginalPdfPosition", { page: currentPage, count: pages.length })}
         viewportClassName="bg-card p-0 text-foreground sm:p-0"

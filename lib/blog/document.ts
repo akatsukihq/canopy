@@ -679,7 +679,7 @@ export function renderBlogDocument(input: BlogDocument): {
       case "table": {
         const widths = validateTable(node);
         const resized = widths.some(Boolean);
-        const totalWidth = widths.reduce((total, width) => total + (width || 25), 0);
+        const totalWidth = widths.reduce((total, width) => total + (width || 120), 0);
         const sizing = resized
           ? `;table-layout:fixed;${widths.every(Boolean) ? `width:${totalWidth}px` : `width:100%;min-width:${totalWidth}px`}`
           : "";

@@ -2,7 +2,7 @@
 import { useTranslations, useFormatter } from "next-intl";
 import { Caption, H3, Muted, P } from "./typography.tsx";
 
-import { ChevronDown, Maximize2, Minus, Plus, Search } from "lucide-react";
+import { ChevronDown, Maximize2, Minus, Plus, Search, X as CloseIcon } from "lucide-react";
 import { Menu, X } from "lucide";
 import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
@@ -11,6 +11,8 @@ import { MorphIcon } from "morphicons/react";
 import { Button } from "./button.tsx";
 import { ContentState } from "./ContentState.tsx";
 import { ChapterScrubber } from "./ChapterScrubber.tsx";
+import { usePreviewPinchZoom } from "./MediaPreview.tsx";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip.tsx";
 import { cn } from "../lib/utils.ts";
 
 export interface PdfOutlineItem {
@@ -30,6 +32,7 @@ export interface PdfViewerProps {
   fileNameContent?: React.ReactNode;
   fileSize?: string;
   fit?: "width" | "page";
+  onClose?: () => void;
   onExpand?: () => void;
   onFitPage?: () => void;
   onPageChange: (page: number) => void;
@@ -55,6 +58,10 @@ const ZOOM_STEP = 10;
 /** Mount full page content only within this window around the current page on long PDFs. */
 const PAGE_MOUNT_WINDOW_RADIUS = 6;
 const PAGE_MOUNT_FULL_THRESHOLD = 20;
+const SCRUBBER_ROW_HEIGHT = 5;
+const MIN_SCRUBBER_TICKS = 12;
+const MAX_SCRUBBER_TICKS = 40;
+const SCRUBBER_HEIGHT_RATIO = 0.72;
 
 function clamp(value: number, minimum: number, maximum: number) {
   return Math.min(Math.max(value, minimum), maximum);
@@ -90,6 +97,7 @@ export function PdfViewer({
   fileNameContent,
   fileSize,
   fit = "width",
+  onClose,
   onExpand,
   onFitPage,
   onPageChange,
@@ -118,18 +126,71 @@ export function PdfViewer({
   const [pageDraft, setPageDraft] = React.useState(String(resolvedCurrentPage));
   const outlineButtons = React.useRef<Array<HTMLButtonElement | null>>([]);
   const pageViewport = React.useRef<HTMLDivElement | null>(null);
+  const [pageViewportNode, setPageViewportNode] = React.useState<HTMLDivElement | null>(null);
+  const attachPageViewport = React.useCallback((node: HTMLDivElement | null) => {
+    pageViewport.current = node;
+    setPageViewportNode(node);
+  }, []);
   const pageElements = React.useRef(new Map<number, HTMLDivElement>());
   const scrollSelection = React.useRef<number | null>(null);
+  const pinchZoomRef = React.useRef(false);
   const scrollSyncFrame = React.useRef<number | null>(null);
+  const scrubberColumnRef = React.useRef<HTMLDivElement>(null);
+  const [maxScrubberTicks, setMaxScrubberTicks] = React.useState(MAX_SCRUBBER_TICKS);
   const resolvedZoom = clamp(Number.isFinite(zoom) ? Math.round(zoom ?? 100) : internalZoom, MIN_ZOOM, MAX_ZOOM);
+
+  usePreviewPinchZoom(
+    pageViewportNode,
+    resolvedZoom,
+    (next) => {
+      pinchZoomRef.current = true;
+      updateZoom(Math.round(next));
+    },
+    { min: MIN_ZOOM, max: MAX_ZOOM },
+  );
+
+  React.useEffect(() => {
+    const column = scrubberColumnRef.current;
+    if (!column) return;
+    const measure = () => {
+      const height = column.clientHeight;
+      if (height <= 0) return;
+      const fitTicks = Math.floor((height * SCRUBBER_HEIGHT_RATIO) / SCRUBBER_ROW_HEIGHT);
+      setMaxScrubberTicks(clamp(fitTicks, MIN_SCRUBBER_TICKS, MAX_SCRUBBER_TICKS));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(column);
+    return () => observer.disconnect();
+  }, []);
+
+  const scrubberPages = React.useMemo(() => {
+    if (resolvedPageCount <= maxScrubberTicks) {
+      return Array.from({ length: resolvedPageCount }, (_, index) => index + 1);
+    }
+    const tickCount = Math.max(2, maxScrubberTicks);
+    return Array.from(
+      { length: tickCount },
+      (_, index) => 1 + Math.round((index * (resolvedPageCount - 1)) / (tickCount - 1)),
+    );
+  }, [resolvedPageCount, maxScrubberTicks]);
+
   const pageChapters = React.useMemo(
     () =>
-      Array.from({ length: resolvedPageCount }, (_, index) => {
-        const page = index + 1;
-        return { id: `page-${page}`, title: t("mediaPageNumber", { page }) };
-      }),
-    [resolvedPageCount, t],
+      scrubberPages.map((page) => ({
+        id: `page-${page}`,
+        title: t("mediaPageNumber", { page }),
+      })),
+    [scrubberPages, t],
   );
+
+  const currentScrubberIndex =
+    scrubberPages.length === resolvedPageCount
+      ? resolvedCurrentPage - 1
+      : resolvedPageCount <= 1 || scrubberPages.length <= 1
+        ? 0
+        : Math.round(((resolvedCurrentPage - 1) * (scrubberPages.length - 1)) / (resolvedPageCount - 1));
   const sortedOutline = React.useMemo(() => [...outline].sort((left, right) => left.page - right.page), [outline]);
 
   React.useEffect(
@@ -140,6 +201,10 @@ export function PdfViewer({
   );
 
   React.useLayoutEffect(() => {
+    if (pinchZoomRef.current) {
+      pinchZoomRef.current = false;
+      return;
+    }
     if (scrollSelection.current === resolvedCurrentPage) {
       scrollSelection.current = null;
       return;
@@ -468,6 +533,25 @@ export function PdfViewer({
               <Maximize2 />
             </Button>
             {rightChildren}
+            {onClose ? (
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      aria-label={t("mediaExitPreview")}
+                      className="size-[30px]"
+                      onClick={onClose}
+                      size="icon-xs"
+                      type="button"
+                      variant="outline"
+                    >
+                      <CloseIcon aria-hidden="true" className="size-3.5" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{t("mediaExitPreview")} (Esc)</TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            ) : null}
           </div>
         </div>
 
@@ -477,21 +561,24 @@ export function PdfViewer({
             pages && "min-h-0",
           )}
         >
-          <div className="flex w-8 shrink-0 items-center justify-start overflow-visible max-sm:hidden [@media(pointer:coarse)]:hidden">
+          <div
+            className="flex w-8 shrink-0 items-center justify-start overflow-visible max-sm:hidden [@media(pointer:coarse)]:hidden"
+            ref={scrubberColumnRef}
+          >
             <ChapterScrubber
               chapters={pageChapters}
-              currentIndex={resolvedCurrentPage - 1}
+              currentIndex={currentScrubberIndex}
               density="compact"
               hoverLengthMultiplier={2.5}
               label={t("mediaPageScrubber")}
-              onSelect={(_, index) => selectPage(index + 1)}
+              onSelect={(_, index) => selectPage(scrubberPages[index] ?? 1)}
               previewCardClassName="rounded-lg border-transparent bg-surface-ink p-2.5 text-on-ink shadow-[0_5px_14px_#00000022]"
               previewCardGap={12}
               previewCardWidth={178}
               previewDelayMs={pagePreviewDelayMs}
               radius={4.5}
               renderPreview={(_, index) => {
-                const page = index + 1;
+                const page = scrubberPages[index] ?? 1;
                 return (
                   <div className="flex flex-col gap-2">
                     <div className="flex h-[116px] w-full flex-col gap-1.5 overflow-hidden rounded bg-card p-3">
@@ -516,17 +603,17 @@ export function PdfViewer({
                 );
               }}
               restLength={8}
-              rowHeight={5}
+              rowHeight={SCRUBBER_ROW_HEIGHT}
             />
           </div>
 
           {pages ? (
             <div
               aria-label={t("mediaPdfPages")}
-              className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain"
+              className="min-h-0 min-w-0 flex-1 touch-pan-x touch-pan-y overflow-auto overscroll-contain outline-none"
               data-slot="pdf-viewer-viewport"
               onScroll={syncVisiblePage}
-              ref={pageViewport}
+              ref={attachPageViewport}
               role="region"
               style={fit === "page" ? { containerType: "size" } : undefined}
               tabIndex={0}
@@ -567,7 +654,10 @@ export function PdfViewer({
               </div>
             </div>
           ) : (
-            <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-auto">
+            <div
+              className="flex min-h-0 min-w-0 flex-1 touch-pan-x touch-pan-y items-center justify-center overflow-auto outline-none"
+              ref={attachPageViewport}
+            >
               <div
                 className="flex min-h-full w-full origin-center items-stretch justify-center transition-transform"
                 style={{ transform: `scale(${resolvedZoom / 100})` }}

@@ -391,6 +391,7 @@ export function PdfPagesSurface({
           onOpenChange={(open) => {
             if (!open) setPreviewPage(null);
           }}
+          hideHeader
           title={t("mediaPageNumber", { page: previewPage ?? 1 })}
           description={t("mediaSourcePosition", { position: previewIndex + 1, count: pages.length })}
           viewportClassName="bg-card p-0 text-foreground sm:p-0"
@@ -400,6 +401,7 @@ export function PdfPagesSurface({
             currentPage={previewIndex + 1}
             fileName={t("mediaPageNumber", { page: previewPage ?? 1 })}
             fit="page"
+            onClose={() => setPreviewPage(null)}
             onPageChange={(position) => setPreviewPage(pages[position - 1]?.pageNumber ?? null)}
             outline={pages.map((page, index) => ({
               id: `page-${page.pageNumber}`,

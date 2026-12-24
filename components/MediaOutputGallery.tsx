@@ -1,21 +1,23 @@
 "use client";
-import { useTranslations, useFormatter } from "next-intl";
+import { useTranslations } from "next-intl";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Button,
   MediaPreview,
+  PreviewZoomControls,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
+  usePreviewPinchZoom,
 } from "@/components/ui/index.tsx";
 import { ArtifactDownloadButton, useFileDownload } from "@/components/ArtifactDownloadButton";
 import { WorkspaceSurface } from "@/components/Surfaces";
 import { MediaOutputCard } from "@/components/ui/components/MediaOutputCard.tsx";
 import { OrderableList } from "@/components/ui/components/OrderableList.tsx";
 import { workspaceFileId } from "@/components/FileInput";
-import { GripVertical, Minus, Plus } from "lucide-react";
+import { GripVertical } from "lucide-react";
 import { readArtifact, type StoredToolArtifact } from "@/lib/tool-framework/artifacts";
 
 function sizeLabel(bytes: number) {
@@ -140,7 +142,6 @@ function ImagePreviewDialog({
   disabled?: boolean;
 }) {
   const t = useTranslations("Workbench");
-  const format = useFormatter();
   const file = files[selected];
   const image = useImageFile(file, true);
   const viewport = useRef<HTMLDivElement | null>(null);
@@ -154,6 +155,7 @@ function ImagePreviewDialog({
   const [area, setArea] = useState({ width: 0, height: 0 });
   const [zoom, setZoom] = useState<number | null>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const didDrag = useRef(false);
   const [panning, setPanning] = useState(false);
   useEffect(() => {
     setZoom(null);
@@ -170,13 +172,38 @@ function ImagePreviewDialog({
     return () => observer.disconnect();
   }, [viewportNode]);
   const fit =
-    dimensions.width && dimensions.height
-      ? Math.min(area.width / dimensions.width, area.height / dimensions.height) * 100
+    dimensions.width && dimensions.height && area.width && area.height
+      ? Math.min(100, Math.min((area.width - 48) / dimensions.width, (area.height - 48) / dimensions.height) * 100)
       : 100;
   const scale = zoom ?? fit;
+  const canPan = zoom !== null && scale > fit + 0.5;
+  usePreviewPinchZoom(viewportNode, scale, (value) => setZoom(Math.min(400, Math.max(10, value))), {
+    enabled: Boolean(image.url && !image.error),
+  });
+  useEffect(() => {
+    if (files.length <= 1 || canPan) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+        event.preventDefault();
+        onSelect((selected - 1 + files.length) % files.length);
+      } else if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+        event.preventDefault();
+        onSelect((selected + 1) % files.length);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [files.length, selected, onSelect, canPan]);
   function changeZoom(value: number | null) {
     setZoom(value === null ? null : Math.min(400, Math.max(10, value)));
     viewport.current?.scrollTo({ left: 0, top: 0 });
+  }
+  function toggleQuickZoom() {
+    if (zoom !== null) {
+      changeZoom(null);
+      return;
+    }
+    changeZoom(fit >= 95 ? 150 : 100);
   }
   return (
     <MediaPreview
@@ -186,146 +213,150 @@ function ImagePreviewDialog({
       }}
       title={file.name}
       actions={
-        isArtifact(file) ? (
-          <ArtifactDownloadButton file={file} key={file.id} size="sm" disabled={disabled} />
-        ) : (
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={disabled}
-            onClick={() => {
-              onClose();
-              onRemove?.(file);
-            }}
-          >
-            {t("mediaRemoveImage")}
-          </Button>
-        )
-      }
-      description={t("mediaImagePosition", {
-        kind: isArtifact(file) ? "generated" : "source",
-        position: selected + 1,
-        count: files.length,
-        size: sizeLabel(file.size),
-      })}
-      hint={t("mediaZoomPanHint")}
-      viewportClassName="relative overflow-hidden bg-transparent"
-      controls={
         <>
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            aria-label={t("zoomOut")}
-            disabled={!image.url || image.error || scale <= 10}
-            onClick={() => changeZoom(scale - 10)}
-          >
-            <Minus aria-hidden="true" />
-          </Button>
-          <span className="min-w-10 text-center text-xs tabular-nums">{format.number(Math.round(scale))}%</span>
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            aria-label={t("zoomIn")}
-            disabled={!image.url || image.error || scale >= 400}
-            onClick={() => changeZoom(scale + 10)}
-          >
-            <Plus aria-hidden="true" />
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => changeZoom(null)}>
-            {t("mediaFitScreen")}
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => changeZoom(100)}>
-            100%
-          </Button>
+          <PreviewZoomControls
+            scale={scale}
+            zoom={zoom}
+            onZoomChange={changeZoom}
+            disabled={!image.url || Boolean(image.error)}
+            step={10}
+            fitLabel={t("mediaFitScreen")}
+            zoomInLabel={t("zoomIn")}
+            zoomOutLabel={t("zoomOut")}
+          />
+          {isArtifact(file) ? (
+            <ArtifactDownloadButton file={file} key={file.id} size="sm" disabled={disabled} />
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={disabled}
+              onClick={() => {
+                onClose();
+                onRemove?.(file);
+              }}
+            >
+              {t("mediaRemoveImage")}
+            </Button>
+          )}
         </>
       }
+      description={
+        files.length > 1
+          ? t("mediaImagePosition", {
+              kind: isArtifact(file) ? "generated" : "source",
+              position: selected + 1,
+              count: files.length,
+              size: sizeLabel(file.size),
+            })
+          : undefined
+      }
+      viewportClassName="overflow-hidden bg-transparent"
     >
-      <div
-        ref={attachViewport}
-        className="flex h-full min-h-0 w-full overflow-auto"
-        style={{ cursor: zoom !== null && scale > fit ? "grab" : undefined }}
-        onPointerDown={(event) => {
-          if (zoom === null || scale <= fit || event.button !== 0) return;
-          const node = event.currentTarget;
-          drag.current = {
-            x: event.clientX,
-            y: event.clientY,
-            left: node.scrollLeft,
-            top: node.scrollTop,
-          };
-          node.setPointerCapture(event.pointerId);
-          setPanning(true);
-          event.preventDefault();
-        }}
-        onPointerMove={(event) => {
-          if (!drag.current) return;
-          event.currentTarget.scrollLeft = drag.current.left + drag.current.x - event.clientX;
-          event.currentTarget.scrollTop = drag.current.top + drag.current.y - event.clientY;
-        }}
-        onPointerUp={() => {
-          drag.current = null;
-          setPanning(false);
-        }}
-        onPointerCancel={() => {
-          drag.current = null;
-          setPanning(false);
-        }}
-      >
-        {image.error ? (
-          <div role="alert" className="m-auto text-center">
-            <p>{t(previewFailureKey(file))}</p>
-            <Button variant="secondary" className="mt-3" onClick={image.retry}>
-              {t("mediaRetryPreview")}
-            </Button>
-          </div>
-        ) : image.url ? (
-          <img
-            alt={file.name}
-            src={image.url}
-            draggable={false}
-            onError={image.fail}
-            onLoad={(event) =>
-              setDimensions({
-                width: event.currentTarget.naturalWidth,
-                height: event.currentTarget.naturalHeight,
-              })
-            }
-            className="m-auto max-w-none shrink-0 object-contain"
-            style={
-              dimensions.width
-                ? {
-                    width: (dimensions.width * scale) / 100,
-                    height: (dimensions.height * scale) / 100,
-                  }
-                : { maxWidth: "100%", maxHeight: "100%" }
-            }
-          />
-        ) : (
-          <p role="status" className="m-auto">
-            {t("loadingPreview")}
-          </p>
+      <div className="flex h-full min-h-0 w-full flex-col gap-3 sm:flex-row sm:items-stretch">
+        {files.length > 1 && (
+          <nav
+            aria-label={isArtifact(file) ? t("mediaOutputImages") : t("mediaSourceImages")}
+            className={`order-2 mx-auto flex max-w-full shrink-0 flex-row items-center justify-start gap-2.5 overflow-x-auto overflow-y-hidden p-2 transition-opacity sm:order-1 sm:mx-0 sm:w-[72px] sm:flex-col sm:items-center sm:overflow-x-hidden sm:overflow-y-auto sm:py-2 ${panning ? "pointer-events-none opacity-30" : ""}`}
+          >
+            {files.map((entry, index) => (
+              <button
+                key={isArtifact(entry) ? entry.id : index}
+                ref={index === selected ? activeThumbnail : undefined}
+                type="button"
+                aria-label={t("mediaPreviewNamedImage", { position: index + 1, name: entry.name })}
+                aria-current={index === selected ? "true" : undefined}
+                className={`shrink-0 cursor-pointer overflow-hidden rounded-xl bg-card p-0 transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  index === selected
+                    ? "size-12 opacity-100 shadow-md ring-2 ring-primary sm:size-14"
+                    : "size-10 opacity-55 shadow-xs ring-1 ring-foreground/15 hover:opacity-90 hover:ring-foreground/30 sm:size-11"
+                }`}
+                onClick={() => onSelect(index)}
+              >
+                <Thumbnail file={entry} cover />
+              </button>
+            ))}
+          </nav>
         )}
-      </div>
-      {files.length > 1 && (
-        <nav
-          aria-label={isArtifact(file) ? t("mediaOutputImages") : t("mediaSourceImages")}
-          className={`absolute bottom-4 left-4 flex max-h-[65%] max-w-[calc(100%-2rem)] gap-3 overflow-auto p-1 sm:top-1/2 sm:bottom-auto sm:max-w-none sm:-translate-y-1/2 sm:flex-col ${panning ? "opacity-0 pointer-events-none" : ""}`}
+        <div
+          ref={attachViewport}
+          className="order-1 flex min-h-0 min-w-0 flex-1 touch-pan-x touch-pan-y overflow-auto sm:order-2"
+          style={{ cursor: canPan ? (panning ? "grabbing" : "grab") : undefined }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !didDrag.current) {
+              onClose();
+            }
+            didDrag.current = false;
+          }}
+          onPointerDown={(event) => {
+            didDrag.current = false;
+            if (!canPan || event.button !== 0) return;
+            const node = event.currentTarget;
+            drag.current = {
+              x: event.clientX,
+              y: event.clientY,
+              left: node.scrollLeft,
+              top: node.scrollTop,
+            };
+            node.setPointerCapture(event.pointerId);
+            setPanning(true);
+            event.preventDefault();
+          }}
+          onPointerMove={(event) => {
+            if (!drag.current) return;
+            if (Math.abs(event.clientX - drag.current.x) > 3 || Math.abs(event.clientY - drag.current.y) > 3) {
+              didDrag.current = true;
+            }
+            event.currentTarget.scrollLeft = drag.current.left + drag.current.x - event.clientX;
+            event.currentTarget.scrollTop = drag.current.top + drag.current.y - event.clientY;
+          }}
+          onPointerUp={() => {
+            drag.current = null;
+            setPanning(false);
+          }}
+          onPointerCancel={() => {
+            drag.current = null;
+            setPanning(false);
+          }}
         >
-          {files.map((entry, index) => (
-            <Button
-              key={isArtifact(entry) ? entry.id : index}
-              ref={index === selected ? activeThumbnail : undefined}
-              variant="secondary"
-              aria-label={t("mediaPreviewNamedImage", { position: index + 1, name: entry.name })}
-              aria-current={index === selected ? "true" : undefined}
-              className={`size-16 shrink-0 overflow-hidden p-0 sm:size-24 ${index === selected ? "ring-2 ring-primary ring-offset-2" : ""}`}
-              onClick={() => onSelect(index)}
-            >
-              <Thumbnail file={entry} cover />
-            </Button>
-          ))}
-        </nav>
-      )}
+          {image.error ? (
+            <div role="alert" className="m-auto text-center">
+              <p>{t(previewFailureKey(file))}</p>
+              <Button variant="secondary" className="mt-3" onClick={image.retry}>
+                {t("mediaRetryPreview")}
+              </Button>
+            </div>
+          ) : image.url ? (
+            <img
+              alt={file.name}
+              src={image.url}
+              draggable={false}
+              onDoubleClick={toggleQuickZoom}
+              onError={image.fail}
+              onLoad={(event) =>
+                setDimensions({
+                  width: event.currentTarget.naturalWidth,
+                  height: event.currentTarget.naturalHeight,
+                })
+              }
+              className="m-auto max-w-none shrink-0 rounded-xl bg-card object-contain shadow-2xl ring-1 ring-border/70 select-none"
+              style={
+                dimensions.width
+                  ? {
+                      width: (dimensions.width * scale) / 100,
+                      height: (dimensions.height * scale) / 100,
+                    }
+                  : { maxWidth: "100%", maxHeight: "100%" }
+              }
+            />
+          ) : (
+            <p role="status" className="m-auto text-sm text-muted-foreground">
+              {t("loadingPreview")}
+            </p>
+          )}
+        </div>
+        {files.length > 1 && <div aria-hidden="true" className="hidden sm:order-3 sm:block sm:w-[72px] sm:shrink-0" />}
+      </div>
     </MediaPreview>
   );
 }

@@ -54,6 +54,7 @@ export function LocalPdfPreview({
       currentPage={currentPage}
       fit={fill ? "page" : "width"}
       fileName={file.name}
+      onClose={onExpand ? undefined : () => setExpanded(false)}
       onExpand={onExpand}
       onPageChange={setCurrentPage}
       outline={pages.map((entry) => ({
@@ -105,6 +106,7 @@ export function LocalPdfPreview({
       <MediaPreview
         open={expanded}
         onOpenChange={setExpanded}
+        hideHeader
         title={file.name}
         description={t("mediaSourcePdfPosition", { page: currentPage, count: pages.length })}
         viewportClassName="bg-card p-0 text-foreground sm:p-0"

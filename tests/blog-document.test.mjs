@@ -619,7 +619,7 @@ test("resized table columns retain widths through merged cells and rows in publi
   ];
   const partial = renderBlogDocument(validateBlogDocument(value)).html;
   expect(partial).toMatch(/<colgroup><col><col style="width:220px"><\/colgroup>/);
-  expect(partial).toMatch(/min-width:245px/);
+  expect(partial).toMatch(/min-width:340px/);
   value.body.content[0].content.push({
     type: "tableRow",
     content: [cell("Auto"), cell("Legacy conflicting width", { colwidth: [300] })],

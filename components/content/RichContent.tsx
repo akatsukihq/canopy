@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CheckboxControl, Toaster } from "@/components/ui/index.tsx";
 import { MermaidDiagram } from "./MermaidDiagram";
+import { ImagePreviewOverlay } from "./ImagePreview";
 import { CopyCode } from "./CopyCode";
 import { WorkflowRecipeCard } from "./WorkflowRecipeCard";
 import codeStyles from "./codeHighlight.module.css";
@@ -58,6 +59,7 @@ type Enhancement =
     } & (
       | { kind: "code"; source: string }
       | { kind: "diagram"; source: string }
+      | { kind: "image"; src: string; alt: string; caption: string | null }
       | {
           kind: "workflow";
           source: string;
@@ -103,6 +105,7 @@ export function RichContent({
   showToaster = false,
   deferSections = false,
   collapsibleCodeBlocks = false,
+  previewImages = false,
   highlightCode,
 }: {
   html: string;
@@ -110,6 +113,7 @@ export function RichContent({
   showToaster?: boolean;
   deferSections?: boolean;
   collapsibleCodeBlocks?: boolean;
+  previewImages?: boolean;
   /** Trusted syntax markup from the tool's asynchronous highlighter. */
   highlightCode?: (code: string, language?: string) => Promise<string>;
 }) {
@@ -153,11 +157,14 @@ export function RichContent({
         );
       }
     }
-    const targets = Array.from(
-      root.querySelectorAll<HTMLElement>(
-        'section[data-workflow-recipe], pre > code, [data-task-checkbox], li > input[type="checkbox"]:first-child, li > p > input[type="checkbox"]:first-child',
-      ),
-    ).filter((element) => !(element.matches("pre > code") && element.closest("section[data-workflow-recipe]")));
+    const selector = previewImages
+      ? 'section[data-workflow-recipe], pre > code, [data-task-checkbox], li > input[type="checkbox"]:first-child, li > p > input[type="checkbox"]:first-child, img[src]'
+      : 'section[data-workflow-recipe], pre > code, [data-task-checkbox], li > input[type="checkbox"]:first-child, li > p > input[type="checkbox"]:first-child';
+    const targets = Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(
+      (element) =>
+        !(element.matches("pre > code") && element.closest("section[data-workflow-recipe]")) &&
+        !(element.matches("img[src]") && (element.closest("a") || element.closest("section[data-workflow-recipe]"))),
+    );
     const enhance = (element: HTMLElement) => {
       const document = element.ownerDocument;
       const key = `${runId}-${entries.length}`;
@@ -254,6 +261,24 @@ export function RichContent({
             original: pre,
           });
         }
+      } else if (element.matches("img[src]")) {
+        const img = element as HTMLImageElement;
+        const src = img.getAttribute("src") ?? "";
+        if (!src) return;
+        const container = document.createElement("div");
+        container.className = "relative block";
+        img.before(container);
+        container.append(img);
+        const caption = img.closest("figure")?.querySelector("figcaption")?.textContent?.trim() || null;
+        entries.push({
+          kind: "image",
+          key,
+          src,
+          alt: img.getAttribute("alt") ?? "",
+          caption,
+          container,
+          original: img,
+        });
       } else {
         const container = document.createElement("span");
         const nativeCheckbox = element.matches('input[type="checkbox"]');
@@ -396,7 +421,7 @@ export function RichContent({
           if (entry.previousId === null) entry.original.removeAttribute("id");
           else entry.original.id = entry.previousId;
           entry.container.before(entry.original);
-        } else if (entry.kind === "code") {
+        } else if (entry.kind === "code" || entry.kind === "image") {
           entry.container.before(entry.original);
         } else {
           entry.original.hidden = false;
@@ -404,7 +429,7 @@ export function RichContent({
         entry.container.remove();
       }
     };
-  }, [html, deferSections, highlightCode, collapsibleCodeBlocks, instanceId]);
+  }, [html, deferSections, highlightCode, collapsibleCodeBlocks, previewImages, instanceId]);
 
   return (
     <>
@@ -412,6 +437,7 @@ export function RichContent({
       <div
         ref={body}
         data-deferred-sections={deferSections ? "" : undefined}
+        data-preview-images={previewImages ? "true" : undefined}
         className={`${bodyStyles.body} ${contentStyles.content} ${codeStyles.highlight}${deferSections ? ` ${contentStyles.deferred}` : ""}${className ? ` ${className}` : ""}`}
         dangerouslySetInnerHTML={markup}
       />
@@ -424,6 +450,8 @@ export function RichContent({
               <CopyCode code={entry.source} />
             ) : entry.kind === "diagram" ? (
               <MermaidDiagram source={entry.source} previewable />
+            ) : entry.kind === "image" ? (
+              <ImagePreviewOverlay src={entry.src} alt={entry.alt} caption={entry.caption} />
             ) : entry.kind === "workflow" ? (
               <WorkflowRecipeCard
                 workflowJson={entry.source}

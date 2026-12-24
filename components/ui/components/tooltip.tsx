@@ -5,6 +5,28 @@ import { Tooltip as TooltipPrimitive } from "radix-ui";
 
 import { cn } from "../lib/utils.ts";
 
+let lastInteractionWasKeyboard = false;
+let interactionListenersBound = false;
+
+function ensureInteractionListeners() {
+  if (interactionListenersBound || typeof window === "undefined") return;
+  interactionListenersBound = true;
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      lastInteractionWasKeyboard = true;
+    },
+    true,
+  );
+  const markPointer = () => {
+    lastInteractionWasKeyboard = false;
+  };
+  window.addEventListener("pointerdown", markPointer, true);
+  window.addEventListener("mousedown", markPointer, true);
+  window.addEventListener("touchstart", markPointer, true);
+}
+
 function TooltipProvider({ delayDuration = 300, ...props }: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
   return <TooltipPrimitive.Provider data-slot="tooltip-provider" delayDuration={delayDuration} {...props} />;
 }
@@ -13,8 +35,25 @@ function Tooltip(props: React.ComponentProps<typeof TooltipPrimitive.Root>) {
   return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
 }
 
-function TooltipTrigger(props: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
+function TooltipTrigger({ onFocus, ...props }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
+  React.useEffect(() => {
+    ensureInteractionListeners();
+  }, []);
+
+  return (
+    <TooltipPrimitive.Trigger
+      data-slot="tooltip-trigger"
+      onFocus={(event) => {
+        onFocus?.(event);
+        // Prevent programmatic auto-focus (e.g. Dialog/Popover open or return-focus after click)
+        // from popping tooltips open uninvited; keyboard Tab/arrow focus still opens tooltips.
+        if (!lastInteractionWasKeyboard) {
+          event.preventDefault();
+        }
+      }}
+      {...props}
+    />
+  );
 }
 
 function TooltipContent({
