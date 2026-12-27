@@ -95,6 +95,7 @@ export function SuiteQuickOverview({
     media: 0,
     pdf: 0,
     design: 0,
+    downloaders: 0,
   };
   for (const tool of tools) {
     counts[tool.app] += 1;

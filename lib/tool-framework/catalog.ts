@@ -352,7 +352,13 @@ function resolveListingText(translations: ToolTranslations, locale: Locale, keyw
 }
 
 function buildToolListing(row: ListingRow, requestedLocale: Locale): CatalogToolListing | null {
-  if (row.app === "paperwork" || !isToolAvailable(row) || !isValidToolSlug(row.app, row.slug)) return null;
+  if (
+    row.app === "paperwork" ||
+    row.app === "downloaders" ||
+    !isToolAvailable(row) ||
+    !isValidToolSlug(row.app, row.slug)
+  )
+    return null;
   const definitionKey = definitionKeyOf(row.toolId);
   if (!definitionKey) return null;
   if (row.specToolId !== row.toolId || row.specApp !== row.app || !isCategoryKey(row.specCategory)) return null;
@@ -466,7 +472,7 @@ const loadCatalog = cache(async (locale: Locale = defaultLocale, app?: PublicToo
     const built = await Promise.all(
       rows
         .filter(isToolAvailable)
-        .filter((row) => row.app !== "paperwork" && isValidToolSlug(row.app, row.slug))
+        .filter((row) => row.app !== "paperwork" && row.app !== "downloaders" && isValidToolSlug(row.app, row.slug))
         .map((row) => buildTool(row, contentByToolId.get(row.toolId) ?? null, locale, limits)),
     );
     const tools = built
@@ -698,7 +704,7 @@ export const relatedTools = cache(
   async (toolId: string, locale: Locale = defaultLocale): Promise<readonly CatalogToolListing[]> => {
     const rows = await loadDiscoveryRows(locale, undefined, undefined, toolId);
     const row = rows[0];
-    if (!row || row.tool.app === "paperwork" || !isToolAvailable(row.tool)) return [];
+    if (!row || row.tool.app === "paperwork" || row.tool.app === "downloaders" || !isToolAvailable(row.tool)) return [];
     const source = await resolveToolSource(row.tool, row.content);
     if (!source) return [];
     const tools = await loadToolListings(undefined, locale);

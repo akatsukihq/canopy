@@ -116,6 +116,7 @@
     "drizzle-orm": "^0.45.2",
     "fflate": "^0.8.3",
     "heic-to": "1.5.2",
+    "hls.js": "^1.7.5",
     "js-yaml": "^5.2.2",
     "jsbarcode": "^3.12.3",
     "jsqr": "^1.4.0",

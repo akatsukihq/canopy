@@ -89,6 +89,16 @@ const FALLBACK_GROUPS: readonly Ecosystem[] = [
     navTier: "more",
     tools: [],
   },
+  {
+    categories: [],
+    categoryGroups: [],
+    count: 1,
+    href: "/downloaders",
+    id: "downloaders",
+    label: "Downloaders",
+    navTier: "more",
+    tools: [],
+  },
 ];
 
 const KNOWN_FAMILY_IDS = new Set(["pdf", "developer", "media", "design", "documents"]);

@@ -1,6 +1,7 @@
 import {
   categoriesForGroup,
   groupsForApp,
+  isFrameworkToolApp,
   ORDERED_TOOL_FAMILIES,
   TOOL_CATEGORIES,
   TOOL_CATEGORY_GROUPS,
@@ -20,7 +21,20 @@ export async function GET(request?: Request) {
     const messages = getCommonMessages(locale);
     const groups = ORDERED_TOOL_FAMILIES.map((ecosystem) => {
       const matchingTools = tools.filter((tool) => tool.app === ecosystem.app);
-      const previews = matchingTools.map(({ href, icon, name, toolId }) => ({ href, icon, name, toolId }));
+      const previews =
+        ecosystem.app === "downloaders" && matchingTools.length === 0
+          ? [
+              {
+                href: localizeHref("/downloaders/terabox", locale),
+                icon: {
+                  kind: "svg" as const,
+                  svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>',
+                },
+                name: "TeraBox Downloader & Viewer",
+                toolId: "downloaders.terabox",
+              },
+            ]
+          : matchingTools.map(({ href, icon, name, toolId }) => ({ href, icon, name, toolId }));
       const categories = ecosystem.isFrameworkApp
         ? Object.entries(TOOL_CATEGORIES)
             .filter(([, category]) => category.app === ecosystem.app)
@@ -32,31 +46,30 @@ export async function GET(request?: Request) {
             }))
             .filter((item) => item.count > 0)
         : [];
-      const categoryGroups =
-        ecosystem.app !== "paperwork"
-          ? groupsForApp(ecosystem.app)
-              .map((groupKey) => {
-                const subKeys = categoriesForGroup(groupKey);
-                const subcategories = subKeys
-                  .map((subKey) => ({
-                    count: matchingTools.filter((tool) => tool.categoryKey === subKey).length,
-                    href: localizeHref(`${ecosystem.href}?category=${encodeURIComponent(subKey)}`, locale),
-                    key: subKey,
-                    label: messages.Categories[subKey as keyof typeof messages.Categories],
-                  }))
-                  .filter((sub) => sub.count > 0);
-                return {
-                  count: subcategories.reduce((sum, sub) => sum + sub.count, 0),
-                  href: localizeHref(`${ecosystem.href}?group=${encodeURIComponent(groupKey)}`, locale),
-                  key: groupKey,
-                  label:
-                    messages.Categories[groupKey as keyof typeof messages.Categories] ??
-                    TOOL_CATEGORY_GROUPS[groupKey].label,
-                  subcategories,
-                };
-              })
-              .filter((group) => group.count > 0)
-          : [];
+      const categoryGroups = isFrameworkToolApp(ecosystem.app)
+        ? groupsForApp(ecosystem.app)
+            .map((groupKey) => {
+              const subKeys = categoriesForGroup(groupKey);
+              const subcategories = subKeys
+                .map((subKey) => ({
+                  count: matchingTools.filter((tool) => tool.categoryKey === subKey).length,
+                  href: localizeHref(`${ecosystem.href}?category=${encodeURIComponent(subKey)}`, locale),
+                  key: subKey,
+                  label: messages.Categories[subKey as keyof typeof messages.Categories],
+                }))
+                .filter((sub) => sub.count > 0);
+              return {
+                count: subcategories.reduce((sum, sub) => sum + sub.count, 0),
+                href: localizeHref(`${ecosystem.href}?group=${encodeURIComponent(groupKey)}`, locale),
+                key: groupKey,
+                label:
+                  messages.Categories[groupKey as keyof typeof messages.Categories] ??
+                  TOOL_CATEGORY_GROUPS[groupKey].label,
+                subcategories,
+              };
+            })
+            .filter((group) => group.count > 0)
+        : [];
 
       return {
         app: ecosystem.app,
@@ -66,8 +79,8 @@ export async function GET(request?: Request) {
         navTier: ecosystem.navTier,
         categories,
         categoryGroups,
-        count: matchingTools.length,
-        tools: ecosystem.app === "paperwork" ? previews : previews.slice(0, 4),
+        count: previews.length,
+        tools: !ecosystem.isFrameworkApp ? previews : previews.slice(0, 4),
       };
     });
     return Response.json({ groups });

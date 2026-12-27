@@ -39,7 +39,7 @@ test("ecosystem groups use the public catalog, preserve previews and counts, and
   state.tools = tools;
   state.failure = false;
   const { groups } = await (await GET()).json();
-  expect(groups.map(({ id }) => id)).toEqual(["pdf", "developer", "media", "design", "documents"]);
+  expect(groups.map(({ id }) => id)).toEqual(["pdf", "developer", "media", "design", "documents", "downloaders"]);
   for (const [index, app] of apps.entries()) {
     const matching = tools.filter((tool) => tool.app === app);
     expect(groups[index].count).toBe(5);
@@ -66,9 +66,15 @@ test("ecosystem groups use the public catalog, preserve previews and counts, and
   }
 
   state.tools = [];
+  const emptyGroups = (await (await GET()).json()).groups;
   expect(
-    (await (await GET()).json()).groups.every((group) => group.count === 0 && group.tools.length === 0),
+    emptyGroups
+      .filter((group) => group.id !== "downloaders")
+      .every((group) => group.count === 0 && group.tools.length === 0),
   ).toBeTruthy();
+  const downloadersGroup = emptyGroups.find((group) => group.id === "downloaders");
+  expect(downloadersGroup.count).toBe(1);
+  expect(downloadersGroup.tools[0].href).toBe("/downloaders/terabox");
   state.failure = true;
   const failed = await GET();
   expect(failed.status).toBe(500);

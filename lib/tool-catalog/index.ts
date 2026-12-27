@@ -48,6 +48,7 @@ export const reservedToolSlugs = {
   media: ["api"],
   pdf: ["api"],
   design: ["api"],
+  downloaders: ["api"],
 } as const satisfies Readonly<Record<ToolApp, readonly string[]>>;
 
 export const TOOL_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -136,6 +137,7 @@ export function mergeToolManifest(managedTools: unknown, manifest: readonly Tool
     media: 0,
     pdf: 0,
     design: 0,
+    downloaders: 0,
   };
 
   return manifest.map((entry) => {

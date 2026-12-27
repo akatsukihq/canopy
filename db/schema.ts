@@ -230,7 +230,9 @@ export const managedToolsTable = pgTable(
   "managed_tools",
   {
     toolId: text("tool_id").primaryKey(),
-    app: text("app").$type<"paperwork" | "devtools" | "media" | "pdf" | "design">().notNull(),
+    // TODO(migration): the DB CHECK constraint managed_tools_app_check (db/migration/0025-tool-families) still only allows
+    // paperwork/devtools/media/pdf/design. Add a migration including 'downloaders' before any code writes a downloaders row.
+    app: text("app").$type<"paperwork" | "devtools" | "media" | "pdf" | "design" | "downloaders">().notNull(),
     slug: text("slug"),
     /** Uploaded icon as a `MediaRef` (lib/media); untrusted JSON, validated where it is loaded. */
     icon: jsonb("icon").$type<unknown>(),

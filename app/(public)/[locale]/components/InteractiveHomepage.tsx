@@ -123,6 +123,7 @@ const SUITE_BADGE: Readonly<Record<MatchableTool["app"], string>> = {
   pdf: "PDF",
   design: "Design",
   paperwork: "Paperwork",
+  downloaders: "Downloaders",
 };
 
 const PLACEHOLDER_EXAMPLES = [

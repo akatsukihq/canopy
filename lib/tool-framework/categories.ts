@@ -8,12 +8,12 @@
 export const FRAMEWORK_TOOL_APPS = ["devtools", "media", "pdf", "design"] as const;
 export type ToolApp = (typeof FRAMEWORK_TOOL_APPS)[number];
 
-export const ALL_TOOL_APPS = ["pdf", "devtools", "media", "design", "paperwork"] as const;
+export const ALL_TOOL_APPS = ["pdf", "devtools", "media", "design", "paperwork", "downloaders"] as const;
 export type PublicToolApp = (typeof ALL_TOOL_APPS)[number];
 
 export type ToolFamily = {
   readonly app: PublicToolApp;
-  readonly id: "pdf" | "developer" | "media" | "design" | "documents";
+  readonly id: "pdf" | "developer" | "media" | "design" | "documents" | "downloaders";
   readonly label: string;
   readonly href: string;
   readonly navTier: "primary" | "more";
@@ -68,6 +68,16 @@ export const TOOL_FAMILIES = {
     id: "documents",
     label: "Documents",
     href: "/paperwork",
+    navTier: "more",
+    isFrameworkApp: false,
+    isFileProcessorSuite: false,
+    saveEligible: false,
+  },
+  downloaders: {
+    app: "downloaders",
+    id: "downloaders",
+    label: "Downloaders",
+    href: "/downloaders",
     navTier: "more",
     isFrameworkApp: false,
     isFileProcessorSuite: false,

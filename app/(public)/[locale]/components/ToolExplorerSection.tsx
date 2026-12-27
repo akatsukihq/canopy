@@ -11,7 +11,7 @@ import type { MatchableTool } from "@/lib/tool-framework/inputMatcher";
 import { SmoothHeight } from "./SmoothHeight";
 import styles from "./homeInteractive.module.css";
 
-type SuiteFilter = "all" | "pdf" | "devtools" | "media" | "design" | "paperwork";
+type SuiteFilter = "all" | MatchableTool["app"];
 
 const SUITE_TABS: readonly { id: SuiteFilter; label: string }[] = [
   { id: "all", label: "All suites" },
@@ -20,6 +20,7 @@ const SUITE_TABS: readonly { id: SuiteFilter; label: string }[] = [
   { id: "media", label: "Media" },
   { id: "design", label: "Design" },
   { id: "paperwork", label: "Documents" },
+  { id: "downloaders", label: "Downloaders" },
 ];
 
 const SUITE_LABEL: Readonly<Record<MatchableTool["app"], string>> = {
@@ -28,6 +29,7 @@ const SUITE_LABEL: Readonly<Record<MatchableTool["app"], string>> = {
   media: "Media",
   design: "Design",
   paperwork: "Documents",
+  downloaders: "Downloaders",
 };
 
 const SUITE_DOT_CLASS: Readonly<Record<MatchableTool["app"], string>> = {
@@ -36,6 +38,7 @@ const SUITE_DOT_CLASS: Readonly<Record<MatchableTool["app"], string>> = {
   media: "bg-[#0284C7]",
   design: "bg-[#7C3AED]",
   paperwork: "bg-success",
+  downloaders: "bg-[#0284C7]",
 };
 
 const FLAGSHIP_PRIORITY_ORDER: readonly string[] = [
@@ -143,6 +146,7 @@ export function ToolExplorerSection({
       media: 0,
       design: 0,
       paperwork: 0,
+      downloaders: 0,
     };
     for (const tool of tools) {
       counts[tool.app] += 1;

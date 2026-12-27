@@ -195,7 +195,7 @@ export default async function ToolContentPage({
               />
             ) : null}
 
-            {section === "definition" && managedRow && tool.app !== "paperwork" ? (
+            {section === "definition" && managedRow && tool.app !== "paperwork" && tool.app !== "downloaders" ? (
               <ToolDefinitionEditor
                 app={tool.app}
                 hasDraft={tool.hasSpecDraft}

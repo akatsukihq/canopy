@@ -260,6 +260,9 @@ importers:
       heic-to:
         specifier: 1.5.2
         version: 1.5.2
+      hls.js:
+        specifier: ^1.7.5
+        version: 1.7.5
       js-yaml:
         specifier: ^5.2.2
         version: 5.2.2
@@ -5415,6 +5418,9 @@ packages:
   highlight.js@11.11.2:
     resolution: {integrity: sha512-oaXMACAU0kzOMXBjWpNcX+vlwSBCIAiZ9BHa7gA15NOTtT2L/l8OSZDuqS2XppOhZBPJ7hm4o8ep2kyuip2uEQ==}
     engines: {node: '>=12.0.0'}
+
+  hls.js@1.7.5:
+    resolution: {integrity: sha512-QeE7+eC4fQ5LoeUbfg86tf6M5Nr9LMPMtRCRN42SsKM7AAKGjNULFFlWfKlNZDtBbFBmwQ8VM/pKIcx7TvNE5g==}
 
   hotkeys-js@4.0.4:
     resolution: {integrity: sha512-hseNiqaskxSnujuGp8aRMLJfcjaFiTSS0I2GQhqru82N/sx6CGyUf6pvU5X1iycvw2EqmvILkFIb5OzYFXY+9A==}
@@ -12358,6 +12364,8 @@ snapshots:
   heic-to@1.5.2: {}
 
   highlight.js@11.11.2: {}
+
+  hls.js@1.7.5: {}
 
   hotkeys-js@4.0.4: {}
 
