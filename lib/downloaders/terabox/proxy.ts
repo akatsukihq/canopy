@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
-import { isAllowedUpstreamHost, isFirstPartyTeraBoxHost, isSafeUpstreamUrl } from "./resolver.ts";
+import { isAllowedUpstreamHost, isSafeUpstreamUrl } from "./contracts.ts";
+import { isFirstPartyTeraBoxHost } from "./resolver.ts";
 import { signSegmentUrl, verifyMediaCapability, verifySegmentSignature, type StoredMediaRecord } from "./tokens.ts";
 
 /**
@@ -10,8 +11,6 @@ import { signSegmentUrl, verifyMediaCapability, verifySegmentSignature, type Sto
 
 const MAX_REDIRECTS = 8;
 const SAFE_RANGE_PATTERN = /^bytes=\d*-\d*$/;
-const MAX_THUMBNAIL_BYTES = 5 * 1024 * 1024;
-const THUMB_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 // Media is served from our origin, so sandbox it; PDFs are exempt because Chrome's viewer breaks under sandbox.
 const MEDIA_CSP = "sandbox; default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'";
 
@@ -294,7 +293,7 @@ export async function handleTeraBoxMediaRequest(options: {
     ({ response: upstream } = await fetchFollowingSafeRedirects(record.upstreamUrl, {
       method: options.method,
       cookieHeader: record.cookieHeader,
-      rangeHeader: record.mode === "thumb" ? null : safeRangeHeader(options.rangeHeader),
+      rangeHeader: safeRangeHeader(options.rangeHeader),
       fetchImpl: options.fetchImpl ?? fetch,
       signal: options.signal,
     }));
@@ -308,18 +307,6 @@ export async function handleTeraBoxMediaRequest(options: {
 
   if (!upstream.ok && upstream.status !== 206) return upstreamStatusError(upstream.status);
 
-  const upstreamContentLength = Number.parseInt(upstream.headers.get("content-length") ?? "", 10);
-  if (
-    record.mode === "thumb" &&
-    Number.isFinite(upstreamContentLength) &&
-    upstreamContentLength > MAX_THUMBNAIL_BYTES
-  ) {
-    return Response.json(
-      { code: "UPSTREAM_FAILED", error: "Thumbnail exceeded the allowed size." },
-      { status: 502, headers: { "Cache-Control": "no-store" } },
-    );
-  }
-
   const headers = new Headers({
     "Cache-Control": "private, no-store",
     "X-Content-Type-Options": "nosniff",
@@ -327,12 +314,7 @@ export async function handleTeraBoxMediaRequest(options: {
   });
 
   // Never trust upstream Content-Type for stream/download: record.mime comes from the extension allowlist.
-  if (record.mode === "thumb") {
-    const upstreamType = upstream.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() ?? "";
-    headers.set("Content-Type", THUMB_IMAGE_TYPES.has(upstreamType) ? upstreamType : "image/jpeg");
-  } else {
-    headers.set("Content-Type", record.mime);
-  }
+  headers.set("Content-Type", record.mime);
   if (record.mime !== "application/pdf") headers.set("Content-Security-Policy", MEDIA_CSP);
 
   const { ascii, encoded } = sanitizeDownloadFilename(record.fileName);

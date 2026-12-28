@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   classifyTeraBoxFile,
+  isSafeUpstreamUrl,
   normalizeTeraBoxShareUrl,
   validateTeraBoxShareUrl,
 } from "../lib/downloaders/terabox/contracts.ts";
@@ -14,9 +15,9 @@ import {
   verifySegmentSignature,
 } from "../lib/downloaders/terabox/tokens.ts";
 import {
+  clearTeraBoxResolverCaches,
   extractPageTokens,
   isFirstPartyTeraBoxHost,
-  isSafeUpstreamUrl,
   parseConfiguredCookies,
   resolveTeraBoxShare,
   TeraBoxResolverError,
@@ -33,6 +34,7 @@ beforeEach(() => {
   toolAccess.available = true;
   resetIpRateLimiter();
   clearMediaCapabilityStore();
+  clearTeraBoxResolverCaches();
 });
 
 test("TeraBox streaming routes return the TeraBox-shaped 404 when the tool is disabled", async () => {
@@ -226,6 +228,7 @@ describe("TeraBox resolver and streaming proxy", () => {
               size: "2097152",
               isdir: 0,
               dlink: "https://d.terabox.com/file/55502",
+              thumbs: { url3: "https://data.terabox.com/thumbnail/55502?size=c360_u270" },
             },
           ],
         });
@@ -259,6 +262,10 @@ describe("TeraBox resolver and streaming proxy", () => {
       playableInline: true,
     });
     expect(resolved.files[0]?.streamUrl).toMatch(/^\/api\/downloads\/terabox\/media\//);
+    // Thumbnails are returned as the raw HTTPS CDN URL, not a proxy token.
+    expect(resolved.files[0]?.thumbnailUrl).toBe("https://data.teraboxcdn.com/thumb/55501.jpg");
+    // data.terabox.com resets TLS on some networks, so it is swapped for the identical data.terabox.app host.
+    expect(resolved.files[1]?.thumbnailUrl).toBe("https://data.terabox.app/thumbnail/55502?size=c360_u270");
     expect(resolved.files[1]).toMatchObject({
       name: "raw-movie.mkv",
       playableInline: false,
@@ -692,13 +699,6 @@ describe("TeraBox hardening", () => {
     const pdf = await serve({ fileName: "a.pdf", mime: "application/pdf", mode: "stream" }, "text/html");
     expect(pdf.headers.get("content-type")).toBe("application/pdf");
     expect(pdf.headers.get("content-security-policy")).toBeNull();
-
-    const svgThumb = await serve({ fileName: "t.jpg", mime: "image/jpeg", mode: "thumb" }, "image/svg+xml");
-    expect(svgThumb.headers.get("content-type")).toBe("image/jpeg");
-    expect(svgThumb.headers.get("content-security-policy")).toContain("sandbox");
-
-    const pngThumb = await serve({ fileName: "t.jpg", mime: "image/jpeg", mode: "thumb" }, "image/png");
-    expect(pngThumb.headers.get("content-type")).toBe("image/png");
   });
 });
 
@@ -1003,11 +1003,125 @@ describe("TeraBox shorturlinfo listing and HLS playback", () => {
 
     await expect(
       resolveTeraBoxShare({
-        url: "https://1024terabox.com/s/1foldKey12",
+        url: "https://1024terabox.com/s/1foldKey34",
         clientIp: IP,
         env,
         fetchImpl: folderFetch([folder]),
       }),
     ).rejects.toMatchObject({ code: "VERIFICATION_REQUIRED" });
+  });
+});
+
+describe("TeraBox session and listing caches", () => {
+  const env = {
+    TERABOX_COOKIE: "ndus=operator_ndus_value",
+    TERABOX_SIGNING_SECRET: "test-signing-secret-at-least-32-chars",
+  };
+  const PAGE_HTML = `fn%28%22JSTOKEN9876543210ABCDEF%22%29 dp-logid=1234567890&`;
+  const IP = "203.0.113.5";
+  const fileEntry = (id) => ({
+    fs_id: id,
+    server_filename: `file-${id}.mp4`,
+    path: `/file-${id}.mp4`,
+    size: "10",
+    isdir: 0,
+    dlink: `https://d.terabox.com/file/${id}`,
+  });
+
+  // Share pages redirect to dm.terabox.com like the real site; shorturlinfo answers per `infoReply`.
+  const cacheFetch =
+    (calls, infoReply = () => Response.json({ errno: 0, list: [fileEntry("1")] })) =>
+    async (input) => {
+      const target = String(input);
+      calls.push(target);
+      const page = /^https:\/\/terabox\.com\/s\/1(\w+)$/.exec(target);
+      if (page) {
+        return new Response(null, {
+          status: 302,
+          headers: { location: `https://dm.terabox.com/sharing/link?surl=${page[1]}` },
+        });
+      }
+      if (target.startsWith("https://dm.terabox.com/sharing/link?")) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return new Response(PAGE_HTML, { status: 200, headers: { "set-cookie": "browserid=BID; path=/" } });
+      }
+      if (target.startsWith("https://dm.terabox.com/api/shorturlinfo?")) return infoReply(target);
+      return new Response("Not found", { status: 404 });
+    };
+  const resolve = (shareKey, fetchImpl, extra = {}) =>
+    resolveTeraBoxShare({ url: `https://terabox.com/s/1${shareKey}`, clientIp: IP, env, fetchImpl, ...extra });
+  const isPage = (target) => !target.includes("/api/");
+
+  test("a warm session lists another share with exactly one upstream call", async () => {
+    const calls = [];
+    await resolve("shareAAA1", cacheFetch(calls));
+    expect(calls.filter(isPage)).toHaveLength(2);
+
+    calls.length = 0;
+    const resolved = await resolve("shareBBB2", cacheFetch(calls));
+    expect(calls).toHaveLength(1);
+    expect(new URL(calls[0]).searchParams.get("shorturl")).toBe("1shareBBB2");
+    expect(new URL(calls[0]).searchParams.get("jsToken")).toBe("JSTOKEN9876543210ABCDEF");
+    expect(resolved).toMatchObject({ shareKey: "shareBBB2", fileCount: 1 });
+  });
+
+  test("a stale session is re-bootstrapped once and the resolve succeeds", async () => {
+    await resolve("shareAAA1", cacheFetch([]));
+
+    const calls = [];
+    let infoCalls = 0;
+    const staleThenOk = cacheFetch(calls, () =>
+      ++infoCalls === 1
+        ? Response.json({ errno: 400210, errmsg: "need verify_v2" })
+        : Response.json({ errno: 0, list: [fileEntry("2")] }),
+    );
+    const resolved = await resolve("shareBBB2", staleThenOk);
+    expect(resolved.files[0]?.name).toBe("file-2.mp4");
+    expect(infoCalls).toBe(2);
+    expect(calls.filter(isPage)).toHaveLength(2);
+
+    // Share errors are not session failures and do not trigger a re-bootstrap.
+    const missingCalls = [];
+    await expect(
+      resolve(
+        "shareCCC3",
+        cacheFetch(missingCalls, () => Response.json({ errno: -7 })),
+      ),
+    ).rejects.toMatchObject({ code: "SHARE_NOT_FOUND" });
+    expect(missingCalls).toHaveLength(1);
+  });
+
+  test("a failed bootstrap is not cached", async () => {
+    const failing = async () => new Response("<html>no tokens</html>", { status: 200 });
+    await expect(resolve("shareAAA1", failing)).rejects.toMatchObject({ code: "UPSTREAM_FAILED" });
+
+    const calls = [];
+    await resolve("shareAAA1", cacheFetch(calls));
+    expect(calls.filter(isPage).length).toBeGreaterThan(0);
+  });
+
+  test("a cached listing makes no upstream calls and still mints fresh tokens per client IP", async () => {
+    const first = await resolve("shareAAA1", cacheFetch([]));
+
+    const calls = [];
+    const again = await resolve("shareAAA1", cacheFetch(calls), { clientIp: "198.51.100.9" });
+    expect(calls).toHaveLength(0);
+    expect(again.files[0]?.name).toBe(first.files[0]?.name);
+    expect(again.files[0]?.downloadUrl).not.toBe(first.files[0]?.downloadUrl);
+    const tokenOf = (url) => decodeURIComponent(url.split("/").pop());
+    expect(verifyMediaCapability(tokenOf(again.files[0].downloadUrl), "198.51.100.9", { env }).ok).toBe(true);
+
+    // A different password is a different listing.
+    await resolve("shareAAA1", cacheFetch(calls), { password: "abcd" });
+    expect(calls).toHaveLength(1);
+  });
+
+  test("concurrent cold resolves share one bootstrap", async () => {
+    const calls = [];
+    const fetchImpl = cacheFetch(calls);
+    const results = await Promise.all(["shareAAA1", "shareBBB2", "shareCCC3"].map((key) => resolve(key, fetchImpl)));
+    expect(results.map((result) => result.shareKey)).toEqual(["shareAAA1", "shareBBB2", "shareCCC3"]);
+    expect(calls.filter(isPage)).toHaveLength(2);
+    expect(calls.filter((target) => target.includes("/api/shorturlinfo"))).toHaveLength(3);
   });
 });

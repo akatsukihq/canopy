@@ -108,9 +108,17 @@ test("resolves the share bound to the client IP and returns links the workspace 
   expect(readTeraBoxShare(result)).toEqual(share);
 });
 
-test("the workspace reader rejects links outside the signed media proxy", () => {
-  const foreign = { ...share.files[0], hlsUrl: "https://evil.example/stream.m3u8" };
-  expect(readTeraBoxShare({ render: "none", teraBox: { ...share, files: [foreign] } })).toBeNull();
+test("the workspace reader keeps media on the signed proxy and thumbnails on HTTPS TeraBox hosts", () => {
+  const withFile = (patch) => ({ render: "none", teraBox: { ...share, files: [{ ...share.files[0], ...patch }] } });
+  const teraBoxThumb = "https://data.terabox.app/thumbnail/abc?size=c360_u270";
+  for (const field of ["streamUrl", "downloadUrl", "hlsUrl"]) {
+    // Only the signed proxy may feed a player or download link, even a TeraBox CDN URL may not.
+    expect(readTeraBoxShare(withFile({ [field]: teraBoxThumb }))).toBeNull();
+  }
+  expect(readTeraBoxShare(withFile({ thumbnailUrl: teraBoxThumb }))).not.toBeNull();
+  expect(readTeraBoxShare(withFile({ thumbnailUrl: "https://evil.example/t.jpg" }))).toBeNull();
+  expect(readTeraBoxShare(withFile({ thumbnailUrl: "http://data.terabox.app/thumbnail/abc" }))).toBeNull();
+  expect(readTeraBoxShare(withFile({ thumbnailUrl: "/api/downloads/terabox/media/x" }))).toBeNull();
   expect(readTeraBoxShare({ render: "text", text: "", teraBox: share })).toBeNull();
 });
 

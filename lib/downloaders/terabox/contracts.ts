@@ -42,6 +42,49 @@ export const TERABOX_SHARE_HOSTS = [
 
 const SHARE_HOST_SET = new Set<string>(TERABOX_SHARE_HOSTS);
 
+/** Hosts the server may fetch and the browser may load thumbnails from (HTTPS, no port or credentials). */
+const ALLOWED_UPSTREAM_HOST_SUFFIXES = [
+  "terabox.com",
+  "terabox.app",
+  "teraboxapp.com",
+  "teraboxcdn.com",
+  "1024terabox.com",
+  "1024tera.com",
+  "teraboxshare.com",
+  "teraboxlink.com",
+  "terasharelink.com",
+  "terafileshare.com",
+  "terasharefile.com",
+  "freeterabox.com",
+  "nephobox.com",
+  "momerybox.com",
+  "mirrobox.com",
+  "4funbox.com",
+  "terabox.fun",
+  "dubox.com",
+  "baidupcs.com",
+  "bcebos.com",
+] as const;
+
+export function isAllowedUpstreamHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  if (!host || host === "localhost" || /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(":")) {
+    return false;
+  }
+  return ALLOWED_UPSTREAM_HOST_SUFFIXES.some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
+}
+
+export function isSafeUpstreamUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:") return false;
+    if (parsed.username || parsed.password || parsed.port) return false;
+    return isAllowedUpstreamHost(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export type TeraBoxFileKind = "video" | "audio" | "image" | "pdf" | "other";
 
 export interface TeraBoxFileItem {

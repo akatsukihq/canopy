@@ -79,6 +79,9 @@ function parsePreviewSeconds(value: string | null | undefined): number | null {
 }
 
 /** HLS player: Safari plays natively; elsewhere hls.js loads only once the viewer starts playback. */
+// One stable 16:9 frame shared by placeholder, loading, error and playing states.
+const VIEWER_FRAME = "aspect-video w-full max-h-[min(60vh,460px)] bg-black";
+
 function HlsVideoPlayer({
   src,
   quality,
@@ -167,9 +170,9 @@ function HlsVideoPlayer({
 
   return (
     <div className="w-full">
-      <div className="relative w-full">
+      <div className={`relative ${VIEWER_FRAME}`}>
         <video
-          className="max-h-[460px] w-full rounded-lg bg-black"
+          className="h-full w-full object-contain"
           controls={started}
           onError={handleNativeError}
           playsInline
@@ -218,7 +221,7 @@ function DirectViewer({
   if (file.kind === "video")
     return (
       <video
-        className="max-h-[460px] w-full rounded-lg bg-black"
+        className={`${VIEWER_FRAME} object-contain`}
         controls
         onError={() => onError(t("workspace.videoFailed"))}
         playsInline
@@ -349,7 +352,9 @@ function ShareViewer({
               <DirectViewer file={file} key={directUrl} onError={setPlaybackError} src={directUrl!} />
             )
           ) : (
-            <div className="flex max-w-md flex-col items-center gap-3 p-6 text-center text-on-ink">
+            <div
+              className={`${VIEWER_FRAME} flex flex-col items-center justify-center gap-3 p-6 text-center text-on-ink`}
+            >
               <FileKindIcon className="size-8" kind={file.kind} />
               <Strong className="text-on-ink">
                 {playbackError ? t("workspace.playbackUnavailable") : t("workspace.previewUnavailable")}

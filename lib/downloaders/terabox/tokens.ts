@@ -3,12 +3,13 @@ import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 /**
  * Short-lived HMAC capability tokens and bounded server-side media record store.
  *
- * The browser never receives or supplies raw upstream TeraBox URLs or cookies.
+ * The browser never receives or supplies raw upstream TeraBox media URLs or cookies
+ * (public CDN thumbnails are the exception: they load directly from TeraBox).
  * Every /api/downloads/terabox/media/[token] request must carry an unexpired,
  * IP-bound HMAC token pointing to a server-verified record in memory.
  */
 
-export type MediaTokenMode = "stream" | "download" | "thumb" | "hls";
+export type MediaTokenMode = "stream" | "download" | "hls";
 
 export interface StoredMediaRecord {
   readonly id: string;

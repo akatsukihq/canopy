@@ -1,7 +1,9 @@
-import { randomInt } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import {
   classifyTeraBoxFile,
   extractTeraBoxShareKey,
+  isAllowedUpstreamHost,
+  isSafeUpstreamUrl,
   normalizeTeraBoxShareUrl,
   TERABOX_SHARE_HOSTS,
   type TeraBoxErrorCode,
@@ -15,29 +17,6 @@ import { issueMediaCapability, tokenTtlMs } from "./tokens.ts";
  * Uses only operator-configured session cookie(s) from process.env.TERABOX_COOKIES.
  * Never logs cookie values or bypasses CAPTCHA/verification challenges.
  */
-
-const ALLOWED_UPSTREAM_HOST_SUFFIXES = [
-  "terabox.com",
-  "terabox.app",
-  "teraboxapp.com",
-  "teraboxcdn.com",
-  "1024terabox.com",
-  "1024tera.com",
-  "teraboxshare.com",
-  "teraboxlink.com",
-  "terasharelink.com",
-  "terafileshare.com",
-  "terasharefile.com",
-  "freeterabox.com",
-  "nephobox.com",
-  "momerybox.com",
-  "mirrobox.com",
-  "4funbox.com",
-  "terabox.fun",
-  "dubox.com",
-  "baidupcs.com",
-  "bcebos.com",
-] as const;
 
 /** Registrable TeraBox domains that may receive the operator session cookie (CDN/storage hosts never do). */
 const FIRST_PARTY_DOMAINS = Array.from(new Set(TERABOX_SHARE_HOSTS.map((host) => host.replace(/^www\./, ""))));
@@ -73,28 +52,9 @@ export class TeraBoxResolverError extends Error {
   }
 }
 
-export function isAllowedUpstreamHost(hostname: string): boolean {
-  const host = hostname.toLowerCase();
-  if (!host || host === "localhost" || /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(":")) {
-    return false;
-  }
-  return ALLOWED_UPSTREAM_HOST_SUFFIXES.some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
-}
-
 export function isFirstPartyTeraBoxHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
   return FIRST_PARTY_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`));
-}
-
-export function isSafeUpstreamUrl(rawUrl: string): boolean {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== "https:") return false;
-    if (parsed.username || parsed.password || parsed.port) return false;
-    return isAllowedUpstreamHost(parsed.hostname);
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -518,7 +478,10 @@ function pickThumbnailUrl(entry: UpstreamListEntry): string | null {
   const candidates = [entry.thumbs?.url3, entry.thumbs?.url2, entry.thumbs?.url1, entry.thumbs?.icon];
   for (const candidate of candidates) {
     if (typeof candidate === "string" && isSafeUpstreamUrl(candidate)) {
-      return candidate;
+      // data.terabox.com resets TLS on some networks; data.terabox.app serves the same thumbnails.
+      const url = new URL(candidate);
+      if (url.hostname === "data.terabox.com") url.hostname = "data.terabox.app";
+      return url.toString();
     }
   }
   return null;
@@ -544,25 +507,62 @@ export interface ResolveTeraBoxOptions {
   readonly signal?: AbortSignal;
 }
 
-export async function resolveTeraBoxShare(options: ResolveTeraBoxOptions): Promise<TeraBoxResolveResponse> {
-  const normalized = normalizeTeraBoxShareUrl(options.url);
-  if (!normalized) {
-    throw new TeraBoxResolverError("INVALID_URL", "Enter a valid public TeraBox share link.", 400, false);
-  }
+/** Cookie-session state from a TeraBox page. Verified share-agnostic: one session lists any public share. */
+interface TeraBoxSession {
+  readonly apiHost: string;
+  readonly jsToken: string;
+  readonly logid: string;
+  readonly cookieHeader: string;
+}
 
-  const cookies = parseConfiguredCookies(options.env);
-  const cookieHeader = pickRandomCookie(cookies);
-  const fetchImpl = options.fetchImpl ?? fetch;
+interface ShareRequest {
+  readonly pageUrl: string;
+  readonly surl: string;
+  readonly cookieHeader: string;
+  readonly password?: string;
+  readonly fetchImpl: FetchLike;
+  readonly signal?: AbortSignal;
+}
 
-  // Step 1: Load share page and follow TeraBox redirects (falling back to canonical sharing mirrors
-  // if the user's mirror link loops or resets TLS).
-  const initialCleanSurl = toListShareKey(new URL(normalized.url)) ?? normalized.shareKey;
+interface ShareListing {
+  readonly session: TeraBoxSession;
+  readonly surl: string;
+  readonly entries: readonly UpstreamListEntry[];
+  readonly shareId: string | null;
+  readonly uk: string | null;
+}
 
+const SESSION_TTL_MS = 10 * 60_000;
+const LISTING_TTL_MS = 60_000;
+const MAX_LISTING_ENTRIES = 500;
+
+// ponytail: per-instance in-memory caches; each app instance bootstraps its own session and listings.
+// Move both to a shared store (e.g. Redis) if TeraBox resolves run on several instances.
+const sessionCache = new Map<string, { readonly session: TeraBoxSession; readonly expiresAt: number }>();
+const sessionBootstraps = new Map<string, Promise<{ session: TeraBoxSession; surl: string; siteReferer: string }>>();
+const listingCache = new Map<string, { readonly listing: ShareListing; readonly expiresAt: number }>();
+
+export function clearTeraBoxResolverCaches(): void {
+  sessionCache.clear();
+  sessionBootstraps.clear();
+  listingCache.clear();
+}
+
+/** Cache key for a configured cookie; the raw cookie never becomes a key or a log line. */
+function sessionKey(cookieHeader: string): string {
+  return createHash("sha256").update(cookieHeader).digest("hex");
+}
+
+/** Load the share page (following mirror redirects) and extract the cookie-session tokens. */
+async function bootstrapSession(
+  request: ShareRequest,
+): Promise<{ session: TeraBoxSession; surl: string; siteReferer: string }> {
+  // Fall back to canonical sharing mirrors if the user's mirror link loops or resets TLS.
   const candidatePageUrls = Array.from(
     new Set([
-      normalized.url,
-      `https://www.terabox.app/sharing/link?surl=${encodeURIComponent(initialCleanSurl)}`,
-      `https://www.1024terabox.com/sharing/link?surl=${encodeURIComponent(initialCleanSurl)}`,
+      request.pageUrl,
+      `https://www.terabox.app/sharing/link?surl=${encodeURIComponent(request.surl)}`,
+      `https://www.1024terabox.com/sharing/link?surl=${encodeURIComponent(request.surl)}`,
     ]),
   );
 
@@ -573,9 +573,9 @@ export async function resolveTeraBoxShare(options: ResolveTeraBoxOptions): Promi
     try {
       pageResult = await fetchWithAllowedRedirects(
         candidateUrl,
-        { ...PAGE_HEADERS, Cookie: cookieHeader },
-        fetchImpl,
-        options.signal,
+        { ...PAGE_HEADERS, Cookie: request.cookieHeader },
+        request.fetchImpl,
+        request.signal,
       );
       break;
     } catch (error) {
@@ -623,13 +623,7 @@ export async function resolveTeraBoxShare(options: ResolveTeraBoxOptions): Promi
     );
   }
 
-  const sessionCookieHeader = pageResult.cookieHeader || cookieHeader;
   const finalHost = finalParsed.hostname.toLowerCase();
-  // Share APIs live on the host that served the page (e.g. dm.terabox.app); the session cookie is scoped to it.
-  const apiHost = isFirstPartyTeraBoxHost(finalHost) ? finalHost : "www.terabox.app";
-
-  const surl = toListShareKey(finalParsed) ?? initialCleanSurl;
-
   const html = await pageResult.response.text();
   const { jsToken, logid } = extractPageTokens(html);
   if (!jsToken) {
@@ -649,17 +643,36 @@ export async function resolveTeraBoxShare(options: ResolveTeraBoxOptions): Promi
     );
   }
 
-  // Step 2: Root entries from shorturlinfo, then shallow traversal of shared folders via /share/list.
-  const apiContext: ShareApiContext = {
-    originHost: apiHost,
-    surl,
+  return {
+    session: {
+      // Share APIs live on the host that served the page (e.g. dm.terabox.app); the session cookie is scoped to it.
+      apiHost: isFirstPartyTeraBoxHost(finalHost) ? finalHost : "www.terabox.app",
+      jsToken,
+      logid,
+      cookieHeader: pageResult.cookieHeader || request.cookieHeader,
+    },
+    surl: toListShareKey(finalParsed) ?? request.surl,
     siteReferer: pageResult.finalUrl,
-    jsToken,
-    logid,
-    cookieHeader: sessionCookieHeader,
-    password: options.password?.trim() || undefined,
-    fetchImpl,
-    signal: options.signal,
+  };
+}
+
+/** Root entries from shorturlinfo, then shallow traversal of shared folders via /share/list. */
+async function listShare(
+  session: TeraBoxSession,
+  surl: string,
+  siteReferer: string,
+  request: ShareRequest,
+): Promise<ShareListing> {
+  const apiContext: ShareApiContext = {
+    originHost: session.apiHost,
+    surl,
+    siteReferer,
+    jsToken: session.jsToken,
+    logid: session.logid,
+    cookieHeader: session.cookieHeader,
+    password: request.password,
+    fetchImpl: request.fetchImpl,
+    signal: request.signal,
   };
   const shareInfo = await fetchShortUrlInfo(apiContext);
 
@@ -704,18 +717,115 @@ export async function resolveTeraBoxShare(options: ResolveTeraBoxOptions): Promi
     );
   }
 
+  return { session, surl, entries: collectedFiles, shareId: shareInfo.shareId, uk: shareInfo.uk };
+}
+
+/** Start (and register) the one in-flight bootstrap for a cookie; only a successful bootstrap is cached. */
+function startBootstrap(key: string, request: ShareRequest) {
+  const promise = bootstrapSession(request).then((boot) => {
+    sessionCache.set(key, { session: boot.session, expiresAt: Date.now() + SESSION_TTL_MS });
+    return boot;
+  });
+  sessionBootstraps.set(key, promise);
+  const release = () => {
+    if (sessionBootstraps.get(key) === promise) sessionBootstraps.delete(key);
+  };
+  promise.then(release, release);
+  return promise;
+}
+
+/** A cached session that hits these errors may be stale, so it is dropped and rebuilt once. */
+function isSessionFailure(error: unknown): boolean {
+  return (
+    error instanceof TeraBoxResolverError &&
+    (error.code === "VERIFICATION_REQUIRED" || error.code === "UPSTREAM_FAILED")
+  );
+}
+
+/** Warm: one shorturlinfo call on the cached session. Cold or stale: bootstrap (shared by concurrent callers). */
+async function loadShareListing(request: ShareRequest): Promise<ShareListing> {
+  const key = sessionKey(request.cookieHeader);
+  const ownReferer = (session: TeraBoxSession) =>
+    `https://${session.apiHost}/sharing/link?surl=${encodeURIComponent(request.surl)}`;
+
+  const cached = sessionCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) {
+    try {
+      return await listShare(cached.session, request.surl, ownReferer(cached.session), request);
+    } catch (error) {
+      if (!isSessionFailure(error) || request.signal?.aborted) throw error;
+      if (sessionCache.get(key) === cached) sessionCache.delete(key);
+    }
+  }
+
+  const inflight = sessionBootstraps.get(key);
+  if (inflight) {
+    // Another request is bootstrapping from its own share page; reuse its session for this share.
+    // If that share's page failed, the error is about that share, so bootstrap from ours instead.
+    const session = await inflight.then(
+      (boot) => boot.session,
+      () => null,
+    );
+    if (session) return listShare(session, request.surl, ownReferer(session), request);
+  }
+
+  const boot = await startBootstrap(key, request);
+  return listShare(boot.session, boot.surl, boot.siteReferer, request);
+}
+
+function readCachedListing(key: string): ShareListing | null {
+  const hit = listingCache.get(key);
+  if (!hit) return null;
+  if (hit.expiresAt > Date.now()) return hit.listing;
+  listingCache.delete(key);
+  return null;
+}
+
+function cacheListing(key: string, listing: ShareListing): void {
+  listingCache.delete(key);
+  listingCache.set(key, { listing, expiresAt: Date.now() + LISTING_TTL_MS });
+  if (listingCache.size > MAX_LISTING_ENTRIES) {
+    listingCache.delete(listingCache.keys().next().value!);
+  }
+}
+
+export async function resolveTeraBoxShare(options: ResolveTeraBoxOptions): Promise<TeraBoxResolveResponse> {
+  const normalized = normalizeTeraBoxShareUrl(options.url);
+  if (!normalized) {
+    throw new TeraBoxResolverError("INVALID_URL", "Enter a valid public TeraBox share link.", 400, false);
+  }
+
+  const cookies = parseConfiguredCookies(options.env);
+  const request: ShareRequest = {
+    pageUrl: normalized.url,
+    surl: toListShareKey(new URL(normalized.url)) ?? normalized.shareKey,
+    cookieHeader: pickRandomCookie(cookies),
+    password: options.password?.trim() || undefined,
+    fetchImpl: options.fetchImpl ?? fetch,
+    signal: options.signal,
+  };
+
+  // The listing (not the minted tokens) is cached briefly so "Refresh links" does not hit TeraBox again.
+  const listingKey = `${request.surl}\n${request.password ?? ""}`;
+  let listing = readCachedListing(listingKey);
+  if (!listing) {
+    listing = await loadShareListing(request);
+    cacheListing(listingKey, listing);
+  }
+  const { session, surl, shareId, uk } = listing;
+
   // Step 3: Mint short-lived, IP-bound HMAC capability URLs for each file.
   let earliestExpiry = "";
   const mintMediaUrl = (record: Omit<Parameters<typeof issueMediaCapability>[0], "cookieHeader" | "clientIp">) => {
     const capability = issueMediaCapability(
-      { ...record, cookieHeader: sessionCookieHeader, clientIp: options.clientIp },
+      { ...record, cookieHeader: session.cookieHeader, clientIp: options.clientIp },
       { env: options.env },
     );
     if (!earliestExpiry) earliestExpiry = capability.expiresAt;
     return `/api/downloads/terabox/media/${encodeURIComponent(capability.token)}`;
   };
 
-  const files: TeraBoxFileItem[] = collectedFiles.map((entry, index) => {
+  const files: TeraBoxFileItem[] = listing.entries.map((entry, index) => {
     const name = (entry.server_filename?.trim() || `file-${index + 1}`).slice(0, 255);
     const path = typeof entry.path === "string" && entry.path.trim() ? entry.path.trim() : `/${name}`;
     const sizeBytes = Math.max(0, Number.parseInt(String(entry.size ?? 0), 10) || 0);
@@ -730,26 +840,18 @@ export async function resolveTeraBoxShare(options: ResolveTeraBoxOptions): Promi
 
     const isVideo = classified.kind === "video" || String(entry.category ?? "") === "1";
     const hlsUrl =
-      isVideo && fsId && shareInfo.shareId && shareInfo.uk
+      isVideo && fsId && shareId && uk
         ? mintMediaUrl({
             fileName: name,
             mime: "application/vnd.apple.mpegurl",
             sizeBytes: 0,
-            upstreamUrl: buildStreamingUrl(apiHost, shareInfo.uk, shareInfo.shareId, fsId, jsToken),
+            upstreamUrl: buildStreamingUrl(session.apiHost, uk, shareId, fsId, session.jsToken),
             mode: "hls",
           })
         : null;
 
-    const rawThumb = pickThumbnailUrl(entry);
-    const thumbnailUrl = rawThumb
-      ? mintMediaUrl({
-          fileName: `${name}.jpg`,
-          mime: "image/jpeg",
-          sizeBytes: 0,
-          upstreamUrl: rawThumb,
-          mode: "thumb",
-        })
-      : null;
+    // Public CDN thumbnails load straight from TeraBox in the browser; no cookie or proxy hop is needed.
+    const thumbnailUrl = pickThumbnailUrl(entry);
 
     return {
       id: String(entry.fs_id ?? index + 1),

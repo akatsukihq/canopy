@@ -1,4 +1,8 @@
-import type { TeraBoxFileItem, TeraBoxResolveResponse } from "../../lib/downloaders/terabox/contracts.ts";
+import {
+  isSafeUpstreamUrl,
+  type TeraBoxFileItem,
+  type TeraBoxResolveResponse,
+} from "../../lib/downloaders/terabox/contracts.ts";
 import type { ToolNoneRender, ToolResult } from "../../lib/tool-framework/result.ts";
 
 /** The resolved share rides on a `none` render: the workspace, not a shared renderer, presents it. */
@@ -16,6 +20,11 @@ function mediaUrl(value: unknown): value is string | null {
   return value === null || (typeof value === "string" && value.startsWith(MEDIA_PATH));
 }
 
+/** Thumbnails load straight from TeraBox's CDN, so only an HTTPS TeraBox host may reach an `<img>` or `poster`. */
+function thumbnailUrl(value: unknown): value is string | null {
+  return value === null || (typeof value === "string" && isSafeUpstreamUrl(value));
+}
+
 function isFile(value: unknown): value is TeraBoxFileItem {
   return (
     isRecord(value) &&
@@ -25,7 +34,7 @@ function isFile(value: unknown): value is TeraBoxFileItem {
     typeof value.extension === "string" &&
     typeof value.playableInline === "boolean" &&
     FILE_KINDS.has(value.kind as string) &&
-    mediaUrl(value.thumbnailUrl) &&
+    thumbnailUrl(value.thumbnailUrl) &&
     mediaUrl(value.streamUrl) &&
     mediaUrl(value.downloadUrl) &&
     mediaUrl(value.hlsUrl)
