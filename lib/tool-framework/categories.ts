@@ -5,7 +5,7 @@
  * nothing. `spec.ts` depends on it, never the other way around.
  */
 
-export const FRAMEWORK_TOOL_APPS = ["devtools", "media", "pdf", "design"] as const;
+export const FRAMEWORK_TOOL_APPS = ["devtools", "media", "pdf", "design", "downloaders"] as const;
 export type ToolApp = (typeof FRAMEWORK_TOOL_APPS)[number];
 
 export const ALL_TOOL_APPS = ["pdf", "devtools", "media", "design", "paperwork", "downloaders"] as const;
@@ -79,7 +79,7 @@ export const TOOL_FAMILIES = {
     label: "Downloaders",
     href: "/downloaders",
     navTier: "more",
-    isFrameworkApp: false,
+    isFrameworkApp: true,
     isFileProcessorSuite: false,
     saveEligible: false,
   },
@@ -128,6 +128,11 @@ export const TOOL_CATEGORY_GROUPS = {
     label: "Vector & Visuals",
     description: "Optimize SVGs, render diagrams, math equations, and styled code visuals.",
     app: "design",
+  },
+  "downloaders-cloud": {
+    label: "Cloud Storage",
+    description: "Watch and download files shared from cloud storage links.",
+    app: "downloaders",
   },
   "dev-code": {
     label: "Code & Databases",
@@ -325,6 +330,12 @@ export const TOOL_CATEGORIES = {
     description: "Extract and convert audio tracks from video files locally.",
     app: "media",
     group: "media-video-audio",
+  },
+  "cloud-storage-downloaders": {
+    label: "Cloud Storage Downloaders",
+    description: "Open public share links to stream files online or save them to your device.",
+    app: "downloaders",
+    group: "downloaders-cloud",
   },
 } as const satisfies Record<string, ToolCategory>;
 

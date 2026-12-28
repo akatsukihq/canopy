@@ -4,10 +4,10 @@ import { locales, type Locale } from "../i18n/config.ts";
 import { mediaRef } from "../media/index.ts";
 import { TOOL_SLUG_PATTERN } from "../tool-catalog/index.ts";
 
-export const TOOL_APPS = ["paperwork", "devtools", "media", "pdf", "design"] as const;
+export const TOOL_APPS = ["paperwork", "devtools", "media", "pdf", "design", "downloaders"] as const;
 export type ToolMigrationApp = (typeof TOOL_APPS)[number];
 
-const TOOL_ID_PATTERN = /^(paperwork|devtools|media|pdf|design)\.[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const TOOL_ID_PATTERN = new RegExp(`^(${TOOL_APPS.join("|")})\\.[a-z0-9]+(?:-[a-z0-9]+)*$`);
 const localeEnum = z.enum(locales);
 const translationStatusEnum = z.enum(["draft", "published"]);
 const slugSchema = z.string().regex(TOOL_SLUG_PATTERN, "Slug must be lowercase kebab-case.");
@@ -277,7 +277,7 @@ const rawMigrationEnvelopeSchema = z
     version: z.literal(1),
     tool_id: z
       .string()
-      .regex(TOOL_ID_PATTERN, "tool_id must follow '<app>.<kebab-case-key>' (paperwork, devtools, or media)."),
+      .regex(TOOL_ID_PATTERN, `tool_id must follow '<app>.<kebab-case-key>' (${TOOL_APPS.join(", ")}).`),
     summary: z.string().min(1).max(500).optional(),
     operations: z.array(z.unknown()).min(1, "operations must contain at least one operation."),
   })

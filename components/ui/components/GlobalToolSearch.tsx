@@ -35,7 +35,7 @@ export { OPEN_GLOBAL_SEARCH_EVENT, dispatchOpenGlobalSearch, type OpenGlobalSear
 import { Button } from "./button.tsx";
 import { Input } from "./input.tsx";
 
-type SearchFamily = "paperwork" | "devtools" | "media" | "pdf" | "design";
+type SearchFamily = "paperwork" | "devtools" | "media" | "pdf" | "design" | "downloaders";
 type SearchRequest = { family?: SearchFamily; initialQuery?: string; publicSiteUrl?: string };
 type SearchSession = { family?: SearchFamily; query: string; publicSiteUrl?: string };
 type SearchResult = {
@@ -330,8 +330,8 @@ function ToolSearchWindow({
       ? catalog("developerOverline")
       : family === "pdf"
         ? common("pdf")
-        : family === "design"
-          ? common("design")
+        : family === "design" || family === "downloaders"
+          ? common(family)
           : common(family === "paperwork" ? "documents" : "media")
     : undefined;
   const optionId = (index: number) => `${resultsId}-${index}`;

@@ -16,7 +16,7 @@ vi.mock("@/lib/tool-framework/catalog", () => ({
 const { GET } = await import("@/app/api/tools/ecosystem/route.ts");
 
 test("ecosystem groups use the public catalog, preserve previews and counts, and recover from failures", async () => {
-  const apps = ["pdf", "devtools", "media", "design", "paperwork"];
+  const apps = ["pdf", "devtools", "media", "design", "paperwork", "downloaders"];
   const tools = apps.flatMap((app) =>
     Array.from({ length: 5 }, (_, index) => ({
       app,
@@ -29,7 +29,9 @@ test("ecosystem groups use the public catalog, preserve previews and counts, and
               ? "pdf-organization"
               : app === "design"
                 ? "color-design-tools"
-                : "image-editing",
+                : app === "downloaders"
+                  ? "cloud-storage-downloaders"
+                  : "image-editing",
       href: `/${app}/tool-${index}`,
       icon: { kind: "url", url: `https://example.test/${app}-${index}.png` },
       name: `${app} tool ${index}`,
@@ -67,14 +69,7 @@ test("ecosystem groups use the public catalog, preserve previews and counts, and
 
   state.tools = [];
   const emptyGroups = (await (await GET()).json()).groups;
-  expect(
-    emptyGroups
-      .filter((group) => group.id !== "downloaders")
-      .every((group) => group.count === 0 && group.tools.length === 0),
-  ).toBeTruthy();
-  const downloadersGroup = emptyGroups.find((group) => group.id === "downloaders");
-  expect(downloadersGroup.count).toBe(1);
-  expect(downloadersGroup.tools[0].href).toBe("/downloaders/terabox");
+  expect(emptyGroups.every((group) => group.count === 0 && group.tools.length === 0)).toBeTruthy();
   state.failure = true;
   const failed = await GET();
   expect(failed.status).toBe(500);

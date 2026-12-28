@@ -12,6 +12,7 @@ const messages = {
     Common: {
       pdf: "PDF",
       design: "Design",
+      downloaders: "Downloaders",
       more: "More",
       moreSuites: "More tool suites",
       navigation: "SmartTools navigation",
@@ -96,6 +97,14 @@ const messages = {
       designSupport: "Fast visual and vector workflows without heavy design apps.",
       pdfPrivacy: "Your PDF files never leave this device.",
       designPrivacy: "Design and vector processing stays on this device.",
+      downloadersOverline: "Downloader tools",
+      downloadersTitle: "Your shared files.",
+      downloadersDescription: "Open public cloud share links to watch videos online or save files to your device.",
+      downloadersSupport: "No app installs or sign-ins needed for public links.",
+      downloadersPrivacy: "Files stream to your browser and are never stored on our servers.",
+      downloadersMetadataTitle: "Free Online Downloaders: Watch & Save Shared Cloud Files",
+      downloadersMetadataDescription:
+        "Free online downloaders: paste a public cloud share link to stream videos in your browser or download the files directly.",
       mediaOverline: "Media",
       developerOverline: "Developer tools",
       mediaTitle: "Your files.",
@@ -228,6 +237,7 @@ const messages = {
     Common: {
       pdf: "PDF",
       design: "डिज़ाइन",
+      downloaders: "डाउनलोडर",
       more: "और",
       moreSuites: "अन्य टूल सूट",
       navigation: "SmartTools नेविगेशन",
@@ -312,6 +322,14 @@ const messages = {
       designSupport: "भारी ऐप के बिना तेज़ विज़ुअल और वेक्टर वर्कफ़्लो।",
       pdfPrivacy: "आपकी PDF फ़ाइलें इस डिवाइस से बाहर नहीं जातीं।",
       designPrivacy: "डिज़ाइन और वेक्टर प्रोसेसिंग इसी डिवाइस पर रहती है।",
+      downloadersOverline: "डाउनलोडर टूल",
+      downloadersTitle: "आपकी शेयर की गई फ़ाइलें।",
+      downloadersDescription: "सार्वजनिक क्लाउड शेयर लिंक खोलें, वीडियो ऑनलाइन देखें या फ़ाइलें अपने डिवाइस पर सहेजें।",
+      downloadersSupport: "सार्वजनिक लिंक के लिए कोई ऐप या साइन-इन ज़रूरी नहीं।",
+      downloadersPrivacy: "फ़ाइलें सीधे आपके ब्राउज़र में स्ट्रीम होती हैं और हमारे सर्वर पर कभी सहेजी नहीं जातीं।",
+      downloadersMetadataTitle: "मुफ़्त ऑनलाइन डाउनलोडर: शेयर की गई क्लाउड फ़ाइलें देखें और सहेजें",
+      downloadersMetadataDescription:
+        "मुफ़्त ऑनलाइन डाउनलोडर: सार्वजनिक क्लाउड शेयर लिंक पेस्ट करें, ब्राउज़र में वीडियो देखें या फ़ाइलें सीधे डाउनलोड करें।",
       mediaOverline: "मीडिया",
       developerOverline: "डेवलपर टूल",
       mediaTitle: "आपकी फ़ाइलें।",
@@ -444,6 +462,7 @@ const messages = {
     Common: {
       pdf: "PDF",
       design: "Diseño",
+      downloaders: "Descargadores",
       more: "Más",
       moreSuites: "Más suites de herramientas",
       navigation: "Navegación de SmartTools",
@@ -529,6 +548,15 @@ const messages = {
       designSupport: "Flujos visuales y vectoriales rápidos sin apps pesadas.",
       pdfPrivacy: "Tus archivos PDF nunca salen de este dispositivo.",
       designPrivacy: "El procesamiento visual permanece en este dispositivo.",
+      downloadersOverline: "Herramientas de descarga",
+      downloadersTitle: "Tus archivos compartidos.",
+      downloadersDescription:
+        "Abre enlaces públicos de la nube para ver videos en línea o guardar archivos en tu dispositivo.",
+      downloadersSupport: "Sin instalar apps ni iniciar sesión para enlaces públicos.",
+      downloadersPrivacy: "Los archivos se transmiten a tu navegador y nunca se guardan en nuestros servidores.",
+      downloadersMetadataTitle: "Descargadores online gratis: ve y guarda archivos compartidos en la nube",
+      downloadersMetadataDescription:
+        "Descargadores online gratis: pega un enlace público de la nube para ver videos en tu navegador o descargar los archivos directamente.",
       mediaOverline: "Multimedia",
       developerOverline: "Herramientas de desarrollo",
       mediaTitle: "Tus archivos.",
@@ -662,6 +690,7 @@ const messages = {
     Common: {
       pdf: "PDF",
       design: "Design",
+      downloaders: "Téléchargeurs",
       more: "Plus",
       moreSuites: "Plus de suites d’outils",
       navigation: "Navigation SmartTools",
@@ -748,6 +777,15 @@ const messages = {
       designSupport: "Flux visuels et vectoriels rapides sans logiciel lourd.",
       pdfPrivacy: "Vos fichiers PDF ne quittent jamais cet appareil.",
       designPrivacy: "Le traitement visuel et vectoriel reste sur cet appareil.",
+      downloadersOverline: "Outils de téléchargement",
+      downloadersTitle: "Vos fichiers partagés.",
+      downloadersDescription:
+        "Ouvrez des liens de partage cloud publics pour regarder des vidéos en ligne ou enregistrer des fichiers sur votre appareil.",
+      downloadersSupport: "Aucune application ni connexion requise pour les liens publics.",
+      downloadersPrivacy: "Les fichiers sont diffusés vers votre navigateur et jamais stockés sur nos serveurs.",
+      downloadersMetadataTitle: "Téléchargeurs en ligne gratuits : regardez et enregistrez vos fichiers cloud partagés",
+      downloadersMetadataDescription:
+        "Téléchargeurs en ligne gratuits : collez un lien de partage cloud public pour lire les vidéos dans votre navigateur ou télécharger les fichiers directement.",
       mediaOverline: "Médias",
       developerOverline: "Outils de développement",
       mediaTitle: "Vos fichiers.",
@@ -881,6 +919,7 @@ const messages = {
     Common: {
       pdf: "PDF",
       design: "Design",
+      downloaders: "Downloader",
       more: "Mehr",
       moreSuites: "Weitere Tool-Suiten",
       navigation: "SmartTools-Navigation",
@@ -967,6 +1006,15 @@ const messages = {
       designSupport: "Schnelle Grafik- und Vektor-Workflows ohne schwere Apps.",
       pdfPrivacy: "Deine PDF-Dateien verlassen dieses Gerät nicht.",
       designPrivacy: "Design- und Vektorverarbeitung bleibt auf diesem Gerät.",
+      downloadersOverline: "Downloader-Tools",
+      downloadersTitle: "Deine geteilten Dateien.",
+      downloadersDescription:
+        "Öffentliche Cloud-Freigabelinks öffnen, Videos online ansehen oder Dateien auf dem Gerät speichern.",
+      downloadersSupport: "Für öffentliche Links keine App und keine Anmeldung nötig.",
+      downloadersPrivacy: "Dateien werden direkt an deinen Browser gestreamt und nie auf unseren Servern gespeichert.",
+      downloadersMetadataTitle: "Kostenlose Online-Downloader: Geteilte Cloud-Dateien ansehen & speichern",
+      downloadersMetadataDescription:
+        "Kostenlose Online-Downloader: Öffentlichen Cloud-Freigabelink einfügen, Videos im Browser streamen oder Dateien direkt herunterladen.",
       mediaOverline: "Medien",
       developerOverline: "Entwicklerwerkzeuge",
       mediaTitle: "Deine Dateien.",
@@ -1100,6 +1148,7 @@ const messages = {
     Common: {
       pdf: "PDF",
       design: "Design",
+      downloaders: "Downloaders",
       more: "Mais",
       moreSuites: "Mais suítes de ferramentas",
       navigation: "Navegação do SmartTools",
@@ -1185,6 +1234,16 @@ const messages = {
       designSupport: "Fluxos visuais e vetoriais rápidos sem programas pesados.",
       pdfPrivacy: "Seus arquivos PDF nunca saem deste dispositivo.",
       designPrivacy: "O processamento visual e vetorial permanece neste dispositivo.",
+      downloadersOverline: "Ferramentas de download",
+      downloadersTitle: "Seus arquivos compartilhados.",
+      downloadersDescription:
+        "Abra links públicos de compartilhamento na nuvem para assistir a vídeos online ou salvar arquivos no seu dispositivo.",
+      downloadersSupport: "Sem instalar apps nem fazer login para links públicos.",
+      downloadersPrivacy:
+        "Os arquivos são transmitidos para o seu navegador e nunca ficam armazenados em nossos servidores.",
+      downloadersMetadataTitle: "Downloaders online grátis: assista e salve arquivos compartilhados na nuvem",
+      downloadersMetadataDescription:
+        "Downloaders online grátis: cole um link público da nuvem para assistir a vídeos no navegador ou baixar os arquivos diretamente.",
       mediaOverline: "Mídia",
       developerOverline: "Ferramentas de desenvolvimento",
       mediaTitle: "Seus arquivos.",
@@ -1317,6 +1376,7 @@ const messages = {
     Common: {
       pdf: "PDF",
       design: "التصميم",
+      downloaders: "التنزيل",
       more: "المزيد",
       moreSuites: "المزيد من مجموعات الأدوات",
       navigation: "التنقل في SmartTools",
@@ -1398,6 +1458,15 @@ const messages = {
       designSupport: "أدوات تصميم ومتجهات سريعة بدون برامج ثقيلة.",
       pdfPrivacy: "ملفات PDF الخاصة بك لا تغادر هذا الجهاز.",
       designPrivacy: "تبقى معالجة التصميم والمتجهات على هذا الجهاز.",
+      downloadersOverline: "أدوات التنزيل",
+      downloadersTitle: "ملفاتك المشتركة.",
+      downloadersDescription:
+        "افتح روابط المشاركة السحابية العامة لمشاهدة الفيديو عبر الإنترنت أو حفظ الملفات على جهازك.",
+      downloadersSupport: "لا حاجة لتثبيت تطبيق أو تسجيل الدخول للروابط العامة.",
+      downloadersPrivacy: "تُبث الملفات مباشرة إلى متصفحك ولا تُخزَّن أبدًا على خوادمنا.",
+      downloadersMetadataTitle: "أدوات تنزيل مجانية عبر الإنترنت: شاهد واحفظ الملفات السحابية المشتركة",
+      downloadersMetadataDescription:
+        "أدوات تنزيل مجانية: الصق رابط مشاركة سحابية عامًا لمشاهدة الفيديو في متصفحك أو تنزيل الملفات مباشرة.",
       mediaOverline: "الوسائط",
       developerOverline: "أدوات المطورين",
       mediaTitle: "ملفاتك.",
@@ -1533,6 +1602,7 @@ const messages = {
     Common: {
       pdf: "PDF",
       design: "设计",
+      downloaders: "下载工具",
       more: "更多",
       moreSuites: "更多工具套件",
       navigation: "SmartTools 导航",
@@ -1612,6 +1682,14 @@ const messages = {
       designSupport: "轻量高效的视觉与矢量工作流。",
       pdfPrivacy: "你的 PDF 文件不会离开此设备。",
       designPrivacy: "设计与矢量处理均在此设备本地完成。",
+      downloadersOverline: "下载工具",
+      downloadersTitle: "你的共享文件。",
+      downloadersDescription: "打开公开的云盘分享链接，在线观看视频或将文件保存到设备。",
+      downloadersSupport: "公开链接无需安装应用或登录。",
+      downloadersPrivacy: "文件直接传输到你的浏览器，绝不存储在我们的服务器上。",
+      downloadersMetadataTitle: "免费在线下载工具：观看并保存云盘分享文件",
+      downloadersMetadataDescription:
+        "免费在线下载工具：粘贴公开的云盘分享链接，即可在浏览器中播放视频或直接下载文件。",
       mediaOverline: "媒体",
       developerOverline: "开发工具",
       mediaTitle: "您的文件。",
@@ -1742,6 +1820,7 @@ const messages = {
     Common: {
       pdf: "PDF",
       design: "デザイン",
+      downloaders: "ダウンローダー",
       more: "その他",
       moreSuites: "その他のツールスイート",
       navigation: "SmartTools ナビゲーション",
@@ -1825,6 +1904,15 @@ const messages = {
       designSupport: "重いアプリなしで素早いビジュアル・ベクター作業。",
       pdfPrivacy: "PDFファイルはこの端末から送信されません。",
       designPrivacy: "デザイン・ベクター処理はこの端末内で完了します。",
+      downloadersOverline: "ダウンローダーツール",
+      downloadersTitle: "共有されたファイルを。",
+      downloadersDescription:
+        "公開クラウド共有リンクを開いて、動画をオンライン再生したりファイルを端末に保存したりできます。",
+      downloadersSupport: "公開リンクならアプリのインストールやログインは不要です。",
+      downloadersPrivacy: "ファイルはブラウザへ直接ストリーミングされ、当社サーバーには保存されません。",
+      downloadersMetadataTitle: "無料オンラインダウンローダー：共有クラウドファイルを視聴・保存",
+      downloadersMetadataDescription:
+        "無料オンラインダウンローダー：公開クラウド共有リンクを貼り付けて、ブラウザで動画を再生またはファイルを直接ダウンロード。",
       mediaOverline: "メディア",
       developerOverline: "開発者向けツール",
       mediaTitle: "あなたのファイル。",
@@ -1957,6 +2045,7 @@ const messages = {
     Common: {
       pdf: "PDF",
       design: "Дизайн",
+      downloaders: "Загрузчики",
       more: "Ещё",
       moreSuites: "Другие наборы инструментов",
       navigation: "Навигация SmartTools",
@@ -2041,6 +2130,15 @@ const messages = {
       designSupport: "Быстрые визуальные и векторные инструменты без тяжёлых программ.",
       pdfPrivacy: "Ваши PDF-файлы не покидают это устройство.",
       designPrivacy: "Обработка дизайна и векторной графики остаётся на этом устройстве.",
+      downloadersOverline: "Инструменты загрузки",
+      downloadersTitle: "Ваши общие файлы.",
+      downloadersDescription:
+        "Открывайте публичные облачные ссылки, чтобы смотреть видео онлайн или сохранять файлы на устройство.",
+      downloadersSupport: "Для публичных ссылок не нужны приложения и вход.",
+      downloadersPrivacy: "Файлы передаются прямо в браузер и никогда не хранятся на наших серверах.",
+      downloadersMetadataTitle: "Бесплатные онлайн-загрузчики: смотрите и сохраняйте облачные файлы",
+      downloadersMetadataDescription:
+        "Бесплатные онлайн-загрузчики: вставьте публичную облачную ссылку, чтобы смотреть видео в браузере или скачать файлы напрямую.",
       mediaOverline: "Медиа",
       developerOverline: "Инструменты разработчика",
       mediaTitle: "Ваши файлы.",

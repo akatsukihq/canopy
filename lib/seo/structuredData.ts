@@ -9,7 +9,7 @@ import { locales, localizeHref, type Locale } from "../i18n/config.ts";
 
 const SITE_NAME = "SmartTools";
 
-type Suite = "devtools" | "media" | "pdf" | "design" | "paperwork";
+type Suite = "devtools" | "media" | "pdf" | "design" | "paperwork" | "downloaders";
 
 const APPLICATION_CATEGORY: Record<Suite, string> = {
   devtools: "DeveloperApplication",
@@ -17,6 +17,7 @@ const APPLICATION_CATEGORY: Record<Suite, string> = {
   pdf: "UtilitiesApplication",
   design: "DesignApplication",
   paperwork: "BusinessApplication",
+  downloaders: "MultimediaApplication",
 };
 
 /** Script-safe JSON, including when stored text contains literal closing script tags. */

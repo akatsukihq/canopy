@@ -9,6 +9,7 @@ export const LOCALIZED_PAGES = [
   "/devtools",
   "/media",
   "/design",
+  "/downloaders",
   "/paperwork",
   "/paperwork/about",
   "/paperwork/terms",

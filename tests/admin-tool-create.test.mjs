@@ -186,7 +186,7 @@ test("a folder key that is not a valid slug is rejected before any read", async 
 test("an app outside framework tool families is rejected", async () => {
   await withFakeDatabase([EDITOR], async (state) => {
     await expect(() => createManagedTool("actor", { ...DRAFT, app: "paperwork" })).rejects.toThrow(
-      /must be "devtools", "media", "pdf", or "design"/,
+      /must be "devtools", "media", "pdf", "design", or "downloaders"/,
     );
     expect(state.inserts).toEqual([]);
   });

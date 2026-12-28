@@ -91,3 +91,17 @@ export function checkRateLimit(
 export function getRateLimitStoreSize(): number {
   return entries.size;
 }
+
+/** Client IP from Cloudflare (`cf-connecting-ip`), then reverse-proxy headers; `"local"` when none is set (dev). */
+export function extractClientIp(headers: Headers): string {
+  const cfIp = headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+
+  const realIp = headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+
+  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  if (forwarded) return forwarded;
+
+  return "local";
+}

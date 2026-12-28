@@ -29,6 +29,7 @@ const APPS: readonly { readonly app: ToolApp; readonly label: string }[] = [
   { app: "devtools", label: "Developer tools" },
   { app: "media", label: "Media tools" },
   { app: "design", label: "Design tools" },
+  { app: "downloaders", label: "Downloader tools" },
 ];
 
 /** Mirrors the server default without letting an unslugifiable name throw. */

@@ -32,6 +32,7 @@ export function CanopyFooter({ publicOrigin }: { publicOrigin?: string } = {}) {
         { href: "/devtools", label: t("developer") },
         { href: "/media", label: t("media") },
         { href: "/design", label: t("design") },
+        { href: "/downloaders", label: t("downloaders") },
         { href: "/paperwork", label: t("documents") },
       ],
     },

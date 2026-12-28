@@ -59,6 +59,7 @@ function defaultCategoryForApp(app: ToolApp): CategoryKey {
   if (app === "pdf") return "pdf-conversion";
   if (app === "devtools") return "text-tools";
   if (app === "design") return "svg-vector-tools";
+  if (app === "downloaders") return "cloud-storage-downloaders";
   return "image-editing";
 }
 

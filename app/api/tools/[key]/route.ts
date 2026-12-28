@@ -14,7 +14,7 @@ import { NextResponse } from "next/server";
 import { captureException } from "@sentry/core";
 
 import { CODE_LANGUAGES } from "@/lib/code-execution/languages";
-import { checkRateLimit } from "@/lib/rateLimit";
+import { checkRateLimit, extractClientIp } from "@/lib/rateLimit";
 import { loadRuntimeSettings } from "@/lib/config/runtimeSettings.ts";
 import type { ToolResult } from "@/lib/tool-framework/result";
 import { ToolError, type ToolRun } from "@/lib/tool-framework/run";
@@ -152,6 +152,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ key
       writeArtifact: async () => {
         throw new ToolError("artifact-unsupported", "This server-hosted tool cannot create a browser-local artifact.");
       },
+      clientIp: extractClientIp(request.headers),
     });
 
     log("info", "api.tool.completed", { tool: key, durationMs: elapsed() });

@@ -47,6 +47,8 @@ export type ToolRunContext<S> = {
   readonly signal: AbortSignal;
   readonly progress: (p: ToolRunProgress) => void;
   readonly writeArtifact: (input: ArtifactWriteInput) => Promise<StoredToolArtifact>;
+  /** Requesting client's IP, set only by the server host (`run.server.ts`); absent in browser and worker runs. */
+  readonly clientIp?: string;
 };
 
 export type ToolRun<S = never> = (ctx: ToolRunContext<S>) => ToolResult | Promise<ToolResult>;

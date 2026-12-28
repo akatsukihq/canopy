@@ -66,6 +66,23 @@ test("server execution exposes validated error coordinates and message arguments
   });
 });
 
+test("server execution hands the run the client IP the TeraBox streaming routes bind tokens to", async () => {
+  let context;
+  state.run = async (received) => {
+    context = received;
+    return { render: "text", text: "ok" };
+  };
+  const response = await post(
+    new Request("https://app.test/api/tools/test-error-tool", {
+      method: "POST",
+      body: "{}",
+      headers: { "cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "198.51.100.1, 10.0.0.1" },
+    }),
+  );
+  expect(response.status).toBe(200);
+  expect(context.clientIp).toBe("203.0.113.9");
+});
+
 for (const [name, call, fallback] of [
   ["search", () => search(new Request("https://app.test/api/tools/search?q=test")), "Unable to search tools"],
   ["ecosystem", ecosystem, "Unable to load tool categories"],

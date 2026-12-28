@@ -4,7 +4,8 @@ import {
   normalizeTeraBoxShareUrl,
   validateTeraBoxShareUrl,
 } from "../lib/downloaders/terabox/contracts.ts";
-import { checkIpRateLimit, extractClientIp, resetIpRateLimiter } from "../lib/downloaders/terabox/rateLimit.ts";
+import { checkIpRateLimit, resetIpRateLimiter } from "../lib/downloaders/terabox/rateLimit.ts";
+import { extractClientIp } from "../lib/rateLimit.ts";
 import {
   clearMediaCapabilityStore,
   issueMediaCapability,
@@ -22,9 +23,33 @@ import {
 } from "../lib/downloaders/terabox/resolver.ts";
 import { handleTeraBoxMediaRequest, handleTeraBoxSegmentRequest } from "../lib/downloaders/terabox/proxy.ts";
 
+const toolAccess = vi.hoisted(() => ({ available: true }));
+vi.mock("../lib/downloaders/toolAccess.ts", async (importOriginal) => ({
+  ...(await importOriginal()),
+  isDownloaderToolAvailable: async (toolId) => toolId === "downloaders.terabox" && toolAccess.available,
+}));
+
 beforeEach(() => {
+  toolAccess.available = true;
   resetIpRateLimiter();
   clearMediaCapabilityStore();
+});
+
+test("TeraBox streaming routes return the TeraBox-shaped 404 when the tool is disabled", async () => {
+  toolAccess.available = false;
+  const media = await import("../app/api/downloads/terabox/media/[token]/route.ts");
+  const segment = await import("../app/api/downloads/terabox/segment/route.ts");
+  const responses = [
+    await media.GET(new Request("https://app.test/api/downloads/terabox/media/x"), {
+      params: Promise.resolve({ token: "x" }),
+    }),
+    await segment.GET(new Request("https://app.test/api/downloads/terabox/segment")),
+    await segment.HEAD(new Request("https://app.test/api/downloads/terabox/segment", { method: "HEAD" })),
+  ];
+  for (const response of responses) {
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ code: "TOOL_UNAVAILABLE", error: "This tool is not available." });
+  }
 });
 
 afterEach(() => {

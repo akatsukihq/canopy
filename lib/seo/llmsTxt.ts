@@ -29,6 +29,12 @@ const SUITES = [
     summary: "color palettes, contrast, CSS generators, SVG optimization, diagrams, LaTeX, and code visuals",
   },
   {
+    app: "downloaders",
+    name: "Downloaders",
+    path: "/downloaders",
+    summary: "open public cloud share links to stream videos in the browser or download the shared files",
+  },
+  {
     app: "paperwork",
     name: "Paperwork",
     path: "/paperwork",

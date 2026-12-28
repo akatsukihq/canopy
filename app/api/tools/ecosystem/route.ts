@@ -21,20 +21,7 @@ export async function GET(request?: Request) {
     const messages = getCommonMessages(locale);
     const groups = ORDERED_TOOL_FAMILIES.map((ecosystem) => {
       const matchingTools = tools.filter((tool) => tool.app === ecosystem.app);
-      const previews =
-        ecosystem.app === "downloaders" && matchingTools.length === 0
-          ? [
-              {
-                href: localizeHref("/downloaders/terabox", locale),
-                icon: {
-                  kind: "svg" as const,
-                  svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>',
-                },
-                name: "TeraBox Downloader & Viewer",
-                toolId: "downloaders.terabox",
-              },
-            ]
-          : matchingTools.map(({ href, icon, name, toolId }) => ({ href, icon, name, toolId }));
+      const previews = matchingTools.map(({ href, icon, name, toolId }) => ({ href, icon, name, toolId }));
       const categories = ecosystem.isFrameworkApp
         ? Object.entries(TOOL_CATEGORIES)
             .filter(([, category]) => category.app === ecosystem.app)

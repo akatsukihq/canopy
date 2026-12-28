@@ -1,12 +1,19 @@
-import config from "@/lib/config/config.ts";
-import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+import type { Metadata, Viewport } from "next";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(config.appUrl),
-  title: { default: "Downloaders | SmartTools", template: "%s | SmartTools" },
-  description: "View and download public shared media files online.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Catalog");
+  return {
+    title: { default: t("downloadersMetadataTitle") + " | SmartTools", template: "%s | SmartTools" },
+    description: t("downloadersMetadataDescription"),
+  };
+}
+
+export const viewport: Viewport = {
+  colorScheme: "light",
+  themeColor: "#f8fafc",
 };
 
-export default function DownloadersLayout({ children }: { children: React.ReactNode }) {
-  return <div className="media-shell min-h-screen">{children}</div>;
+export default function DownloadersLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return children;
 }

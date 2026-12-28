@@ -14,6 +14,7 @@ import {
   ChevronRight,
   CodeXml,
   Database,
+  Download,
   FileCheck2,
   FileCode,
   FileOutput,
@@ -128,6 +129,7 @@ export const SITE_NAVIGATION_ITEMS = [
   { href: "/devtools", label: "Developer", messageKey: "developer", icon: CodeXml },
   { href: "/media", label: "Media", messageKey: "media", icon: ImagePlay },
   { href: "/design", label: "Design", messageKey: "design", icon: Palette },
+  { href: "/downloaders", label: "Downloaders", messageKey: "downloaders", icon: Download },
   { href: "/paperwork", label: "Documents", messageKey: "documents", icon: Files },
   { href: "/blog", label: "Blog", messageKey: "blog", icon: BookOpen },
 ];
@@ -160,6 +162,7 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
   "image-assets": QrCode,
   "video-tools": Film,
   "audio-tools": Music,
+  "cloud-storage-downloaders": Download,
 };
 
 export function useSignOut(destination: string) {

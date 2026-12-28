@@ -265,7 +265,7 @@ test("empty queries with a valid family do not load the catalog", async () => {
   }
 });
 
-test.each(["", " ", "unknown", "MEDIA", "media,downloaders", "downloaders"])(
+test.each(["", " ", "unknown", "MEDIA", "media,downloaders"])(
   "search rejects invalid family %j without loading the catalog",
   async (family) => {
     state.reads = 0;

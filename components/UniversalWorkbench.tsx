@@ -251,12 +251,19 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
         ? { href: "/media", commonKey: "media" as const, isFileSuite: true, eyebrowKey: "mediaTool" as const }
         : definition.app === "design"
           ? { href: "/design", commonKey: "design" as const, isFileSuite: false, eyebrowKey: "designTool" as const }
-          : {
-              href: "/devtools",
-              commonKey: "developer" as const,
-              isFileSuite: false,
-              eyebrowKey: "developerTool" as const,
-            };
+          : definition.app === "downloaders"
+            ? {
+                href: "/downloaders",
+                commonKey: "downloaders" as const,
+                isFileSuite: false,
+                eyebrowKey: "downloadersTool" as const,
+              }
+            : {
+                href: "/devtools",
+                commonKey: "developer" as const,
+                isFileSuite: false,
+                eyebrowKey: "developerTool" as const,
+              };
   const isMedia = family.isFileSuite;
   const usesNetwork = Boolean(definition.capabilities.network);
   const productHref = localizeHref(family.href, locale);

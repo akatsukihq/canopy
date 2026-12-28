@@ -31,6 +31,7 @@ type InputProps = Omit<React.ComponentProps<"input">, "size"> &
     code?: boolean;
     leadingIcon?: React.ReactNode;
     suffix?: React.ReactNode;
+    trailingAction?: React.ReactNode;
     onClear?: () => void;
     clearLabel?: string;
   };
@@ -43,11 +44,13 @@ function Input({
   type,
   leadingIcon,
   suffix,
+  trailingAction,
   onClear,
   clearLabel = "Clear",
   ...props
 }: InputProps) {
-  const showClear = Boolean(onClear) && !props.disabled && typeof props.value === "string" && props.value.length > 0;
+  const showClear =
+    Boolean(onClear) && !trailingAction && !props.disabled && typeof props.value === "string" && props.value.length > 0;
   const control = (
     <input
       type={type}
@@ -63,6 +66,7 @@ function Input({
         type === "search" &&
           "[&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
         showClear && !suffix && "pr-8",
+        trailingAction && "pr-9",
         suffix &&
           "pr-10 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
         type === "range" ? "border-0 bg-transparent px-0" : "group-data-[variant=auth]/field:px-3.5",
@@ -71,7 +75,7 @@ function Input({
       {...props}
     />
   );
-  if (!leadingIcon && !suffix && !onClear) return control;
+  if (!leadingIcon && !suffix && !onClear && !trailingAction) return control;
   return (
     <span className="relative block min-w-0 w-full">
       {leadingIcon && (
@@ -92,6 +96,10 @@ function Input({
         >
           <X className="size-3.5" aria-hidden="true" />
         </button>
+      )}
+      {/* trailingAction takes the right edge; the clear button is not rendered alongside it. */}
+      {trailingAction && (
+        <span className="absolute inset-y-0 right-1.5 z-10 my-auto flex items-center">{trailingAction}</span>
       )}
       {suffix && (
         <span

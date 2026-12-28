@@ -109,7 +109,7 @@ test("the Media migration expands only managed tool ownership", async () => {
   expect(sql).toMatch(/ON CONFLICT \(tool_id\) DO NOTHING/i);
 
   expect(schema).toMatch(
-    /managedToolsTable[\s\S]+\$type<"paperwork" \| "devtools" \| "media" \| "pdf" \| "design">\(\)/,
+    /managedToolsTable[\s\S]+\$type<"paperwork" \| "devtools" \| "media" \| "pdf" \| "design" \| "downloaders">\(\)/,
   );
   expect(schema).toMatch(/featureOverridesTable[\s\S]+\$type<"paperwork" \| "devtools">\(\)/);
 });

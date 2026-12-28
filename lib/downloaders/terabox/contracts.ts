@@ -1,6 +1,7 @@
-import { z } from "zod";
-
 /** Browser-safe TeraBox contracts and URL validation. No server-only imports here. */
+
+/** Stable managed_tools identity of `tools/terabox`; the streaming routes gate on it. */
+export const TERABOX_TOOL_ID = "downloaders.terabox";
 
 export const TERABOX_SHARE_HOSTS = [
   "terabox.com",
@@ -43,15 +44,6 @@ const SHARE_HOST_SET = new Set<string>(TERABOX_SHARE_HOSTS);
 
 export type TeraBoxFileKind = "video" | "audio" | "image" | "pdf" | "other";
 
-export const teraBoxResolveRequestSchema = z
-  .object({
-    url: z.string().trim().min(1, "Paste a TeraBox share link.").max(2048, "That link is too long."),
-    password: z.string().trim().max(32, "Share passwords are at most 32 characters.").optional(),
-  })
-  .strict();
-
-export type TeraBoxResolveRequest = z.infer<typeof teraBoxResolveRequestSchema>;
-
 export interface TeraBoxFileItem {
   readonly id: string;
   readonly name: string;
@@ -88,14 +80,8 @@ export type TeraBoxErrorCode =
   | "UPSTREAM_FAILED"
   | "INVALID_TOKEN"
   | "TOKEN_EXPIRED"
-  | "QUALITY_UNAVAILABLE";
-
-export interface TeraBoxErrorPayload {
-  readonly code: TeraBoxErrorCode;
-  readonly error: string;
-  readonly retryable?: boolean;
-  readonly retryAfterSeconds?: number;
-}
+  | "QUALITY_UNAVAILABLE"
+  | "TOOL_UNAVAILABLE";
 
 export function extractTeraBoxShareKey(parsed: URL): string | null {
   const querySurl = parsed.searchParams.get("surl")?.trim();

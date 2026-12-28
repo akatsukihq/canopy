@@ -7,9 +7,13 @@ import { afterEach, describe, expect, test } from "vitest";
 import { discoverToolMigrations } from "../lib/tool-migrations/discovery.ts";
 import { applySpecPatch } from "../lib/tool-migrations/patch.ts";
 import { runToolMigrations } from "../lib/tool-migrations/runner.ts";
+import { parseToolSpec } from "../lib/tool-framework/specSchema.ts";
 import { parseToolJsonMigration } from "../lib/tool-migrations/schema.ts";
 
-const trackingSqlUrl = new URL("../db/migration/0022-tool-data-migrations/0001_tool_data_migrations.sql", import.meta.url);
+const trackingSqlUrl = new URL(
+  "../db/migration/0022-tool-data-migrations/0001_tool_data_migrations.sql",
+  import.meta.url,
+);
 
 const tempDirs = [];
 
@@ -76,7 +80,7 @@ function makeSampleSpec(toolId = "devtools.sample-tool", overrides = {}) {
       running: "Running…",
     },
     messages: {
-      "runtimeHint": "Found {count, plural, one {# item} other {# items}}.",
+      runtimeHint: "Found {count, plural, one {# item} other {# items}}.",
     },
     content: {
       howToUse: ["Paste text and run."],
@@ -357,7 +361,9 @@ describe("tool data migration runner against Postgres (PGlite)", () => {
       "sample-tool/20261204_02_add_field_and_hi.json",
     ]);
 
-    const { rows: [toolRow] } = await db.query(
+    const {
+      rows: [toolRow],
+    } = await db.query(
       "SELECT spec::text AS spec_text, translations, sort_order FROM managed_tools WHERE tool_id = $1",
       ["devtools.sample-tool"],
     );
@@ -368,10 +374,9 @@ describe("tool data migration runner against Postgres (PGlite)", () => {
     expect(toolRow.translations.en.messages["settings.sortKeys.label"]).toBe("Sort keys");
     expect(toolRow.translations.hi.messages["settings.sortKeys.label"]).toBe("कुंजियाँ क्रमबद्ध करें");
 
-    const { rows: [contentRow] } = await db.query(
-      "SELECT category, published_at FROM tool_content WHERE tool_id = $1",
-      ["devtools.sample-tool"],
-    );
+    const {
+      rows: [contentRow],
+    } = await db.query("SELECT category, published_at FROM tool_content WHERE tool_id = $1", ["devtools.sample-tool"]);
     expect(contentRow.category).toBe("json-tools");
     expect(contentRow.published_at).toBeTruthy();
 
@@ -490,9 +495,9 @@ describe("tool data migration runner against Postgres (PGlite)", () => {
     });
     const guarded = await runToolMigrations(db, { rootDir, apply: true });
     expect(guarded.applied[0].operations[0].status).toBe("skipped");
-    const { rows: [afterGuard] } = await db.query("SELECT description FROM managed_tools WHERE tool_id = $1", [
-      "devtools.sample-tool",
-    ]);
+    const {
+      rows: [afterGuard],
+    } = await db.query("SELECT description FROM managed_tools WHERE tool_id = $1", ["devtools.sample-tool"]);
     expect(afterGuard.description).toBe("Custom admin description.");
 
     // 2. Live spec update is blocked when spec_draft IS NOT NULL unless --allow-dirty-draft.
@@ -555,9 +560,9 @@ describe("tool data migration runner against Postgres (PGlite)", () => {
     });
     await expect(runToolMigrations(db, { rootDir, apply: true })).rejects.toThrow(/exceeds max_editable_text_chars/);
     // Ensure delete spec_draft rolled back when the second op failed!
-    const { rows: [afterRollback] } = await db.query("SELECT spec_draft FROM managed_tools WHERE tool_id = $1", [
-      "devtools.sample-tool",
-    ]);
+    const {
+      rows: [afterRollback],
+    } = await db.query("SELECT spec_draft FROM managed_tools WHERE tool_id = $1", ["devtools.sample-tool"]);
     expect(afterRollback.spec_draft).not.toBeNull();
     await rm(overLimitFile);
     expect(specFile).toBeTruthy();
@@ -604,9 +609,9 @@ export async function up({ tx }) {
     expect(dryPending.applied[0].status).toBe("dry_run_pending_mjs");
 
     await expect(runToolMigrations(db, { rootDir, apply: true })).rejects.toThrow(/boom/);
-    const { rows: [afterFail] } = await db.query("SELECT description FROM managed_tools WHERE tool_id = $1", [
-      "devtools.sample-tool",
-    ]);
+    const {
+      rows: [afterFail],
+    } = await db.query("SELECT description FROM managed_tools WHERE tool_id = $1", ["devtools.sample-tool"]);
     expect(afterFail.description).toBe("Initial.");
     await rm(failingMjs);
 
@@ -628,10 +633,9 @@ export async function up({ helpers }) {
     const okRun = await runToolMigrations(db, { rootDir, apply: true });
     expect(okRun.applied[0].scope).toBe("global");
     expect(okRun.applied[0].toolId).toBeNull();
-    const { rows: [afterOk] } = await db.query(
-      "SELECT spec, translations FROM managed_tools WHERE tool_id = $1",
-      ["devtools.sample-tool"],
-    );
+    const {
+      rows: [afterOk],
+    } = await db.query("SELECT spec, translations FROM managed_tools WHERE tool_id = $1", ["devtools.sample-tool"]);
     expect(afterOk.spec.labels.ready).toBe("Updated globally.");
     expect(afterOk.translations.en.messages["labels.ready"]).toBe("Updated globally.");
 
@@ -719,10 +723,11 @@ export async function up({ helpers }) {
     });
     await runToolMigrations(db, { rootDir, apply: true, toolFilter: "devtools.tool-a" });
 
-    const { rows: [aRow] } = await db.query(
-      "SELECT spec, spec_draft, translations FROM managed_tools WHERE tool_id = $1",
-      ["devtools.tool-a"],
-    );
+    const {
+      rows: [aRow],
+    } = await db.query("SELECT spec, spec_draft, translations FROM managed_tools WHERE tool_id = $1", [
+      "devtools.tool-a",
+    ]);
     expect(aRow.spec.labels.ready).toBe("Result is ready.");
     expect(aRow.spec_draft.labels.ready).toBe("Staged draft ready.");
     expect(aRow.translations.es.messages.name).toBe("Herramienta A");
@@ -739,5 +744,54 @@ export async function up({ helpers }) {
     );
 
     await db.close();
+  });
+});
+
+describe("downloaders tools", () => {
+  const teraboxMigrationUrl = new URL("../tools/terabox/migrations/20261228_01_create_terabox.json", import.meta.url);
+
+  test("tools/terabox migration is discovered, targets downloaders.terabox, and creates its row with a valid framework spec", async () => {
+    const rootDir = await createTempRepo();
+    await writeMigrationFile(
+      rootDir,
+      "tools/terabox/migrations/20261228_01_create_terabox.json",
+      await readFile(teraboxMigrationUrl, "utf8"),
+    );
+
+    const found = await discoverToolMigrations(rootDir);
+    expect(found.map(({ id, owner, toolId }) => ({ id, owner, toolId }))).toEqual([
+      { id: "terabox/20261228_01_create_terabox.json", owner: "terabox", toolId: "downloaders.terabox" },
+    ]);
+
+    const db = await createTestDatabase();
+    await runToolMigrations(db, { rootDir, apply: true, appliedBy: "test:ci" });
+    const {
+      rows: [row],
+    } = await db.query("SELECT tool_id, app, slug, enabled, archived, spec, translations FROM managed_tools");
+    expect(row).toMatchObject({
+      tool_id: "downloaders.terabox",
+      app: "downloaders",
+      slug: "terabox",
+      enabled: true,
+      archived: false,
+    });
+    // The stored spec is the framework's own: valid, in the downloaders family, with its English source synced.
+    const parsed = parseToolSpec(row.spec);
+    expect(parsed.ok, parsed.ok ? "" : parsed.issues.join("\n")).toBe(true);
+    expect(parsed.spec).toMatchObject({ app: "downloaders", category: "cloud-storage-downloaders" });
+    expect(row.translations.en.messages.name).toBe("TeraBox Downloader & Viewer");
+    await db.close();
+  });
+
+  test("a downloaders tool_id must still target its tools/<key> folder", async () => {
+    const rootDir = await createTempRepo();
+    await writeMigrationFile(rootDir, "tools/terabox/migrations/20261228_01_wrong.json", {
+      version: 1,
+      tool_id: "downloaders.other",
+      operations: [{ op: "delete", on: "spec_draft" }],
+    });
+    await expect(discoverToolMigrations(rootDir)).rejects.toThrow(/must target "terabox"/);
+    const unknownApp = { version: 1, tool_id: "unknown.terabox", operations: [{ op: "delete", on: "spec_draft" }] };
+    expect(parseToolJsonMigration(unknownApp).ok).toBe(false);
   });
 });

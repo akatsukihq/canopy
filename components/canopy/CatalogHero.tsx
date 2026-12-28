@@ -43,6 +43,16 @@ const HERO_CONFIG = {
     height: 1617,
     inlineOnMobile: true,
   },
+  downloaders: {
+    overline: "downloadersOverline",
+    title: "downloadersTitle",
+    description: "downloadersDescription",
+    support: "downloadersSupport",
+    privacy: "downloadersPrivacy",
+    image: "/assets/media-illustration@4x.png",
+    height: 1572,
+    inlineOnMobile: false,
+  },
 } as const;
 
 export function CatalogHero({ suite }: { suite: keyof typeof HERO_CONFIG }) {

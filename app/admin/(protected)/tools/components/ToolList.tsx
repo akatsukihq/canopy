@@ -35,6 +35,7 @@ import {
   Braces,
   BriefcaseBusiness,
   ChevronDown,
+  Download,
   ExternalLink,
   Eye,
   EyeOff,
@@ -82,6 +83,12 @@ const GROUPS: readonly {
     title: "Design tools",
     description: "Colors, CSS, SVG, diagrams, and visuals",
     icon: Braces,
+  },
+  {
+    app: "downloaders",
+    title: "Downloader tools",
+    description: "Stream and save files from public share links",
+    icon: Download,
   },
   {
     app: "paperwork",

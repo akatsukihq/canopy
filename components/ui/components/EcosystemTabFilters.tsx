@@ -92,7 +92,7 @@ const FALLBACK_GROUPS: readonly Ecosystem[] = [
   {
     categories: [],
     categoryGroups: [],
-    count: 1,
+    count: 0,
     href: "/downloaders",
     id: "downloaders",
     label: "Downloaders",
@@ -101,7 +101,7 @@ const FALLBACK_GROUPS: readonly Ecosystem[] = [
   },
 ];
 
-const KNOWN_FAMILY_IDS = new Set(["pdf", "developer", "media", "design", "documents"]);
+const KNOWN_FAMILY_IDS = new Set(["pdf", "developer", "media", "design", "documents", "downloaders"]);
 
 // Public navigation data only. Share concurrent menu loads without retaining
 // failures or keeping catalog changes hidden for more than a minute.

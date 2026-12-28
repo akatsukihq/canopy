@@ -33,6 +33,7 @@ import type {
   UpdateToolContentOp,
   UpdateTranslationsOp,
 } from "./schema.ts";
+import { TOOL_ID_PATTERN } from "./schema.ts";
 import {
   deriveEnglishSource,
   parseStoredSpec,
@@ -125,8 +126,6 @@ type ToolContentDbRow = {
   category: string | null;
   published_at: Date | string | null;
 };
-
-const TOOL_ID_PATTERN = /^(paperwork|devtools|media|pdf|design)\.[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 async function assertTrackingTableExists(client: SqlQueryClient): Promise<void> {
   const { rows } = await client.query<{ exists: boolean }>(

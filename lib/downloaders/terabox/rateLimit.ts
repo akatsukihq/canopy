@@ -1,6 +1,5 @@
 /**
  * Simple in-memory IP sliding-window rate limiter for TeraBox endpoints.
- * Reads Cloudflare's CF-Connecting-IP header first, with safe fallbacks for local dev.
  */
 
 const DEFAULT_WINDOW_MS = 60_000;
@@ -35,20 +34,6 @@ export function rateLimitConfigFromEnv(
     windowMs: readPositiveInt(env.TERABOX_RATE_LIMIT_WINDOW_MS, DEFAULT_WINDOW_MS, 5_000, 3_600_000),
     maxRequests: readPositiveInt(env.TERABOX_RATE_LIMIT_MAX, DEFAULT_MAX_REQUESTS, 1, 1_000),
   };
-}
-
-/** Extract client IP from Cloudflare or reverse-proxy headers. */
-export function extractClientIp(headers: Headers): string {
-  const cfIp = headers.get("cf-connecting-ip")?.trim();
-  if (cfIp) return cfIp;
-
-  const realIp = headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
-
-  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  if (forwarded) return forwarded;
-
-  return "local";
 }
 
 function pruneOldEntries(now: number, windowMs: number) {
