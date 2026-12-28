@@ -3,9 +3,10 @@
  * database file inside `explorer.worker.ts` and returns a structured summary
  * for the tool framework while `workspace.tsx` drives interactive browsing.
  */
+import { formatBytes } from "../../utils/bytes.ts";
 import type { ToolResult } from "../../lib/tool-framework/result.ts";
 import { ToolError, type ToolRun } from "../../lib/tool-framework/run.ts";
-import { EXPLORER_LIMITS, formatBytes, type WorkerResponse } from "./types.ts";
+import { EXPLORER_LIMITS, type WorkerResponse } from "./types.ts";
 
 const run: ToolRun = async (ctx): Promise<ToolResult> => {
   const file = ctx.input.files[0];

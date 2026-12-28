@@ -243,21 +243,19 @@ export function ImagePreview({
             className={`order-2 mx-auto flex max-w-full shrink-0 flex-row items-center justify-start gap-2.5 overflow-x-auto overflow-y-hidden p-2 transition-opacity sm:order-1 sm:mx-0 sm:w-[72px] sm:flex-col sm:items-center sm:overflow-x-hidden sm:overflow-y-auto sm:py-2 ${panning ? "pointer-events-none opacity-30" : ""}`}
           >
             {gallery.map((item, index) => (
-              <button
+              <Button
                 key={`${item.src}-${index}`}
                 ref={index === selected ? activeThumbnail : undefined}
-                type="button"
+                variant="card-action"
                 aria-label={`Preview image ${index + 1}${item.alt.trim() ? `: ${item.alt.trim()}` : ""}`}
                 aria-current={index === selected ? "true" : undefined}
-                className={`shrink-0 cursor-pointer overflow-hidden rounded-xl bg-card p-0 transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                  index === selected
-                    ? "size-12 opacity-100 shadow-md ring-2 ring-primary sm:size-14"
-                    : "size-10 opacity-55 shadow-xs ring-1 ring-foreground/15 hover:opacity-90 hover:ring-foreground/30 sm:size-11"
+                className={`h-auto shrink-0 overflow-hidden rounded-xl p-0 ${
+                  index === selected ? "size-12 ring-2 ring-primary sm:size-14" : "size-10 opacity-55 sm:size-11"
                 }`}
                 onClick={() => setSelected(index)}
               >
                 <img src={item.src} alt="" className="size-full object-cover" loading="lazy" />
-              </button>
+              </Button>
             ))}
           </nav>
         )}

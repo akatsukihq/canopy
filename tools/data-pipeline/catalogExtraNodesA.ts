@@ -1,5 +1,5 @@
 import type { FieldChoice, SettingRow, SettingsSpec } from "../../lib/tool-framework/settings.ts";
-import type { PortDefinition, WorkflowNodeDefinition } from "./workflowTypes.ts";
+import type { PortDefinition, WorkflowNodeDefinition } from "../../lib/workflow/workflowTypes.ts";
 
 const IMAGE_NO_HEIC_ACCEPT = "image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp";
 const HEIC_ACCEPT = "image/heic,image/heif,.heic,.heif";

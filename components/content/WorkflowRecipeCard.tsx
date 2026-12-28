@@ -22,13 +22,14 @@ import {
   type WorkflowGraph,
   type WorkflowNodeDefinition,
   type WorkflowNodeRecord,
-} from "@/tools/data-pipeline/workflowTypes";
+} from "@/lib/workflow/workflowTypes";
 import {
   buildWorkflowStudioHref,
   formatWorkflowNodeTypeLabel,
   getWorkflowNodeDisplayLabel,
   summarizeWorkflowGraph,
-} from "@/tools/data-pipeline/workflowShare";
+} from "@/lib/workflow/workflowShare";
+import { Button } from "@/components/ui/components/button.tsx";
 
 type NodeCatalogModule = {
   readonly getNodeDefinition: (typeId: string) => WorkflowNodeDefinition | undefined;
@@ -503,23 +504,13 @@ export function WorkflowRecipeCard({
 
       {/* Minimalistic bottom bar */}
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 border-t border-border/70 px-3.5 py-1.5 text-xs text-muted-foreground">
-        <button
-          type="button"
-          onClick={downloadJson}
-          aria-label="Download workflow JSON"
-          className="inline-flex items-center gap-1 transition-colors hover:text-foreground focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
-        >
+        <Button variant="ghost" size="xs" onClick={downloadJson} aria-label="Download workflow JSON">
           <Download aria-hidden="true" className="size-3" />
           <span>
             Download<span className="max-sm:hidden"> .json</span>
           </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => void copyJson()}
-          aria-label="Copy workflow JSON"
-          className="inline-flex items-center gap-1 transition-colors hover:text-foreground focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
-        >
+        </Button>
+        <Button variant="ghost" size="xs" onClick={() => void copyJson()} aria-label="Copy workflow JSON">
           {copyStatus === "copied" ? (
             <Check aria-hidden="true" className="size-3 text-success" />
           ) : (
@@ -534,13 +525,14 @@ export function WorkflowRecipeCard({
               </>
             )}
           </span>
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="ghost"
+          size="xs"
           aria-expanded={jsonOpen}
           aria-controls={jsonPanelId}
           onClick={() => setJsonOpen((open) => !open)}
-          className="ms-auto inline-flex items-center gap-1 transition-colors hover:text-foreground focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+          className="ms-auto"
         >
           {jsonOpen ? (
             <ChevronUp aria-hidden="true" className="size-3" />
@@ -558,7 +550,7 @@ export function WorkflowRecipeCard({
               </>
             )}
           </span>
-        </button>
+        </Button>
         <span role="status" className="sr-only">
           {copyStatus === "copied" ? "Workflow JSON copied to clipboard." : ""}
         </span>

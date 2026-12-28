@@ -271,15 +271,17 @@ export function TableExtractorPanel({
                         {colCount > 1 && (
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <button
+                              <Button
+                                variant="ghost"
+                                size="icon-xs"
                                 aria-label={toolText("workspace.deleteCol")}
-                                className="inline-flex size-5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
+                                className="size-5 text-muted-foreground hover:text-destructive"
                                 disabled={disabled}
                                 type="button"
                                 onClick={() => onDeleteCol(colIndex)}
                               >
                                 <X aria-hidden="true" className="size-3" />
-                              </button>
+                              </Button>
                             </TooltipTrigger>
                             <TooltipContent>{toolText("workspace.deleteCol")}</TooltipContent>
                           </Tooltip>
@@ -315,15 +317,17 @@ export function TableExtractorPanel({
                       <td className="px-0.5 py-0.5 text-center">
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <button
+                            <Button
+                              variant="ghost"
+                              size="icon-xs"
                               aria-label={toolText("workspace.deleteRow")}
-                              className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
+                              className="size-6 text-muted-foreground hover:text-destructive"
                               disabled={disabled}
                               type="button"
                               onClick={() => onDeleteRow(rowIndex)}
                             >
                               <Trash2 aria-hidden="true" className="size-3" />
-                            </button>
+                            </Button>
                           </TooltipTrigger>
                           <TooltipContent>{toolText("workspace.deleteRow")}</TooltipContent>
                         </Tooltip>

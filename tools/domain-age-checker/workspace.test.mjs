@@ -17,7 +17,7 @@ import {
 import { openSettings } from "../../tests/helpers/tool-workspace.mjs";
 
 vi.mock("@/components/FileProcessorWorkspace", () => ({ FileProcessorWorkspace: () => null }));
-vi.mock("@/app/media/components/ImageConversionWorkspace", () => ({ ImageConversionWorkspace: () => null }));
+vi.mock("@/components/ImageConversionWorkspace", () => ({ ImageConversionWorkspace: () => null }));
 vi.mock("@/components/content/CodeEditor", () => ({
   CodeEditor: (props) => React.createElement(TextEditorBoundary, props),
 }));

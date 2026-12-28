@@ -1,3 +1,4 @@
+import { formatBytes } from "../../utils/bytes.ts";
 import type { PDFFont, PDFPage } from "pdf-lib";
 
 import { sanitizeBaseName } from "../../lib/tool-framework/media/validation.ts";
@@ -640,7 +641,7 @@ export const run: ToolRun<MarkdownToPdfSettings> = async (ctx): Promise<ToolResu
       {
         label: "File size",
         labelMessage: { key: "stats.fileSize" },
-        value: `${(artifact.size / 1024).toFixed(1)} KiB`,
+        value: formatBytes(artifact.size),
       },
     ],
   };

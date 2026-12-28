@@ -1,3 +1,4 @@
+import { formatBytes } from "../../utils/bytes.ts";
 import { parseColor, rgbToHex, rgbToHsl } from "../devtools/shared/color.ts";
 
 export type DetectedInputKind =
@@ -181,19 +182,6 @@ export const SAMPLE_INPUTS: readonly SampleInputPreset[] = [
     text: "*/15 9-17 * * 1-5",
   },
 ];
-
-export function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return "0 B";
-  if (bytes < 1000) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
-  let value = bytes / 1000;
-  let index = 0;
-  while (value >= 1000 && index < units.length - 1) {
-    value /= 1000;
-    index += 1;
-  }
-  return `${value.toFixed(1).replace(/\.0$/, "")} ${units[index]}`;
-}
 
 function decodeBase64UrlToUtf8(segment: string): string | null {
   try {

@@ -1,12 +1,18 @@
+import { formatBytes } from "../../utils/bytes.ts";
 import type { StoredToolArtifact } from "../../lib/tool-framework/artifacts.ts";
 import type { ToolResult } from "../../lib/tool-framework/result.ts";
 import { ToolError, type ToolRun, type ToolRunContext } from "../../lib/tool-framework/run.ts";
 import { detectValueSummary } from "./detect.ts";
 import { parseRecipeJson, runPipeline } from "./engine.ts";
 import { getNodeDefinition } from "./nodeCatalog.ts";
-import { bytesValue, formatBytes, formatHexDump, textValue, type PipelineValue } from "./operations.ts";
+import { bytesValue, formatHexDump, textValue, type PipelineValue } from "./operations.ts";
 import { cleanupWorkflowArtifacts, runWorkflow } from "./workflowEngine.ts";
-import { parseWorkflowJson, type NodePayload, type WorkflowGraph, type WorkflowRunSnapshot } from "./workflowTypes.ts";
+import {
+  parseWorkflowJson,
+  type NodePayload,
+  type WorkflowGraph,
+  type WorkflowRunSnapshot,
+} from "../../lib/workflow/workflowTypes.ts";
 
 export type DataPipelineSettings = {
   readonly recipeJson?: string;
@@ -72,7 +78,7 @@ function selectPrimaryOutputPayload(graph: WorkflowGraph, snapshot: WorkflowRunS
 }
 
 async function runV2Workflow(ctx: ToolRunContext<DataPipelineSettings>, rawWorkflow: unknown): Promise<ToolResult> {
-  const parsed = parseWorkflowJson(rawWorkflow, ctx.input.text);
+  const parsed = parseWorkflowJson(rawWorkflow);
   if (!parsed.ok) {
     throw new ToolError("invalid-workflow", parsed.error, "Check the workflow JSON syntax or reset the workflow.");
   }

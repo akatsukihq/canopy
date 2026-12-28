@@ -8,7 +8,7 @@ import ToolPage from "@/components/ToolPage";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { toolStructuredData } from "@/lib/seo/structuredData";
 import { getTranslations } from "next-intl/server";
-import { IMAGE_CONVERSION_KEYS } from "@/app/media/lib/imageConversion";
+import { IMAGE_CONVERSION_KEYS } from "@/lib/tool-framework/media/imageConversion";
 import { loadSpecByDefinitionKey, relatedTools, resolveToolPage } from "@/lib/tool-framework/catalog";
 import type { ToolSpec } from "@/lib/tool-framework/spec";
 import { toolMetadata } from "@/lib/tool-framework/metadata";

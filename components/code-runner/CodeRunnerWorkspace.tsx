@@ -30,14 +30,13 @@ import {
 import { browserDraftStorage, loadProjectDraft, saveProjectDraft } from "@/lib/code-execution/draft";
 import {
   browserPrefsStorage,
-  canFormatLanguage,
   DEFAULT_EDITOR_PREFS,
   EDITOR_FONT_SIZES,
-  formatCodeSnippet,
   loadEditorPrefs,
   saveEditorPrefs,
   type EditorPrefs,
 } from "@/lib/code-execution/editorPrefs";
+import { canFormatCodeLanguage, formatCodeSnippet } from "@/lib/devtools/shared/code-format";
 import { extractErrorLocations, type ErrorLocation } from "@/lib/code-execution/errorLocations";
 import { getCodeLanguage, type CodeLanguage } from "@/lib/code-execution/languages";
 import {
@@ -268,7 +267,7 @@ function CodeRunner({ language, ...props }: WorkspaceProps & { language: CodeLan
   const activeFileName = activeExtraFile ? activeExtraFile.name : language.fileName;
   const activeFileContent = activeExtraFile ? activeExtraFile.content : input.text;
   const activeEditorLanguage = editorLanguageForFile(activeFileName, language.editorLanguage);
-  const canFormat = canFormatLanguage(activeEditorLanguage);
+  const canFormat = canFormatCodeLanguage(activeEditorLanguage);
 
   const knownFiles = [language.fileName, ...extraFiles.map((file) => file.name)];
   const isInteractiveErrorOutcome =
@@ -791,19 +790,16 @@ function CodeRunner({ language, ...props }: WorkspaceProps & { language: CodeLan
               role="tablist"
               aria-label="Project files"
             >
-              <button
+              <Button
                 aria-selected={activeFileName === language.fileName}
-                className={`inline-flex h-7 shrink-0 items-center rounded-md px-2.5 font-mono text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  activeFileName === language.fileName
-                    ? "bg-card font-medium text-foreground shadow-xs ring-1 ring-border"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
+                className="font-mono"
                 onClick={() => setActiveFile(language.fileName)}
                 role="tab"
-                type="button"
+                size="xs"
+                variant={activeFileName === language.fileName ? "outline" : "ghost"}
               >
                 {language.fileName}
-              </button>
+              </Button>
               <TooltipProvider>
                 {extraFiles.map((file) => {
                   const isSelected = activeFileName === file.name;
@@ -816,15 +812,16 @@ function CodeRunner({ language, ...props }: WorkspaceProps & { language: CodeLan
                       }`}
                       key={file.name}
                     >
-                      <button
+                      <Button
                         aria-selected={isSelected}
-                        className="outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+                        className="h-auto p-0 font-mono"
                         onClick={() => setActiveFile(file.name)}
                         role="tab"
-                        type="button"
+                        size="xs"
+                        variant="ghost"
                       >
                         {file.name}
-                      </button>
+                      </Button>
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <Button

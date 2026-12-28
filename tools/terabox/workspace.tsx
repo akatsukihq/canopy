@@ -17,13 +17,14 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { SyntaxHighlight } from "@/components/content/SyntaxHighlight";
 import { Stack } from "@/components/Stacks";
 import { WorkspaceSurface } from "@/components/Surfaces";
 import type { WorkspaceProps } from "@/components/ToolWorkspace";
-import { formatFileSize } from "@/components/ui/components/file-chip";
 import {
   Button,
   Caption,
+  CodeBlock,
   FieldError,
   FieldLabel,
   Input,
@@ -39,12 +40,13 @@ import {
   TooltipTrigger,
 } from "@/components/ui/index.tsx";
 import { cn } from "@/components/ui/lib/utils.ts";
+import { formatBytes } from "@/utils/bytes";
 import {
   validateTeraBoxShareUrl,
   type TeraBoxFileItem,
   type TeraBoxFileKind,
   type TeraBoxResolveResponse,
-} from "@/lib/downloaders/terabox/contracts";
+} from "@/tools/terabox/contracts";
 import { readTeraBoxShare } from "./result";
 
 type Translate = ReturnType<typeof useTranslations>;
@@ -61,7 +63,7 @@ function FileKindIcon({ kind, className = "size-4 shrink-0" }: { kind: TeraBoxFi
         ? FileAudio
         : kind === "image"
           ? FileImage
-          : kind === "pdf"
+          : kind === "pdf" || kind === "text"
             ? FileText
             : FolderOpen;
   return <Icon aria-hidden="true" className={className} />;
@@ -78,10 +80,117 @@ function parsePreviewSeconds(value: string | null | undefined): number | null {
   return Number.isFinite(seconds) ? seconds : null;
 }
 
-/** HLS player: Safari plays natively; elsewhere hls.js loads only once the viewer starts playback. */
 // One stable 16:9 frame shared by placeholder, loading, error and playing states.
-const VIEWER_FRAME = "aspect-video w-full max-h-[min(60vh,460px)] bg-black";
+const FRAME_SIZE = "aspect-video w-full max-h-[min(60vh,460px)]";
+const VIEWER_FRAME = `${FRAME_SIZE} bg-black`;
 
+export const TEXT_PREVIEW_BYTES = 1024 * 1024;
+
+/** Read at most `maxBytes` of a text response (the request also asks for that range) and decode it as UTF-8. */
+export async function readTextPreview(
+  response: Response,
+  maxBytes = TEXT_PREVIEW_BYTES,
+): Promise<{ text: string; truncated: boolean }> {
+  const reader = response.body?.getReader();
+  if (!reader) return { text: "", truncated: false };
+  const bytes = new Uint8Array(maxBytes);
+  let length = 0;
+  let truncated = false;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const take = Math.min(value.byteLength, maxBytes - length);
+    bytes.set(value.subarray(0, take), length);
+    length += take;
+    if (take < value.byteLength || length === maxBytes) {
+      truncated = take < value.byteLength || !(await reader.read()).done;
+      await reader.cancel().catch(() => undefined);
+      break;
+    }
+  }
+  return { text: new TextDecoder().decode(bytes.subarray(0, length)), truncated };
+}
+
+function TextViewer({
+  file,
+  src,
+  onError,
+}: {
+  file: TeraBoxFileItem;
+  src: string;
+  onError: (message: string) => void;
+}) {
+  const t = useTranslations("Tool.runtime");
+  const [preview, setPreview] = useState<{ text: string; truncated: boolean } | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(src, { headers: { Range: `bytes=0-${TEXT_PREVIEW_BYTES - 1}` }, signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error(String(response.status));
+        return readTextPreview(response);
+      })
+      .then((next) => setPreview({ text: next.text, truncated: next.truncated || file.sizeBytes > TEXT_PREVIEW_BYTES }))
+      .catch(() => {
+        if (!controller.signal.aborted) onError(t("workspace.textFailed"));
+      });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch only when the file stream changes
+  }, [src]);
+
+  return (
+    <div className={`${FRAME_SIZE} flex flex-col overflow-hidden rounded-lg bg-card text-foreground`}>
+      {preview ? (
+        <>
+          <CodeBlock className="m-0 min-h-0 flex-1 overflow-auto rounded-none" data-language={file.extension}>
+            <SyntaxHighlight code={preview.text} language={file.extension} />
+          </CodeBlock>
+          {preview.truncated ? (
+            <Caption className="block border-t border-border px-3 py-2 text-muted-foreground" role="status">
+              {t("workspace.textTruncated", { size: formatBytes(TEXT_PREVIEW_BYTES) })}
+            </Caption>
+          ) : null}
+        </>
+      ) : (
+        <Muted className="m-auto" role="status">
+          {t("workspace.textLoading")}
+        </Muted>
+      )}
+    </div>
+  );
+}
+
+/** Full image from the file stream; TeraBox's large CDN thumbnail stands in when there is no stream or it fails. */
+function ImageViewer({
+  file,
+  src,
+  onError,
+}: {
+  file: TeraBoxFileItem;
+  src: string;
+  onError: (message: string) => void;
+}) {
+  const t = useTranslations("Tool.runtime");
+  const [current, setCurrent] = useState(src);
+  const showingThumbnail = current === file.thumbnailUrl;
+  return (
+    <div className={`${FRAME_SIZE} flex flex-col items-center justify-center gap-2`}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- signed media proxy or TeraBox CDN thumbnail */}
+      <img
+        alt={file.name}
+        className="min-h-0 w-full flex-1 object-contain"
+        onError={() => {
+          if (file.thumbnailUrl && !showingThumbnail) setCurrent(file.thumbnailUrl);
+          else onError(t("workspace.imageFailed"));
+        }}
+        src={current}
+      />
+      {showingThumbnail ? <Caption className="text-on-ink-muted">{t("workspace.thumbnailPreview")}</Caption> : null}
+    </div>
+  );
+}
+
+/** HLS player: Safari plays natively; elsewhere hls.js loads only once the viewer starts playback. */
 function HlsVideoPlayer({
   src,
   quality,
@@ -244,18 +353,9 @@ function DirectViewer({
         />
       </div>
     );
-  if (file.kind === "image")
-    return (
-      // The source is this site's signed, sandboxed media proxy.
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        alt={file.name}
-        className="max-h-[460px] max-w-full rounded-lg object-contain"
-        onError={() => onError(t("workspace.imageFailed"))}
-        src={src}
-      />
-    );
-  return <iframe className="h-[460px] w-full rounded-lg bg-white" src={src} title={file.name} />;
+  if (file.kind === "image") return <ImageViewer file={file} onError={onError} src={src} />;
+  if (file.kind === "text") return <TextViewer file={file} onError={onError} src={src} />;
+  return <iframe className={`${FRAME_SIZE} rounded-lg bg-white`} src={src} title={file.name} />;
 }
 
 function ShareViewer({
@@ -276,10 +376,12 @@ function ShareViewer({
   const [downloadStartedId, setDownloadStartedId] = useState<string | null>(null);
   const file = share.files.find((item) => item.id === selectedId) ?? share.files[0]!;
 
-  // Prefer the original file stream; fall back to TeraBox's HLS transcode (which also covers MKV and similar).
-  const directUrl = file.playableInline && file.streamUrl ? file.streamUrl : null;
-  const hlsUrl = directUrl ? null : file.hlsUrl;
-  const canWatch = Boolean(directUrl || hlsUrl);
+  // Videos use TeraBox's HLS transcode when there is one (lighter, quality choice, covers MKV); every other
+  // previewable file streams the original. Images fall back to TeraBox's large thumbnail without a stream.
+  const hlsUrl = file.hlsUrl;
+  const directUrl = hlsUrl || !file.playableInline ? null : file.streamUrl;
+  const previewUrl = directUrl ?? (!hlsUrl && file.kind === "image" ? file.thumbnailUrl : null);
+  const canWatch = Boolean(previewUrl || hlsUrl);
   const downloadNote = file.hlsUrl ? t("workspace.downloadUnavailableWatch") : t("workspace.downloadUnavailable");
   const expiresAt = new Date(share.expiresAt);
   const expiry = Number.isFinite(expiresAt.getTime())
@@ -349,13 +451,18 @@ function ShareViewer({
                 src={hlsUrl}
               />
             ) : (
-              <DirectViewer file={file} key={directUrl} onError={setPlaybackError} src={directUrl!} />
+              <DirectViewer file={file} key={previewUrl} onError={setPlaybackError} src={previewUrl!} />
             )
           ) : (
             <div
               className={`${VIEWER_FRAME} flex flex-col items-center justify-center gap-3 p-6 text-center text-on-ink`}
             >
-              <FileKindIcon className="size-8" kind={file.kind} />
+              {file.thumbnailUrl && !playbackError ? (
+                // eslint-disable-next-line @next/next/no-img-element -- TeraBox CDN thumbnail
+                <img alt="" className="max-h-40 max-w-full rounded object-contain" src={file.thumbnailUrl} />
+              ) : (
+                <FileKindIcon className="size-8" kind={file.kind} />
+              )}
               <Strong className="text-on-ink">
                 {playbackError ? t("workspace.playbackUnavailable") : t("workspace.previewUnavailable")}
               </Strong>
@@ -394,7 +501,7 @@ function ShareViewer({
             <Caption className="block text-muted-foreground">
               {[
                 fileTypeLabel(t, file),
-                file.sizeBytes > 0 ? formatFileSize(file.sizeBytes) : null,
+                file.sizeBytes > 0 ? formatBytes(file.sizeBytes) : null,
                 share.files.length > 1 ? t("workspace.fileCount", { count: share.files.length }) : null,
               ]
                 .filter(Boolean)
@@ -404,10 +511,7 @@ function ShareViewer({
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
             {[
               [t("workspace.type"), fileTypeLabel(t, file)],
-              [
-                t("workspace.fileSize"),
-                file.sizeBytes > 0 ? formatFileSize(file.sizeBytes) : t("workspace.unknownSize"),
-              ],
+              [t("workspace.fileSize"), file.sizeBytes > 0 ? formatBytes(file.sizeBytes) : t("workspace.unknownSize")],
               [
                 t("workspace.viewerStatus"),
                 canWatch
@@ -435,7 +539,7 @@ function ShareViewer({
             >
               <Download aria-hidden="true" />
               {file.sizeBytes > 0
-                ? t("workspace.downloadSized", { size: formatFileSize(file.sizeBytes) })
+                ? t("workspace.downloadSized", { size: formatBytes(file.sizeBytes) })
                 : t("workspace.download")}
             </Button>
             {!file.downloadUrl ? (
@@ -458,14 +562,15 @@ function ShareViewer({
             <ul className="divide-y divide-border">
               {share.files.map((item) => (
                 <li key={item.id}>
-                  <button
+                  <Button
                     aria-current={item.id === file.id ? "true" : undefined}
                     className={cn(
-                      "flex w-full items-center gap-3 px-4 py-3 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "h-auto w-full justify-start gap-3 rounded-none px-4 py-3 text-start text-base font-normal whitespace-normal focus-visible:ring-inset focus-visible:ring-offset-0 active:scale-100",
                       item.id === file.id ? "bg-accent/70" : "hover:bg-muted/60",
                     )}
                     onClick={() => select(item)}
                     type="button"
+                    variant="ghost"
                   >
                     {item.thumbnailUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -485,10 +590,10 @@ function ShareViewer({
                       <span className="block truncate text-sm font-medium">{item.name}</span>
                       <Caption className="block text-muted-foreground">
                         {fileTypeLabel(t, item)}
-                        {item.sizeBytes > 0 ? ` · ${formatFileSize(item.sizeBytes)}` : ""}
+                        {item.sizeBytes > 0 ? ` · ${formatBytes(item.sizeBytes)}` : ""}
                       </Caption>
                     </span>
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>

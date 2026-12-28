@@ -3,7 +3,7 @@ import { ToolError } from "../../lib/tool-framework/run.ts";
 import { detectValueSummary } from "./detect.ts";
 import { describeFileFormat, describePayload } from "./nodeErrors.ts";
 import { textValue, toArrayBuffer, toBytes, toText, type PipelineValue } from "./operations.ts";
-import { detectFilePortKind, type NodePayload, type PortKind } from "./workflowTypes.ts";
+import { detectFilePortKind, type NodePayload, type PortKind } from "../../lib/workflow/workflowTypes.ts";
 
 export type FlowHandlerId =
   "file-to-text" | "text-to-file" | "text-template" | "merge-text" | "rename-files" | "branch-filter";

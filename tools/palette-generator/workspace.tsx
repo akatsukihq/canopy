@@ -22,7 +22,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/index.tsx";
-import { DesignWorkspace } from "@/app/devtools/components/color-design/DesignWorkspace";
+import { DesignWorkspace } from "@/components/color-design/DesignWorkspace";
 import { generatePalette, HARMONIES, paletteForSettings, type PaletteColor } from "./model";
 import { parseColor, rgbToHex } from "@/lib/devtools/shared/color";
 

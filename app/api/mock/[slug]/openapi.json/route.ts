@@ -1,6 +1,6 @@
 import { captureException } from "@sentry/core";
 import type { NextResponse } from "next/server";
-import { buildOpenApiSpec, parseSavedMockSchema } from "@/lib/mock-api/engine.ts";
+import { buildOpenApiSpec, parseSavedMockSchema } from "@/tools/mock-data-generator/mockApi.ts";
 import {
   applySimulatedControls,
   buildCacheControlHeader,
@@ -11,7 +11,7 @@ import {
   mockOptionsResponse,
   mockRateLimitResponse,
   resolveRequestBaseUrl,
-} from "@/lib/mock-api/http.ts";
+} from "@/tools/mock-data-generator/mockApiHttp.ts";
 import { logError } from "@/lib/observability/logger.ts";
 
 export const runtime = "nodejs";

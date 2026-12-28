@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import {
   AlignLeft,
   Archive,
@@ -77,14 +78,14 @@ import type { DragEventHandler, ReactNode } from "react";
 
 import { cn } from "@/components/ui/lib/utils.ts";
 import { TOOL_ICON_KEYS } from "@/lib/tool-framework/toolIconKeys.generated";
-import { formatBytes } from "./operations.ts";
+import {} from "./operations.ts";
 import type {
   NodeFamily,
   NodeRunResult,
   PortDefinition,
   WorkflowNodeDefinition,
   WorkflowNodeRecord,
-} from "./workflowTypes.ts";
+} from "../../lib/workflow/workflowTypes.ts";
 
 export const WORKFLOW_NODE_WIDTH = 232;
 export const WORKFLOW_NODE_HEIGHT = 58;

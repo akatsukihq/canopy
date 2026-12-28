@@ -11,6 +11,8 @@ function isIpv4(hostname: string): boolean {
   return /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname);
 }
 
+export const TAILWIND_BROWSER_CDN = "https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4";
+
 /**
  * Validates and normalizes an isolated preview origin for browser-run web compilers.
  *

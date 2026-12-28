@@ -144,15 +144,18 @@ export default function GitignoreGeneratorWorkspace(props: WorkspaceProps) {
                   return (
                     <Badge className="gap-1 pr-1" key={stack.id} variant="secondary">
                       <span>{stack.label}</span>
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        className="size-4 rounded-full"
                         aria-label={`Remove ${stack.label}`}
-                        className="inline-flex size-4 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+
                         disabled={props.disabled}
                         onClick={() => toggleStack(stack.id)}
                         type="button"
                       >
                         <X aria-hidden="true" className="size-3" />
-                      </button>
+                      </Button>
                     </Badge>
                   );
                 })}

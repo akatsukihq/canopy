@@ -8,7 +8,7 @@ import { normalizeDomain, safeUrl } from "../lib/devtools/shared/url.ts";
 import { parseDate } from "../lib/devtools/shared/datetime.ts";
 import { decodeJwt } from "../lib/devtools/shared/jwt.ts";
 import { protectCssStrings, tokenizeJavaScript } from "../lib/devtools/shared/code.ts";
-import { parseCurl, shellTokens } from "../lib/devtools/shared/curl.ts";
+import { parseCurlRequest, tokenizeShellCommand } from "../lib/devtools/shared/curl.ts";
 import { diffLines } from "../lib/devtools/shared/line-diff.ts";
 import { parseStrictJson, parseUtilityJson, repairModeFromOptions } from "../lib/devtools/shared/json-input.ts";
 import { convertJsonToCsv } from "../lib/devtools/shared/csv.ts";
@@ -145,35 +145,35 @@ test.each([
   ],
   [
     "curl-to-axios",
-    () => shellTokens('curl "unfinished'),
+    () => tokenizeShellCommand('curl "unfinished'),
     "invalid-curl",
     "sharedCurl.quote",
     "cURL command contains an unfinished quote or escape.",
   ],
   [
     "curl-to-fetch",
-    () => parseCurl("wget https://example.com"),
+    () => parseCurlRequest("wget https://example.com"),
     "invalid-curl",
     "sharedCurl.start",
     "Command must start with curl.",
   ],
   [
     "curl-to-fetch",
-    () => parseCurl("curl https://example.com -H invalid"),
+    () => parseCurlRequest("curl https://example.com -H invalid"),
     "invalid-curl-header",
     "sharedCurl.header",
     "Every cURL header needs a name and value.",
   ],
   [
     "curl-to-fetch",
-    () => parseCurl("curl invalid"),
+    () => parseCurlRequest("curl --request POST"),
     "invalid-url",
     "sharedCurl.absolute",
     "cURL command needs an absolute http or https URL.",
   ],
   [
     "curl-to-fetch",
-    () => parseCurl("curl ftp://example.com"),
+    () => parseCurlRequest("curl ftp://example.com"),
     "invalid-url",
     "sharedCurl.protocol",
     "cURL URL must use http or https.",

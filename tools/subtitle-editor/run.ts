@@ -1,3 +1,4 @@
+import { formatBytes } from "../../utils/bytes.ts";
 import { createOutputFilename } from "../../lib/tool-framework/media/validation.ts";
 import type { ToolResult } from "../../lib/tool-framework/result.ts";
 import { ToolError, type ToolRun, type ToolRunFile } from "../../lib/tool-framework/run.ts";
@@ -96,18 +97,6 @@ function resolveStyle(settings: SubtitleRunSettings): CaptionStyle {
         ? Math.max(8, Math.min(200, settings.marginPx))
         : DEFAULT_CAPTION_STYLE.marginPx,
   };
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
-  let value = bytes / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value.toFixed(value >= 100 ? 0 : 1).replace(/\.0$/, "")} ${units[unit]}`;
 }
 
 function isAbortError(error: unknown): boolean {

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import {
   ArrowDown,
   ArrowUp,
@@ -69,16 +70,14 @@ import {
   TooltipTrigger,
   toast,
 } from "@/components/ui/index.tsx";
+import { quoteIdent, splitStatements } from "@/lib/browser-sql/statements.ts";
 import { SqliteExplorerClient } from "./client";
 import type { ErDiagramExportHandle } from "@/components/database/ErDiagramView";
 import {
   EXPLORER_LIMITS,
   PAGE_SIZE_OPTIONS,
-  formatBytes,
-  quoteIdent,
   rowsToCsv,
   rowsToJson,
-  splitStatements,
   type BrowseResult,
   type DatabaseSchema,
   type DbObjectInfo,
@@ -630,14 +629,16 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
               role="alert"
             >
               <span>{loadError}</span>
-              <button
+              <Button
+                variant="ghost"
+                size="icon-xs"
                 aria-label="Dismiss error"
-                className="shrink-0 rounded p-0.5 text-destructive/80 hover:text-destructive"
+                className="size-5 shrink-0 text-destructive"
                 onClick={() => setLoadError(null)}
                 type="button"
               >
                 <X aria-hidden="true" className="size-3.5" />
-              </button>
+              </Button>
             </div>
           ) : null}
           <SplitStack className="min-h-0 flex-1" defaultSize={25} maxSize={42} minSize={18} presentation>
@@ -670,14 +671,16 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                       value={objectSearch}
                     />
                     {objectSearch ? (
-                      <button
+                      <Button
+                        variant="input-icon"
+                        size="icon-xs"
                         aria-label="Clear object filter"
-                        className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        className="absolute top-1/2 right-1 -translate-y-1/2"
                         onClick={() => setObjectSearch("")}
                         type="button"
                       >
                         <X aria-hidden="true" className="size-3.5" />
-                      </button>
+                      </Button>
                     ) : null}
                   </div>
                 </div>
@@ -697,10 +700,10 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                           const active = selectedKind === "table" && selectedName === table.name;
                           return (
                             <li key={table.name}>
-                              <button
-                                className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition ${
-                                  active ? "bg-accent font-medium text-primary" : "text-foreground hover:bg-muted/60"
-                                }`}
+                              <Button
+                                variant="card-action"
+                                aria-pressed={active}
+                                className="h-auto w-full justify-between text-start font-normal"
                                 onClick={() => selectObject(table)}
                                 type="button"
                               >
@@ -713,7 +716,7 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                                     {table.rowCount.toLocaleString()}
                                   </span>
                                 ) : null}
-                              </button>
+                              </Button>
                             </li>
                           );
                         })}
@@ -735,10 +738,10 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                           const active = selectedKind === "view" && selectedName === view.name;
                           return (
                             <li key={view.name}>
-                              <button
-                                className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition ${
-                                  active ? "bg-accent font-medium text-primary" : "text-foreground hover:bg-muted/60"
-                                }`}
+                              <Button
+                                variant="card-action"
+                                aria-pressed={active}
+                                className="h-auto w-full justify-between text-start font-normal"
                                 onClick={() => selectObject(view)}
                                 type="button"
                               >
@@ -751,7 +754,7 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                                     {view.rowCount.toLocaleString()}
                                   </span>
                                 ) : null}
-                              </button>
+                              </Button>
                             </li>
                           );
                         })}
@@ -773,10 +776,10 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                           const active = selectedKind === "index" && selectedName === idx.name;
                           return (
                             <li key={idx.name}>
-                              <button
-                                className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition ${
-                                  active ? "bg-accent font-medium text-primary" : "text-foreground hover:bg-muted/60"
-                                }`}
+                              <Button
+                                variant="card-action"
+                                aria-pressed={active}
+                                className="h-auto w-full justify-between text-start font-normal"
                                 onClick={() => selectObject(idx)}
                                 type="button"
                               >
@@ -787,7 +790,7 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                                 <span className="shrink-0 truncate font-mono text-[10px] text-muted-foreground">
                                   {idx.tableName}
                                 </span>
-                              </button>
+                              </Button>
                             </li>
                           );
                         })}
@@ -1070,14 +1073,16 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                                 value={filterInput}
                               />
                               {filterInput ? (
-                                <button
+                                <Button
+                                  variant="input-icon"
+                                  size="icon-xs"
                                   aria-label="Clear quick filter"
-                                  className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                                  className="absolute top-1/2 right-1 -translate-y-1/2"
                                   onClick={() => setFilterInput("")}
                                   type="button"
                                 >
                                   <X aria-hidden="true" className="size-3.5" />
-                                </button>
+                                </Button>
                               ) : null}
                             </div>
                           </div>
@@ -1134,8 +1139,10 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                                     const isSorted = sortColumn === col;
                                     return (
                                       <TableHead className="sticky top-0 z-10 bg-card whitespace-nowrap" key={col}>
-                                        <button
-                                          className="inline-flex items-center gap-1 font-mono text-xs font-medium text-foreground hover:text-primary"
+                                        <Button
+                                          variant="ghost"
+                                          size="xs"
+                                          className="font-mono"
                                           onClick={() => handleSortColumn(col)}
                                           type="button"
                                         >
@@ -1149,7 +1156,7 @@ export default function SqliteExplorerWorkspace(props: WorkspaceProps) {
                                           ) : (
                                             <ArrowUpDown aria-hidden="true" className="size-3 opacity-35" />
                                           )}
-                                        </button>
+                                        </Button>
                                       </TableHead>
                                     );
                                   })}

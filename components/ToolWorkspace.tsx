@@ -28,7 +28,7 @@ function LoadingWorkspace() {
 }
 
 const ImageConversionWorkspace = dynamic(
-  () => import("@/app/media/components/ImageConversionWorkspace").then((module) => module.ImageConversionWorkspace),
+  () => import("@/components/ImageConversionWorkspace").then((module) => module.ImageConversionWorkspace),
   { loading: LoadingWorkspace },
 );
 const FileProcessorWorkspace = dynamic(

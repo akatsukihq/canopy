@@ -1,5 +1,5 @@
 import type { SettingsSpec } from "../../lib/tool-framework/settings.ts";
-import type { WorkflowNodeDefinition } from "./workflowTypes.ts";
+import type { WorkflowNodeDefinition } from "../../lib/workflow/workflowTypes.ts";
 
 const EMPTY_SPEC: SettingsSpec = { fields: {} };
 

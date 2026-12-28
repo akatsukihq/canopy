@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import { gunzipSync } from "fflate";
 import {
   AlertCircle,
@@ -69,7 +70,6 @@ import {
 
 import { generateCurl, generateFetch } from "./curl";
 import {
-  formatBytes,
   formatDuration,
   HarParseError,
   parseHar,
@@ -824,14 +824,16 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <button
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                <Button
+                  variant={
                     summary.failedRequests > 0
                       ? statusFilter === "errors"
-                        ? "border-destructive bg-destructive text-destructive-foreground"
-                        : "border-destructive/35 bg-destructive-soft text-destructive hover:bg-destructive/15"
-                      : "border-border bg-card text-muted-foreground"
-                  }`}
+                        ? "destructive"
+                        : "danger-subtle"
+                      : "outline"
+                  }
+                  size="sm"
+
                   onClick={() => {
                     setStatusFilter((curr) => (curr === "errors" ? "all" : "errors"));
                     setPage(1);
@@ -841,7 +843,7 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
                   <AlertTriangle aria-hidden="true" className="size-3.5" />
                   <span>Errors</span>
                   <Strong className="font-mono text-xs tabular-nums text-current">{summary.failedRequests}</Strong>
-                </button>
+                </Button>
               </TooltipTrigger>
               <TooltipContent>Click to filter HTTP 4xx and 5xx failed requests</TooltipContent>
             </Tooltip>
@@ -860,8 +862,10 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
             {summary.slowestRequest ? (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs transition-colors hover:border-primary/40 hover:bg-accent outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  <Button
+                    variant="outline"
+                    size="sm"
+
                     onClick={() => {
                       resetFilters();
                       selectEntryAndReveal(summary.slowestRequest!.entryIndex, "overview");
@@ -873,7 +877,7 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
                     <Strong className="font-mono text-xs tabular-nums">
                       {formatDuration(summary.slowestRequest.totalMs)}
                     </Strong>
-                  </button>
+                  </Button>
                 </TooltipTrigger>
                 <TooltipContent className="max-w-xs break-all">
                   Jump to slowest: {summary.slowestRequest.method} {summary.slowestRequest.url} (TTFB{" "}
@@ -884,12 +888,10 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <button
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    totalSecrets > 0
-                      ? "border-warning/45 bg-warning-soft text-warning hover:bg-warning/20"
-                      : "border-success/35 bg-success-soft text-success hover:bg-success/15"
-                  }`}
+                <Button
+                  variant="outline"
+                  size="sm"
+
                   onClick={() => setActiveTab("sanitizer")}
                   type="button"
                 >
@@ -901,7 +903,7 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
                   <span className="tabular-nums">
                     {totalSecrets} {totalSecrets === 1 ? "Secret" : "Secrets"}
                   </span>
-                </button>
+                </Button>
               </TooltipTrigger>
               <TooltipContent>
                 {totalSecrets > 0
@@ -985,14 +987,13 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
             role="group"
           >
             {methodPills.map((m) => (
-              <button
+              <Button
+                variant="card-action"
+                size="xs"
+                className="font-mono"
                 key={m}
                 aria-pressed={methodFilter === m}
-                className={`h-7 rounded-md px-2 font-mono text-[11px] font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  methodFilter === m
-                    ? "bg-card text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+
                 onClick={() => {
                   setMethodFilter(m);
                   setPage(1);
@@ -1000,7 +1001,7 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
                 type="button"
               >
                 {m === "ALL" ? "All" : m}
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -1018,16 +1019,12 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
                 { value: "3xx", label: "3xx" },
               ] as const
             ).map((opt) => (
-              <button
+              <Button
+                variant="card-action"
+                size="xs"
                 key={opt.value}
                 aria-pressed={statusFilter === opt.value}
-                className={`h-7 rounded-md px-2 text-[11px] font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  statusFilter === opt.value
-                    ? opt.value === "errors"
-                      ? "bg-destructive text-destructive-foreground shadow-xs"
-                      : "bg-card text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+
                 onClick={() => {
                   setStatusFilter(opt.value);
                   setPage(1);
@@ -1035,7 +1032,7 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
                 type="button"
               >
                 {opt.label}
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -1232,8 +1229,11 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
                           </td>
                           <td className="min-w-0 px-2 py-1.5">
                             <div className="flex min-w-0 items-center gap-1.5">
-                              <button
-                                className="min-w-0 flex-1 truncate text-left font-mono text-[11px] font-medium text-foreground outline-none focus-visible:underline"
+                              <Button
+                                variant="link"
+                                size="xs"
+                                className="h-auto min-w-0 flex-1 justify-start truncate px-0 font-mono"
+
                                 onClick={(event) => {
                                   event.stopPropagation();
                                   setSelectedEntryIndex(entry.index);
@@ -1241,7 +1241,7 @@ export default function HarAnalyzerWorkspace(props: WorkspaceProps) {
                                 type="button"
                               >
                                 {entry.pathname}
-                              </button>
+                              </Button>
                               {entrySecretCount > 0 ? (
                                 <Tooltip>
                                   <TooltipTrigger asChild>

@@ -1,6 +1,6 @@
 import { ToolError } from "../../lib/tool-framework/run.ts";
 import type { CronTranslator } from "../../lib/devtools/shared/cron-messages.ts";
-import { describeCron } from "../../lib/devtools/shared/datetime.ts";
+import { describeCron } from "../../lib/devtools/shared/cron.ts";
 
 export const CRON_FIELDS = [
   { key: "minute", range: "0–59" },

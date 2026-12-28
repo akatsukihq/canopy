@@ -308,8 +308,8 @@ export function PetPageClient({ adminAgent }: { adminAgent: { id: string; name: 
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex min-h-[144px] flex-col items-center justify-center rounded-xl border border-border bg-muted/40 p-5">
-                <button
-                  type="button"
+                <Button
+                  variant="card-action"
                   aria-label="Test pet reaction"
                   onMouseEnter={() => setHovered(true)}
                   onMouseLeave={() => {
@@ -321,7 +321,7 @@ export function PetPageClient({ adminAgent }: { adminAgent: { id: string; name: 
                   onPointerCancel={handlePreviewPointerCancel}
                   onClick={handleTestClick}
                   style={{ transform: `scale(${scale})` }}
-                  className="inline-flex cursor-pointer items-center justify-center rounded-2xl border-0 bg-transparent p-2 outline-none transition-transform focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-auto rounded-2xl p-2"
                 >
                   <CanopyPetAvatar
                     mascot={settings.mascot}
@@ -336,7 +336,7 @@ export function PetPageClient({ adminAgent }: { adminAgent: { id: string; name: 
                     typingGazeX={typingGazeX}
                     animationLevel={settings.animations}
                   />
-                </button>
+                </Button>
                 <Caption className="mt-1.5 text-muted-foreground">
                   {activePowerupLabel
                     ? `${mascotName} · ${activePowerupLabel}`

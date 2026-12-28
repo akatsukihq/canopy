@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CheckboxControl, Toaster } from "@/components/ui/index.tsx";
+import { Button, CheckboxControl, Toaster } from "@/components/ui/index.tsx";
 import { MermaidDiagram } from "./MermaidDiagram";
 import { ImagePreviewOverlay } from "./ImagePreview";
 import { CopyCode } from "./CopyCode";
@@ -82,15 +82,16 @@ function CollapsibleCodeControls({ entry }: { entry: CollapsibleCodeEnhancement 
     <>
       <CopyCode code={entry.source} />
       <div className={codeStyles.codeExpandBar} contentEditable={false}>
-        <button
-          type="button"
-          className={codeStyles.codeExpandButton}
+        <Button
+          variant="link"
+          size="xs"
+          className="h-auto p-0"
           aria-expanded={expanded}
           aria-controls={entry.codeId}
           onClick={() => setExpanded((current) => !current)}
         >
           {expanded ? "Show less" : `Show all ${entry.lineCount} lines`}
-        </button>
+        </Button>
       </div>
     </>,
     entry.container,

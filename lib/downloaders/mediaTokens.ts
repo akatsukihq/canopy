@@ -3,9 +3,9 @@ import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 /**
  * Short-lived HMAC capability tokens and bounded server-side media record store.
  *
- * The browser never receives or supplies raw upstream TeraBox media URLs or cookies
- * (public CDN thumbnails are the exception: they load directly from TeraBox).
- * Every /api/downloads/terabox/media/[token] request must carry an unexpired,
+ * The browser never receives or supplies raw upstream media URLs or cookies
+ * (public CDN thumbnails are the exception: they load directly from the CDN).
+ * Every media request must carry an unexpired,
  * IP-bound HMAC token pointing to a server-verified record in memory.
  */
 
@@ -28,19 +28,19 @@ const MAX_STORED_RECORDS = 20_000;
 
 const mediaRecords = new Map<string, StoredMediaRecord>();
 
-// Process-local fallback secret when TERABOX_SIGNING_SECRET / BETTER_AUTH_SECRET are unset.
+// Process-local fallback secret when DOWNLOADER_SIGNING_SECRET / BETTER_AUTH_SECRET are unset.
 // Because StoredMediaRecord lives in this process's memory, a process-scoped fallback stays consistent.
 let fallbackSecret: string | null = null;
 
 function signingSecret(env: Record<string, string | undefined> = process.env): string {
-  const configured = env.TERABOX_SIGNING_SECRET?.trim() || env.BETTER_AUTH_SECRET?.trim();
+  const configured = env.DOWNLOADER_SIGNING_SECRET?.trim() || env.BETTER_AUTH_SECRET?.trim();
   if (configured && configured.length >= 16) return configured;
   if (!fallbackSecret) fallbackSecret = randomBytes(32).toString("hex");
   return fallbackSecret;
 }
 
 export function tokenTtlMs(env: Record<string, string | undefined> = process.env): number {
-  const raw = env.TERABOX_TOKEN_TTL_SECONDS?.trim();
+  const raw = env.DOWNLOADER_TOKEN_TTL_SECONDS?.trim();
   if (!raw) return DEFAULT_TOKEN_TTL_MS;
   const seconds = Number.parseInt(raw, 10);
   if (!Number.isFinite(seconds) || seconds < 60 || seconds > 7_200) return DEFAULT_TOKEN_TTL_MS;
@@ -136,7 +136,7 @@ export function verifyMediaCapability(
     return {
       ok: false,
       code: "TOKEN_EXPIRED",
-      message: "This media link has expired. Paste the TeraBox link again to refresh access.",
+      message: "This media link has expired. Paste the link again to refresh access.",
     };
   }
 
@@ -146,7 +146,7 @@ export function verifyMediaCapability(
     return {
       ok: false,
       code: "TOKEN_EXPIRED",
-      message: "This media link has expired. Paste the TeraBox link again to refresh access.",
+      message: "This media link has expired. Paste the link again to refresh access.",
     };
   }
 

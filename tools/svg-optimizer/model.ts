@@ -1,3 +1,4 @@
+import { formatBytes } from "../../utils/bytes.ts";
 import { optimize, type PluginConfig } from "svgo/browser";
 
 import { ToolError } from "../../lib/tool-framework/run.ts";
@@ -115,14 +116,6 @@ const SPECIAL_JSX_ATTRS: Readonly<Record<string, string>> = {
 
 export function utf8ByteLength(text: string): number {
   return new TextEncoder().encode(text).length;
-}
-
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const kb = bytes / 1024;
-  if (kb < 1024) return `${kb.toFixed(kb >= 100 ? 1 : 2).replace(/\.?0+$/, "")} KB`;
-  const mb = kb / 1024;
-  return `${mb.toFixed(2).replace(/\.?0+$/, "")} MB`;
 }
 
 function cssPropToCamel(prop: string): string {

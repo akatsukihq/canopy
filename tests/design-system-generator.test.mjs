@@ -13,18 +13,16 @@ import {
 import {
   SHADE_STEPS,
   apcaContrast,
-  clampOklchToSrgb,
   evaluateContrast,
   formatOklchCss,
   generateColorRamp,
   hexToOklch,
-  isInSrgbGamut,
   oklchToHex,
-  oklchToRgb,
   parseHex,
   wcagContrastRatio,
   wcagGrade,
 } from "../tools/design-system-generator/oklch.ts";
+import { clampOklchToSrgb, isInSrgbGamut, oklchToRgb } from "../lib/devtools/shared/color-science.ts";
 import run from "../tools/design-system-generator/run.ts";
 import {
   DEFAULT_SETTINGS,
@@ -62,9 +60,9 @@ describe("OKLCH color math & sRGB gamut clamping", () => {
       const next = parseHex(back);
       expect(orig).not.toBeNull();
       expect(next).not.toBeNull();
-      expect(Math.abs(orig.r - next.r)).toBeLessThanOrEqual(1);
-      expect(Math.abs(orig.g - next.g)).toBeLessThanOrEqual(1);
-      expect(Math.abs(orig.b - next.b)).toBeLessThanOrEqual(1);
+      expect(Math.abs(orig.red - next.red)).toBeLessThanOrEqual(1);
+      expect(Math.abs(orig.green - next.green)).toBeLessThanOrEqual(1);
+      expect(Math.abs(orig.blue - next.blue)).toBeLessThanOrEqual(1);
     }
   });
 
@@ -80,12 +78,12 @@ describe("OKLCH color math & sRGB gamut clamping", () => {
     expect(clamped.C).toBeLessThan(0.45);
 
     const rgb = oklchToRgb(outOfGamut);
-    expect(rgb.r).toBeGreaterThanOrEqual(0);
-    expect(rgb.r).toBeLessThanOrEqual(255);
-    expect(rgb.g).toBeGreaterThanOrEqual(0);
-    expect(rgb.g).toBeLessThanOrEqual(255);
-    expect(rgb.b).toBeGreaterThanOrEqual(0);
-    expect(rgb.b).toBeLessThanOrEqual(255);
+    expect(rgb.red).toBeGreaterThanOrEqual(0);
+    expect(rgb.red).toBeLessThanOrEqual(255);
+    expect(rgb.green).toBeGreaterThanOrEqual(0);
+    expect(rgb.green).toBeLessThanOrEqual(255);
+    expect(rgb.blue).toBeGreaterThanOrEqual(0);
+    expect(rgb.blue).toBeLessThanOrEqual(255);
     expect(formatOklchCss(clamped)).toMatch(/^oklch\(/);
   });
 
@@ -111,8 +109,8 @@ describe("OKLCH color math & sRGB gamut clamping", () => {
     for (const swatch of pureGray) {
       expect(swatch.oklch.C).toBe(0);
       const rgb = parseHex(swatch.hex);
-      expect(rgb.r).toBe(rgb.g);
-      expect(rgb.g).toBe(rgb.b);
+      expect(rgb.red).toBe(rgb.green);
+      expect(rgb.green).toBe(rgb.blue);
     }
 
     const tintedGray = generateColorRamp("#64748b", { isNeutral: true, neutralTint: 40, tintHue: 255 });

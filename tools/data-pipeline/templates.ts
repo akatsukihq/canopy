@@ -2,7 +2,7 @@ import { gzipSync } from "fflate";
 
 import { bytesToBase64 } from "../../lib/devtools/shared/encoding.ts";
 import { createWorkflowNode } from "./nodeCatalog.ts";
-import { autoLayoutWorkflow, type WorkflowEdgeRecord, type WorkflowGraph } from "./workflowTypes.ts";
+import { autoLayoutWorkflow, type WorkflowEdgeRecord, type WorkflowGraph } from "../../lib/workflow/workflowTypes.ts";
 
 export type WorkflowTemplate = {
   readonly id: string;

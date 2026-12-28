@@ -348,14 +348,14 @@ export function PdfPagesSurface({
                 key={page.pageNumber}
               >
                 {onToggle ? (
-                  <button
+                  <Button
                     aria-label={t("mediaTogglePage", { selected: isSelected ? "yes" : "no", page: page.pageNumber })}
                     aria-pressed={isSelected}
-                    className="w-full rounded-lg p-1 text-center outline-none transition enabled:hover:bg-accent enabled:hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                    className="h-auto w-full flex-col p-1 text-center font-normal whitespace-normal"
                     data-selected={isSelected}
                     disabled={disabled || locked}
                     onClick={() => onToggle(page.pageNumber)}
-                    type="button"
+                    variant="card-action"
                   >
                     <PageThumbnail page={page} />
                     <Caption className="mt-2 block">
@@ -363,7 +363,7 @@ export function PdfPagesSurface({
                         {t("mediaPageSelection", { page: page.pageNumber, selected: isSelected ? "yes" : "no" })}
                       </Strong>
                     </Caption>
-                  </button>
+                  </Button>
                 ) : (
                   <>
                     <PageThumbnail page={page} />

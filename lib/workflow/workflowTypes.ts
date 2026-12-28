@@ -1,6 +1,8 @@
-import type { SettingsSpec } from "../../lib/tool-framework/settings.ts";
-import { parseRecipeJson } from "./engine.ts";
-import type { PipelineValue } from "./operations.ts";
+import type { SettingsSpec } from "../tool-framework/settings.ts";
+
+/** Text or raw bytes carried by a workflow node. */
+export type WorkflowTextValue =
+  { readonly kind: "text"; readonly text: string } | { readonly kind: "bytes"; readonly bytes: Uint8Array };
 
 /**
  * Typed data kinds carried between workflow node ports.
@@ -52,7 +54,7 @@ export type WorkflowGraph = {
 export type NodePayload =
   | {
       readonly kind: "text";
-      readonly value: PipelineValue;
+      readonly value: WorkflowTextValue;
       readonly previewLanguage?: string;
       readonly downloadName?: string;
     }
@@ -427,14 +429,10 @@ export function serializeWorkflow(graph: WorkflowGraph): string {
 }
 
 export type ParsedWorkflowResult =
-  | { readonly ok: true; readonly graph: WorkflowGraph; readonly migratedFromLegacy?: boolean }
-  | { readonly ok: false; readonly error: string };
+  { readonly ok: true; readonly graph: WorkflowGraph } | { readonly ok: false; readonly error: string };
 
-/**
- * Parses either a v2 WorkflowGraph JSON or a legacy v1 linear `recipeJson` array
- * (automatically upgraded into a clean left-to-right node graph: Text Input -> ops -> Output).
- */
-export function parseWorkflowJson(raw: unknown, initialText = ""): ParsedWorkflowResult {
+/** Parses a version 2 WorkflowGraph JSON (string or already-parsed value). */
+export function parseWorkflowJson(raw: unknown): ParsedWorkflowResult {
   if (raw === undefined || raw === null || raw === "") {
     return {
       ok: true,
@@ -519,60 +517,5 @@ export function parseWorkflowJson(raw: unknown, initialText = ""): ParsedWorkflo
     return { ok: true, graph: { version: 2, nodes, edges } };
   }
 
-  // Fallback: legacy v1 linear recipeJson
-  const legacy = parseRecipeJson(parsed);
-  if (!legacy.ok) {
-    return { ok: false, error: legacy.error };
-  }
-
-  if (legacy.steps.length === 0) {
-    return { ok: true, graph: { version: 2, nodes: [], edges: [] }, migratedFromLegacy: true };
-  }
-
-  const nodes: WorkflowNodeRecord[] = [
-    {
-      id: "input-text",
-      typeId: "input.text",
-      position: { x: 64, y: 180 },
-      settings: { text: initialText },
-    },
-  ];
-  const edges: WorkflowEdgeRecord[] = [];
-  let prevId = "input-text";
-
-  legacy.steps.forEach((step, index) => {
-    const nodeId = step.id || `op-${index + 1}`;
-    nodes.push({
-      id: nodeId,
-      typeId: `data.${step.opId}`,
-      position: { x: 64 + (index + 1) * 300, y: 180 },
-      settings: { ...step.params },
-      ...(step.disabled ? { disabled: true } : {}),
-    });
-    edges.push({
-      id: `e-${prevId}-${nodeId}`,
-      source: prevId,
-      sourceHandle: "out",
-      target: nodeId,
-      targetHandle: "in",
-    });
-    prevId = nodeId;
-  });
-
-  const outputId = "output-main";
-  nodes.push({
-    id: outputId,
-    typeId: "output.preview",
-    position: { x: 64 + (legacy.steps.length + 1) * 300, y: 180 },
-    settings: {},
-  });
-  edges.push({
-    id: `e-${prevId}-${outputId}`,
-    source: prevId,
-    sourceHandle: "out",
-    target: outputId,
-    targetHandle: "in",
-  });
-
-  return { ok: true, graph: { version: 2, nodes, edges }, migratedFromLegacy: true };
+  return { ok: false, error: "Unsupported workflow format: expected a version 2 workflow graph." };
 }

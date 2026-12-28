@@ -129,22 +129,20 @@ export function PetSettingsFields({ compact = false }: { compact?: boolean }) {
           {MASCOT_CATALOG.map((item, index) => {
             const selected = settings.mascot === item.id;
             return (
-              <button
+              <Button
                 key={item.id}
                 ref={(node) => {
                   mascotRadioRefs.current[index] = node;
                 }}
-                type="button"
+                variant="outline"
                 role="radio"
                 aria-checked={selected}
                 tabIndex={index === focusableIndex ? 0 : -1}
                 onClick={() => updateSettings({ mascot: item.id as CompanionMascot })}
                 onKeyDown={(event) => handleMascotKeyDown(event, index)}
                 className={cn(
-                  "flex flex-col items-center gap-1.5 rounded-lg border px-2 py-2.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  selected
-                    ? "border-primary bg-primary/5 text-foreground shadow-xs"
-                    : "border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                  "h-auto flex-col gap-1.5 px-2 py-2.5 text-center font-normal",
+                  selected && "border-primary",
                 )}
               >
                 <CanopyPetAvatar mascot={item.id} mood="idle" mode="pet" size="sm" animationLevel="off" />
@@ -154,7 +152,7 @@ export function PetSettingsFields({ compact = false }: { compact?: boolean }) {
                     <span className="block text-[11px] leading-none text-muted-foreground">{item.subtitle}</span>
                   )}
                 </div>
-              </button>
+              </Button>
             );
           })}
         </div>

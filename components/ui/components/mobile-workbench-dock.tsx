@@ -80,6 +80,8 @@ interface MobileWorkbenchContextValue {
   readonly settingsPortalHost: HTMLDivElement | null;
   readonly sidebarPortalHost: HTMLDivElement | null;
   readonly setMorePortalHost: (node: HTMLDivElement | null) => void;
+  readonly setInlineActionsHost: (node: HTMLDivElement | null) => void;
+  readonly inlineActionsHost: HTMLDivElement | null;
   readonly setSettingsPortalHost: (node: HTMLDivElement | null) => void;
   readonly setSidebarPortalHost: (node: HTMLDivElement | null) => void;
   readonly hasMoreContent: boolean;
@@ -111,6 +113,7 @@ export function MobileWorkbenchProvider({
   const [sheetPanels, setSheetPanels] = useState<readonly MobileSheetPanelRegistration[]>([]);
   const [fabAction, setFabAction] = useState<MobileFabAction | null>(null);
   const [morePortalHost, setMorePortalHost] = useState<HTMLDivElement | null>(null);
+  const [inlineActionsHost, setInlineActionsHost] = useState<HTMLDivElement | null>(null);
   const [settingsPortalHost, setSettingsPortalHost] = useState<HTMLDivElement | null>(null);
   const [sidebarPortalHost, setSidebarPortalHost] = useState<HTMLDivElement | null>(null);
   const [hasMoreContent, setHasMoreContent] = useState(false);
@@ -199,6 +202,8 @@ export function MobileWorkbenchProvider({
       settingsPortalHost,
       sidebarPortalHost,
       setMorePortalHost,
+      inlineActionsHost,
+      setInlineActionsHost,
       setSettingsPortalHost,
       setSidebarPortalHost,
       hasMoreContent,
@@ -228,6 +233,7 @@ export function MobileWorkbenchProvider({
       sidebarPanel,
       fabAction,
       morePortalHost,
+      inlineActionsHost,
       settingsPortalHost,
       sidebarPortalHost,
       hasMoreContent,
@@ -380,6 +386,7 @@ export function MobileWorkbenchSheet({ workspaceRef }: { workspaceRef: RefObject
     outputLabel,
     outputStatus,
     setActiveView,
+    setInlineActionsHost,
     setMorePortalHost,
     setSettingsPortalHost,
     setSidebarPortalHost,
@@ -389,6 +396,7 @@ export function MobileWorkbenchSheet({ workspaceRef }: { workspaceRef: RefObject
   } = dock;
 
   const isSheetOpen = activeSheet !== null;
+  const hasSheet = Boolean(settingsPanel || sidebarPanel || hasMoreContent);
   const visibleHost = activeSheet ?? lastActiveSheet;
   const isFocused = Boolean(presentation?.focused);
   const hidden = !isSheetOpen && (keyboardOpen || (!isFocused && !workspaceInView));
@@ -502,15 +510,20 @@ export function MobileWorkbenchSheet({ workspaceRef }: { workspaceRef: RefObject
         )}
         data-sheet-state={isSheetOpen ? "open" : "collapsed"}
       >
-        <button
-          aria-label={isSheetOpen ? "Resize or close panel" : "Drag up or tap to open panel"}
-          className="flex w-full shrink-0 touch-none cursor-ns-resize items-center justify-center py-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          onClick={handleGrabberClick}
-          onPointerDown={handleGrabPointerDown}
-          type="button"
-        >
-          <span aria-hidden="true" className="h-1 w-9 rounded-full bg-border" />
-        </button>
+        {hasSheet ? (
+          <Button
+            aria-label={isSheetOpen ? "Resize or close panel" : "Drag up or tap to open panel"}
+            className="h-auto w-full touch-none cursor-ns-resize rounded-none py-2 focus-visible:ring-inset focus-visible:ring-offset-0 active:scale-100"
+            onClick={handleGrabberClick}
+            onPointerDown={handleGrabPointerDown}
+            type="button"
+            variant="ghost"
+          >
+            <span aria-hidden="true" className="h-1 w-9 rounded-full bg-border" />
+          </Button>
+        ) : (
+          <div className="h-2 shrink-0" />
+        )}
 
         {/* Canopy Design-System Control Row */}
         <div
@@ -581,6 +594,8 @@ export function MobileWorkbenchSheet({ workspaceRef }: { workspaceRef: RefObject
               <Settings aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="truncate">{settingsPanel.label}</span>
             </Button>
+          ) : !hasMoreContent ? (
+            <div className="min-w-0 flex-1" />
           ) : (
             <Button
               aria-expanded={activeSheet === "more"}
@@ -607,6 +622,11 @@ export function MobileWorkbenchSheet({ workspaceRef }: { workspaceRef: RefObject
           <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-border/80" />
 
           <div className="flex shrink-0 items-center gap-0.5">
+            <div
+              className="flex items-center gap-0.5 empty:hidden"
+              data-mobile-inline-actions
+              ref={setInlineActionsHost}
+            />
             {hasPresentationSplit && sidebarPanel ? (
               <Button
                 aria-expanded={activeSheet === "sidebar"}

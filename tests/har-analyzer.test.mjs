@@ -7,8 +7,9 @@ const { describe, test } = await import(process.env.VITEST ? "vitest" : "node:te
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-const { HarParseError, SAMPLE_HAR_JSON, decodeBase64Utf8, encodeBase64Utf8, formatBytes, formatDuration, parseHar } =
+const { HarParseError, SAMPLE_HAR_JSON, decodeBase64Utf8, encodeBase64Utf8, formatDuration, parseHar } =
   await import("../tools/har-analyzer/parser.ts");
+const { formatBytes } = await import("../utils/bytes.ts");
 const { DEFAULT_SANITIZER_OPTIONS, maskSecretPreview, sanitizeHar } =
   await import("../tools/har-analyzer/sanitizer.ts");
 const { generateCurl, generateFetch } = await import("../tools/har-analyzer/curl.ts");
@@ -188,8 +189,8 @@ describe("HAR parser (parser.ts)", () => {
   test("formats bytes and durations cleanly", () => {
     assert.equal(formatBytes(0), "0 B");
     assert.equal(formatBytes(512), "512 B");
-    assert.equal(formatBytes(2048), "2.0 KB");
-    assert.equal(formatBytes(2 * 1024 * 1024), "2.00 MB");
+    assert.equal(formatBytes(2048), "2 KB");
+    assert.equal(formatBytes(2 * 1024 * 1024), "2 MB");
     assert.equal(formatDuration(0), "0 ms");
     assert.equal(formatDuration(245), "245 ms");
     assert.equal(formatDuration(1450), "1.45 s");

@@ -10,12 +10,12 @@ import {
   removePackageJsonDependency,
   resolvePackageSpecifier,
   stringifyReactProject,
-  TAILWIND_BROWSER_CDN,
   upsertPackageJsonDependency,
   validateReactFileName,
   validateReactFolderName,
 } from "../tools/react-compiler/files.ts";
 import { compileReactProject, formatDiagnosticsSummary } from "../tools/react-compiler/transpile.ts";
+import { TAILWIND_BROWSER_CDN } from "../lib/code-execution/webPreview.ts";
 
 function extractImportMap(html) {
   const match = html.match(/<script type="importmap">\s*([\s\S]*?)\s*<\/script>/);

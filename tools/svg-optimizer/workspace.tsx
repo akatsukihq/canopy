@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import {
   Check,
   ChevronDown,
@@ -15,7 +16,7 @@ import {
 } from "lucide-react";
 import { type CSSProperties, type DragEvent, useRef, useState } from "react";
 
-import { DesignRange } from "@/app/devtools/components/color-design/DesignWorkspace";
+import { DesignRange } from "@/components/color-design/DesignWorkspace";
 import { CodeEditor } from "@/components/content/CodeEditor";
 import { textInputFileIssue } from "@/components/FileInput";
 import { downloadResultContent } from "@/components/ResultView";
@@ -53,7 +54,6 @@ import {
 import { readTextFileForEditor } from "@/lib/tool-framework/textFileInput";
 import {
   DEFAULT_SVG_SETTINGS,
-  formatBytes,
   optimizeSvgMarkup,
   parseSvgSettings,
   rasterizeSvgToPng,
@@ -436,19 +436,17 @@ export default function SvgOptimizerWorkspace(props: WorkspaceProps) {
                               { id: "dark", label: "Dark" },
                             ] as const
                           ).map((item) => (
-                            <button
+                            <Button
+                              variant="ghost"
+                              size="xs"
                               aria-pressed={backdrop === item.id}
-                              className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition ${
-                                backdrop === item.id
-                                  ? "bg-accent text-accent-foreground"
-                                  : "text-muted-foreground hover:text-foreground"
-                              }`}
+                              className="rounded-full"
                               key={item.id}
                               onClick={() => setBackdrop(item.id)}
                               type="button"
                             >
                               {item.label}
-                            </button>
+                            </Button>
                           ))}
                         </div>
 
@@ -456,19 +454,17 @@ export default function SvgOptimizerWorkspace(props: WorkspaceProps) {
 
                         <div className="inline-flex items-center gap-0.5">
                           {(["optimized", "original"] as const).map((mode) => (
-                            <button
+                            <Button
+                              variant="ghost"
+                              size="xs"
                               aria-pressed={previewSource === mode}
-                              className={`rounded-full px-2 py-0.5 text-[11px] font-medium capitalize transition ${
-                                previewSource === mode
-                                  ? "bg-accent text-accent-foreground"
-                                  : "text-muted-foreground hover:text-foreground"
-                              }`}
+                              className="rounded-full capitalize"
                               key={mode}
                               onClick={() => setPreviewSource(mode)}
                               type="button"
                             >
                               {mode}
-                            </button>
+                            </Button>
                           ))}
                         </div>
 

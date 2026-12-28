@@ -470,29 +470,31 @@ function WorkbenchFrame<Input, Settings extends ToolSettings, Result>({
 
           {content.faq?.length ? <ToolFaqSection faq={content.faq} faqLabel={t("faq", { tool: title })} /> : null}
 
-          <div className="mt-8 flex min-h-20 items-center justify-between gap-6 py-3 max-[52rem]:items-start max-[52rem]:flex-col">
-            <div>
-              <Overline className="flex items-center gap-2">
-                <ArrowLeftRight aria-hidden="true" className="size-4 text-primary" />
-                {t("relatedTools")}
-              </Overline>
-              <H2 className="mt-1">{t("continueRelated", { tool: title })}</H2>
-              <Muted className="mt-1 text-muted-foreground">{t("relatedDescription")}</Muted>
+          {relatedTools.length > 0 ? (
+            <div className="mt-8 flex min-h-20 items-center justify-between gap-6 py-3 max-[52rem]:items-start max-[52rem]:flex-col">
+              <div>
+                <Overline className="flex items-center gap-2">
+                  <ArrowLeftRight aria-hidden="true" className="size-4 text-primary" />
+                  {t("relatedTools")}
+                </Overline>
+                <H2 className="mt-1">{t("continueRelated", { tool: title })}</H2>
+                <Muted className="mt-1 text-muted-foreground">{t("relatedDescription")}</Muted>
+              </div>
+              <nav
+                aria-label={t("relatedCategory", { category })}
+                className="flex shrink-0 flex-wrap justify-end gap-2 max-[52rem]:justify-start"
+              >
+                {relatedTools.map((tool) => (
+                  <Button className="h-9 rounded-lg" asChild key={tool.href} size="sm" variant="outline">
+                    <a href={tool.href}>
+                      {tool.label}
+                      <ArrowUpRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+                    </a>
+                  </Button>
+                ))}
+              </nav>
             </div>
-            <nav
-              aria-label={t("relatedCategory", { category })}
-              className="flex shrink-0 flex-wrap justify-end gap-2 max-[52rem]:justify-start"
-            >
-              {relatedTools.map((tool) => (
-                <Button className="h-9 rounded-lg" asChild key={tool.href} size="sm" variant="outline">
-                  <a href={tool.href}>
-                    {tool.label}
-                    <ArrowUpRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
-                  </a>
-                </Button>
-              ))}
-            </nav>
-          </div>
+          ) : null}
         </section>
       </ToolPageShell>
     </>
@@ -553,13 +555,13 @@ function ToolFaqSection({
           return (
             <div key={`faq-${index}`}>
               <h3>
-                <button
+                <Button
                   aria-controls={panelId}
                   aria-expanded={isOpen}
-                  className="group flex w-full cursor-pointer items-center justify-between gap-4 py-4 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group h-auto w-full justify-between gap-4 py-4 text-start font-normal whitespace-normal"
                   id={triggerId}
                   onClick={() => setOpenIndex((current) => (current === index ? null : index))}
-                  type="button"
+                  variant="card-action"
                 >
                   <span className="text-[15px] font-medium leading-snug text-foreground transition-colors group-hover:text-primary">
                     {entry.q}
@@ -570,7 +572,7 @@ function ToolFaqSection({
                       isOpen ? "rotate-180 text-foreground" : "group-hover:text-foreground"
                     }`}
                   />
-                </button>
+                </Button>
               </h3>
               <div
                 aria-hidden={!isOpen}

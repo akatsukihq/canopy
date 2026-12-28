@@ -1,5 +1,5 @@
 import type { FieldSpec, PageSelection, SettingsSpec } from "../../lib/tool-framework/settings.ts";
-import type { WorkflowNodeDefinition } from "./workflowTypes.ts";
+import type { WorkflowNodeDefinition } from "../../lib/workflow/workflowTypes.ts";
 
 const IMAGE_ACCEPT =
   "image/jpeg,image/jpg,.jpg,.jpeg,image/png,.png,image/webp,.webp,image/heic,image/heif,.heic,.heif";

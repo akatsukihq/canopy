@@ -1,3 +1,4 @@
+import { formatBytes } from "../../utils/bytes.ts";
 import { deflateSync, gunzipSync, gzipSync, inflateSync, unzlibSync, zlibSync } from "fflate";
 import { dump as dumpYaml, load as loadYaml } from "js-yaml";
 import md5 from "md5";
@@ -112,12 +113,6 @@ export function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   const copy = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(copy).set(bytes);
   return copy;
-}
-
-export function formatBytes(byteCount: number): string {
-  if (byteCount < 1024) return `${byteCount} B`;
-  if (byteCount < 1024 * 1024) return `${(byteCount / 1024).toFixed(1)} KB`;
-  return `${(byteCount / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 export function formatHexDump(bytes: Uint8Array, maxBytes = 4096): string {

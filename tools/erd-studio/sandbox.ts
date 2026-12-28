@@ -6,12 +6,9 @@
  * DOM or network dependencies and are directly testable in Node/Vitest.
  */
 
+import { PGLITE_VENDOR_URL } from "@/lib/browser-sql/vendor.ts";
 import { generatePostgresDdl, quotePgIdent } from "./generators.ts";
 import { topologicalSortTables, type ColumnDef, type EnumDef, type SchemaGraph, type TableDef } from "./schemaModel.ts";
-
-/** Keep aligned with `tools/sql-compiler/script.ts` and `public/code/vendor/pglite/`. */
-export const PGLITE_VERSION = "0.5.14";
-export const PGLITE_VENDOR_URL = `/code/vendor/pglite/${PGLITE_VERSION}`;
 
 export interface PgliteInstance {
   query(

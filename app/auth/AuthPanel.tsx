@@ -382,9 +382,9 @@ export function AuthPanel({
                     />
                     <Text>Remember me</Text>
                   </Label>
-                  <button onClick={() => chooseMode("forgot")} type="button">
+                  <Button className="h-auto p-0" onClick={() => chooseMode("forgot")} size="xs" variant="link">
                     <Caption>Forgot password?</Caption>
-                  </button>
+                  </Button>
                 </div>
               )}
 
@@ -401,9 +401,15 @@ export function AuthPanel({
         {isForgot ? (
           <BackButton disabled={pending} onClick={() => chooseMode("sign-in")} label="Back to sign in" />
         ) : (
-          <button disabled={pending} onClick={() => chooseMode(isSignUp ? "sign-in" : "sign-up")} type="button">
+          <Button
+            className="h-auto p-0"
+            disabled={pending}
+            onClick={() => chooseMode(isSignUp ? "sign-in" : "sign-up")}
+            size="xs"
+            variant="link"
+          >
             <Caption>{isSignUp ? "Sign in" : "Create an account"}</Caption>
-          </button>
+          </Button>
         )}
       </div>
     </Card>

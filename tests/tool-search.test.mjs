@@ -429,12 +429,47 @@ test("blank tool searches return a fresh array in catalog order", () => {
   }
 });
 
-test("tool search matches complete phrases within fields without crossing field boundaries", () => {
+test("tool search ranks complete phrases above tokens spread across fields", () => {
   const tools = [
     tool("Alpha", { description: "Beta" }),
     tool("Keywords", { keywords: ["alpha", "beta"] }),
     tool("Phrase", { keywords: ["alpha beta"] }),
   ];
 
-  expect(searchTools(tools, "alpha beta")).toEqual([tools[2]]);
+  expect(searchTools(tools, "alpha beta")).toEqual([tools[2], tools[1], tools[0]]);
+});
+
+const fixture = [
+  { name: "Merge PDF", slug: "merge-pdf", description: "Combine files", keywords: ["join"], category: "PDF" },
+  { name: "Compress Image", slug: "compress-image", description: "Shrink pictures", keywords: [], category: "Media" },
+  { name: "PNG to JPG", slug: "png-to-jpg", description: "Convert images", keywords: [], category: "Media" },
+  { name: "PDF Tools", slug: "pdf-tools", description: "Merge things", keywords: [], category: "PDF" },
+];
+const names = (query) => searchTools(fixture, query).map((tool) => tool.name);
+
+test("multi-word queries match in any word order", () => {
+  expect(names("pdf merge")).toContain("Merge PDF");
+  expect(names("merge pdf")).toContain("Merge PDF");
+  expect(names("image compress")).toEqual(["Compress Image"]);
+  expect(names("convert png to jpg")).toEqual(["PNG to JPG"]);
+});
+
+test("slug is searchable and separators count as spaces", () => {
+  expect(names("merge-pdf")[0]).toBe("Merge PDF");
+});
+
+test("exact name outranks token matches; nonsense returns nothing; single words keep old order", () => {
+  expect(names("merge pdf")[0]).toBe("Merge PDF");
+  expect(names("zzzqq xyz")).toEqual([]);
+  expect(names("pdf")).toEqual(["PDF Tools", "Merge PDF"]);
+});
+
+test("the search route finds Merge PDF for the reversed query 'pdf merge'", async () => {
+  state.failure = false;
+  state.tools = [
+    tool("Compress Image", { app: "media", toolId: "media.compress-image", href: "/media/compress-image" }),
+    tool("Merge PDF", { app: "pdf", toolId: "pdf.merge-pdf", href: "/pdf/merge-pdf", category: "PDF" }),
+  ];
+  const response = await GET(new Request("https://app.test/api/tools/search?q=pdf%20merge"));
+  expect((await response.json()).results.map((entry) => entry.toolId)).toEqual(["pdf.merge-pdf"]);
 });

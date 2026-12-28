@@ -1,7 +1,7 @@
 import type { ToolResult } from "../../lib/tool-framework/result.ts";
 import type { ToolRun } from "../../lib/tool-framework/run.ts";
 import { generateCodeFromCurl } from "./generators.ts";
-import { parseCurlCommand } from "./parser.ts";
+import { parseCurlCommand } from "../../lib/devtools/shared/curl.ts";
 
 type Settings = {
   readonly target: string;

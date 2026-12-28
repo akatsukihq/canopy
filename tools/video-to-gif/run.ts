@@ -1,8 +1,9 @@
+import { formatBytes } from "../../utils/bytes.ts";
 import { runFfmpegJob } from "../../lib/tool-framework/media/ffmpeg.ts";
 import { createOutputFilename } from "../../lib/tool-framework/media/validation.ts";
 import type { ToolResult } from "../../lib/tool-framework/result.ts";
 import { ToolError, type ToolRun } from "../../lib/tool-framework/run.ts";
-import { formatSecondsArg, parseMediaTimestamp } from "./timestamp.ts";
+import { formatSecondsArg, parseTimelineTimestamp } from "../../utils/mediaTimestamp.ts";
 
 type Settings = {
   readonly startTime: string;
@@ -44,18 +45,6 @@ function resolveInputExt(name: string, mime: string): string {
     if (ext) return ext;
   }
   return MIME_TO_EXT[mime.trim().toLowerCase()] ?? "mp4";
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
-  let value = bytes / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value.toFixed(value >= 100 ? 0 : 1).replace(/\.0$/, "")} ${units[unit]}`;
 }
 
 function isAbortError(error: unknown): boolean {
@@ -262,7 +251,7 @@ export const run: ToolRun<Settings> = async (ctx): Promise<ToolResult> => {
   }
 
   const startRaw = ctx.settings.startTime.trim();
-  const startSeconds = startRaw === "" ? 0 : parseMediaTimestamp(startRaw);
+  const startSeconds = startRaw === "" ? 0 : parseTimelineTimestamp(startRaw);
   if (startSeconds === null) {
     throw new ToolError(
       "invalid-start-time",

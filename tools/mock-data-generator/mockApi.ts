@@ -2,9 +2,9 @@
  * Pure domain logic for Canopy's Live Mock REST API (`/api/mock/[slug]/...`).
  * Zero Next.js or database dependencies so every rule is fast and unit-testable.
  */
-import { generateDataset } from "@/tools/mock-data-generator/generator.ts";
-import { importSchemaFromSource } from "@/tools/mock-data-generator/importSchema.ts";
-import { cloneSchema, getPresetById } from "@/tools/mock-data-generator/presets.ts";
+import { generateDataset } from "./generator.ts";
+import { importSchemaFromSource } from "./importSchema.ts";
+import { cloneSchema, getPresetById } from "./presets.ts";
 import {
   normalizeSchema,
   parseFkTarget,
@@ -14,7 +14,7 @@ import {
   type GeneratedRow,
   type MockSchema,
   type TableSpec,
-} from "@/tools/mock-data-generator/schema.ts";
+} from "./schema.ts";
 
 export const MAX_API_TABLES = 20;
 export const MAX_API_COLUMNS_PER_TABLE = 50;

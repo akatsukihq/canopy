@@ -6,8 +6,8 @@ import { MAX_MATH_LENGTH, renderMath } from "../markdown/math.ts";
 import { BLOG_IMAGE_PUBLIC_ID, BLOG_TITLE_WORD_LIMIT, blogTitleWordCount, blogImageDelivery } from "./utils.ts";
 import { safeLink as validateLink } from "../content/links.ts";
 import { mediaRef, mediaUrl, type MediaRef } from "../media/index.ts";
-import { parseWorkflowJson, serializeWorkflow } from "../../tools/data-pipeline/workflowTypes.ts";
-import { buildWorkflowStudioHref } from "../../tools/data-pipeline/workflowShare.ts";
+import { parseWorkflowJson, serializeWorkflow } from "../workflow/workflowTypes.ts";
+import { buildWorkflowStudioHref } from "../workflow/workflowShare.ts";
 
 export const MAX_WORKFLOW_RECIPE_JSON_LENGTH = 65_536;
 

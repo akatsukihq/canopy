@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import { useTranslations } from "next-intl";
 import { ToolError, translateToolError } from "@/lib/tool-framework/run";
 
@@ -84,7 +85,7 @@ function MediaPlayerSurface({
       </div>
       <div className="grid max-w-md gap-0.5 text-center">
         <p className="truncate text-sm font-semibold text-foreground">{name}</p>
-        <Muted>{formatFileSize(size)}</Muted>
+        <Muted>{formatBytes(size)}</Muted>
       </div>
       <audio aria-label={name} className="w-full max-w-md" controls preload="metadata" src={url} />
     </div>
@@ -119,14 +120,6 @@ function ArtifactMediaPreview({ file, kind }: { file: StoredToolArtifact; kind: 
   }, [file]);
   if (!url) return null;
   return <MediaPlayerSurface kind={kind} name={file.name} size={file.size} url={url} />;
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1_000) return `${bytes} B`;
-  const units = ["KB", "MB", "GB", "TB"];
-  const unit = Math.min(Math.floor(Math.log(bytes) / Math.log(1_000)), units.length);
-  const value = bytes / 1_000 ** unit;
-  return `${value.toFixed(1).replace(/\.0$/, "")} ${units[unit - 1]}`;
 }
 
 function FileThumbnail({ file }: { file: File }): ReactElement {
@@ -208,7 +201,7 @@ function StoredFileResult({ file, disabled }: { readonly file: StoredOutputFile;
           </Button>
         }
         className="min-w-0 flex-wrap [&_p]:truncate [&>div:nth-child(2)]:basis-40"
-        metadata={`${file.name} · ${formatFileSize(file.size)}`}
+        metadata={`${file.name} · ${formatBytes(file.size)}`}
         title={t("mediaYourFileIsReady")}
       />
       {downloadFailed ? (
@@ -828,7 +821,7 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
           disabled={props.disabled}
           getIcon={(file) => <FileThumbnail file={file} />}
           getId={workspaceFileId}
-          getMetadata={(file) => formatFileSize(file.size)}
+          getMetadata={(file) => formatBytes(file.size)}
           getName={(file) => file.name}
           items={props.input.files}
           onReorder={props.orderFiles ? (files) => props.onInputChange({ ...props.input, files }) : undefined}
@@ -1060,7 +1053,7 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
           : `overflow-y-auto [&>*]:shrink-0 ${resultPreview ? "gap-0" : "gap-4 p-4"} ${!props.result ? "justify-center" : ""}`
       }
       purpose="result"
-      meta={props.running ? t("processing") : primaryOutput ? formatFileSize(primaryOutput.size) : undefined}
+      meta={props.running ? t("processing") : primaryOutput ? formatBytes(primaryOutput.size) : undefined}
       id={outputId}
       state={props.error && !props.result ? "error" : "ready"}
       stateDescription={props.error ? t("mediaInputRetryError", { error: props.error }) : undefined}
@@ -1093,7 +1086,7 @@ export function FileProcessorWorkspace(props: FileProcessorWorkspaceProps) {
             <div className="min-w-0" role="status">
               <p className="font-semibold">{t("mediaYourFileIsReady")}</p>
               <Muted className="break-all">
-                {primaryOutput.name} · {formatFileSize(primaryOutput.size)}
+                {primaryOutput.name} · {formatBytes(primaryOutput.size)}
               </Muted>
             </div>
           ) : null}

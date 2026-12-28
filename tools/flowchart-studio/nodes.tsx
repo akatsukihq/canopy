@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/components/button.tsx";
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -1986,8 +1987,11 @@ export function DiagramNodeComponent({ id, data, selected }: NodeProps<Flowchart
               const checked = /^\[x\]\s*/i.test(trimmed);
               const text = trimmed.replace(/^\[[ xX]\]\s*/, "");
               return (
-                <button
-                  className="nodrag flex w-full items-center gap-2 text-left text-[11px] leading-snug"
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  className="nodrag h-auto w-full justify-start px-0 text-start font-normal"
+
                   key={`${idx}-${trimmed}`}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -2010,7 +2014,7 @@ export function DiagramNodeComponent({ id, data, selected }: NodeProps<Flowchart
                   >
                     {text}
                   </span>
-                </button>
+                </Button>
               );
             })
           ) : (
@@ -2177,8 +2181,11 @@ export function DiagramEdgeComponent({
                 {data.label}
               </span>
             ) : selected ? (
-              <button
-                className="inline-flex cursor-pointer items-center rounded-full border border-dashed border-primary/50 bg-white/95 px-2 py-0.5 text-[10px] font-medium text-primary shadow-2xs hover:bg-accent"
+              <Button
+                variant="outline"
+                size="xs"
+                className="rounded-full border-dashed"
+
                 onClick={(event) => {
                   event.stopPropagation();
                   setDraft("");
@@ -2187,7 +2194,7 @@ export function DiagramEdgeComponent({
                 type="button"
               >
                 + Label
-              </button>
+              </Button>
             ) : null}
           </div>
         </EdgeLabelRenderer>

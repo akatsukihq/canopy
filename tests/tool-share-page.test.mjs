@@ -93,7 +93,7 @@ vi.mock("@/components/ui/index.tsx", () => ({
 }));
 vi.mock("@/components/ToolIcon", () => ({ ToolIcon: () => null }));
 vi.mock("@/components/FileInput", () => ({ workspaceFileId: () => "test-file" }));
-vi.mock("@/app/media/lib/imageConversion", () => ({
+vi.mock("@/lib/tool-framework/media/imageConversion", () => ({
   resolveImageConversion: (spec, settings) => ({ choices: [], spec, settings }),
 }));
 vi.mock("@/lib/analytics/ga4", () => ({ trackToolEvent: vi.fn() }));

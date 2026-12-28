@@ -4,9 +4,10 @@
  * and returns a structured ToolResult while `workspace.tsx` drives the interactive studio.
  */
 
+import { formatBytes } from "../../utils/bytes.ts";
 import type { ToolResult } from "../../lib/tool-framework/result.ts";
 import { ToolError, type ToolRun } from "../../lib/tool-framework/run.ts";
-import { buildErrorHistogram, formatBytes, groupErrorRows } from "./analytics.ts";
+import { buildErrorHistogram, groupErrorRows } from "./analytics.ts";
 import { parseLogFile } from "./parser.ts";
 import type { NormalizedLogRow, ParsedFileDataset } from "./types.ts";
 

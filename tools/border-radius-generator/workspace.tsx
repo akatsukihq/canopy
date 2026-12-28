@@ -4,7 +4,7 @@ import { useTranslations as useToolTranslations } from "next-intl";
 import { useCallback, useRef, useState, type PointerEvent } from "react";
 import { createLucideIcon } from "lucide-react";
 
-import { DesignWorkspace } from "@/app/devtools/components/color-design/DesignWorkspace";
+import { DesignWorkspace } from "@/components/color-design/DesignWorkspace";
 import { ResultSurface } from "@/components/ResultSurface";
 import type { WorkspaceProps } from "@/components/ToolWorkspace";
 import {

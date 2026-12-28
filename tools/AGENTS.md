@@ -22,7 +22,7 @@ wiring, not as a template for every layout or local CSS class.
 The reusable architecture is:
 
 1. `components/UniversalWorkbench.tsx` for runtime-backed text/field tools, or
-   `app/media/components/MediaWorkbench.tsx` for binary Media jobs.
+   `components/FileProcessorWorkspace.tsx` (or the sibling `PdfFileWorkspace`, `ImageConversionWorkspace`, `MediaTimelineWorkspace`) for binary Media jobs.
 2. The tool runtime for lifecycle, execution, validation, feedback, and
    recovery.
 3. Flat reusable composition in `components/Stacks.tsx` and
@@ -217,7 +217,7 @@ files, one-use wrappers, local barrels, or speculative adapters.
 - Does not import `execution.ts`; it invokes runtime commands.
 - Does not duplicate lifecycle, result, error, confirmation, or undo state.
 - May keep transient presentation state such as selection or an open search.
-- A Media tool normally composes `MediaWorkbench` directly in this file; it
+- A Media tool normally composes `FileProcessorWorkspace` directly in this file; it
   does not need a separate `<ToolName>Tool.tsx` wrapper.
 
 ### `<ToolName>Tool.tsx`
@@ -294,7 +294,7 @@ typed field can represent them. Direct controls may remain in the workspace
 when they manipulate the visible object, such as tree expansion, crop handles,
 or selection tools.
 
-For Media tools, `MediaWorkbench` owns the one `ToolOptionsPanel` container.
+For Media tools, the Media workspace (`FileProcessorWorkspace`) owns the one `ToolOptionsPanel` container.
 `renderOptions` returns flat option content only: fields, checkboxes, compact
 field grids, and `MediaOptionMessage` copy. It must not render another `Card`,
 `ToolOptionsPanel`, `AlertBanner`, border, background, or padded panel. Job

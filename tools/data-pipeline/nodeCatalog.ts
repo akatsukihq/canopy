@@ -18,7 +18,7 @@ import {
   type WorkflowNodeDefinition,
   type WorkflowNodePosition,
   type WorkflowNodeRecord,
-} from "./workflowTypes.ts";
+} from "../../lib/workflow/workflowTypes.ts";
 
 export const NODE_FAMILIES: readonly { readonly id: NodeFamily; readonly label: string }[] = [
   { id: "input", label: "Inputs" },

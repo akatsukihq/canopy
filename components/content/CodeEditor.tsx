@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/components/button.tsx";
 import { toast } from "@/components/ui/components/toast.tsx";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/components/tooltip.tsx";
 import { cn } from "@/components/ui/lib/utils.ts";
-import { canFormatCodeLanguage, formatCodeSnippet } from "@/lib/code-execution/editorPrefs";
+import { canFormatCodeLanguage, formatCodeSnippet } from "@/lib/devtools/shared/code-format";
 
 export interface CodeEditorHandle {
   focus(): void;

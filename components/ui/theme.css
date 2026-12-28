@@ -259,6 +259,23 @@
   }
 }
 
+/* Gives a compact control a 44px tap target on phones and touch pointers without changing its visible size. */
+@utility tap-target {
+  @media (width < 40rem), (pointer: coarse) {
+    position: relative;
+
+    &::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      translate: -50% -50%;
+    }
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

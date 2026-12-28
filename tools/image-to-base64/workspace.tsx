@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRightLeft, ClipboardPaste, Download, Image as ImageIcon, Trash2, Upload } from "lucide-react";
 import { CopyButton, downloadResultContent } from "@/components/ResultView";
@@ -40,14 +41,6 @@ const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 const ACCEPTED_IMAGES =
   "image/png,image/jpeg,image/webp,image/svg+xml,image/gif,image/avif,.png,.jpg,.jpeg,.webp,.svg,.gif,.avif";
 const PREVIEW_CHAR_LIMIT = 4_000;
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1_000) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
-  const unit = Math.min(Math.floor(Math.log(bytes) / Math.log(1_000)), units.length);
-  const value = bytes / 1_000 ** unit;
-  return `${value.toFixed(1).replace(/\.0$/, "")} ${units[unit - 1]}`;
-}
 
 function escapeHtmlAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");

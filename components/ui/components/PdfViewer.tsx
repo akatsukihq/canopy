@@ -450,7 +450,7 @@ export function PdfViewer({
       </motion.aside>
 
       <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-4 md:px-4.5">
-        <div className="flex flex-wrap items-center gap-2.5 max-sm:[&_button:not([role=checkbox])]:!min-h-11 max-sm:[&_button:not([role=checkbox])]:min-w-11 [@media(pointer:coarse)]:[&_button:not([role=checkbox])]:!min-h-11 [@media(pointer:coarse)]:[&_button:not([role=checkbox])]:min-w-11">
+        <div className="flex flex-wrap items-center gap-2.5 [&_button:not([role=checkbox])]:tap-target">
           <Button
             aria-controls={outlineId}
             aria-expanded={outlineOpen}
@@ -475,28 +475,30 @@ export function PdfViewer({
           </div>
 
           <div className="flex items-center gap-1" aria-label={t("mediaPageJump")}>
-            <input
-              aria-label={t("mediaCurrentPage")}
-              className="h-6 w-7 appearance-none rounded border border-border bg-transparent text-center font-caption text-[10px] font-semibold text-foreground outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 max-sm:size-11 [@media(pointer:coarse)]:size-11 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-              inputMode="numeric"
-              max={resolvedPageCount}
-              min={1}
-              onBlur={commitPageDraft}
-              onChange={(event) => setPageDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  commitPageDraft();
-                  event.currentTarget.blur();
-                }
-              }}
-              type="number"
-              value={pageDraft}
-            />
+            <label className="tap-target flex">
+              <input
+                aria-label={t("mediaCurrentPage")}
+                className="h-6 w-7 appearance-none rounded border border-border bg-transparent text-center font-caption text-[10px] font-semibold text-foreground outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                inputMode="numeric"
+                max={resolvedPageCount}
+                min={1}
+                onBlur={commitPageDraft}
+                onChange={(event) => setPageDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    commitPageDraft();
+                    event.currentTarget.blur();
+                  }
+                }}
+                type="number"
+                value={pageDraft}
+              />
+            </label>
             <span className="font-caption text-[9px] text-muted-foreground">/ {format.number(resolvedPageCount)}</span>
           </div>
 
-          <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          <div className="ml-auto flex flex-wrap items-center gap-1.5 max-sm:gap-2 [@media(pointer:coarse)]:gap-2">
             <Button
               aria-label={t("zoomOut")}
               className="size-[30px]"

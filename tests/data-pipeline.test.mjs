@@ -427,7 +427,7 @@ import {
   serializeWorkflow,
   topologicalSort,
   wouldCreateCycle,
-} from "../tools/data-pipeline/workflowTypes.ts";
+} from "../lib/workflow/workflowTypes.ts";
 import {
   createWorkflowNode,
   getCompatibleNextNodes,
@@ -498,7 +498,7 @@ describe("Workflow Studio — DAG graph, typed ports, caching & multi-branch exe
     expect(cyclic.ok).toBe(false);
   });
 
-  test("parseWorkflowJson round-trips v2 graphs and auto-migrates legacy v1 recipeJson", () => {
+  test("parseWorkflowJson round-trips v2 graphs and rejects legacy v1 recipes", () => {
     const template = WORKFLOW_TEMPLATES[0];
     const serialized = serializeWorkflow(template.graph);
     const parsedV2 = parseWorkflowJson(serialized);
@@ -510,16 +510,11 @@ describe("Workflow Studio — DAG graph, typed ports, caching & multi-branch exe
       createRecipeStep("url-decode", {}, { id: "s1" }),
       createRecipeStep("json-format", { indent: "2" }, { id: "s2" }),
     ]);
-    const migrated = parseWorkflowJson(legacyJson, '{"ok":true}');
-    assert.equal(migrated.ok, true);
-    expect(migrated.migratedFromLegacy).toBe(true);
-    expect(migrated.graph.nodes.map((n) => n.typeId)).toEqual([
-      "input.text",
-      "data.url-decode",
-      "data.json-format",
-      "output.preview",
-    ]);
-    expect(migrated.graph.edges).toHaveLength(3);
+    const rejected = parseWorkflowJson(legacyJson);
+    expect(rejected).toEqual({
+      ok: false,
+      error: "Unsupported workflow format: expected a version 2 workflow graph.",
+    });
   });
 
   test("executes branching CSV -> JSON + YAML template and reuses per-node cache", async () => {
@@ -1205,8 +1200,8 @@ describe("Workflow Studio — descriptive node errors & recovery hints", () => {
       { node: compressPdfNode, definition: compressPdfDef },
     );
     expect(tooLarge.message).toContain("annual-report.pdf");
-    expect(tooLarge.message).toContain("140.00 MB");
-    expect(tooLarge.message).toContain("100.00 MB");
+    expect(tooLarge.message).toContain("140 MB");
+    expect(tooLarge.message).toContain("100 MB");
     expect(tooLarge.recovery).toContain("Compress PDF");
 
     const lockedPdf = formatNodeError(new ToolError("password-required", "This PDF requires a password to open."), {
@@ -1532,7 +1527,7 @@ import {
   WORKFLOW_HASH_PREFIX,
   WORKFLOW_STUDIO_PATH,
   WORKFLOW_TEMPLATE_PARAM,
-} from "../tools/data-pipeline/workflowShare.ts";
+} from "../lib/workflow/workflowShare.ts";
 
 describe("Workflow Studio — 1-click URL sharing & Visa/Mortgage PDF template", () => {
   test("visa-mortgage-pdf built-in template has 10 nodes, 9 edges, disabled unlock-bank, and validates cleanly", async () => {

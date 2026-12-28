@@ -574,14 +574,15 @@ export function SavePopover({
                   {tags.map((tag) => (
                     <Badge className="gap-1 pr-1 text-xs font-normal" key={tag} variant="secondary">
                       <span>{tag}</span>
-                      <button
+                      <Button
                         aria-label={t("saveRemoveTag", { tag })}
-                        className="rounded-sm p-0.5 hover:bg-muted"
+                        className="size-4"
                         onClick={() => setTags((prev) => prev.filter((item) => item !== tag))}
-                        type="button"
+                        size="icon-xs"
+                        variant="ghost"
                       >
                         <X aria-hidden="true" className="size-3" />
-                      </button>
+                      </Button>
                     </Badge>
                   ))}
                 </div>
@@ -620,21 +621,17 @@ export function SavePopover({
                   const Icon = option.icon;
                   const active = visibility === option.value;
                   return (
-                    <button
+                    <Button
                       aria-checked={active}
-                      className={
-                        active
-                          ? "flex items-center justify-center gap-1.5 rounded-md bg-background px-2 py-1.5 text-xs font-medium text-foreground shadow-xs ring-1 ring-border"
-                          : "flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-                      }
                       key={option.value}
                       onClick={() => setVisibility(option.value)}
                       role="radio"
-                      type="button"
+                      size="sm"
+                      variant={active ? "outline" : "ghost"}
                     >
-                      <Icon aria-hidden="true" className="size-3.5" />
+                      <Icon aria-hidden="true" />
                       <span>{option.label}</span>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -657,16 +654,17 @@ export function SavePopover({
                   ? t("saveQuotaSignedIn", { used: quota.used, limit: quota.limit })
                   : t("saveQuotaAnon", { used: quota.used, limit: quota.limit })}
               </span>
-              <button
-                className="font-medium text-primary hover:underline"
+              <Button
+                className="h-auto p-0"
                 onClick={() => {
                   closePopover();
                   onOpenMySaves();
                 }}
-                type="button"
+                size="xs"
+                variant="link"
               >
                 {t("saveManageLink")}
-              </button>
+              </Button>
             </div>
 
             {quotaBlocked && fieldError ? (
@@ -818,27 +816,29 @@ export function SavePopover({
           <div className="mt-3 flex shrink-0 items-center justify-between gap-2 border-t border-border pt-3">
             <div className="flex items-center gap-3">
               {isOwned ? (
-                <button
-                  className="text-xs font-medium text-primary hover:underline"
+                <Button
+                  className="h-auto p-0"
                   onClick={() => {
                     setSaveMode("edit");
                     setView("form");
                   }}
-                  type="button"
+                  size="xs"
+                  variant="link"
                 >
                   {t("saveEditDetailsLink")}
-                </button>
+                </Button>
               ) : null}
-              <button
-                className="text-xs text-muted-foreground hover:text-foreground hover:underline"
+              <Button
+                className="h-auto p-0"
                 onClick={() => {
                   closePopover();
                   onOpenMySaves();
                 }}
-                type="button"
+                size="xs"
+                variant="link"
               >
                 {t("saveMySavesCount", { used: quota.used, limit: quota.limit })}
-              </button>
+              </Button>
             </div>
             <Button onClick={closePopover} size="xs" type="button">
               {t("saveDoneButton")}

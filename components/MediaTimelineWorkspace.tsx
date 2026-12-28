@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import { useTranslations } from "next-intl";
 import {
   Alert,
@@ -61,14 +62,6 @@ type DragMode =
   | { readonly kind: "start"; readonly originRange: TimelineRange }
   | { readonly kind: "end"; readonly originRange: TimelineRange }
   | { readonly kind: "window"; readonly originRange: TimelineRange; readonly anchorSeconds: number };
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1_000) return `${bytes} B`;
-  const units = ["KB", "MB", "GB", "TB"];
-  const unit = Math.min(Math.floor(Math.log(bytes) / Math.log(1_000)), units.length);
-  const value = bytes / 1_000 ** unit;
-  return `${value.toFixed(1).replace(/\.0$/, "")} ${units[unit - 1]}`;
-}
 
 function useToolHooks(toolId: string): Hooks {
   const [loaded, setLoaded] = useState<{ toolId: string; hooks: Hooks } | null>(null);
@@ -708,7 +701,7 @@ export function MediaTimelineWorkspace(props: WorkspaceProps) {
             ) : null}
             {primaryOutput && !props.running ? (
               <Badge className="shrink-0 text-[11px] font-medium" variant="secondary">
-                Output · {formatFileSize(primaryOutput.size)}
+                Output · {formatBytes(primaryOutput.size)}
               </Badge>
             ) : null}
             {removeAudioActive ? (
@@ -784,14 +777,15 @@ export function MediaTimelineWorkspace(props: WorkspaceProps) {
                 src={activeUrl}
               />
               {!playing && !props.running && duration > 0 ? (
-                <button
+                <Button
                   aria-label="Play media"
-                  className="pointer-events-auto absolute grid size-14 place-items-center rounded-full bg-black/60 text-white shadow-lg ring-1 ring-white/20 backdrop-blur-xs transition-transform hover:scale-105 hover:bg-black/75 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="pointer-events-auto absolute rounded-full"
                   onClick={togglePlay}
-                  type="button"
+                  size="icon-lg"
+                  variant="strong"
                 >
                   <Play aria-hidden="true" className="ml-0.5 size-6 fill-current" />
-                </button>
+                </Button>
               ) : null}
             </>
           ) : activeKind === "audio" && activeUrl ? (
@@ -821,7 +815,7 @@ export function MediaTimelineWorkspace(props: WorkspaceProps) {
                 <div className="min-w-0 text-left">
                   <p className="truncate text-sm font-semibold text-white">{activeName}</p>
                   <p className="font-mono text-xs text-white/65 tabular-nums">
-                    {formatFileSize(activeSize)} · {formatTimecode(currentTime)} / {formatTimecode(duration)}
+                    {formatBytes(activeSize)} · {formatTimecode(currentTime)} / {formatTimecode(duration)}
                   </p>
                 </div>
               </div>

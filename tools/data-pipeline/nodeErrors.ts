@@ -1,8 +1,9 @@
+import { formatBytes } from "../../utils/bytes.ts";
 import { ArtifactStorageError } from "../../lib/tool-framework/artifacts.ts";
 import { ToolError } from "../../lib/tool-framework/run.ts";
 import type { ToolFileEngine } from "../../lib/tool-framework/spec.ts";
 import { detectValueSummary } from "./detect.ts";
-import { formatBytes, PipelineOperationError, valueByteLength } from "./operations.ts";
+import { PipelineOperationError, valueByteLength } from "./operations.ts";
 import {
   PORT_KIND_LABELS,
   type NodePayload,
@@ -10,7 +11,7 @@ import {
   type PortKind,
   type WorkflowNodeDefinition,
   type WorkflowNodeRecord,
-} from "./workflowTypes.ts";
+} from "../../lib/workflow/workflowTypes.ts";
 
 export type FormattedNodeError = {
   readonly message: string;

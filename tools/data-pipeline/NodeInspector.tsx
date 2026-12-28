@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import {
   Archive,
   Check,
@@ -42,7 +43,7 @@ import { detectValueSummary } from "./detect.ts";
 import { FilesPayloadPreview, PreviewFileIcon, triggerDownload } from "./FilePayloadPreview.tsx";
 import { formatPreviewKindLabel } from "./filePreviewUtils.ts";
 import { getNodeDefinition } from "./nodeCatalog.ts";
-import { formatBytes, formatHexDump, toArrayBuffer, toBytes, toText } from "./operations.ts";
+import { formatHexDump, toArrayBuffer, toBytes, toText } from "./operations.ts";
 import { buildBundleZip } from "./workflowEngine.ts";
 import { findMissingWorkflowInputs, resolveFileInputAccept } from "./workflowInputs.ts";
 import { getIconBadgeTone, WorkflowNodeIcon } from "./WorkflowNode.tsx";
@@ -55,7 +56,7 @@ import type {
   WorkflowGraph,
   WorkflowNodeRecord,
   WorkflowRunSnapshot,
-} from "./workflowTypes.ts";
+} from "../../lib/workflow/workflowTypes.ts";
 
 type InspectorTab = "configure" | "output";
 type OverviewTab = "outputs" | "log";
@@ -311,13 +312,16 @@ function TextPayloadPreview({
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-slate-50/60 px-4 py-1.5">
         <div className="flex min-w-0 items-center gap-2">
           {headerTitle ? (
-            <button
-              className="truncate text-xs font-medium text-slate-900 transition-colors hover:text-primary"
+            <Button
+              variant="link"
+              size="xs"
+              className="h-auto truncate px-0"
+
               onClick={headerTitle.onClick}
               type="button"
             >
               {headerTitle.label}
-            </button>
+            </Button>
           ) : null}
           <span className="shrink-0 rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
             {detected.label}
@@ -493,13 +497,16 @@ function PayloadPreview({
       <div className={cn("flex flex-col", fillHeight && "min-h-0 flex-1 overflow-y-auto")}>
         {headerTitle ? (
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-slate-50/60 px-4 py-1.5">
-            <button
-              className="truncate text-xs font-medium text-slate-900 transition-colors hover:text-primary"
+            <Button
+              variant="link"
+              size="xs"
+              className="h-auto truncate px-0"
+
               onClick={headerTitle.onClick}
               type="button"
             >
               {headerTitle.label}
-            </button>
+            </Button>
             <span className="shrink-0 font-mono text-[10.5px] text-slate-400 tabular-nums">
               {payload.files.length} {payload.files.length === 1 ? "file" : "files"}
             </span>
@@ -700,13 +707,15 @@ export function NodeInspector({
               </TabsList>
             </Tabs>
 
-            <button
-              className="text-[11px] font-medium text-slate-400 transition-colors hover:text-slate-700"
+            <Button
+              variant="ghost"
+              size="xs"
+
               onClick={() => onSelectNode(null)}
               type="button"
             >
               Overview
-            </button>
+            </Button>
           </div>
 
           {/* Inline error band while editing settings on the Configure tab */}
@@ -1113,13 +1122,15 @@ export function NodeInspector({
                         {fileInputNodes.length > 1 ? (
                           <div className="mb-1.5 flex items-center justify-between">
                             <span className="text-xs font-medium text-slate-700">{nodeLabel}</span>
-                            <button
-                              className="text-[11px] text-slate-400 transition-colors hover:text-slate-700"
+                            <Button
+                              variant="ghost"
+                              size="xs"
+
                               onClick={() => onSelectNode(node.id)}
                               type="button"
                             >
                               Select
-                            </button>
+                            </Button>
                           </div>
                         ) : null}
                         <FileDropInput
@@ -1246,8 +1257,10 @@ export function NodeInspector({
                       : null;
 
                   return (
-                    <button
-                      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none"
+                    <Button
+                      variant="card-action"
+                      className="h-auto w-full justify-start gap-2.5 px-4 py-2.5 text-start font-normal whitespace-normal"
+
                       key={nodeId}
                       onClick={() => onSelectNode(nodeId)}
                       type="button"
@@ -1315,7 +1328,7 @@ export function NodeInspector({
                                       : "—"}
                         </span>
                       </div>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>

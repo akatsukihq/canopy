@@ -60,7 +60,7 @@ import {
   decodeWorkflowHash,
   extractWorkflowHashToken,
   WORKFLOW_TEMPLATE_PARAM,
-} from "./workflowShare.ts";
+} from "../../lib/workflow/workflowShare.ts";
 import {
   arePortsCompatible,
   autoLayoutWorkflow,
@@ -73,7 +73,7 @@ import {
   type WorkflowNodePosition,
   type WorkflowNodeRecord,
   type WorkflowRunSnapshot,
-} from "./workflowTypes.ts";
+} from "../../lib/workflow/workflowTypes.ts";
 
 const NODE_TYPES: NodeTypes = {
   workflowNode: WorkflowNode,
@@ -566,14 +566,17 @@ function WorkflowCanvasInner({
               <>
                 {snapshot.status === "error" ? <span className="font-medium text-red-600">Error</span> : null}
                 {missingInputCount > 0 ? (
-                  <button
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning transition-colors hover:bg-amber-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    className="h-6 rounded-full"
+
                     onClick={onMissingInputClick}
                     type="button"
                   >
                     <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-500" />
                     <span>{`Waiting for input (${missingInputCount})`}</span>
-                  </button>
+                  </Button>
                 ) : null}
               </>
             )}
@@ -601,7 +604,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
   const [graph, setGraph] = useState<WorkflowGraph>(() => {
     const raw = props.settings.recipeJson ?? props.settings.workflowJson;
     if (typeof raw === "string" && raw.trim() && raw.trim() !== "[]") {
-      const parsed = parseWorkflowJson(raw, props.input.text);
+      const parsed = parseWorkflowJson(raw);
       if (parsed.ok && parsed.graph.nodes.length > 0) {
         return parsed.graph;
       }
@@ -853,7 +856,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
       return;
     }
 
-    const parsed = parseWorkflowJson(trimmed, props.input.text);
+    const parsed = parseWorkflowJson(trimmed);
     if (!parsed.ok) return;
     lastSyncedJsonRef.current = trimmed;
     abortRef.current?.abort();
@@ -1320,7 +1323,7 @@ export default function DataPipelineWorkspace(props: WorkspaceProps) {
     if (!file) return;
     try {
       const text = await file.text();
-      const parsed = parseWorkflowJson(text, props.input.text);
+      const parsed = parseWorkflowJson(text);
       if (!parsed.ok) {
         toast.error(parsed.error);
         return;

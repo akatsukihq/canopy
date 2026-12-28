@@ -9,7 +9,7 @@ const definition = await toolSpec("dns-checker");
 
 vi.mock("@/components/ResultSurface", () => ({ ResultSurface: () => null }));
 vi.mock("@/components/FileProcessorWorkspace", () => ({ FileProcessorWorkspace: () => null }));
-vi.mock("@/app/media/components/ImageConversionWorkspace", () => ({ ImageConversionWorkspace: () => null }));
+vi.mock("@/components/ImageConversionWorkspace", () => ({ ImageConversionWorkspace: () => null }));
 
 let container;
 let root;

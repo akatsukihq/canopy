@@ -47,6 +47,14 @@ type SearchResult = {
   toolId: string;
 };
 type SearchState = "idle" | "loading" | "ready" | "error";
+type SearchSnapshot = {
+  status: SearchState;
+  results: readonly SearchResult[];
+  query: string;
+  family?: SearchFamily;
+  locale?: Locale;
+};
+const SEARCH_DEBOUNCE_MS = 60;
 const MAX_VISIBLE_RESULTS = 48;
 const RECENT_SEARCHES_KEY = "canopy.recent-searches";
 const SEARCH_MOTION = { duration: 0.26, ease: [0.25, 1, 0.5, 1] as const };
@@ -295,12 +303,9 @@ function ToolSearchWindow({
   const common = useTranslations("Common");
   const catalog = useTranslations("Catalog");
   const locale = useLocale() as Locale;
-  const [results, setResults] = useState<readonly SearchResult[]>([]);
-  const [state, setState] = useState<SearchState>("idle");
+  // The last response stays on screen while the next query is in flight; it is dropped only when scope changes.
+  const [snapshot, setSnapshot] = useState<SearchSnapshot>({ status: "idle", results: [], query: "" });
   const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [resultQuery, setResultQuery] = useState("");
-  const [resultFamily, setResultFamily] = useState<SearchFamily>();
-  const [resultLocale, setResultLocale] = useState<Locale>();
   const [retry, setRetry] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
   const [recentSearches, setRecentSearches] = useState(readRecentSearches);
@@ -321,10 +326,16 @@ function ToolSearchWindow({
   const scrollRef = useRef<HTMLDivElement>(null);
   const resultsId = useId();
   const hintsId = `${resultsId}-hints`;
-  const current = query.trim() === resultQuery && resultFamily === family && resultLocale === locale;
-  const loading = !!query.trim() && (!current || state === "loading" || state === "idle");
-  const visibleResults = query.trim() && current && state === "ready" ? results.slice(0, MAX_VISIBLE_RESULTS) : [];
-  const selectedIndex = visibleResults.length ? Math.min(activeIndex, visibleResults.length - 1) : -1;
+  const { results, status: state } = snapshot;
+  const sameScope = snapshot.family === family && snapshot.locale === locale;
+  const current = sameScope && snapshot.query === query.trim();
+  const ready = sameScope && state === "ready";
+  const visibleResults = query.trim() && ready ? results.slice(0, MAX_VISIBLE_RESULTS) : [];
+  const failed = !!query.trim() && current && state === "error";
+  // Skeletons only when there is nothing to show yet.
+  const loading = !!query.trim() && !failed && !(ready && (results.length > 0 || current));
+  // Only results for the exact query are keyboard-selectable; stale ones stay visible and clickable.
+  const selectedIndex = visibleResults.length && current ? Math.min(activeIndex, visibleResults.length - 1) : -1;
   const familyLabel = family
     ? family === "devtools"
       ? catalog("developerOverline")
@@ -453,7 +464,7 @@ function ToolSearchWindow({
 
   useEffect(() => {
     if (!isPresent) return;
-    const timer = window.setTimeout(() => setDebouncedQuery(query), 150);
+    const timer = window.setTimeout(() => setDebouncedQuery(query), SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [query, isPresent]);
 
@@ -461,11 +472,11 @@ function ToolSearchWindow({
     const normalized = debouncedQuery.trim();
     if (!isPresent || !normalized || query.trim() !== normalized) return;
     const controller = new AbortController();
-    setState("loading");
-    setResults([]);
-    setResultQuery(normalized);
-    setResultFamily(family);
-    setResultLocale(locale);
+    setSnapshot((previous) =>
+      previous.status === "ready" && previous.family === family && previous.locale === locale
+        ? previous
+        : { status: "loading", results: [], query: "", family, locale },
+    );
     const params = new URLSearchParams({ q: normalized, locale });
     if (family) params.set("family", family);
     fetch(`/api/tools/search?${params}`, { signal: controller.signal })
@@ -475,16 +486,13 @@ function ToolSearchWindow({
       })
       .then(({ results: next }) => {
         if (!controller.signal.aborted) {
-          setResults(next);
+          setSnapshot({ status: "ready", results: next, query: normalized, family, locale });
           setActiveIndex(0);
-          setState("ready");
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted) {
-          setResults([]);
-          setState("error");
-        }
+        if (!controller.signal.aborted)
+          setSnapshot({ status: "error", results: [], query: normalized, family, locale });
       });
     return () => controller.abort();
   }, [debouncedQuery, family, retry, query, isPresent, locale]);
@@ -618,8 +626,7 @@ function ToolSearchWindow({
                 onClick={() => {
                   onQueryChange("");
                   setDebouncedQuery("");
-                  setResults([]);
-                  setState("idle");
+                  setSnapshot({ status: "idle", results: [], query: "" });
                   setActiveIndex(0);
                   inputRef.current?.focus();
                 }}
@@ -640,7 +647,7 @@ function ToolSearchWindow({
                 : t("allFamilies")
               : loading
                 ? t("searching")
-                : state === "error"
+                : failed
                   ? t("unavailable")
                   : familyLabel
                     ? t("resultCountFamily", { count: visibleResults.length, family: familyLabel })
@@ -666,13 +673,13 @@ function ToolSearchWindow({
                     <SearchSkeleton />
                     <SearchSkeleton />
                   </>
-                ) : state === "error" ? (
+                ) : failed ? (
                   <SearchMessage title={t("unavailable")}>
                     <Button variant="outline" onClick={() => setRetry((value) => value + 1)}>
                       {t("retry")}
                     </Button>
                   </SearchMessage>
-                ) : current && state === "ready" && !results.length ? (
+                ) : current && ready && !results.length ? (
                   <SearchMessage
                     title={
                       familyLabel
@@ -682,10 +689,16 @@ function ToolSearchWindow({
                   />
                 ) : visibleResults.length ? (
                   <Muted className="block border-b border-border px-3 py-2">
-                    {t("queryResults", { count: results.length, query: debouncedQuery.trim() })}
+                    {t("queryResults", { count: results.length, query: snapshot.query })}
                   </Muted>
                 ) : null}
-                <div ref={listRef} id={resultsId} role="listbox" aria-label={t("matching")} aria-busy={loading}>
+                <div
+                  ref={listRef}
+                  id={resultsId}
+                  role="listbox"
+                  aria-label={t("matching")}
+                  aria-busy={loading || !current}
+                >
                   {visibleResults.map((result, index) => (
                     <a
                       id={optionId(index)}

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import { useRouter } from "next/navigation";
 import {
   useCallback,
@@ -41,7 +42,6 @@ import { SyntaxHighlight } from "@/components/content/SyntaxHighlight";
 import {
   detectFileInput,
   detectTextInput,
-  formatBytes,
   INPUT_KIND_META,
   OVERRIDABLE_TEXT_KINDS,
   SAMPLE_INPUTS,

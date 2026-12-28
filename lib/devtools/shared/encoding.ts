@@ -4,9 +4,16 @@
 import { ToolError } from "../../tool-framework/run.ts";
 
 export function bytesToBase64(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
+  const chunks: string[] = [];
+  const step = 0x8000;
+  for (let index = 0; index < bytes.length; index += step) {
+    chunks.push(String.fromCharCode(...bytes.subarray(index, index + step)));
+  }
+  return btoa(chunks.join(""));
+}
+
+export function bytesToBase64Url(bytes: Uint8Array): string {
+  return bytesToBase64(bytes).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
 
 export function base64ToBytes(value: string): Uint8Array {

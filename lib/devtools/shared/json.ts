@@ -20,20 +20,6 @@ export type JsonTransformResult =
 export type JsonRepairResult =
   { ok: true; output: string; value: unknown; repaired: boolean } | { ok: false; error: JsonTransformError };
 
-export type JsonSummary = {
-  arrayCount: number;
-  byteSize: number;
-  depth: number;
-  keyCount: number;
-  lineCount: number;
-};
-
-export type JsonNodeMetadata = {
-  preview: Array<{ key: string; value: string }>;
-  selectedKey: string;
-  selectedType: string;
-};
-
 type TransformOptions = {
   mode: JsonTransformMode;
   indentation: JsonIndentation;
@@ -311,72 +297,4 @@ export function repairJson(input: string, repairMode: Exclude<JsonRepairMode, "o
       };
     }
   }
-}
-
-export function summarizeJson(value: unknown, output: string): JsonSummary {
-  let arrayCount = 0;
-  let depth = 0;
-  let keyCount = 0;
-
-  function visit(current: unknown, currentDepth: number) {
-    if (Array.isArray(current)) {
-      arrayCount += 1;
-      depth = Math.max(depth, currentDepth);
-      current.forEach((child) => visit(child, currentDepth + 1));
-      return;
-    }
-
-    if (typeof current === "object" && current !== null) {
-      depth = Math.max(depth, currentDepth);
-      Object.values(current).forEach((child) => {
-        keyCount += 1;
-        visit(child, currentDepth + 1);
-      });
-    }
-  }
-
-  visit(value, 0);
-
-  return {
-    arrayCount,
-    byteSize: new TextEncoder().encode(output).length,
-    depth,
-    keyCount,
-    lineCount: output.split("\n").length,
-  };
-}
-
-function previewJsonNodeValue(value: unknown): string {
-  if (Array.isArray(value)) return "[…]";
-  if (value !== null && typeof value === "object") return "{…}";
-  return JSON.stringify(value) ?? String(value);
-}
-
-export function getJsonNodeMetadata(selectedKey: string, value: unknown, previewLimit = 2): JsonNodeMetadata {
-  const limit = Math.max(0, Math.trunc(previewLimit));
-  const preview = Array.isArray(value)
-    ? value.slice(0, limit).map((item, index) => ({
-        key: String(index),
-        value: previewJsonNodeValue(item),
-      }))
-    : value !== null && typeof value === "object"
-      ? Object.entries(value)
-          .slice(0, limit)
-          .map(([key, item]) => ({
-            key,
-            value: previewJsonNodeValue(item),
-          }))
-      : [{ key: "value", value: previewJsonNodeValue(value) }];
-
-  return {
-    preview,
-    selectedKey,
-    selectedType: Array.isArray(value)
-      ? `Array [${value.length}]`
-      : value === null
-        ? "Null"
-        : typeof value === "object"
-          ? `Object {${Object.keys(value).length}}`
-          : typeof value,
-  };
 }

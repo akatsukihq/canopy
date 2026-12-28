@@ -26,8 +26,8 @@ import {
 import { CodeEditor } from "@/components/content/CodeEditor";
 import { WorkflowRecipeCard } from "@/components/content/WorkflowRecipeCard";
 import { MAX_WORKFLOW_RECIPE_JSON_LENGTH } from "@/lib/blog/document";
-import { parseWorkflowJson, serializeWorkflow } from "@/tools/data-pipeline/workflowTypes";
-import { summarizeWorkflowGraph } from "@/tools/data-pipeline/workflowShare";
+import { parseWorkflowJson, serializeWorkflow } from "@/lib/workflow/workflowTypes";
+import { summarizeWorkflowGraph } from "@/lib/workflow/workflowShare";
 import type { WorkflowTemplate } from "@/tools/data-pipeline/templates";
 
 let cachedWorkflowTemplates: readonly WorkflowTemplate[] | null = null;
@@ -312,8 +312,8 @@ export function WorkflowRecipeForm({
               </Button>
             </div>
           ) : (
-            <button
-              type="button"
+            <Button
+              variant="outline"
               disabled={disabled}
               onClick={() => fileInput.current?.click()}
               onDragOver={(event) => {
@@ -328,16 +328,14 @@ export function WorkflowRecipeForm({
                 const dropped = event.dataTransfer.files?.[0] ?? null;
                 void handleFileSelect(dropped);
               }}
-              className={`flex w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed px-4 py-5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 ${
-                draggingFile
-                  ? "border-primary bg-accent/60 text-primary"
-                  : "border-border bg-muted/25 text-muted-foreground hover:border-primary/50 hover:bg-muted/45"
+              className={`h-auto w-full flex-col gap-1.5 border-dashed px-4 py-5 text-center font-normal whitespace-normal ${
+                draggingFile ? "border-primary" : ""
               }`}
             >
               <FileUp aria-hidden="true" className="size-4 text-foreground/70" />
               <span className="text-[13px] font-medium text-foreground">Click to upload or drag a .json file</span>
               <span className="text-xs text-muted-foreground">Workflow Studio export · up to 64 KB</span>
-            </button>
+            </Button>
           )}
           {fileError && (
             <p role="alert" className="my-0! text-xs text-destructive">

@@ -152,7 +152,7 @@ function CompactColorField({
             setDraft(raw);
             const parsed = parseHex(raw);
             if (parsed) {
-              const hex = `#${[parsed.r, parsed.g, parsed.b].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+              const hex = `#${[parsed.red, parsed.green, parsed.blue].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
               onChange(hex);
             }
           }}
@@ -386,19 +386,16 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
         {(["hex", "oklch"] as const).map((mode) => (
           <Tooltip key={mode}>
             <TooltipTrigger asChild>
-              <button
+              <Button
+                variant="card-action"
+                size="xs"
+                className="uppercase"
                 type="button"
                 aria-pressed={copyMode === mode}
                 onClick={() => setCopyMode(mode)}
-                className={cn(
-                  "rounded-[4px] px-2 py-1 text-[11px] font-medium uppercase transition-colors",
-                  copyMode === mode
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
               >
                 {mode}
-              </button>
+              </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom">
               Click any swatch to copy its {mode === "oklch" ? "OKLCH" : "HEX"} value
@@ -412,34 +409,26 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
         role="group"
         aria-label="Preview surface mode"
       >
-        <button
+        <Button
+          variant="card-action"
+          size="xs"
           type="button"
           aria-pressed={previewSurface === "light"}
           onClick={() => setPreviewSurface("light")}
-          className={cn(
-            "inline-flex items-center gap-1 rounded-[4px] px-2 py-1 text-[11px] font-medium transition-colors",
-            previewSurface === "light"
-              ? "bg-primary text-primary-foreground"
-              : "text-muted-foreground hover:text-foreground",
-          )}
         >
           <Sun className="size-3" aria-hidden="true" />
           Light
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="card-action"
+          size="xs"
           type="button"
           aria-pressed={previewSurface === "dark"}
           onClick={() => setPreviewSurface("dark")}
-          className={cn(
-            "inline-flex items-center gap-1 rounded-[4px] px-2 py-1 text-[11px] font-medium transition-colors",
-            previewSurface === "dark"
-              ? "bg-primary text-primary-foreground"
-              : "text-muted-foreground hover:text-foreground",
-          )}
         >
           <Moon className="size-3" aria-hidden="true" />
           Dark
-        </button>
+        </Button>
       </div>
     ) : null;
 
@@ -535,11 +524,12 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
                         return (
                           <Tooltip key={swatch.step}>
                             <TooltipTrigger asChild>
-                              <button
+                              <Button
+                                variant="outline"
+                                className="group h-auto min-w-0 flex-col items-stretch justify-start overflow-hidden p-0 text-start font-normal"
                                 type="button"
                                 onClick={() => handleSwatchClick(palette.key, swatch)}
                                 aria-label={`Copy ${palette.label} ${swatch.step} ${copyMode === "oklch" ? swatch.oklchCss : swatch.hex}`}
-                                className="group flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card text-left transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                               >
                                 <div
                                   className="relative flex h-10 w-full items-start justify-between p-1"
@@ -562,7 +552,7 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
                                     {displayToken}
                                   </span>
                                 </div>
-                              </button>
+                              </Button>
                             </TooltipTrigger>
                             <TooltipContent side="top">
                               <div className="space-y-0.5 text-xs">
@@ -613,20 +603,16 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
                           { id: "fail", label: "Fail" },
                         ] as const
                       ).map((item) => (
-                        <button
+                        <Button
+                          variant="card-action"
+                          size="xs"
                           key={item.id}
                           type="button"
                           aria-pressed={matrixFilter === item.id}
                           onClick={() => setMatrixFilter(item.id)}
-                          className={cn(
-                            "rounded-[4px] px-2 py-0.5 text-[11px] font-medium transition-colors",
-                            matrixFilter === item.id
-                              ? "bg-primary text-primary-foreground"
-                              : "text-muted-foreground hover:text-foreground",
-                          )}
                         >
                           {item.label}
-                        </button>
+                        </Button>
                       ))}
                     </div>
                   </div>
@@ -731,20 +717,17 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
                     return (
                       <Tooltip key={bp.width}>
                         <TooltipTrigger asChild>
-                          <button
+                          <Button
+                            variant="card-action"
+                            size="xs"
+                            className="font-mono tabular-nums"
                             type="button"
                             aria-pressed={active}
                             aria-label={`${bp.label} viewport (${bp.width}px)`}
                             onClick={() => setSimulatedViewport(bp.width)}
-                            className={cn(
-                              "rounded-[4px] px-2 py-1 font-mono text-[11px] font-medium tabular-nums transition-colors",
-                              active
-                                ? "bg-primary text-primary-foreground"
-                                : "text-muted-foreground hover:text-foreground",
-                            )}
                           >
                             {bp.width}
-                          </button>
+                          </Button>
                         </TooltipTrigger>
                         <TooltipContent side="bottom">
                           {bp.label} ({bp.width}px)
@@ -802,10 +785,12 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
                         </div>
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <button
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              className="min-w-0 max-w-full font-mono"
                               type="button"
                               onClick={() => void copyText(step.clampCss, copyId, `Copied --text-${step.name}`)}
-                              className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-border bg-card px-2 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
                             >
                               <span className="truncate">{step.clampCss}</span>
                               {copiedKey === copyId ? (
@@ -813,7 +798,7 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
                               ) : (
                                 <Copy className="size-3 shrink-0" />
                               )}
-                            </button>
+                            </Button>
                           </TooltipTrigger>
                           <TooltipContent>Copy clamp() rule</TooltipContent>
                         </Tooltip>
@@ -897,7 +882,9 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
                     {system.radii.map((radius) => {
                       const rCopyId = `radius-${radius.name}`;
                       return (
-                        <button
+                        <Button
+                          variant="outline"
+                          className="h-auto min-w-0 flex-col gap-1.5 p-2 text-center"
                           key={radius.name}
                           type="button"
                           onClick={() =>
@@ -907,7 +894,6 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
                               `Copied --radius-${radius.name}`,
                             )
                           }
-                          className="flex min-w-0 flex-col items-center gap-1.5 rounded-md border border-border bg-card p-2 text-center transition-colors hover:border-primary/60"
                         >
                           <div
                             className="h-9 w-11 border-2"
@@ -923,7 +909,7 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
                               {radius.px === 9999 ? "pill" : `${radius.px}px`}
                             </div>
                           </div>
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
@@ -962,20 +948,17 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
                 {EXPORT_FORMATS.map((fmt) => {
                   const active = settings.exportFormat === fmt.id;
                   return (
-                    <button
+                    <Button
+                      variant="card-action"
+                      size="xs"
+                      className="whitespace-nowrap"
                       key={fmt.id}
                       type="button"
                       aria-pressed={active}
                       onClick={() => update("exportFormat", fmt.id as ExportFormatId)}
-                      className={cn(
-                        "whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
-                        active
-                          ? "border-primary bg-accent text-accent-foreground"
-                          : "border-transparent text-muted-foreground hover:border-border hover:text-foreground",
-                      )}
                     >
                       {EXPORT_PILL_LABELS[fmt.id]}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -1051,25 +1034,25 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
                         return (
                           <Tooltip key={preset.id}>
                             <TooltipTrigger asChild>
-                              <button
+                              <Button
+                                variant="outline"
+                                size="xs"
+                                className={cn(
+                                  "min-w-0 overflow-hidden p-0",
+                                  active && "border-primary ring-1 ring-primary",
+                                )}
                                 type="button"
                                 disabled={props.disabled}
                                 aria-pressed={active}
                                 aria-label={`Load ${preset.name} preset`}
                                 onClick={() => applyPreset(preset.id)}
-                                className={cn(
-                                  "flex h-6 min-w-0 overflow-hidden rounded-[4px] border transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                                  active
-                                    ? "border-primary ring-1 ring-primary"
-                                    : "border-border hover:border-foreground/40",
-                                )}
                               >
                                 <span
                                   className="h-full flex-1"
                                   style={{ backgroundColor: preset.settings.primaryHex }}
                                 />
                                 <span className="h-full w-1/3" style={{ backgroundColor: preset.settings.accentHex }} />
-                              </button>
+                              </Button>
                             </TooltipTrigger>
                             <TooltipContent side="bottom">{preset.name}</TooltipContent>
                           </Tooltip>
@@ -1100,13 +1083,9 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
                   </div>
 
                   <div className="flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => setShowSemantics((prev) => !prev)}
-                      className="rounded-[3px] px-1.5 py-0.5 text-[11px] font-medium text-primary hover:bg-accent"
-                    >
+                    <Button variant="ghost" size="xs" type="button" onClick={() => setShowSemantics((prev) => !prev)}>
                       {showSemantics ? "Hide semantic seeds" : "Semantic seeds"}
-                    </button>
+                    </Button>
                   </div>
 
                   {showSemantics ? (
@@ -1303,21 +1282,17 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
                       {([4, 8] as const).map((unit) => {
                         const active = settings.spacingBase === unit;
                         return (
-                          <button
+                          <Button
+                            variant="outline"
+                            size="xs"
                             key={unit}
                             type="button"
                             disabled={props.disabled}
                             aria-pressed={active}
                             onClick={() => update("spacingBase", unit)}
-                            className={cn(
-                              "h-7 rounded-md border text-xs font-medium transition-colors",
-                              active
-                                ? "border-primary bg-accent text-accent-foreground"
-                                : "border-border bg-background text-muted-foreground hover:text-foreground",
-                            )}
                           >
                             {unit}px grid
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>
@@ -1333,21 +1308,18 @@ export default function DesignSystemGeneratorWorkspace(props: WorkspaceProps) {
                       {RADIUS_STYLE_OPTIONS.map((option) => {
                         const active = settings.radiusStyle === option.id;
                         return (
-                          <button
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            className="min-w-0 flex-auto truncate"
                             key={option.id}
                             type="button"
                             disabled={props.disabled}
                             aria-pressed={active}
                             onClick={() => update("radiusStyle", option.id)}
-                            className={cn(
-                              "h-7 min-w-0 flex-auto truncate rounded-md border px-1.5 text-[11px] font-medium transition-colors",
-                              active
-                                ? "border-primary bg-accent text-accent-foreground"
-                                : "border-border bg-background text-muted-foreground hover:text-foreground",
-                            )}
                           >
                             {option.label}
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>
@@ -1480,10 +1452,12 @@ function LiveUiKitPreview({
           <span className="hidden text-xs sm:inline" style={{ color: inkMuted }}>
             Components
           </span>
-          <button
+          <Button
+            variant="default"
+            size="sm"
             type="button"
             onClick={onSave}
-            className="px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90"
+
             style={{
               backgroundColor: primaryMain.hex,
               color: primaryMain.bestTextHex,
@@ -1491,7 +1465,7 @@ function LiveUiKitPreview({
             }}
           >
             Publish Tokens
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -1524,10 +1498,12 @@ function LiveUiKitPreview({
           </p>
 
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <button
+            <Button
+              variant="default"
+              size="sm"
               type="button"
               onClick={onSave}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold"
+
               style={{
                 backgroundColor: primaryMain.hex,
                 color: primaryMain.bestTextHex,
@@ -1536,11 +1512,13 @@ function LiveUiKitPreview({
             >
               Primary Action
               <ArrowUpRight className="size-3.5" aria-hidden="true" />
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="default"
+              size="sm"
               type="button"
               onClick={onSave}
-              className="px-3.5 py-2 text-xs font-semibold"
+
               style={{
                 backgroundColor: accentMain.hex,
                 color: accentMain.bestTextHex,
@@ -1548,11 +1526,13 @@ function LiveUiKitPreview({
               }}
             >
               Accent Action
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               type="button"
               onClick={onSave}
-              className="border px-3.5 py-2 text-xs font-semibold"
+
               style={{
                 backgroundColor: primarySoftBg,
                 color: primarySoftText,
@@ -1561,11 +1541,13 @@ function LiveUiKitPreview({
               }}
             >
               Soft Surface
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               type="button"
               onClick={onSave}
-              className="border px-3.5 py-2 text-xs font-semibold"
+
               style={{
                 backgroundColor: "transparent",
                 color: inkPrimary,
@@ -1574,11 +1556,13 @@ function LiveUiKitPreview({
               }}
             >
               Outline
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
               type="button"
               onClick={onSave}
-              className="px-3.5 py-2 text-xs font-semibold"
+
               style={{
                 backgroundColor: dangerMain.hex,
                 color: dangerMain.bestTextHex,
@@ -1586,7 +1570,7 @@ function LiveUiKitPreview({
               }}
             >
               Destructive
-            </button>
+            </Button>
           </div>
         </div>
 

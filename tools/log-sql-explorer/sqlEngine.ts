@@ -4,7 +4,8 @@
  * same code runs inside `sql.worker.ts` (browser) and directly in Vitest (Node).
  */
 
-import { formatCell, quoteIdent, splitStatements } from "./analytics.ts";
+import { quoteIdent, splitStatements } from "@/lib/browser-sql/statements.ts";
+import { formatCell } from "./analytics.ts";
 import {
   LOG_EXPLORER_LIMITS,
   type ParsedFileDataset,

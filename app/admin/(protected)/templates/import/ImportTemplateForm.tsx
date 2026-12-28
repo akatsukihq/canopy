@@ -44,15 +44,15 @@ export default function ImportTemplateForm() {
   return (
     <form action={importTemplateAction} className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_390px]">
       <div className="grid content-start gap-4">
-        <button
-          className="grid min-h-64 place-items-center rounded-xl border-2 border-dashed border-primary bg-card p-8 text-center outline-none transition-colors hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        <Button
+          className="h-auto min-h-64 w-full border-2 border-dashed border-primary p-8 text-center font-normal whitespace-normal"
+          variant="outline"
           onClick={() => fileInputRef.current?.click()}
           onDragOver={(event) => event.preventDefault()}
           onDrop={(event) => {
             event.preventDefault();
             void readFile(event.dataTransfer.files[0]);
           }}
-          type="button"
         >
           <span>
             <span className="mx-auto grid size-14 place-items-center rounded-xl bg-primary/10 text-primary">
@@ -62,7 +62,7 @@ export default function ImportTemplateForm() {
             <Text className="mt-2 block text-muted-foreground">or choose a JSON file from your computer</Text>
             <Caption className="mt-3 block text-muted-foreground">JSON only · validated before import</Caption>
           </span>
-        </button>
+        </Button>
         <input
           accept="application/json,.json"
           className="sr-only"

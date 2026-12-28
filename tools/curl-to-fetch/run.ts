@@ -3,14 +3,14 @@
  * `lib/devtools/format-json.ts` (arm at line 2627) together with its
  * single-consumer helper `curlAsFetch` (format-json.ts:3882-3889).
  *
- * `parseCurl` and `shellTokens` are shared with the sibling `curl-to-axios`
+ * `parseCurlRequest` are shared with the sibling `curl-to-axios`
  * tool and live in `lib/devtools/shared/curl.ts`; they are imported here rather
  * than inlined, so both tools keep parsing curl identically.
  */
 
 import type { ToolRun } from "../../lib/tool-framework/run.ts";
 import type { ToolResult } from "../../lib/tool-framework/result.ts";
-import { parseCurl } from "../../lib/devtools/shared/curl.ts";
+import { parseCurlRequest } from "../../lib/devtools/shared/curl.ts";
 
 type Settings = {
   readonly outputLanguage: string;
@@ -19,7 +19,7 @@ type Settings = {
 };
 
 function curlAsFetch(command: string, settings: Settings): string {
-  const request = parseCurl(command);
+  const request = parseCurlRequest(command);
   const typed = settings.outputLanguage === "typescript";
   const responseType = typed ? ": Response" : "";
   const dataType = typed ? ": unknown" : "";

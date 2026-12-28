@@ -5,7 +5,7 @@ import "katex/dist/katex.min.css";
 import { Check, ChevronDown, Copy, Download, Image as ImageIcon, RotateCcw } from "lucide-react";
 import { type ChangeEvent, type CSSProperties, useRef, useState } from "react";
 
-import { DesignRange } from "@/app/devtools/components/color-design/DesignWorkspace";
+import { DesignRange } from "@/components/color-design/DesignWorkspace";
 import { downloadResultContent } from "@/components/ResultView";
 import { SettingsStack, SplitStack } from "@/components/Stacks";
 import { WorkspaceSurface } from "@/components/Surfaces";

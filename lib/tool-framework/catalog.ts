@@ -25,6 +25,7 @@
  */
 
 import { cache } from "react";
+import { rememberListings } from "./catalogCache.ts";
 import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { getPaperworkToolMessages, resolvePaperworkTranslation } from "../paperwork/toolMessages.ts";
 import { defaultLocale, isLocale, localizeHref, locales, type Locale } from "../i18n/config.ts";
@@ -381,7 +382,11 @@ function buildToolListing(row: ListingRow, requestedLocale: Locale): CatalogTool
   };
 }
 
-const loadToolListings = cache(async (app: ToolApp | undefined, locale: Locale) => {
+const loadToolListings = cache((app: ToolApp | undefined, locale: Locale) =>
+  rememberListings(`app:${locale}:${app ?? ""}`, () => buildToolListings(app, locale)),
+);
+
+async function buildToolListings(app: ToolApp | undefined, locale: Locale): Promise<CatalogToolListing[]> {
   const rows = await loadListingRows(locale, app);
   return rows
     .flatMap((row) => {
@@ -389,7 +394,7 @@ const loadToolListings = cache(async (app: ToolApp | undefined, locale: Locale) 
       return listing ? [listing] : [];
     })
     .sort((left, right) => (left.app === right.app ? left.order - right.order : left.app.localeCompare(right.app)));
-});
+}
 
 export const getToolListings = cache(
   async (app: ToolApp, locale: Locale = defaultLocale): Promise<readonly CatalogToolListing[]> =>
@@ -397,57 +402,60 @@ export const getToolListings = cache(
 );
 
 export const getPublicToolListings = cache(
-  async (locale: Locale = defaultLocale, app?: PublicToolApp): Promise<readonly PublicToolListing[]> => {
-    const rows = await loadListingRows(locale, app);
-    const common = getCommonMessages(locale);
-    const frameworkTools: CatalogToolListing[] = [];
-    const paperworkTools: { order: number; listing: PublicToolListing }[] = [];
-
-    for (const row of rows) {
-      if (row.app === "paperwork") {
-        if (!isToolAvailable(row) || !isValidToolSlug(row.app, row.slug)) continue;
-        const text = resolveListingText(row.translations, locale);
-        if (!text) continue;
-        paperworkTools.push({
-          order: row.order,
-          listing: {
-            toolId: row.toolId,
-            app: row.app,
-            ...text,
-            href: localizeHref(`/paperwork/${row.slug}`, text.locale),
-            icon: resolveIcon(row.toolId, text.name, row.icon),
-            category: common.Common.documents,
-            categoryKey: null,
-          },
-        });
-      } else {
-        const listing = buildToolListing(row, locale);
-        if (listing) frameworkTools.push(listing);
-      }
-    }
-
-    frameworkTools.sort((left, right) =>
-      left.app === right.app ? left.order - right.order : left.app.localeCompare(right.app),
-    );
-    paperworkTools.sort((left, right) => left.order - right.order);
-
-    return [
-      ...frameworkTools.map((tool) => ({
-        toolId: tool.toolId,
-        app: tool.app,
-        name: tool.name,
-        description: tool.description,
-        href: tool.href,
-        icon: tool.icon,
-        keywords: tool.keywords,
-        category: common.Categories[tool.category],
-        categoryKey: tool.category,
-        locale: tool.locale,
-      })),
-      ...paperworkTools.map(({ listing }) => listing),
-    ];
-  },
+  (locale: Locale = defaultLocale, app?: PublicToolApp): Promise<readonly PublicToolListing[]> =>
+    rememberListings(`public:${locale}:${app ?? ""}`, () => buildPublicToolListings(locale, app)),
 );
+
+async function buildPublicToolListings(locale: Locale, app?: PublicToolApp): Promise<PublicToolListing[]> {
+  const rows = await loadListingRows(locale, app);
+  const common = getCommonMessages(locale);
+  const frameworkTools: CatalogToolListing[] = [];
+  const paperworkTools: { order: number; listing: PublicToolListing }[] = [];
+
+  for (const row of rows) {
+    if (row.app === "paperwork") {
+      if (!isToolAvailable(row) || !isValidToolSlug(row.app, row.slug)) continue;
+      const text = resolveListingText(row.translations, locale);
+      if (!text) continue;
+      paperworkTools.push({
+        order: row.order,
+        listing: {
+          toolId: row.toolId,
+          app: row.app,
+          ...text,
+          href: localizeHref(`/paperwork/${row.slug}`, text.locale),
+          icon: resolveIcon(row.toolId, text.name, row.icon),
+          category: common.Common.documents,
+          categoryKey: null,
+        },
+      });
+    } else {
+      const listing = buildToolListing(row, locale);
+      if (listing) frameworkTools.push(listing);
+    }
+  }
+
+  frameworkTools.sort((left, right) =>
+    left.app === right.app ? left.order - right.order : left.app.localeCompare(right.app),
+  );
+  paperworkTools.sort((left, right) => left.order - right.order);
+
+  return [
+    ...frameworkTools.map((tool) => ({
+      toolId: tool.toolId,
+      app: tool.app,
+      name: tool.name,
+      description: tool.description,
+      href: tool.href,
+      icon: tool.icon,
+      keywords: tool.keywords,
+      category: common.Categories[tool.category],
+      categoryKey: tool.category,
+      locale: tool.locale,
+    })),
+    ...paperworkTools.map(({ listing }) => listing),
+  ];
+}
 
 /** Share queries within a request while making publication visible across app instances. */
 const loadCatalog = cache(async (locale: Locale = defaultLocale, app?: PublicToolApp) => {

@@ -8,13 +8,6 @@
  * `null` (SQL NULL), never markup.
  */
 
-/** Keep equal to the version scripts/copy-media-vendor.mjs copies; a test checks it. */
-export const SQLITE_VERSION = "3.54.1-build1";
-export const SQLITE_VENDOR_URL = `/code/vendor/sqlite/${SQLITE_VERSION}`;
-/** PGlite 0.5.14 is PostgreSQL 18.6. Keep equal to the installed package; a test checks it. */
-export const PGLITE_VERSION = "0.5.14";
-export const PGLITE_VENDOR_URL = `/code/vendor/pglite/${PGLITE_VERSION}`;
-
 export type SqlEngine = "sqlite" | "postgres";
 export const SQL_ENGINES: readonly SqlEngine[] = ["sqlite", "postgres"];
 /** Untrusted settings value to a known engine; anything else is SQLite. */

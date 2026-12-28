@@ -25,7 +25,6 @@ export const MAX_REACT_TOTAL_BYTES = 256 * 1024;
 export const REACT_SUPPORTED_EXTENSIONS = [".tsx", ".jsx", ".ts", ".js", ".css", ".json"] as const;
 
 export const REACT_CORE_VERSION = "19.2.7";
-export const TAILWIND_BROWSER_CDN = "https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4";
 
 export const CORE_REACT_PACKAGES = [
   {

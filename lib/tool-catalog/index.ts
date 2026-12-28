@@ -196,26 +196,44 @@ export function getEnabledTools<T extends ResolvedTool>(
     .sort((left, right) => left.order - right.order);
 }
 
-export function searchTools<
-  T extends { name: string; description: string; keywords: readonly string[]; category: string },
->(tools: readonly T[], query: string): T[] {
-  const normalizedQuery = query.trim().toLowerCase();
-  if (!normalizedQuery) return [...tools];
+const SEARCH_STOP_WORDS = new Set(["to", "a", "an", "the", "for", "and", "of", "in", "online", "free", "tool"]);
 
-  // Six relevance tiers, each holding any number of matches; results are never truncated.
-  const matchesByRelevance: T[][] = Array.from({ length: 6 }, () => []);
+function normalizeSearchText(text: string): string {
+  return text.toLowerCase().replace(/[-_/]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+export function searchTools<
+  T extends { name: string; description: string; keywords: readonly string[]; category: string; slug?: string },
+>(tools: readonly T[], query: string): T[] {
+  const phrase = normalizeSearchText(query);
+  if (!phrase) return [...tools];
+
+  const words = phrase.split(" ");
+  const meaningful = words.filter((word) => !SEARCH_STOP_WORDS.has(word));
+  const tokens = meaningful.length > 0 ? meaningful : words;
+  const hasAll = (text: string) => tokens.every((token) => text.includes(token));
+
+  // Eight relevance tiers, each holding any number of matches; results are never truncated.
+  const matchesByRelevance: T[][] = Array.from({ length: 8 }, () => []);
 
   for (const tool of tools) {
-    const name = tool.name.toLowerCase();
-    const category = isCategoryKey(tool.category) ? TOOL_CATEGORIES[tool.category].label : tool.category;
+    const name = normalizeSearchText(tool.name);
+    const keywords = tool.keywords.map(normalizeSearchText);
+    const description = normalizeSearchText(tool.description);
+    const category = normalizeSearchText(
+      isCategoryKey(tool.category) ? TOOL_CATEGORIES[tool.category].label : tool.category,
+    );
+    const nameKeywordsSlug = [name, ...keywords, normalizeSearchText(tool.slug ?? "")].join(" ");
     let rank: number;
 
-    if (name === normalizedQuery) rank = 0;
-    else if (name.startsWith(normalizedQuery)) rank = 1;
-    else if (name.includes(normalizedQuery)) rank = 2;
-    else if (tool.keywords.some((keyword) => keyword.toLowerCase().includes(normalizedQuery))) rank = 3;
-    else if (tool.description.toLowerCase().includes(normalizedQuery)) rank = 4;
-    else if (category.toLowerCase().includes(normalizedQuery)) rank = 5;
+    if (name === phrase) rank = 0;
+    else if (name.startsWith(phrase)) rank = 1;
+    else if (name.includes(phrase)) rank = 2;
+    else if (hasAll(name)) rank = 3;
+    else if (keywords.some((keyword) => keyword.includes(phrase))) rank = 4;
+    else if (hasAll(nameKeywordsSlug)) rank = 5;
+    else if (description.includes(phrase)) rank = 6;
+    else if (hasAll(`${nameKeywordsSlug} ${description} ${category}`)) rank = 7;
     else continue;
 
     matchesByRelevance[rank].push(tool);

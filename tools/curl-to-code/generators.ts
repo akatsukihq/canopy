@@ -1,4 +1,4 @@
-import type { ParsedCurlCommand } from "./parser.ts";
+import type { ParsedCurlCommand } from "../../lib/devtools/shared/curl.ts";
 
 export const CODE_TARGETS = ["python-requests", "go-http", "php-curl", "node-fetch", "rust-reqwest"] as const;
 

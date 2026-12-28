@@ -1,3 +1,4 @@
+import { formatBytes } from "../../utils/bytes.ts";
 import { runFfmpegJob } from "../../lib/tool-framework/media/ffmpeg.ts";
 import { createOutputFilename } from "../../lib/tool-framework/media/validation.ts";
 import type { ToolResult } from "../../lib/tool-framework/result.ts";
@@ -53,18 +54,6 @@ function resolveInputExt(name: string, mime: string): string {
     if (ext) return ext;
   }
   return MIME_TO_EXT[mime.trim().toLowerCase()] ?? "mp3";
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
-  let value = bytes / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value.toFixed(value >= 100 ? 0 : 1).replace(/\.0$/, "")} ${units[unit]}`;
 }
 
 function isAbortError(error: unknown): boolean {

@@ -538,9 +538,10 @@ function EndpointCard({
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-card">
       <div className="flex items-center gap-2 px-3 py-2.5">
-        <button
+        <Button
+          variant="card-action"
           aria-expanded={expanded}
-          className="flex min-w-0 flex-1 items-center gap-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+          className="h-auto min-w-0 flex-1 justify-start text-start font-normal"
           onClick={onToggle}
           type="button"
         >
@@ -569,7 +570,7 @@ function EndpointCard({
               Deprecated
             </Badge>
           ) : null}
-        </button>
+        </Button>
 
         <div className="flex shrink-0 items-center gap-1">
           <Button
@@ -969,9 +970,10 @@ function OpenApiDocsPreview({ result }: { result: ToolResult }) {
             const collapsed = Boolean(collapsedTags[group.name]);
             return (
               <section key={group.name} className="space-y-2">
-                <button
+                <Button
+                  variant="card-action"
                   aria-expanded={!collapsed}
-                  className="flex w-full items-center justify-between gap-2 rounded-md py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-auto w-full justify-between text-start font-normal"
                   onClick={() => setCollapsedTags((current) => ({ ...current, [group.name]: !current[group.name] }))}
                   type="button"
                 >
@@ -987,7 +989,7 @@ function OpenApiDocsPreview({ result }: { result: ToolResult }) {
                     ) : null}
                   </div>
                   <Badge variant="tag">{group.endpoints.length}</Badge>
-                </button>
+                </Button>
 
                 {!collapsed ? (
                   <div className="space-y-2">

@@ -34,7 +34,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { DesignRange } from "@/app/devtools/components/color-design/DesignWorkspace";
+import { DesignRange } from "@/components/color-design/DesignWorkspace";
 import { SettingsStack } from "@/components/Stacks";
 import { WorkspaceSurface } from "@/components/Surfaces";
 import type { WorkspaceProps } from "@/components/ToolWorkspace";
@@ -1294,12 +1294,12 @@ export default function ScreenshotStudioWorkspace(props: WorkspaceProps) {
                     const active = state.backdrop.kind === "gradient" && state.backdrop.presetId === preset.id;
                     return (
                       <IconTooltip key={preset.id} label={preset.label}>
-                        <button
+                        <Button
+                          variant="outline"
+                          size="sm"
                           aria-label={preset.label}
                           aria-pressed={active}
-                          className={`h-8 w-full rounded-lg border transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-                            active ? "border-primary ring-2 ring-primary/35" : "border-border hover:border-primary/40"
-                          }`}
+                          className={`w-full ${active ? "ring-2 ring-primary/35" : ""}`}
                           disabled={props.disabled}
                           onClick={() =>
                             updateSettingAndState("backdropPreset", preset.id, (current) => ({
@@ -1505,8 +1505,9 @@ export default function ScreenshotStudioWorkspace(props: WorkspaceProps) {
                           }`}
                           key={item.id}
                         >
-                          <button
-                            className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                          <Button
+                            variant="card-action"
+                            className="h-auto min-w-0 flex-1 justify-start text-start font-normal"
                             onClick={() => {
                               setSelectedId(item.id);
                               setToolMode("select");
@@ -1515,7 +1516,7 @@ export default function ScreenshotStudioWorkspace(props: WorkspaceProps) {
                           >
                             <span className="truncate text-foreground">{ANNOTATION_LABELS[item.kind]}</span>
                             {detail ? <span className="truncate text-muted-foreground">· {detail}</span> : null}
-                          </button>
+                          </Button>
                           <IconTooltip label={`Delete ${ANNOTATION_LABELS[item.kind]}`}>
                             <Button
                               aria-label={`Delete ${ANNOTATION_LABELS[item.kind]}`}

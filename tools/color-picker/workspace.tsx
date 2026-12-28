@@ -3,9 +3,9 @@ import { useTranslations as useToolTranslations } from "next-intl";
 
 import { useId, useState } from "react";
 
-import { DesignWorkspace } from "@/app/devtools/components/color-design/DesignWorkspace";
+import { DesignWorkspace } from "@/components/color-design/DesignWorkspace";
 import { ResultSurface } from "@/components/ResultSurface";
-import { ColorValueList } from "@/app/devtools/components/color-design/ColorValueList";
+import { ColorValueList } from "@/components/color-design/ColorValueList";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import type { WorkspaceProps } from "@/components/ToolWorkspace";
 import { Button, ColorControl, ColorSwatch, Field, Input } from "@/components/ui/index.tsx";

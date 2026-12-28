@@ -65,12 +65,12 @@ import {
   browserPrefsStorage,
   DEFAULT_EDITOR_PREFS,
   EDITOR_FONT_SIZES,
-  formatCodeSnippet,
   loadEditorPrefs,
   saveEditorPrefs,
   type EditorFontSize,
   type EditorPrefs,
 } from "@/lib/code-execution/editorPrefs";
+import { formatCodeSnippet } from "@/lib/devtools/shared/code-format";
 import { createProjectZip, toZipFileName } from "@/lib/code-execution/projectZip";
 import { resolvePreviewOrigin } from "@/lib/code-execution/webPreview";
 import publicConfig from "@/lib/config/public";
@@ -687,13 +687,15 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
         <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Packages</span>
         <div className="flex items-center gap-1">
           {project.files.some((file) => file.name.toLowerCase() === REACT_PACKAGE_JSON_FILE) ? (
-            <button
-              className="rounded px-1.5 py-0.5 font-mono text-[10px] text-primary hover:bg-accent"
+            <Button
+              variant="link"
+              size="xs"
+              className="h-auto px-1.5 font-mono"
               onClick={() => openFile(REACT_PACKAGE_JSON_FILE)}
               type="button"
             >
               package.json
-            </button>
+            </Button>
           ) : null}
           {showCloseButton ? (
             <Button
@@ -1016,14 +1018,12 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
             >
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button
+                  <Button
+                    variant="card-action"
+                    size="icon-xs"
+                    className="relative"
                     aria-label={sidebar === "files" ? "Hide file explorer" : "Show file explorer"}
                     aria-pressed={sidebar === "files"}
-                    className={
-                      sidebar === "files"
-                        ? "relative flex size-7 items-center justify-center rounded-md bg-accent text-primary"
-                        : "relative flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                    }
                     onClick={() => toggleSidebar("files")}
                     type="button"
                   >
@@ -1036,7 +1036,7 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
                       />
                     ) : null}
                     <Files aria-hidden="true" className="size-4" />
-                  </button>
+                  </Button>
                 </TooltipTrigger>
                 <TooltipContent side="right">
                   {sidebar === "files" ? "Hide file explorer" : "File explorer"}
@@ -1045,14 +1045,12 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
 
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button
+                  <Button
+                    variant="card-action"
+                    size="icon-xs"
+                    className="relative"
                     aria-label={sidebar === "packages" ? "Hide packages" : "Show packages"}
                     aria-pressed={sidebar === "packages"}
-                    className={
-                      sidebar === "packages"
-                        ? "relative flex size-7 items-center justify-center rounded-md bg-accent text-primary"
-                        : "relative flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                    }
                     onClick={() => toggleSidebar("packages")}
                     type="button"
                   >
@@ -1065,7 +1063,7 @@ export default function ReactCompilerWorkspace(props: WorkspaceProps) {
                       />
                     ) : null}
                     <Package aria-hidden="true" className="size-4" />
-                  </button>
+                  </Button>
                 </TooltipTrigger>
                 <TooltipContent side="right">{sidebar === "packages" ? "Hide packages" : "Packages"}</TooltipContent>
               </Tooltip>

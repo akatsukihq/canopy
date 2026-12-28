@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 const { test } = await import(process.env.VITEST ? "vitest" : "node:test");
 
-import { describeCron, describeCronSchedule } from "../lib/devtools/shared/datetime.ts";
+import { describeCron, describeCronSchedule } from "../lib/devtools/shared/cron.ts";
 
 test("common cron schedules read as ordinary timing instructions", () => {
   for (const [expression, expected] of [

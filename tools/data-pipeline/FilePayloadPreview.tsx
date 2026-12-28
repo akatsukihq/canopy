@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import {
   Archive,
   ArrowLeft,
@@ -52,7 +53,7 @@ import {
   type ZipInspectionResult,
   type ZipPreviewEntry,
 } from "./filePreviewUtils.ts";
-import { formatBytes } from "./operations.ts";
+import {} from "./operations.ts";
 import { buildBundleZip } from "./workflowEngine.ts";
 
 const TEXT_MODAL_MAX_BYTES = 256 * 1024;
@@ -465,9 +466,11 @@ function PdfInlineRow({ file }: { readonly file: File }) {
             <span>{t("mediaPreparingDocument")}</span>
           </div>
         ) : (
-          <button
+          <Button
+            variant="outline"
+            className="group h-auto w-full flex-col items-stretch overflow-hidden p-0 text-start font-normal whitespace-normal"
             aria-label={`Open full-size PDF viewer for ${file.name}`}
-            className="group flex w-full flex-col overflow-hidden rounded-lg border border-border/70 bg-slate-50/60 text-left transition-colors hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+
             onClick={() => setModalOpen(true)}
             type="button"
           >
@@ -494,7 +497,7 @@ function PdfInlineRow({ file }: { readonly file: File }) {
                 Open viewer
               </span>
             </div>
-          </button>
+          </Button>
         )}
       </div>
 
@@ -668,22 +671,22 @@ function ImagePreviewModal({
             )}
           >
             {files.map((entry, index) => (
-              <button
+              <Button
+                variant="outline"
+                className={cn(
+                  "shrink-0 overflow-hidden rounded-xl p-0",
+                  index === safeSelected ? "size-12 ring-2 ring-primary sm:size-14" : "size-10 opacity-55 sm:size-11",
+                )}
                 aria-current={index === safeSelected ? "true" : undefined}
                 aria-label={t("mediaPreviewNamedImage", { position: index + 1, name: entry.name })}
-                className={cn(
-                  "shrink-0 cursor-pointer overflow-hidden rounded-xl bg-card p-0 transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                  index === safeSelected
-                    ? "size-12 opacity-100 shadow-md ring-2 ring-primary sm:size-14"
-                    : "size-10 opacity-55 shadow-xs ring-1 ring-foreground/15 hover:opacity-90 hover:ring-foreground/30 sm:size-11",
-                )}
+
                 key={`${entry.name}-${entry.size}-${index}`}
                 onClick={() => onSelect(index)}
                 ref={index === safeSelected ? activeThumbnail : undefined}
                 type="button"
               >
                 <ImageRailThumbnail file={entry} />
-              </button>
+              </Button>
             ))}
           </nav>
         ) : null}
@@ -1033,9 +1036,11 @@ function ZipModalImageGrid({
           className="flex flex-col overflow-hidden rounded-lg border border-border bg-background"
           key={`${entry.path}-${index}`}
         >
-          <button
+          <Button
+            variant="outline"
+            className="group relative h-36 w-full overflow-hidden p-2.5"
             aria-label={`Full-size preview for ${entry.path}`}
-            className="group relative flex h-36 w-full items-center justify-center overflow-hidden p-2.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+
             onClick={() => onSelectImage(index)}
             style={CHECKERBOARD_STYLE}
             type="button"
@@ -1050,7 +1055,7 @@ function ZipModalImageGrid({
             ) : (
               <ImageIcon aria-hidden="true" className="size-5 text-muted-foreground" />
             )}
-          </button>
+          </Button>
           <div className="flex items-center justify-between gap-1.5 border-t border-border/70 px-2.5 py-2">
             <div className="min-w-0 flex-1">
               <div className="truncate text-xs font-medium text-foreground">{entry.path}</div>
@@ -1150,8 +1155,10 @@ function ZipArchivePreviewModal({
                   {state.textEntries.map((entry, index) => (
                     <div className="flex items-center gap-3 px-3.5 py-2.5" key={`${entry.path}-${index}`}>
                       <PreviewFileIcon kind="text" />
-                      <button
-                        className="min-w-0 flex-1 text-left transition-colors hover:text-primary focus-visible:text-primary focus-visible:outline-none"
+                      <Button
+                        variant="card-action"
+                        className="h-auto min-w-0 flex-1 justify-start text-start font-normal whitespace-normal"
+
                         onClick={() => onOpenEntry({ kind: "text", file: entry.file, language: entry.language })}
                         type="button"
                       >
@@ -1159,7 +1166,7 @@ function ZipArchivePreviewModal({
                         <div className="text-[11px] text-muted-foreground tabular-nums">
                           {formatPreviewKindLabel(entry.file, "text")} · {formatBytes(entry.size)}
                         </div>
-                      </button>
+                      </Button>
                       <div className="flex shrink-0 items-center gap-0.5">
                         <Tooltip>
                           <TooltipTrigger asChild>
@@ -1208,8 +1215,10 @@ function ZipArchivePreviewModal({
                       <div className="flex items-center gap-3 px-3.5 py-2.5" key={`${entry.path}-${index}`}>
                         <PreviewFileIcon kind={entry.kind} />
                         {target ? (
-                          <button
-                            className="min-w-0 flex-1 text-left transition-colors hover:text-primary focus-visible:text-primary focus-visible:outline-none"
+                          <Button
+                            variant="card-action"
+                            className="h-auto min-w-0 flex-1 justify-start text-start font-normal whitespace-normal"
+
                             onClick={() => onOpenEntry(target)}
                             type="button"
                           >
@@ -1217,7 +1226,7 @@ function ZipArchivePreviewModal({
                             <div className="text-[11px] text-muted-foreground tabular-nums">
                               {formatPreviewKindLabel(entry.file, entry.kind)} · {formatBytes(entry.size)}
                             </div>
-                          </button>
+                          </Button>
                         ) : (
                           <div className="min-w-0 flex-1">
                             <div className="truncate text-xs font-medium text-foreground">{entry.path}</div>
@@ -1405,9 +1414,11 @@ function InlineMediaPreview({
 
   if (kind === "image") {
     return (
-      <button
+      <Button
+        variant="outline"
+        className="group block h-auto w-full overflow-hidden p-0"
         aria-label={`Full-size preview for ${file.name}`}
-        className="group block w-full overflow-hidden rounded-lg border border-border/70 transition-colors hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+
         onClick={onOpenImage}
         style={CHECKERBOARD_STYLE}
         type="button"
@@ -1418,7 +1429,7 @@ function InlineMediaPreview({
           className="mx-auto max-h-[220px] w-full object-contain p-2 transition-transform group-hover:scale-[1.01]"
           src={url}
         />
-      </button>
+      </Button>
     );
   }
 
@@ -1447,9 +1458,11 @@ function ZipInlineImageGrid({
           className="flex flex-col overflow-hidden rounded-md border border-border/70 bg-white"
           key={`${entry.path}-${index}`}
         >
-          <button
+          <Button
+            variant="outline"
+            className="group h-24 w-full overflow-hidden p-2"
             aria-label={`Full-size preview for ${entry.path}`}
-            className="group flex h-24 w-full items-center justify-center p-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+
             onClick={() => onSelectImage(index)}
             style={CHECKERBOARD_STYLE}
             type="button"
@@ -1464,7 +1477,7 @@ function ZipInlineImageGrid({
             ) : (
               <ImageIcon aria-hidden="true" className="size-4 text-slate-300" />
             )}
-          </button>
+          </Button>
           <div className="flex items-center justify-between gap-1 border-t border-border/50 px-2 py-1.5">
             <div className="min-w-0 flex-1">
               <div className="truncate text-[11px] font-medium text-slate-800">{entry.path}</div>
@@ -1496,8 +1509,10 @@ function ZipInlineEntryRow({ entry, onPreview }: { readonly entry: ZipPreviewEnt
     <div className="flex items-center gap-2 px-2.5 py-2">
       <PreviewFileIcon kind={entry.kind} />
       {onPreview ? (
-        <button
-          className="min-w-0 flex-1 text-left transition-colors hover:text-primary focus-visible:text-primary focus-visible:outline-none"
+        <Button
+          variant="card-action"
+          className="h-auto min-w-0 flex-1 justify-start text-start font-normal whitespace-normal"
+
           onClick={onPreview}
           type="button"
         >
@@ -1505,7 +1520,7 @@ function ZipInlineEntryRow({ entry, onPreview }: { readonly entry: ZipPreviewEnt
           <div className="text-[10.5px] text-slate-400 tabular-nums">
             {formatPreviewKindLabel(entry.file, entry.kind)} · {formatBytes(entry.size)}
           </div>
-        </button>
+        </Button>
       ) : (
         <div className="min-w-0 flex-1">
           <div className="truncate text-[11.5px] font-medium text-slate-800">{entry.path}</div>
@@ -1659,9 +1674,11 @@ function MultiImageGrid({
     <div className="grid grid-cols-2 gap-2.5 px-4 py-3">
       {files.map((file, index) => (
         <div className="flex flex-col gap-1.5" key={`${file.name}-${file.size}-${index}`}>
-          <button
+          <Button
+            variant="outline"
+            className="group h-auto overflow-hidden p-0"
             aria-label={`Full-size preview for ${file.name}`}
-            className="group overflow-hidden rounded-lg border border-border/70 transition-colors hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+
             onClick={() => onOpenImage(index)}
             style={CHECKERBOARD_STYLE}
             type="button"
@@ -1678,7 +1695,7 @@ function MultiImageGrid({
                 <ImageIcon aria-hidden="true" className="size-5" />
               </div>
             )}
-          </button>
+          </Button>
           <div className="flex items-center justify-between gap-1">
             <div className="min-w-0 flex-1">
               <div className="truncate text-[11.5px] font-medium text-slate-800">{file.name}</div>

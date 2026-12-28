@@ -1,6 +1,6 @@
 import { deflateSync, inflateSync } from "fflate";
 
-import { base64ToBytes, bytesToBase64 } from "../../lib/devtools/shared/encoding.ts";
+import { base64ToBytes, bytesToBase64Url } from "../devtools/shared/encoding.ts";
 import {
   parseWorkflowJson,
   serializeWorkflow,
@@ -21,10 +21,6 @@ export const MAX_SHARED_WORKFLOW_NODES = 120;
 
 const INPUT_TYPE_IDS = new Set(["input.files", "input.text"]);
 const OUTPUT_TYPE_IDS = new Set(["output.preview", "output.zip"]);
-
-function bytesToBase64Url(bytes: Uint8Array): string {
-  return bytesToBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
 
 /**
  * Encodes a v2 WorkflowGraph into a compact URL-safe token using raw deflate + base64url.

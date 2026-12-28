@@ -1,6 +1,6 @@
 "use client";
 
-import ColorConversionWorkspace from "@/app/devtools/components/color-design/ColorConversionWorkspace";
+import ColorConversionWorkspace from "@/components/color-design/ColorConversionWorkspace";
 import type { WorkspaceProps } from "@/components/ToolWorkspace";
 
 export default function ColorConverterWorkspace(props: WorkspaceProps) {

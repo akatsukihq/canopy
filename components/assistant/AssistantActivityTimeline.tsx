@@ -30,6 +30,7 @@ import {
 } from "@/lib/assistant/activity";
 import type { AssistantActivityStep } from "@/lib/assistant/types";
 import styles from "./Assistant.module.css";
+import { Button } from "@/components/ui/components/button.tsx";
 
 type ThinkingStep = Extract<AssistantActivityStep, { kind: "thinking" }>;
 type ToolStep = Extract<AssistantActivityStep, { kind: "tool" }>;
@@ -124,14 +125,14 @@ function ThinkingStepRow({ step }: { step: ThinkingStep }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <button
-        type="button"
+      <Button
+        variant="card-action"
         aria-expanded={expanded}
         onClick={() => {
           manualToggleRef.current = true;
           setExpanded((prev) => !prev);
         }}
-        className="flex w-full min-w-0 items-center gap-1.5 rounded-sm py-0.5 text-left text-caption text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-auto w-full min-w-0 justify-start gap-1.5 px-1 py-1 text-start font-normal whitespace-normal"
       >
         {icon}
         <span className={cn("min-w-0 flex-1 truncate", running && styles.assistantGeneratingText)}>{label}</span>
@@ -143,7 +144,7 @@ function ThinkingStepRow({ step }: { step: ThinkingStep }) {
           )}
           aria-hidden="true"
         />
-      </button>
+      </Button>
       {expanded && (
         <div
           ref={bodyRef}
@@ -222,14 +223,14 @@ function ToolStepRow({ step }: { step: ToolStep }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       {hasDetails ? (
-        <button
-          type="button"
+        <Button
+          variant="card-action"
           aria-expanded={expanded}
           onClick={() => setExpanded((prev) => !prev)}
-          className="flex w-full min-w-0 items-center gap-1.5 rounded-sm py-0.5 text-left text-caption transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-auto w-full min-w-0 justify-start gap-1.5 px-1 py-1 text-start font-normal whitespace-normal"
         >
           {rowContent}
-        </button>
+        </Button>
       ) : (
         <div className="flex min-w-0 items-center gap-1.5 py-0.5 text-caption">{rowContent}</div>
       )}
@@ -422,14 +423,14 @@ export function AssistantActivityTimeline({
 
   return (
     <div className="flex min-w-0 flex-col">
-      <button
-        type="button"
+      <Button
+        variant="card-action"
         aria-expanded={open}
         onClick={() => {
           manualToggleRef.current = true;
           setOpen((prev) => !prev);
         }}
-        className="flex w-full min-w-0 items-center gap-1.5 rounded-md px-1 py-1 text-left text-caption text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-auto w-full min-w-0 justify-start gap-1.5 px-1 py-1 text-start font-normal whitespace-normal"
       >
         {isWorking ? (
           <LoaderCircle className="size-3.5 shrink-0 text-primary motion-safe:animate-spin" aria-hidden="true" />
@@ -454,7 +455,7 @@ export function AssistantActivityTimeline({
         {totalDuration && (
           <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground/85">{totalDuration}</span>
         )}
-      </button>
+      </Button>
       {open && (
         <div className="ml-2 flex min-w-0 flex-col gap-2 border-l border-border/80 py-1.5 pl-3">
           {entries.map((entry) => {

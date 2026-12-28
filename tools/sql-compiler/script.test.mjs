@@ -2,16 +2,8 @@ import { readFileSync, existsSync } from "node:fs";
 import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
 import { beforeAll, expect, test } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
-import {
-  PGLITE_VERSION,
-  SQLITE_VERSION,
-  SQL_LIMITS,
-  csvLine,
-  executePostgres,
-  executeScript,
-  parseScope,
-  splitStatements,
-} from "./script.ts";
+import { PGLITE_VERSION, SQLITE_VERSION } from "@/lib/browser-sql/vendor.ts";
+import { SQL_LIMITS, csvLine, executePostgres, executeScript, parseScope, splitStatements } from "./script.ts";
 
 let sqlite3;
 beforeAll(async () => {

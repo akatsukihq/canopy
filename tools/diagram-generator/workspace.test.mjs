@@ -9,7 +9,7 @@ const definition = await toolSpec("diagram-generator");
 import { setupReactTools, mountTool, fill, click, button, field } from "../../tests/helpers/react-tools.mjs";
 
 vi.mock("@/components/FileProcessorWorkspace", () => ({ FileProcessorWorkspace: () => null }));
-vi.mock("@/app/media/components/ImageConversionWorkspace", () => ({ ImageConversionWorkspace: () => null }));
+vi.mock("@/components/ImageConversionWorkspace", () => ({ ImageConversionWorkspace: () => null }));
 vi.mock("@/components/content/CodeEditor", async () => ({
   CodeEditor: (await import("../../tests/helpers/react-tools.mjs")).TextEditorBoundary,
 }));

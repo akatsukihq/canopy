@@ -45,12 +45,12 @@ import {
   browserPrefsStorage,
   DEFAULT_EDITOR_PREFS,
   EDITOR_FONT_SIZES,
-  formatCodeSnippet,
   loadEditorPrefs,
   saveEditorPrefs,
   type EditorFontSize,
   type EditorPrefs,
 } from "@/lib/code-execution/editorPrefs";
+import { formatCodeSnippet } from "@/lib/devtools/shared/code-format";
 import { resolvePreviewOrigin } from "@/lib/code-execution/webPreview";
 import publicConfig from "@/lib/config/public";
 import { readTextFileForEditor } from "@/lib/tool-framework/textFileInput";

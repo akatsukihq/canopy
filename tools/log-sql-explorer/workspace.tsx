@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import {
   AlertCircle,
   AlertTriangle,
@@ -78,14 +79,13 @@ import {
 import {
   buildErrorHistogram,
   filterLogRows,
-  formatBytes,
   formatTimestampCompact,
   groupErrorRows,
-  quoteIdent,
   rowsToCsv,
   rowsToJson,
-  splitStatements,
 } from "./analytics";
+import { quoteIdent, splitStatements } from "@/lib/browser-sql/statements.ts";
+
 import { getStarterDataset, STARTER_DATASETS } from "./datasets";
 import { parseLogFile } from "./parser";
 import { LogSqlClient } from "./sqlClient";
@@ -140,22 +140,6 @@ function levelBadgeClasses(level: LogLevel): string {
       return "border-primary/30 bg-accent text-primary";
     case "DEBUG":
       return "border-border bg-muted text-muted-foreground";
-  }
-}
-
-function levelChipClasses(level: LogLevel, active: boolean): string {
-  if (!active) {
-    return "border-border bg-card text-muted-foreground opacity-65 hover:opacity-100 hover:bg-muted/50";
-  }
-  switch (level) {
-    case "ERROR":
-      return "border-destructive/45 bg-destructive-soft text-destructive";
-    case "WARN":
-      return "border-warning/45 bg-warning-soft text-warning";
-    case "INFO":
-      return "border-primary/40 bg-accent text-primary";
-    case "DEBUG":
-      return "border-border bg-muted text-foreground";
   }
 }
 
@@ -1279,16 +1263,18 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                   const active = activeLevels.includes(level);
                   const count = levelCounts[level];
                   return (
-                    <button
+                    <Button
+                      variant="outline"
+                      size="xs"
                       aria-pressed={active}
-                      className={`inline-flex h-8 items-center gap-1 rounded-md border px-2 font-mono text-[11px] font-semibold transition ${levelChipClasses(level, active)}`}
+                      className="font-mono"
                       key={level}
                       onClick={() => toggleLevel(level)}
                       type="button"
                     >
                       <span>{level}</span>
                       <span className="text-[10px] font-normal tabular-nums opacity-80">{count}</span>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -1326,14 +1312,16 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                   value={searchInput}
                 />
                 {searchInput ? (
-                  <button
+                  <Button
+                    variant="input-icon"
+                    size="icon-xs"
                     aria-label="Clear search query"
-                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+                    className="absolute top-1/2 right-1 -translate-y-1/2"
                     onClick={() => setSearchInput("")}
                     type="button"
                   >
                     <X aria-hidden="true" className="size-3" />
-                  </button>
+                  </Button>
                 ) : null}
               </div>
 
@@ -1396,14 +1384,16 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                 <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-primary/35 bg-accent px-2 font-mono text-[11px] text-primary">
                   <Clock aria-hidden="true" className="size-3 shrink-0" />
                   <span>{timeWindow.label}</span>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
                     aria-label="Clear time window filter"
-                    className="rounded-sm p-0.5 hover:bg-primary/15"
+                    className="size-5"
                     onClick={() => setTimeWindow(null)}
                     type="button"
                   >
                     <X aria-hidden="true" className="size-3" />
-                  </button>
+                  </Button>
                 </span>
               ) : null}
 
@@ -1412,14 +1402,16 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                 <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-destructive/35 bg-destructive-soft px-2 font-mono text-[11px] text-destructive">
                   <Filter aria-hidden="true" className="size-3 shrink-0" />
                   <span className="max-w-[180px] truncate">{fingerprintFilter}</span>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
                     aria-label="Clear error group filter"
-                    className="rounded-sm p-0.5 hover:bg-destructive/15"
+                    className="size-5"
                     onClick={() => setFingerprintFilter(null)}
                     type="button"
                   >
                     <X aria-hidden="true" className="size-3" />
-                  </button>
+                  </Button>
                 </span>
               ) : null}
             </div>
@@ -1456,13 +1448,15 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                       </span>
                     )}
                     {timeWindow ? (
-                      <button
-                        className="rounded px-1 py-0.5 font-sans text-[10px] font-medium text-primary hover:bg-accent"
+                      <Button
+                        variant="link"
+                        size="xs"
+                        className="h-auto px-1"
                         onClick={() => setTimeWindow(null)}
                         type="button"
                       >
                         Reset
-                      </button>
+                      </Button>
                     ) : null}
                   </div>
                 </div>
@@ -2433,8 +2427,9 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                         key={ds.id}
                       >
                         <div className="flex items-start justify-between gap-1.5">
-                          <button
-                            className="min-w-0 flex-1 text-left"
+                          <Button
+                            variant="card-action"
+                            className="h-auto min-w-0 flex-1 flex-col items-stretch justify-start text-start font-normal"
                             onClick={() => setSelectedFileSchemaId(ds.id)}
                             type="button"
                           >
@@ -2458,7 +2453,7 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                                 </span>
                               ) : null}
                             </div>
-                          </button>
+                          </Button>
 
                           <Tooltip>
                             <TooltipTrigger asChild>
@@ -2496,14 +2491,15 @@ export default function LogSqlExplorerWorkspace(props: WorkspaceProps) {
                   <ul className="min-h-0 flex-1 overflow-y-auto divide-y divide-border">
                     {selectedFileSchema.columns.map((col) => (
                       <li key={col.name}>
-                        <button
-                          className="flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-accent/35"
+                        <Button
+                          variant="card-action"
+                          className="h-auto w-full justify-between text-start font-normal"
                           onClick={() => void copyText(col.name, `column "${col.name}"`)}
                           type="button"
                         >
                           <span className="truncate font-mono text-[11px] font-medium text-foreground">{col.name}</span>
                           <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{col.sqlType}</span>
-                        </button>
+                        </Button>
                       </li>
                     ))}
                   </ul>

@@ -67,7 +67,7 @@ import { useMobileWorkbench } from "@/components/ui/components/mobile-workbench-
 import { readArtifact } from "@/lib/tool-framework/artifacts";
 import type { ResolvedIcon } from "@/lib/tool-framework/icons";
 import { workspaceFileId } from "@/components/FileInput";
-import { resolveImageConversion } from "@/app/media/lib/imageConversion";
+import { resolveImageConversion } from "@/lib/tool-framework/media/imageConversion";
 import {
   ToolWorkspace,
   type WorkspaceInputState,
@@ -619,6 +619,15 @@ function ToolToolbar(): ReactElement {
 
   const mobileOverflowActions = chrome.toolbarActions?.mobileOverflowActions ?? [];
   const mobileDock = useMobileWorkbench();
+  // Without examples/toolbar slots/overflow actions the sheet would only hold Reset + Undo; show those in the dock bar.
+  // Decided on the maximum (no sharing => 2 buttons) so the layout doesn't flip when Undo appears.
+  const inlineMobileActions =
+    examples.length === 0 &&
+    mobileOverflowActions.length === 0 &&
+    !chrome.spec.sharing &&
+    chrome.toolbarActions?.before === undefined &&
+    chrome.toolbarActions?.exampleControl === undefined &&
+    chrome.toolbarActions?.afterExample === undefined;
   const isMobileDockView = Boolean(mobileDock?.isMobile);
   const wasRunningRef = useRef(false);
 
@@ -627,13 +636,13 @@ function ToolToolbar(): ReactElement {
   const setViewLabels = mobileDock?.setViewLabels;
   useEffect(() => {
     if (!isMobileDockView || !setHasMoreContent || !setViewLabels) return;
-    setHasMoreContent(true);
+    setHasMoreContent(!inlineMobileActions);
     setViewLabels({
       input: chrome.spec.input.kind === "files" ? "Files" : t("input"),
       output: "Output",
     });
     return () => setHasMoreContent(false);
-  }, [chrome.spec.input.kind, isMobileDockView, setHasMoreContent, setViewLabels, t]);
+  }, [chrome.spec.input.kind, inlineMobileActions, isMobileDockView, setHasMoreContent, setViewLabels, t]);
 
   // Auto-switch canvas to Output when a manual/file tool completes a run on mobile.
   const setActiveView = mobileDock?.setActiveView;
@@ -766,8 +775,51 @@ function ToolToolbar(): ReactElement {
     t,
   ]);
 
+  const mobileInlinePortal =
+    isMobileDockView && inlineMobileActions && mobileDock?.inlineActionsHost
+      ? createPortal(
+          <TooltipProvider>
+            {resetSnapshot ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    aria-label={t("undo")}
+                    className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
+                    disabled={running}
+                    onClick={undoReset}
+                    size="icon-xs"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <Undo2 aria-hidden="true" className="size-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t("undo")}</TooltipContent>
+              </Tooltip>
+            ) : null}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  aria-label={t("reset")}
+                  className="size-8 shrink-0 text-muted-foreground hover:text-destructive"
+                  disabled={running || resetSnapshot !== null}
+                  onClick={reset}
+                  size="icon-xs"
+                  type="button"
+                  variant="ghost"
+                >
+                  <RotateCcw aria-hidden="true" className="size-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t("reset")}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>,
+          mobileDock.inlineActionsHost,
+        )
+      : null;
+
   const mobileMorePortal =
-    isMobileDockView && mobileDock?.morePortalHost
+    isMobileDockView && !inlineMobileActions && mobileDock?.morePortalHost
       ? createPortal(
           <div className="flex flex-col gap-3 p-3.5">
             {examples.length > 0 ? (
@@ -889,7 +941,12 @@ function ToolToolbar(): ReactElement {
       : null;
 
   if (isMobileDockView) {
-    return <>{mobileMorePortal}</>;
+    return (
+      <>
+        {mobileInlinePortal}
+        {mobileMorePortal}
+      </>
+    );
   }
 
   return (

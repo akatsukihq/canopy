@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/components/button.tsx";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { Copy, Play, Plus, Power, Trash2 } from "lucide-react";
 import { type DragEvent, memo, useState } from "react";
@@ -14,7 +15,12 @@ import {
   WorkflowNodeIcon,
   workflowPortTopPercent,
 } from "./WorkflowNodeCard.tsx";
-import type { NodeRunResult, PortKind, WorkflowNodeDefinition, WorkflowNodeRecord } from "./workflowTypes.ts";
+import type {
+  NodeRunResult,
+  PortKind,
+  WorkflowNodeDefinition,
+  WorkflowNodeRecord,
+} from "../../lib/workflow/workflowTypes.ts";
 
 export { getIconBadgeTone, resolveToolIconKey, WorkflowNodeIcon };
 
@@ -136,9 +142,12 @@ export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: N
             {onRunNode ? (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className="size-6"
                     aria-label={`Run from ${title}`}
-                    className="flex size-6 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-accent hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:pointer-events-none disabled:opacity-40"
+
                     disabled={isWorkflowRunning || isRunning || isDisabled}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -147,7 +156,7 @@ export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: N
                     type="button"
                   >
                     <Play aria-hidden="true" className="size-3.5" />
-                  </button>
+                  </Button>
                 </TooltipTrigger>
                 <TooltipContent>Run from here</TooltipContent>
               </Tooltip>
@@ -155,14 +164,12 @@ export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: N
             {onToggleDisable ? (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button
+                  <Button
+                    variant={isDisabled ? "secondary" : "ghost"}
+                    size="icon-xs"
+                    className="size-6"
                     aria-label={isDisabled ? `Enable ${title}` : `Disable ${title}`}
-                    className={cn(
-                      "flex size-6 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:pointer-events-none disabled:opacity-40",
-                      isDisabled
-                        ? "bg-amber-50 text-amber-600 hover:bg-amber-100"
-                        : "text-slate-600 hover:bg-accent hover:text-foreground",
-                    )}
+
                     disabled={isWorkflowRunning || isRunning}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -171,7 +178,7 @@ export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: N
                     type="button"
                   >
                     <Power aria-hidden="true" className="size-3.5" />
-                  </button>
+                  </Button>
                 </TooltipTrigger>
                 <TooltipContent>{isDisabled ? "Enable node" : "Disable node"}</TooltipContent>
               </Tooltip>
@@ -179,9 +186,12 @@ export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: N
             {onDuplicateNode ? (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className="size-6"
                     aria-label={`Duplicate ${title}`}
-                    className="flex size-6 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:pointer-events-none disabled:opacity-40"
+
                     disabled={isWorkflowRunning || isRunning}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -190,7 +200,7 @@ export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: N
                     type="button"
                   >
                     <Copy aria-hidden="true" className="size-3.5" />
-                  </button>
+                  </Button>
                 </TooltipTrigger>
                 <TooltipContent>Duplicate</TooltipContent>
               </Tooltip>
@@ -198,9 +208,12 @@ export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: N
             {onDeleteNode ? (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className="size-6 hover:text-destructive"
                     aria-label={`Delete ${title}`}
-                    className="flex size-6 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:pointer-events-none disabled:opacity-40"
+
                     disabled={isWorkflowRunning || isRunning}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -209,7 +222,7 @@ export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: N
                     type="button"
                   >
                     <Trash2 aria-hidden="true" className="size-3.5" />
-                  </button>
+                  </Button>
                 </TooltipTrigger>
                 <TooltipContent>Delete node</TooltipContent>
               </Tooltip>
@@ -278,14 +291,17 @@ export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: N
               type="source"
             />
             {onQuickAdd ? (
-              <button
-                aria-label={`Add node after ${title}`}
+              <Button
+                variant="outline"
+                size="icon-xs"
                 className={cn(
-                  "nodrag nopan absolute left-full z-10 ml-3 flex size-5 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-[0_1px_3px_rgba(15,23,42,0.12)] ring-2 ring-white transition-[opacity,transform,border-color,color,background-color] duration-150 before:pointer-events-none before:absolute before:-inset-y-1 before:-left-3 before:w-3.5 before:content-[''] group-hover:before:pointer-events-auto hover:border-primary hover:bg-accent hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35",
+                  "nodrag nopan absolute left-full z-10 ml-3 size-5 -translate-y-1/2 rounded-full before:pointer-events-none before:absolute before:-inset-y-1 before:-left-3 before:w-3.5 before:content-[''] group-hover:before:pointer-events-auto",
                   selected
                     ? "pointer-events-auto scale-100 opacity-100"
                     : "pointer-events-none scale-95 opacity-0 group-hover:pointer-events-auto group-hover:scale-100 group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:scale-100 focus-visible:opacity-100",
                 )}
+                aria-label={`Add node after ${title}`}
+
                 onClick={(event) => {
                   event.stopPropagation();
                   onQuickAdd(id, port.id, port.kind, event.currentTarget);
@@ -294,7 +310,7 @@ export const WorkflowNode = memo(function WorkflowNode({ id, data, selected }: N
                 type="button"
               >
                 <Plus aria-hidden="true" className="size-3" strokeWidth={2.25} />
-              </button>
+              </Button>
             ) : null}
           </div>
         );

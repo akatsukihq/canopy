@@ -438,13 +438,9 @@ function JsonNodeActionPopover({
               </Caption>
             </div>
             <PopoverPrimitive.Close asChild>
-              <button
-                aria-label={t("jsonClose")}
-                className="flex size-6 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                type="button"
-              >
+              <Button aria-label={t("jsonClose")} size="icon-xs" variant="ghost">
                 <X aria-hidden="true" className="size-3.5" />
-              </button>
+              </Button>
             </PopoverPrimitive.Close>
           </div>
           <Muted className="mt-2 text-muted-foreground">
@@ -665,17 +661,17 @@ function JsonTreeActions({
         value={value}
       />
       <JsonTooltip label={t("jsonDuplicate")}>
-        <button
+        <Button
           aria-label={t("jsonDuplicateLabel", { label })}
-          className="flex size-6 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           onClick={(event) => {
             event.stopPropagation();
             onDuplicate();
           }}
-          type="button"
+          size="icon-xs"
+          variant="ghost"
         >
           <CopyPlus aria-hidden="true" className="size-3.5" />
-        </button>
+        </Button>
       </JsonTooltip>
       <JsonNodeActionPopover
         action="add"
@@ -686,17 +682,18 @@ function JsonTreeActions({
         value={value}
       />
       <JsonTooltip label={t("jsonDelete")}>
-        <button
+        <Button
           aria-label={t("jsonDeleteLabel", { label })}
-          className="flex size-6 items-center justify-center text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="hover:text-destructive"
           onClick={(event) => {
             event.stopPropagation();
             onDelete();
           }}
-          type="button"
+          size="icon-xs"
+          variant="ghost"
         >
           <Trash2 aria-hidden="true" className="size-3.5" />
-        </button>
+        </Button>
       </JsonTooltip>
     </div>
   );
@@ -983,18 +980,19 @@ function JsonTreeNode({
   const keyControl = keyLabel && valueError ? <JsonTooltip label={valueError}>{keyLabel}</JsonTooltip> : keyLabel;
   const dragHandle =
     editMode === "tree" && dragState && !isRoot ? (
-      <button
+      <Button
         {...dragState.attributes}
         {...dragState.listeners}
         aria-label={t("jsonReorderLabel", { label: treeItemLabel })}
-        className="flex size-6 shrink-0 cursor-grab items-center justify-center text-input hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring active:cursor-grabbing"
+        className="size-5 shrink-0 cursor-grab active:cursor-grabbing"
         disabled={dragState.disabled}
         onClick={(event) => event.stopPropagation()}
         ref={dragState.setActivatorNodeRef}
-        type="button"
+        size="icon-xs"
+        variant="ghost"
       >
         <GripVertical aria-hidden="true" className="size-[13px]" />
-      </button>
+      </Button>
     ) : editMode === "tree" ? (
       <GripVertical
         aria-hidden="true"
@@ -1115,23 +1113,24 @@ function JsonTreeNode({
         tabIndex={isRoot ? 0 : -1}
       >
         {dragHandle}
-        <button
+        <Button
           aria-expanded={open}
           aria-label={t("jsonToggleNode", { action: open ? "collapse" : "expand", label: isRoot ? "root" : label })}
-          className="relative flex size-3.5 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground before:absolute before:-inset-[5px] before:content-[''] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40"
+          className="relative size-5 shrink-0"
           disabled={!canExpand}
           onClick={(event) => {
             event.stopPropagation();
             setOpen((current) => !current);
           }}
-          type="button"
+          size="icon-xs"
+          variant="ghost"
         >
           {open ? (
             <ChevronDown aria-hidden="true" className="size-3.5" />
           ) : (
             <ChevronRight aria-hidden="true" className="size-3.5" />
           )}
-        </button>
+        </Button>
         {keyControl}
         <span className={`${JSON_TYPE_BADGE} ${typeBadgeClassName}`}>{nodeType.toUpperCase()}</span>
         {!isEditing ? <span>:</span> : null}
@@ -1550,43 +1549,44 @@ export function JsonResultRenderer({
                           </Caption>
                           <div className="flex shrink-0 items-center">
                             <JsonTooltip label={t("jsonPreviousMatchShiftEnter")}>
-                              <button
+                              <Button
                                 aria-label={t("jsonPreviousJsonSearchMatch")}
-                                className="flex size-6 shrink-0 items-center justify-center p-0 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40"
                                 disabled={activeSearchCount === 0}
                                 onClick={() => moveSearchMatch(-1)}
-                                type="button"
+                                size="icon-xs"
+                                variant="ghost"
                               >
                                 <ChevronUp aria-hidden="true" className="size-3.5" />
-                              </button>
+                              </Button>
                             </JsonTooltip>
                             <JsonTooltip label={t("jsonNextMatchEnter")}>
-                              <button
+                              <Button
                                 aria-label={t("jsonNextJsonSearchMatch")}
-                                className="flex size-6 shrink-0 items-center justify-center p-0 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40"
                                 disabled={activeSearchCount === 0}
                                 onClick={() => moveSearchMatch(1)}
-                                type="button"
+                                size="icon-xs"
+                                variant="ghost"
                               >
                                 <ChevronDown aria-hidden="true" className="size-3.5" />
-                              </button>
+                              </Button>
                             </JsonTooltip>
                           </div>
                         </div>
                       ) : null}
                       {mobileSearchOpen ? (
-                        <button
+                        <Button
                           aria-label={t("jsonCloseJsonSearch")}
-                          className="ml-auto flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none min-[42rem]:hidden"
+                          className="ml-auto min-[42rem]:hidden"
                           onClick={() => {
                             updateSearchQuery("");
                             updateSearchMatchIndex(0);
                             setMobileSearchOpen(false);
                           }}
-                          type="button"
+                          size="icon-xs"
+                          variant="ghost"
                         >
                           <X aria-hidden="true" className="size-3.5" />
-                        </button>
+                        </Button>
                       ) : null}
                     </div>
                     {!mobileSearchOpen ? (

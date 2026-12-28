@@ -1,7 +1,7 @@
 "use client";
 import { useLocale, useTranslations as useToolTranslations } from "next-intl";
 
-import { describeCronSchedule } from "@/lib/devtools/shared/datetime";
+import { describeCronSchedule } from "@/lib/devtools/shared/cron";
 import { SyntaxHighlight } from "@/components/content/SyntaxHighlight";
 import { CopyButton, ResultView } from "@/components/ResultView";
 import { ToolWorkspace, type WorkspaceProps } from "@/components/ToolWorkspace";

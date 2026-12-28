@@ -1,6 +1,7 @@
+import { formatBytes } from "../../utils/bytes.ts";
 import type { ToolResult, ToolValidationIssue } from "../../lib/tool-framework/result.ts";
 import { ToolError, type ToolRun } from "../../lib/tool-framework/run.ts";
-import { formatBytes, formatDuration, HarParseError, parseHar } from "./parser.ts";
+import { formatDuration, HarParseError, parseHar } from "./parser.ts";
 import { sanitizeHar } from "./sanitizer.ts";
 
 type Settings = Record<string, never>;

@@ -1,7 +1,7 @@
 import { toolSpec } from "./helpers/toolSpec.mjs";
 import redis from "redis";
 import { beforeEach, expect, test, vi } from "vitest";
-import { catalogCache } from "@/lib/tool-framework/catalogCache.ts";
+import { catalogCache, invalidateToolCatalogCache } from "@/lib/tool-framework/catalogCache.ts";
 const markdownDefinition = await toolSpec("markdown-previewer");
 const jsonDefinition = await toolSpec("json-formatter");
 import { extractToolMessages, escapeToolText } from "../lib/tool-framework/translations.ts";
@@ -144,6 +144,8 @@ vi.mock("@/db/index.ts", async () => {
 });
 
 beforeEach(() => {
+  vi.unstubAllEnvs();
+  invalidateToolCatalogCache();
   state.configured = true;
   state.failure = false;
   state.rows = [];
@@ -437,30 +439,37 @@ test("listings ignore non-card runtime validation while keeping malformed visibl
   expect((await catalog.getToolListings("devtools", "hi"))[0].name).toBe("पूर्वावलोकन");
   expect(await resolveToolPage("devtools", "markdown-previewer", "hi")).toBeNull();
   tool.translations.hi.messages.name = "{broken";
+  invalidateToolCatalogCache();
   const fallback = (await catalog.getToolListings("devtools", "hi"))[0];
   expect(fallback.name).toBe(tool.name);
   expect(fallback.href).toBe("/devtools/markdown-previewer");
   expect(fallback.locale).toBe("en");
   tool.translations.en.messages.name = "{broken";
+  invalidateToolCatalogCache();
   expect(await catalog.getToolListings("devtools", "hi")).toEqual([]);
   tool.translations.en.messages.name = tool.name;
   tool.translations.en.status = "draft";
+  invalidateToolCatalogCache();
   expect(await catalog.getToolListings("devtools", "hi")).toEqual([]);
 });
 
-test("listing publication and withdrawals are fresh without catalog snapshots", async () => {
+test("listing publication and withdrawals are fresh after the catalog cache is invalidated", async () => {
   const tool = row("devtools", "markdown-previewer");
   tool.translations.hi = { status: "published", messages: { ...tool.translations.en.messages, name: "पहला नाम" } };
   state.rows = [tool];
   expect((await catalog.getToolListings("devtools", "hi"))[0].name).toBe("पहला नाम");
   tool.translations.hi.messages.name = "प्रकाशित बदलाव";
+  invalidateToolCatalogCache();
   expect((await catalog.getToolListings("devtools", "hi"))[0].name).toBe("प्रकाशित बदलाव");
   tool.translations.hi.status = "draft";
+  invalidateToolCatalogCache();
   expect((await catalog.getToolListings("devtools", "hi"))[0].href).toBe("/devtools/markdown-previewer");
   tool.enabled = false;
+  invalidateToolCatalogCache();
   expect(await catalog.getToolListings("devtools", "hi")).toEqual([]);
   tool.enabled = true;
   tool.archived = true;
+  invalidateToolCatalogCache();
   expect(await catalog.getPublicToolListings("hi", "devtools")).toEqual([]);
 });
 
@@ -617,4 +626,36 @@ test("full catalog loads system_limits once across multiple tools instead of N+1
   const tools = await getTools("devtools", "en");
   expect(tools).toHaveLength(2);
   expect(state.systemLimitsReads).toBe(1);
+});
+
+test("built listings are served across requests without another database read until invalidated", async () => {
+  vi.stubEnv("CACHE_ENABLED", "true");
+  const tool = row("devtools", "markdown-previewer");
+  state.rows = [tool];
+  expect((await catalog.getPublicToolListings("en"))[0].name).toBe("markdown-previewer");
+  const firstReads = state.reads;
+  expect(firstReads).toBeGreaterThan(0);
+  tool.translations.en.messages.name = "Changed";
+  expect((await catalog.getPublicToolListings("en"))[0].name).toBe("markdown-previewer");
+  // A different cache key loads once, then is served from memory.
+  expect((await catalog.getToolListings("devtools", "en"))[0].name).toBe("Changed");
+  const reads = state.reads;
+  tool.translations.en.messages.name = "Changed again";
+  expect((await catalog.getToolListings("devtools", "en"))[0].name).toBe("Changed");
+  expect(state.reads).toBe(reads);
+  invalidateToolCatalogCache();
+  expect((await catalog.getPublicToolListings("en"))[0].name).toBe("Changed again");
+  expect(state.reads).toBeGreaterThan(reads);
+});
+
+test("concurrent cache misses share one load and failures are not cached", async () => {
+  vi.stubEnv("CACHE_ENABLED", "true");
+  state.rows = [row("devtools", "markdown-previewer")];
+  await Promise.all([catalog.getPublicToolListings("en"), catalog.getPublicToolListings("en")]);
+  expect(state.reads).toBe(1);
+  invalidateToolCatalogCache();
+  state.failure = true;
+  await expect(catalog.getPublicToolListings("en")).rejects.toThrow("Database unavailable");
+  state.failure = false;
+  expect(await catalog.getPublicToolListings("en")).toHaveLength(1);
 });

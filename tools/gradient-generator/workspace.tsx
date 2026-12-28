@@ -3,7 +3,7 @@ import { useTranslations as useToolTranslations } from "next-intl";
 
 import { GripVertical, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { DesignRange, DesignWorkspace } from "@/app/devtools/components/color-design/DesignWorkspace";
+import { DesignRange, DesignWorkspace } from "@/components/color-design/DesignWorkspace";
 import { ResultSurface } from "@/components/ResultSurface";
 import type { WorkspaceProps } from "@/components/ToolWorkspace";
 import {

@@ -166,11 +166,12 @@ export function FileExplorer<TFile>({
               className="group flex h-7 items-center gap-1 pr-1.5 text-xs text-foreground hover:bg-muted/60"
               style={{ paddingLeft: `${padLeft}px` }}
             >
-              <button
+              <Button
                 aria-expanded={!isCollapsed}
-                className="flex min-w-0 flex-1 items-center gap-1.5 text-left outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-w-0 flex-1 justify-start text-start font-normal"
                 onClick={() => setCollapsedFolders((current) => ({ ...current, [node.path]: !current[node.path] }))}
-                type="button"
+                size="xs"
+                variant="card-action"
               >
                 <ChevronRight
                   aria-hidden="true"
@@ -182,7 +183,7 @@ export function FileExplorer<TFile>({
                 />
                 <FolderIcon aria-hidden="true" className="size-3.5 shrink-0 text-primary/80" />
                 <span className="truncate font-medium">{node.name}</span>
-              </button>
+              </Button>
 
               {(onCreateFile || onCreateFolder || allowDelete) && (
                 <div className="flex shrink-0 items-center opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
@@ -284,17 +285,18 @@ export function FileExplorer<TFile>({
           }
           style={{ paddingLeft: `${rowPaddingLeft}px` }}
         >
-          <button
+          <Button
             aria-current={isActive ? "true" : undefined}
-            className="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left outline-none focus-visible:rounded-sm focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+            className="min-w-0 flex-1 justify-start text-start font-normal"
             disabled={disabled}
             onClick={() => onSelectFile(node.file)}
             onDoubleClick={() => onDoubleClickFile?.(node.file)}
-            type="button"
+            size="xs"
+            variant="card-action"
           >
             {icon}
             <span className={monoLabels ? "truncate font-mono text-[11.5px]" : "truncate text-xs"}>{label}</span>
-          </button>
+          </Button>
           {renderFileActions ? renderFileActions(node.file) : null}
         </div>
       );
@@ -385,14 +387,9 @@ export function FileExplorer<TFile>({
                     {createDraft.kind === "folder" ? "New folder" : "New file"}
                     {createDraft.parentDir ? ` in ${createDraft.parentDir}/` : ""}
                   </span>
-                  <button
-                    aria-label="Cancel creation"
-                    className="text-muted-foreground hover:text-foreground"
-                    onClick={cancelCreate}
-                    type="button"
-                  >
+                  <Button aria-label="Cancel creation" onClick={cancelCreate} size="icon-xs" variant="ghost">
                     <X aria-hidden="true" className="size-3" />
-                  </button>
+                  </Button>
                 </div>
                 <div className="flex items-center gap-1">
                   <Input

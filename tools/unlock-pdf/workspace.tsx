@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import { useTranslations } from "next-intl";
 import { Eye, EyeOff, Lock, LockOpen, ShieldAlert, ShieldCheck, Upload, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -42,10 +43,6 @@ import { createToolRunFile } from "@/lib/tool-framework/workerProtocol";
 import { validate, type UnlockPdfSettings } from "./hooks";
 
 type LockStatus = "unknown" | "password-required" | "permissions-only" | "unencrypted";
-
-function formatBytes(size: number): string {
-  return size < 1_048_576 ? `${(size / 1024).toFixed(1)} KiB` : `${(size / 1_048_576).toFixed(2)} MiB`;
-}
 
 async function sniffEncryptionHint(file: File): Promise<boolean> {
   const windowSize = 262_144;

@@ -3,16 +3,15 @@
  * browsing tables, sorting, filtering, paginating, and running SQL queries
  * stay responsive without blocking the UI thread.
  */
+import { SQLITE_VENDOR_URL } from "@/lib/browser-sql/vendor.ts";
+import { quoteIdent, splitStatements } from "@/lib/browser-sql/statements.ts";
 import {
   EXPLORER_LIMITS,
   SAMPLE_DATABASE_NAME,
   SAMPLE_DATABASE_SQL,
-  SQLITE_VENDOR_URL,
   diagnoseSqliteBytes,
   formatCell,
   prepareBytesForDeserialize,
-  quoteIdent,
-  splitStatements,
   type BrowseRequest,
   type BrowseResult,
   type ColumnInfo,

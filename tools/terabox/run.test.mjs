@@ -1,16 +1,15 @@
 import { readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 
-import { resetIpRateLimiter } from "../../lib/downloaders/terabox/rateLimit.ts";
 import { parseToolSpec } from "../../lib/tool-framework/specSchema.ts";
 
 const resolver = vi.hoisted(() => ({ resolve: null }));
-vi.mock("../../lib/downloaders/terabox/resolver.ts", async (importOriginal) => ({
+vi.mock("./resolver.ts", async (importOriginal) => ({
   ...(await importOriginal()),
   resolveTeraBoxShare: (options) => resolver.resolve(options),
 }));
 
-const { TeraBoxResolverError } = await import("../../lib/downloaders/terabox/resolver.ts");
+const { TeraBoxResolverError } = await import("./resolver.ts");
 const { run } = await import("./run.server.ts");
 const { readTeraBoxShare } = await import("./result.ts");
 
@@ -52,7 +51,6 @@ const context = (text, extra = {}) => ({
 });
 
 beforeEach(() => {
-  resetIpRateLimiter();
   resolver.resolve = vi.fn(async () => share);
 });
 
@@ -69,7 +67,6 @@ test("the migration creates the row with a valid downloaders spec and a message 
   const codes = [
     "invalid-url",
     "invalid-password",
-    "rate-limited",
     "not-configured",
     "password-required",
     "verification-required",
@@ -141,12 +138,4 @@ test("maps resolver failures to tool errors with a retry hint only when retrying
     recovery: "Try again in a moment.",
     details: { recoveryMessage: { key: "recovery.tryAgain" } },
   });
-});
-
-test("rate limits each client IP and reports the wait in the message values", async () => {
-  for (let index = 0; index < 15; index++) await run(context(SHARE_URL));
-  const error = await run(context(SHARE_URL)).catch((caught) => caught);
-  expect(error).toMatchObject({ code: "rate-limited" });
-  expect(error.details.values.seconds).toBeGreaterThan(0);
-  await expect(run(context(SHARE_URL, { clientIp: "198.51.100.4" }))).resolves.toMatchObject({ render: "none" });
 });

@@ -3,9 +3,6 @@
  * Pure module: touches no DOM, Worker, or network APIs.
  */
 
-export const SQLITE_VERSION = "3.54.1-build1";
-export const SQLITE_VENDOR_URL = `/code/vendor/sqlite/${SQLITE_VERSION}`;
-
 export const LOG_PAGE_SIZE_OPTIONS = [50, 100, 250] as const;
 
 export const LOG_EXPLORER_LIMITS = {
@@ -109,13 +106,6 @@ export interface ErrorGroup {
 }
 
 export type SqlCell = string | null;
-
-export interface SqlStatement {
-  readonly sql: string;
-  readonly line: number;
-  readonly start: number;
-  readonly end: number;
-}
 
 export interface SqlTableInfo {
   readonly tableName: string;

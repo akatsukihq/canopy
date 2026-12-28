@@ -32,12 +32,12 @@ import {
   browserPrefsStorage,
   DEFAULT_EDITOR_PREFS,
   EDITOR_FONT_SIZES,
-  formatCodeSnippet,
   loadEditorPrefs,
   saveEditorPrefs,
   type EditorFontSize,
   type EditorPrefs,
 } from "@/lib/code-execution/editorPrefs";
+import { formatCodeSnippet } from "@/lib/devtools/shared/code-format";
 import { createProjectZip, toZipFileName } from "@/lib/code-execution/projectZip";
 import publicConfig from "@/lib/config/public";
 import { readTextFileForEditor } from "@/lib/tool-framework/textFileInput";
@@ -62,7 +62,7 @@ import {
   toast,
 } from "@/components/ui/index.tsx";
 import { parseWebFiles, stringifyWebFiles, type WebFiles } from "./files";
-import { resolvePreviewOrigin } from "./previewOrigin";
+import { resolvePreviewOrigin } from "@/lib/code-execution/webPreview";
 
 const MAX_FILE_BYTES = 256 * 1024;
 const PREVIEW_ACK_TIMEOUT_MS = 600;

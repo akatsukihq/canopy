@@ -1,5 +1,5 @@
 import type { FieldChoice, SettingsSpec } from "../../lib/tool-framework/settings.ts";
-import type { PortDefinition, WorkflowNodeDefinition } from "./workflowTypes.ts";
+import type { PortDefinition, WorkflowNodeDefinition } from "../../lib/workflow/workflowTypes.ts";
 
 const TEXT_INPUTS: readonly PortDefinition[] = [{ id: "in", label: "Text", kind: "text" }];
 const TEXT_OUTPUTS: readonly PortDefinition[] = [{ id: "out", label: "Text", kind: "text" }];

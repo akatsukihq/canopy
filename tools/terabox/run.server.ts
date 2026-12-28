@@ -5,9 +5,8 @@
  * downloads through `app/api/downloads/terabox/*`, which verify the same IP.
  */
 
-import { validateTeraBoxShareUrl, type TeraBoxErrorCode } from "../../lib/downloaders/terabox/contracts.ts";
-import { checkIpRateLimit } from "../../lib/downloaders/terabox/rateLimit.ts";
-import { resolveTeraBoxShare, TeraBoxResolverError } from "../../lib/downloaders/terabox/resolver.ts";
+import { validateTeraBoxShareUrl, type TeraBoxErrorCode } from "./contracts.ts";
+import { resolveTeraBoxShare, TeraBoxResolverError } from "./resolver.ts";
 import { ToolError, type ToolRun } from "../../lib/tool-framework/run.ts";
 import type { TeraBoxResult } from "./result.ts";
 
@@ -38,16 +37,6 @@ export const run: ToolRun<Settings> = async ({ input, signal, clientIp }): Promi
   if (invalidUrl) throw new ToolError("invalid-url", invalidUrl);
   if (password && password.length > MAX_PASSWORD_LENGTH) {
     throw new ToolError("invalid-password", "Share passwords are at most 32 characters.");
-  }
-
-  const limit = checkIpRateLimit(clientIp);
-  if (!limit.allowed) {
-    throw new ToolError(
-      "rate-limited",
-      `Too many requests from your IP. Wait ${limit.retryAfterSeconds} seconds and try again.`,
-      undefined,
-      { values: { seconds: limit.retryAfterSeconds } },
-    );
   }
 
   try {

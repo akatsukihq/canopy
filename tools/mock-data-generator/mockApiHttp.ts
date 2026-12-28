@@ -10,7 +10,7 @@ import config from "@/lib/config/config.ts";
 import { checkRateLimit, type RateLimitResult } from "@/lib/rateLimit.ts";
 import { SAVE_SLUG_PATTERN } from "@/lib/tool-saves/constants.ts";
 import { hashClientIdentifier } from "@/lib/tool-saves/session.ts";
-import { MAX_API_BODY_BYTES, parseControlParams } from "./engine.ts";
+import { MAX_API_BODY_BYTES, parseControlParams } from "./mockApi.ts";
 
 export const MOCK_API_TOOL_ID = "devtools.mock-data-generator";
 

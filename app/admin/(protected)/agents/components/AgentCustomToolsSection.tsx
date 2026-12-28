@@ -346,14 +346,12 @@ function AddToolPicker({
       }}
     >
       <DropdownMenuTrigger asChild disabled={disabled}>
-        <button
+        <Button
           aria-label="Custom tools and connections"
-          className={cn(
-            "group/tool-picker flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-left text-[13px] text-foreground transition-[border-color,box-shadow] outline-none hover:border-ring/60 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 disabled:pointer-events-none disabled:bg-muted disabled:opacity-60",
-          )}
+          className="group/tool-picker w-full min-w-0 justify-between font-normal"
           disabled={disabled}
           ref={triggerRef}
-          type="button"
+          variant="outline"
         >
           <span className="flex min-w-0 items-center gap-2">
             <Plus aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
@@ -372,7 +370,7 @@ function AddToolPicker({
               className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/tool-picker:rotate-180 group-data-[state=open]/tool-picker:text-primary"
             />
           </span>
-        </button>
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"

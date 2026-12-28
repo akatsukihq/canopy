@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import ToolPage from "@/components/ToolPage";
 import { AlertBanner, Button } from "@/components/ui/index.tsx";
-import { IMAGE_CONVERSION_KEYS } from "@/app/media/lib/imageConversion";
+import { IMAGE_CONVERSION_KEYS } from "@/lib/tool-framework/media/imageConversion";
 import { db, eq, managedToolsTable, isDatabaseConfigured } from "@/db/index.ts";
 import { getCommonMessages } from "@/lib/i18n/messages";
 import { appHref } from "@/lib/routing/subdomains.ts";

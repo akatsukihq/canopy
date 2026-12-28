@@ -486,15 +486,10 @@ export function ToolExplorerSection({
             ].map((item) => {
               const Icon = item.icon;
               return (
-                <button
-                  key={item.id}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/85 px-3.5 py-1.5 text-xs font-semibold text-foreground/85 ring-1 ring-primary/12 transition-all hover:-translate-y-0.5 hover:bg-white hover:text-primary hover:shadow-xs"
-                  onClick={() => onTrySample(item.id)}
-                  type="button"
-                >
+                <Button key={item.id} onClick={() => onTrySample(item.id)} size="sm" variant="secondary">
                   <Icon aria-hidden="true" className="size-3.5 text-primary" />
                   {item.label}
-                </button>
+                </Button>
               );
             })}
           </div>

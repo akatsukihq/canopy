@@ -5,10 +5,8 @@
  * and exports the binary database bytes.
  */
 import { buildCreateTableSql, quoteSqlIdent } from "./exporters.ts";
+import { SQLITE_VENDOR_URL } from "@/lib/browser-sql/vendor.ts";
 import { topologicalSortTables, type GeneratedDataset, type MockSchema } from "./schema.ts";
-
-export const SQLITE_VENDOR_VERSION = "3.54.1-build1";
-export const SQLITE_VENDOR_URL = `/code/vendor/sqlite/${SQLITE_VENDOR_VERSION}`;
 
 export interface SqlitePreparedStmt {
   bind(values: readonly unknown[]): void;

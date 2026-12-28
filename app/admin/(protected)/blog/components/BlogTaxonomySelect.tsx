@@ -205,10 +205,11 @@ export function BlogCategorySelect({
               onKeyDown={handleKeyDown}
             />
             {selectedOption && !disabled && !creating && (
-              <button
-                type="button"
+              <Button
                 aria-label="Clear category"
-                className="grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="size-5 shrink-0"
+                size="icon-xs"
+                variant="ghost"
                 onClick={(event) => {
                   event.stopPropagation();
                   setCreateError("");
@@ -218,7 +219,7 @@ export function BlogCategorySelect({
                 }}
               >
                 <X className="size-3" aria-hidden="true" />
-              </button>
+              </Button>
             )}
             {creating ? (
               <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
@@ -249,17 +250,13 @@ export function BlogCategorySelect({
                 const isSelected = category.id === value;
                 const isActive = index === boundedIndex;
                 return (
-                  <button
+                  <Button
                     key={category.id}
-                    type="button"
+                    variant="card-action"
                     role="option"
                     aria-selected={isSelected}
-                    className={`flex min-h-8 w-full items-center justify-between gap-2 rounded-sm px-2.5 py-1 text-left text-[13px] outline-none ${
-                      isSelected
-                        ? "bg-accent font-semibold text-accent-text"
-                        : isActive
-                          ? "bg-muted text-foreground"
-                          : "text-foreground hover:bg-muted"
+                    className={`h-auto min-h-8 w-full justify-between gap-2 px-2.5 py-1 text-start ${
+                      isSelected ? "bg-accent font-semibold" : isActive ? "bg-muted" : "font-normal"
                     }`}
                     onMouseEnter={() => setActiveIndex(index)}
                     onMouseDown={(event) => event.preventDefault()}
@@ -267,17 +264,17 @@ export function BlogCategorySelect({
                   >
                     <span className="min-w-0 truncate">{category.name}</span>
                     {isSelected && <Check className="size-3.5 shrink-0 text-primary" aria-hidden="true" />}
-                  </button>
+                  </Button>
                 );
               })}
               {createLabel && (
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
                   role="option"
                   aria-selected={false}
                   disabled={creating}
-                  className={`flex min-h-8 w-full items-center gap-1.5 rounded-sm px-2.5 py-1 text-left text-[13px] font-medium text-primary outline-none disabled:opacity-60 ${
-                    boundedIndex === filtered.length ? "bg-accent" : "hover:bg-accent"
+                  className={`h-auto min-h-8 w-full justify-start gap-1.5 px-2.5 py-1 text-start ${
+                    boundedIndex === filtered.length ? "bg-accent" : ""
                   }`}
                   onMouseEnter={() => setActiveIndex(filtered.length)}
                   onMouseDown={(event) => event.preventDefault()}
@@ -289,7 +286,7 @@ export function BlogCategorySelect({
                     <Plus className="size-3.5 shrink-0" aria-hidden="true" />
                   )}
                   <span className="min-w-0 truncate">Create “{createLabel}”</span>
-                </button>
+                </Button>
               )}
               {filtered.length === 0 && !createLabel && (
                 <p className="px-2.5 py-2 text-xs text-muted-foreground">
@@ -571,30 +568,30 @@ export function BlogTagSelect({
               {available.map((tag, index) => {
                 const isActive = index === boundedIndex;
                 return (
-                  <button
+                  <Button
                     key={tag.id}
-                    type="button"
+                    variant="card-action"
                     role="option"
                     aria-selected={false}
-                    className={`flex min-h-8 w-full items-center justify-between gap-2 rounded-sm px-2.5 py-1 text-left text-[13px] outline-none ${
-                      isActive ? "bg-muted text-foreground" : "text-foreground hover:bg-muted"
+                    className={`h-auto min-h-8 w-full justify-between gap-2 px-2.5 py-1 text-start font-normal ${
+                      isActive ? "bg-muted" : ""
                     }`}
                     onMouseEnter={() => setActiveIndex(index)}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => addTagId(tag.id)}
                   >
                     <span className="min-w-0 truncate">{tag.name}</span>
-                  </button>
+                  </Button>
                 );
               })}
               {createLabel && (
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
                   role="option"
                   aria-selected={false}
                   disabled={creating}
-                  className={`flex min-h-8 w-full items-center gap-1.5 rounded-sm px-2.5 py-1 text-left text-[13px] font-medium text-primary outline-none disabled:opacity-60 ${
-                    boundedIndex === available.length ? "bg-accent" : "hover:bg-accent"
+                  className={`h-auto min-h-8 w-full justify-start gap-1.5 px-2.5 py-1 text-start ${
+                    boundedIndex === available.length ? "bg-accent" : ""
                   }`}
                   onMouseEnter={() => setActiveIndex(available.length)}
                   onMouseDown={(event) => event.preventDefault()}
@@ -606,7 +603,7 @@ export function BlogTagSelect({
                     <Plus className="size-3.5 shrink-0" aria-hidden="true" />
                   )}
                   <span className="min-w-0 truncate">Create “{createLabel}”</span>
-                </button>
+                </Button>
               )}
               {available.length === 0 && !createLabel && (
                 <p className="px-2.5 py-2 text-xs text-muted-foreground">

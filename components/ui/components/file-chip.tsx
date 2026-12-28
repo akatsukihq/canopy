@@ -4,16 +4,11 @@ import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { FileText, X } from "lucide-react";
 
+import { formatBytes } from "../../../utils/bytes.ts";
 import { cn } from "../lib/utils.ts";
 import { Badge } from "./badge.tsx";
 import { Button } from "./button.tsx";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip.tsx";
-
-export function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
-}
 
 /** Source-file identity and removal for tool toolbar headers only. */
 export function FileChip({
@@ -59,7 +54,7 @@ export function FileChip({
         <TooltipContent className="max-w-xs break-words font-normal" side="bottom">
           <span className="block font-semibold">{file.name}</span>
           <span className="block">
-            {formatFileSize(file.size)} · {t("bytes", { count: file.size })}
+            {formatBytes(file.size)} · {t("bytes", { count: file.size })}
           </span>
           <span className="block">{file.type || t("unknownType")}</span>
           {file.lastModified > 0 ? (

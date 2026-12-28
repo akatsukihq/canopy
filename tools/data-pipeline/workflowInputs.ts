@@ -1,5 +1,5 @@
 import { getNodeDefinition } from "./nodeCatalog.ts";
-import type { WorkflowGraph, WorkflowNodeDefinition, WorkflowNodeRecord } from "./workflowTypes.ts";
+import type { WorkflowGraph, WorkflowNodeDefinition, WorkflowNodeRecord } from "../../lib/workflow/workflowTypes.ts";
 
 export type MissingWorkflowInput =
   | {

@@ -1,6 +1,7 @@
+import { formatBytes } from "../../utils/bytes.ts";
 import type { ToolResult } from "../../lib/tool-framework/result.ts";
 import type { ToolRun } from "../../lib/tool-framework/run.ts";
-import { formatBytes, optimizeSvgMarkup, parseSvgSettings, type SvgOptimizerSettings } from "./model.ts";
+import { optimizeSvgMarkup, parseSvgSettings, type SvgOptimizerSettings } from "./model.ts";
 
 export const run: ToolRun<SvgOptimizerSettings> = (ctx): ToolResult => {
   const settings = parseSvgSettings(ctx.settings);

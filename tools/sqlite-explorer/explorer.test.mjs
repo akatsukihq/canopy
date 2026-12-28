@@ -12,8 +12,8 @@ import {
   inferForeignKeyRelations,
   isSqliteHeader,
   prepareBytesForDeserialize,
-  splitStatements,
 } from "./types.ts";
+import { splitStatements } from "@/lib/browser-sql/statements.ts";
 
 let sqlite3;
 let tempDir;

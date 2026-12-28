@@ -168,9 +168,12 @@ export default function ComparePdfWorkspace(props: WorkspaceProps) {
                     }`}
                     key={workspaceFileId(file)}
                   >
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      className="min-w-0 justify-start"
                       aria-pressed={active}
-                      className="inline-flex min-w-0 items-center gap-1.5 truncate text-left font-medium outline-none"
+
                       onClick={() => setPreviewIndex(index === 1 ? 1 : 0)}
                       type="button"
                     >
@@ -178,10 +181,12 @@ export default function ComparePdfWorkspace(props: WorkspaceProps) {
                       <span className="truncate">
                         {roleLabel}: {file.name}
                       </span>
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
                       aria-label={t("removeFile", { name: file.name })}
-                      className="ml-0.5 rounded p-0.5 text-muted-foreground hover:bg-background/80 hover:text-foreground disabled:opacity-50"
+
                       disabled={props.disabled}
                       onClick={() => {
                         if (props.disabled) return;
@@ -193,7 +198,7 @@ export default function ComparePdfWorkspace(props: WorkspaceProps) {
                       type="button"
                     >
                       <X aria-hidden="true" className="size-3" />
-                    </button>
+                    </Button>
                   </div>
                 );
               })}

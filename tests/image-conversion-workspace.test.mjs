@@ -5,7 +5,7 @@ import React, { act } from "react";
 import { createTranslator } from "next-intl";
 import { getCommonMessages } from "../lib/i18n/messages.ts";
 import { beforeEach, expect, test, vi } from "vitest";
-import { ImageConversionWorkspace } from "../app/media/components/ImageConversionWorkspace.tsx";
+import { ImageConversionWorkspace } from "../components/ImageConversionWorkspace.tsx";
 const pngJpg = await toolSpec("png-to-jpg");
 const pngWebp = await toolSpec("png-to-webp");
 import { readArtifact } from "../lib/tool-framework/artifacts.ts";

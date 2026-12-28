@@ -85,7 +85,7 @@ export function isSafeUpstreamUrl(rawUrl: string): boolean {
   }
 }
 
-export type TeraBoxFileKind = "video" | "audio" | "image" | "pdf" | "other";
+export type TeraBoxFileKind = "video" | "audio" | "image" | "pdf" | "text" | "other";
 
 export interface TeraBoxFileItem {
   readonly id: string;
@@ -192,6 +192,50 @@ const VIDEO_OTHER_EXT = new Set(["mkv", "avi", "flv", "wmv", "ts", "m2ts", "3gp"
 const AUDIO_INLINE_EXT = new Set(["mp3", "wav", "ogg", "m4a", "aac", "flac", "opus", "webm"]);
 // SVG is intentionally excluded: it can run script, so it is download-only.
 const IMAGE_INLINE_EXT = new Set(["jpg", "jpeg", "png", "gif", "webp", "avif", "bmp"]);
+// Shown as plain text in the page (never rendered as HTML), so markup and script formats are safe here.
+const TEXT_EXT = new Set([
+  "txt",
+  "md",
+  "markdown",
+  "json",
+  "csv",
+  "tsv",
+  "log",
+  "srt",
+  "vtt",
+  "xml",
+  "yaml",
+  "yml",
+  "toml",
+  "ini",
+  "html",
+  "htm",
+  "css",
+  "js",
+  "mjs",
+  "cjs",
+  "jsx",
+  "ts",
+  "tsx",
+  "py",
+  "java",
+  "kt",
+  "c",
+  "h",
+  "cpp",
+  "hpp",
+  "cs",
+  "go",
+  "rs",
+  "rb",
+  "php",
+  "swift",
+  "sh",
+  "bash",
+  "sql",
+]);
+/** Text is always served as UTF-8 plain text, whatever the extension, so the browser never interprets it. */
+const TEXT_MIME = "text/plain; charset=utf-8";
 
 const MIME_BY_EXT: Record<string, string> = {
   mp4: "video/mp4",
@@ -225,7 +269,6 @@ const MIME_BY_EXT: Record<string, string> = {
   zip: "application/zip",
   rar: "application/vnd.rar",
   "7z": "application/x-7z-compressed",
-  txt: "text/plain",
 };
 
 export function classifyTeraBoxFile(fileName: string): {
@@ -259,6 +302,9 @@ export function classifyTeraBoxFile(fileName: string): {
   }
   if (extension === "pdf") {
     return { kind: "pdf", extension, mime, playableInline: true, inlineHint: null };
+  }
+  if (TEXT_EXT.has(extension)) {
+    return { kind: "text", extension, mime: TEXT_MIME, playableInline: true, inlineHint: null };
   }
   return {
     kind: "other",

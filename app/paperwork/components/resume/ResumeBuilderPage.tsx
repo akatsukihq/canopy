@@ -223,24 +223,26 @@ function SortableSectionRow({
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
           <Tooltip>
             <TooltipTrigger asChild>
-              <button
+              <Button
                 aria-label={`Drag to reorder ${RESUME_SECTION_LABELS[section]}`}
-                className="grid size-7 shrink-0 cursor-grab place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
-                type="button"
                 {...attributes}
                 {...listeners}
+                className="size-7"
+                size="icon-xs"
+                variant="ghost"
               >
                 <GripVertical aria-hidden="true" className="size-3.5" />
-              </button>
+              </Button>
             </TooltipTrigger>
             <TooltipContent>Drag to reorder section</TooltipContent>
           </Tooltip>
 
-          <button
+          <Button
             aria-expanded={expanded}
-            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 py-1 text-left font-sans text-[13px] font-semibold text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             onClick={onToggleExpand}
-            type="button"
+            className="min-w-0 flex-1 justify-start text-start"
+            size="xs"
+            variant="card-action"
           >
             {expanded ? (
               <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
@@ -250,7 +252,7 @@ function SortableSectionRow({
             <span className={`truncate ${hidden ? "text-muted-foreground line-through" : ""}`}>
               {RESUME_SECTION_LABELS[section]}
             </span>
-          </button>
+          </Button>
 
           {countLabel ? (
             <Badge className="shrink-0 rounded-md px-1.5 py-0 text-[11px] tabular-nums" variant="secondary">
@@ -1822,13 +1824,9 @@ export default function ResumeBuilderPage({
                         <Caption className="text-muted-foreground tabular-nums">
                           {data.sectionOrder.length - data.hiddenSections.length}/{data.sectionOrder.length} visible
                         </Caption>
-                        <button
-                          className="rounded-sm font-sans text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          onClick={toggleAllSections}
-                          type="button"
-                        >
+                        <Button onClick={toggleAllSections} className="h-auto p-0" size="xs" variant="link">
                           {allExpanded ? "Collapse all" : "Expand all"}
-                        </button>
+                        </Button>
                       </div>
                     </div>
 
@@ -1872,23 +1870,19 @@ export default function ResumeBuilderPage({
                       {TEMPLATE_OPTIONS.map((tpl) => {
                         const active = data.style.template === tpl.id;
                         return (
-                          <button
+                          <Button
                             aria-pressed={active}
-                            className={`rounded-lg border px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                              active
-                                ? "border-primary bg-accent/60 ring-1 ring-primary/25"
-                                : "border-border bg-card hover:border-primary/40 hover:bg-muted/30"
-                            }`}
                             key={tpl.id}
                             onClick={() => updateStyle("template", tpl.id)}
-                            type="button"
+                            className="h-auto flex-col items-stretch justify-start text-start font-normal whitespace-normal"
+                            variant="card-action"
                           >
                             <div className="flex items-center justify-between gap-1">
                               <span className="text-xs font-semibold text-foreground">{tpl.name}</span>
                               {active ? <Check aria-hidden="true" className="size-3.5 text-primary" /> : null}
                             </div>
                             <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{tpl.summary}</p>
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>

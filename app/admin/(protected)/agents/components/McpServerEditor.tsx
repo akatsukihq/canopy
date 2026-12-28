@@ -466,17 +466,17 @@ function ToolRow({ tool }: { tool: McpToolInfo }) {
   const [open, setOpen] = useState(false);
   return (
     <li className="px-3 py-2">
-      <button
+      <Button
         aria-expanded={open}
-        className="grid w-full gap-0.5 text-left"
+        className="h-auto w-full flex-col items-start gap-0.5 whitespace-normal text-start font-normal"
         onClick={() => setOpen((current) => !current)}
-        type="button"
+        variant="card-action"
       >
         <span className="font-mono text-[13px] font-semibold">{tool.name}</span>
         {tool.description ? (
           <span className={cn("text-xs text-muted-foreground", !open && "line-clamp-2")}>{tool.description}</span>
         ) : null}
-      </button>
+      </Button>
     </li>
   );
 }

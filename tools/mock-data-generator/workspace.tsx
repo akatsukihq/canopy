@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import {
   ArrowRight,
   BarChart3,
@@ -264,12 +265,6 @@ model Invoice {
   ]
 }`,
 };
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
 
 function formatCellText(value: CellValue): string {
   if (value === null || value === undefined) return "";
@@ -1613,29 +1608,33 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                             <div className="col-start-1 row-start-1 flex flex-col items-center justify-center gap-0 md:col-auto md:row-auto">
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <button
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-xs"
                                     aria-label={`Move ${col.name} up`}
-                                    className="inline-flex size-4 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-25"
+                                    className="size-5"
                                     disabled={idx === 0}
                                     onClick={() => handleMoveColumn(idx, -1)}
                                     type="button"
                                   >
                                     <ChevronUp aria-hidden="true" className="size-3" />
-                                  </button>
+                                  </Button>
                                 </TooltipTrigger>
                                 <TooltipContent>Move up</TooltipContent>
                               </Tooltip>
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <button
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-xs"
                                     aria-label={`Move ${col.name} down`}
-                                    className="inline-flex size-4 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-25"
+                                    className="size-5"
                                     disabled={idx === activeTable.columns.length - 1}
                                     onClick={() => handleMoveColumn(idx, 1)}
                                     type="button"
                                   >
                                     <ChevronDown aria-hidden="true" className="size-3" />
-                                  </button>
+                                  </Button>
                                 </TooltipTrigger>
                                 <TooltipContent>Move down</TooltipContent>
                               </Tooltip>
@@ -2227,47 +2226,41 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                                       className="flex h-7 shrink-0 items-center rounded-md bg-muted/70 p-0.5"
                                       role="group"
                                     >
-                                      <button
+                                      <Button
+                                        variant="ghost"
+                                        size="xs"
                                         aria-label={`Toggle primary key for column ${idx + 1}`}
                                         aria-pressed={col.primaryKey}
-                                        className={`h-6 rounded-[4px] px-1.5 font-mono text-[11px] font-medium transition-colors ${
-                                          col.primaryKey
-                                            ? "bg-card text-primary shadow-2xs ring-1 ring-border"
-                                            : "text-muted-foreground hover:text-foreground"
-                                        }`}
+                                        className="h-6 px-1.5 font-mono"
                                         onClick={() => updateDraftColumn(col.id, { primaryKey: !col.primaryKey })}
                                         type="button"
                                       >
                                         PK
-                                      </button>
-                                      <button
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="xs"
                                         aria-label={`Toggle not null for column ${idx + 1}`}
                                         aria-pressed={col.notNull || col.primaryKey}
-                                        className={`h-6 rounded-[4px] px-1.5 font-mono text-[11px] font-medium transition-colors ${
-                                          col.notNull || col.primaryKey
-                                            ? "bg-card text-foreground shadow-2xs ring-1 ring-border"
-                                            : "text-muted-foreground hover:text-foreground"
-                                        }`}
+                                        className="h-6 px-1.5 font-mono"
                                         disabled={col.primaryKey}
                                         onClick={() => updateDraftColumn(col.id, { notNull: !col.notNull })}
                                         type="button"
                                       >
                                         NN
-                                      </button>
-                                      <button
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="xs"
                                         aria-label={`Toggle unique for column ${idx + 1}`}
                                         aria-pressed={col.unique || col.primaryKey}
-                                        className={`h-6 rounded-[4px] px-1.5 font-mono text-[11px] font-medium transition-colors ${
-                                          col.unique || col.primaryKey
-                                            ? "bg-card text-foreground shadow-2xs ring-1 ring-border"
-                                            : "text-muted-foreground hover:text-foreground"
-                                        }`}
+                                        className="h-6 px-1.5 font-mono"
                                         disabled={col.primaryKey}
                                         onClick={() => updateDraftColumn(col.id, { unique: !col.unique })}
                                         type="button"
                                       >
                                         UQ
-                                      </button>
+                                      </Button>
                                     </div>
 
                                     <Button
@@ -2420,8 +2413,10 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                             />
                           </form>
                         ) : (
-                          <button
-                            className="flex min-w-0 flex-1 items-center justify-between gap-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          <Button
+                            variant="card-action"
+                            aria-pressed={isSelected}
+                            className="h-auto min-w-0 flex-1 justify-between text-start font-normal"
                             onClick={() => {
                               setSelectedTableId(tbl.id);
                               setPreviewPage(1);
@@ -2444,7 +2439,7 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                             <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
                               {tbl.rowCount.toLocaleString()}
                             </span>
-                          </button>
+                          </Button>
                         )}
 
                         {!isRenaming ? (
@@ -2524,13 +2519,11 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                     {QUICK_ROW_COUNTS.map((presetCount) => {
                       const isActive = activeTable.rowCount === presetCount;
                       return (
-                        <button
+                        <Button
+                          variant="outline"
+                          size="xs"
                           aria-pressed={isActive}
-                          className={`h-7 font-mono text-[11px] tabular-nums transition-colors outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring ${
-                            isActive
-                              ? "bg-primary font-semibold text-primary-foreground"
-                              : "bg-card text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                          }`}
+                          className="rounded-none font-mono tabular-nums"
                           key={presetCount}
                           onClick={() => {
                             updateActiveTable((tbl) => ({ ...tbl, rowCount: presetCount }));
@@ -2539,7 +2532,7 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                           type="button"
                         >
                           {presetCount >= 1000 ? `${presetCount / 1000}K` : String(presetCount)}
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
@@ -2601,12 +2594,9 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                     const isRelatedToActive = rel.fromTableId === activeTable?.id || rel.toTableId === activeTable?.id;
                     return (
                       <li key={rel.id}>
-                        <button
-                          className={`group flex w-full flex-col gap-0.5 rounded-md border px-2 py-1.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                            isRelatedToActive
-                              ? "border-primary/25 bg-accent/50 hover:bg-accent/80"
-                              : "border-transparent bg-muted/25 hover:border-border hover:bg-muted/50"
-                          }`}
+                        <Button
+                          variant="card-action"
+                          className="h-auto w-full flex-col items-stretch justify-start gap-0.5 text-start font-normal group"
                           onClick={() => {
                             const nextId =
                               rel.fromTableId === activeTable?.id && rel.toTableId ? rel.toTableId : rel.fromTableId;
@@ -2631,7 +2621,7 @@ export default function MockDataGeneratorWorkspace(props: WorkspaceProps) {
                               {rel.toTable}.{rel.toColumn}
                             </span>
                           </span>
-                        </button>
+                        </Button>
                       </li>
                     );
                   })}

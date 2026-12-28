@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import { useTranslations } from "next-intl";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -20,7 +21,7 @@ import {
 } from "@/components/ui/index.tsx";
 import { ShieldCheck, Upload } from "lucide-react";
 
-import { IMAGE_OUTPUT_KEY, resolveImageConversion } from "@/app/media/lib/imageConversion";
+import { IMAGE_OUTPUT_KEY, resolveImageConversion } from "@/lib/tool-framework/media/imageConversion";
 import { ArtifactDownloadButton } from "@/components/ArtifactDownloadButton";
 import { SettingsStack, SplitStack } from "@/components/Stacks";
 import { validateFileSelection } from "@/components/FileInput";
@@ -29,14 +30,6 @@ import { SettingsPanel } from "@/components/SettingsPanel";
 import { FileIntakeSurface, WorkspaceSurface } from "@/components/Surfaces";
 import type { WorkspaceProps } from "@/components/ToolWorkspace";
 import type { SettingsSpec } from "@/lib/tool-framework/settings";
-
-function sizeLabel(bytes: number) {
-  return bytes < 1024
-    ? `${bytes} B`
-    : bytes < 1_048_576
-      ? `${(bytes / 1024).toFixed(1)} KiB`
-      : `${(bytes / 1_048_576).toFixed(1)} MiB`;
-}
 
 /** Shared operation surface for image-to-image conversions, driven by the tool's own contract. */
 export function ImageConversionWorkspace(props: WorkspaceProps) {
@@ -313,7 +306,7 @@ export function ImageConversionWorkspace(props: WorkspaceProps) {
           purpose="result"
           className="h-full max-[64rem]:h-[32rem]"
           contentClassName="gap-0 overflow-hidden"
-          meta={running ? t("processing") : primaryOutput ? sizeLabel(primaryOutput.size) : undefined}
+          meta={running ? t("processing") : primaryOutput ? formatBytes(primaryOutput.size) : undefined}
           actions={
             primaryOutput ? (
               <ArtifactDownloadButton

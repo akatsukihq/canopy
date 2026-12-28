@@ -3,23 +3,24 @@
  * `lib/devtools/format-json.ts` (line 2629) plus its single-consumer helper
  * `curlAsAxios` (line 3891).
  *
- * `parseCurl` / `shellTokens` are imported from `lib/devtools/shared/curl.ts`
+ * `parseCurlRequest` / `tokenizeShellCommand` are imported from `lib/devtools/shared/curl.ts`
  * and deliberately not inlined: the sibling `curl-to-fetch` tool parses the
  * same commands, and two copies of a shell tokenizer would drift.
  */
 
 import type { ToolRun } from "../../lib/tool-framework/run.ts";
 import type { ToolResult } from "../../lib/tool-framework/result.ts";
-import { parseCurl, shellTokens } from "../../lib/devtools/shared/curl.ts";
+import { parseCurlRequest, tokenizeShellCommand } from "../../lib/devtools/shared/curl.ts";
 
 type Settings = {
   readonly moduleFormat: string;
   readonly requestStyle: string;
   readonly outputLanguage: string;
 };
-type CurlRequest = ReturnType<typeof parseCurl>;
+type CurlRequest = ReturnType<typeof parseCurlRequest>;
 
-const FLAGS_WITH_VALUES = new Set([
+// Flags whose value is turned into the request config (method, headers, body, auth).
+const CONVERTED_VALUE_FLAGS = new Set([
   "-X",
   "--request",
   "-H",
@@ -28,8 +29,46 @@ const FLAGS_WITH_VALUES = new Set([
   "--data",
   "--data-raw",
   "--data-binary",
+  "--data-ascii",
+  "--data-urlencode",
+  "--json",
   "-u",
   "--user",
+  "-b",
+  "--cookie",
+  "-A",
+  "--user-agent",
+  "-e",
+  "--referer",
+  "--url",
+]);
+const CONVERTED_BOOLEAN_FLAGS = new Set(["-G", "--get", "-I", "--head"]);
+// Recognised by the parser but not represented in the Axios output; reported as ignored.
+const IGNORED_VALUE_FLAGS = new Set([
+  "-F",
+  "--form",
+  "--form-string",
+  "-m",
+  "--max-time",
+  "-o",
+  "--output",
+  "-w",
+  "--write-out",
+  "-x",
+  "--proxy",
+  "--connect-timeout",
+  "--cacert",
+  "--cert",
+  "--key",
+  "--resolve",
+  "--interface",
+  "--retry",
+  "--retry-delay",
+  "--max-redirs",
+  "-c",
+  "--cookie-jar",
+  "-D",
+  "--dump-header",
 ]);
 const METHOD_ALIASES = new Set(["get", "delete", "head", "options", "post", "put", "patch"]);
 
@@ -77,20 +116,25 @@ function aliasCall(request: CurlRequest, config: Record<string, unknown>): strin
 
 function unsupportedFlags(command: string): string[] {
   const flags = new Set<string>();
-  const tokens = shellTokens(command);
-  for (let index = 1; index < tokens.length; index += 1) {
+  const tokens = tokenizeShellCommand(command);
+  for (let index = tokens[0] === "$" ? 2 : 1; index < tokens.length; index += 1) {
     const token = tokens[index];
-    if (FLAGS_WITH_VALUES.has(token)) {
-      index += 1;
+    const name = token.startsWith("--") ? token.split("=", 1)[0] : token;
+    const hasInlineValue = token.startsWith("--") && token.includes("=");
+    if (CONVERTED_VALUE_FLAGS.has(name)) {
+      if (!hasInlineValue) index += 1;
+    } else if (/^-[XHdubAe]./.test(token) || CONVERTED_BOOLEAN_FLAGS.has(token)) {
+      continue;
     } else if (token.startsWith("-") && token !== "-") {
-      flags.add(token.split("=", 1)[0]);
+      flags.add(name);
+      if (IGNORED_VALUE_FLAGS.has(name) && !hasInlineValue) index += 1;
     }
   }
   return [...flags];
 }
 
 function curlAsAxios(command: string, settings: Settings): string {
-  const request = parseCurl(command);
+  const request = parseCurlRequest(command);
   const config = requestConfig(request);
   const call =
     settings.requestStyle === "alias"

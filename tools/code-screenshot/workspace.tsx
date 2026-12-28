@@ -1,9 +1,10 @@
 "use client";
 
+import { cn } from "@/components/ui/lib/utils.ts";
 import { Check, ChevronDown, Copy, Download, Image as ImageIcon, RotateCcw, Trash2, Upload } from "lucide-react";
 import { useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from "react";
 
-import { DesignRange } from "@/app/devtools/components/color-design/DesignWorkspace";
+import { DesignRange } from "@/components/color-design/DesignWorkspace";
 import { CodeEditor } from "@/components/content/CodeEditor";
 import { downloadResultContent } from "@/components/ResultView";
 import { SettingsStack, SplitStack } from "@/components/Stacks";
@@ -485,55 +486,63 @@ export default function CodeScreenshotWorkspace(props: WorkspaceProps) {
               />
 
               {/* Left freeform width drag handle */}
-              <button
+              <Button
+                variant="outline"
+                size="icon-xs"
+                className={cn(
+                  "absolute top-1/2 -left-2.5 z-10 h-12 w-3.5 -translate-y-1/2 cursor-ew-resize rounded-full p-0 active:scale-100",
+                  draggingHandle === "left" && "border-primary ring-2 ring-primary/30",
+                )}
                 aria-label="Drag left edge to resize width"
-                className={`absolute top-1/2 -left-2.5 z-10 flex h-12 w-3.5 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full border bg-card shadow-sm transition-opacity ${
-                  draggingHandle === "left"
-                    ? "border-primary opacity-100 ring-2 ring-primary/30"
-                    : "border-border opacity-70 hover:border-primary hover:opacity-100 group-hover/card:opacity-100"
-                }`}
+
                 onPointerDown={(event) => startResize("left", event)}
                 type="button"
               >
                 <span className="h-5 w-1 rounded-full bg-muted-foreground/50" />
-              </button>
+              </Button>
 
               {/* Right freeform width drag handle */}
-              <button
+              <Button
+                variant="outline"
+                size="icon-xs"
+                className={cn(
+                  "absolute top-1/2 -right-2.5 z-10 h-12 w-3.5 -translate-y-1/2 cursor-ew-resize rounded-full p-0 active:scale-100",
+                  draggingHandle === "right" && "border-primary ring-2 ring-primary/30",
+                )}
                 aria-label="Drag right edge to resize width"
-                className={`absolute top-1/2 -right-2.5 z-10 flex h-12 w-3.5 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full border bg-card shadow-sm transition-opacity ${
-                  draggingHandle === "right"
-                    ? "border-primary opacity-100 ring-2 ring-primary/30"
-                    : "border-border opacity-70 hover:border-primary hover:opacity-100 group-hover/card:opacity-100"
-                }`}
+
                 onPointerDown={(event) => startResize("right", event)}
                 type="button"
               >
                 <span className="h-5 w-1 rounded-full bg-muted-foreground/50" />
-              </button>
+              </Button>
 
               {/* Bottom freeform height drag handle */}
-              <button
+              <Button
+                variant="outline"
+                size="icon-xs"
+                className={cn(
+                  "absolute -bottom-2.5 left-1/2 z-10 h-3.5 w-12 -translate-x-1/2 cursor-ns-resize rounded-full p-0 active:scale-100",
+                  draggingHandle === "bottom" && "border-primary ring-2 ring-primary/30",
+                )}
                 aria-label="Drag bottom edge to resize height"
-                className={`absolute -bottom-2.5 left-1/2 z-10 flex h-3.5 w-12 -translate-x-1/2 cursor-ns-resize items-center justify-center rounded-full border bg-card shadow-sm transition-opacity ${
-                  draggingHandle === "bottom"
-                    ? "border-primary opacity-100 ring-2 ring-primary/30"
-                    : "border-border opacity-70 hover:border-primary hover:opacity-100 group-hover/card:opacity-100"
-                }`}
+
                 onPointerDown={(event) => startResize("bottom", event)}
                 type="button"
               >
                 <span className="h-1 w-5 rounded-full bg-muted-foreground/50" />
-              </button>
+              </Button>
 
               {/* Bottom-right corner freeform diagonal drag handle */}
-              <button
+              <Button
+                variant="outline"
+                size="icon-xs"
+                className={cn(
+                  "absolute -right-2 -bottom-2 z-10 size-4 cursor-nwse-resize rounded-full p-0 active:scale-100",
+                  draggingHandle === "corner" && "border-primary bg-primary ring-2 ring-primary/30",
+                )}
                 aria-label="Drag corner to resize width and height"
-                className={`absolute -right-2 -bottom-2 z-10 flex size-4 cursor-nwse-resize items-center justify-center rounded-full border bg-card shadow-sm transition-opacity ${
-                  draggingHandle === "corner"
-                    ? "border-primary bg-primary opacity-100 ring-2 ring-primary/30"
-                    : "border-border opacity-70 hover:border-primary hover:opacity-100 group-hover/card:opacity-100"
-                }`}
+
                 onPointerDown={(event) => startResize("corner", event)}
                 type="button"
               />
@@ -606,12 +615,13 @@ export default function CodeScreenshotWorkspace(props: WorkspaceProps) {
                   {CODE_THEMES.map((preset) => {
                     const active = !transparentBackdrop && settings.theme === preset.id;
                     return (
-                      <button
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        className={cn("w-full px-0", active && "border-primary ring-2 ring-primary/35")}
                         aria-checked={active}
                         aria-label={preset.label}
-                        className={`h-7 rounded-lg border transition outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                          active ? "scale-105 border-primary ring-2 ring-primary/35" : "border-border hover:scale-105"
-                        }`}
+
                         disabled={props.disabled}
                         key={preset.id}
                         onClick={() => {
@@ -624,14 +634,13 @@ export default function CodeScreenshotWorkspace(props: WorkspaceProps) {
                       />
                     );
                   })}
-                  <button
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    className={cn("w-full px-0", transparentBackdrop && "border-primary ring-2 ring-primary/35")}
                     aria-checked={transparentBackdrop}
                     aria-label="Transparent backdrop"
-                    className={`h-7 rounded-lg border transition outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      transparentBackdrop
-                        ? "scale-105 border-primary ring-2 ring-primary/35"
-                        : "border-border hover:scale-105"
-                    }`}
+
                     disabled={props.disabled}
                     onClick={() => setTransparentBackdrop(true)}
                     role="radio"

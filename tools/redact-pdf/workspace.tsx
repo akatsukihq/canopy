@@ -350,14 +350,12 @@ function RedactSettings({
               <div className="flex shrink-0 items-center gap-0.5 border-l border-border/70 pl-1">
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="xs"
                       aria-label={toolText("workspace.caseSensitive")}
                       aria-pressed={caseSensitive}
-                      className={`inline-flex h-6 min-w-6 items-center justify-center rounded px-1 font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none ${
-                        caseSensitive
-                          ? "bg-accent font-semibold text-primary ring-1 ring-primary/35"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                      }`}
+                      className="h-6 min-w-6 px-1 font-mono"
                       disabled={scanDisabled}
                       type="button"
                       onClick={() => {
@@ -366,21 +364,19 @@ function RedactSettings({
                       }}
                     >
                       Aa
-                    </button>
+                    </Button>
                   </TooltipTrigger>
                   <TooltipContent>{toolText("workspace.caseSensitive")}</TooltipContent>
                 </Tooltip>
 
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="xs"
                       aria-label={toolText("workspace.regexMode")}
                       aria-pressed={regexMode}
-                      className={`inline-flex h-6 min-w-6 items-center justify-center rounded px-1 font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none ${
-                        regexMode
-                          ? "bg-accent font-semibold text-primary ring-1 ring-primary/35"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                      }`}
+                      className="h-6 min-w-6 px-1 font-mono"
                       disabled={scanDisabled}
                       type="button"
                       onClick={() => {
@@ -389,21 +385,19 @@ function RedactSettings({
                       }}
                     >
                       .*
-                    </button>
+                    </Button>
                   </TooltipTrigger>
                   <TooltipContent>{toolText("workspace.regexMode")}</TooltipContent>
                 </Tooltip>
 
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="xs"
                       aria-label={toolText("workspace.wholeWord")}
                       aria-pressed={wholeWord}
-                      className={`inline-flex h-6 min-w-6 items-center justify-center rounded px-1 font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none ${
-                        wholeWord
-                          ? "bg-accent font-semibold text-primary ring-1 ring-primary/35"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                      }`}
+                      className="h-6 min-w-6 px-1 font-mono"
                       disabled={scanDisabled}
                       type="button"
                       onClick={() => {
@@ -412,7 +406,7 @@ function RedactSettings({
                       }}
                     >
                       \b
-                    </button>
+                    </Button>
                   </TooltipTrigger>
                   <TooltipContent>{toolText("workspace.wholeWord")}</TooltipContent>
                 </Tooltip>
@@ -588,8 +582,9 @@ function RedactSettings({
                       isSelected ? "bg-accent" : "hover:bg-muted/50"
                     }`}
                   >
-                    <button
-                      className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    <Button
+                      variant="card-action"
+                      className="h-auto min-w-0 flex-1 justify-start text-start font-normal"
                       type="button"
                       onClick={() => {
                         helpers.goToPage(box.page);
@@ -605,7 +600,7 @@ function RedactSettings({
                       <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">
                         {snippet}
                       </span>
-                    </button>
+                    </Button>
                     <div className="flex shrink-0 items-center gap-0.5">
                       {pages.length > 1 && (
                         <Tooltip>
@@ -692,18 +687,18 @@ function RedactSettings({
                     return (
                       <Tooltip key={swatch.value}>
                         <TooltipTrigger asChild>
-                          <button
+                          <Button
+                            variant="outline"
+                            size="icon-sm"
                             aria-label={swatch.label}
                             aria-pressed={active}
-                            className={`relative flex size-8 shrink-0 items-center justify-center rounded-lg border transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 ${
-                              active ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-primary/50"
-                            }`}
+                            className={`shrink-0 ${active ? "ring-2 ring-primary/30" : ""}`}
                             disabled={props.disabled}
                             type="button"
                             onClick={() => handleColorSelect(swatch.value)}
                           >
                             <ColorSwatch className="size-5 rounded-sm" color={swatch.value} label={swatch.label} />
-                          </button>
+                          </Button>
                         </TooltipTrigger>
                         <TooltipContent>{swatch.label}</TooltipContent>
                       </Tooltip>

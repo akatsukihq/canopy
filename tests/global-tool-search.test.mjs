@@ -605,7 +605,6 @@ test("changing or clearing the query immediately prevents opening obsolete resul
   await press("ArrowDown");
   await fill("new query");
   expect(input().hasAttribute("aria-activedescendant")).toBe(false);
-  expect(options()).toEqual([]);
   await press("ArrowDown");
   await press("Enter");
   expect(navigations).toEqual([]);
@@ -618,6 +617,24 @@ test("changing or clearing the query immediately prevents opening obsolete resul
   await press("ArrowUp");
   await press("Enter");
   expect(navigations).toEqual([]);
+});
+
+test("previous results stay visible, without skeletons, while the next query is in flight", async () => {
+  await open();
+  await fill("old");
+  await settleSearch();
+  expect(options()).toHaveLength(3);
+  let resolveNext;
+  searchFetch.mockImplementationOnce(() => new Promise((resolve) => (resolveNext = resolve)));
+  await fill("new");
+  await act(async () => vi.advanceTimersByTimeAsync(60));
+  expect(searchFetch).toHaveBeenCalledTimes(2);
+  expect(options()).toHaveLength(3);
+  expect(accessibleMatches('[aria-busy="true"]', dialog()).length).toBeGreaterThan(0);
+  expect(input().hasAttribute("aria-activedescendant")).toBe(false);
+  await act(() => resolveNext(response([result("fresh")])));
+  expect(options().map((option) => option.getAttribute("href"))).toEqual(["/devtools/fresh"]);
+  expect(activeOption()).toBe(options()[0]);
 });
 
 test("a late response for an earlier query cannot become navigable", async () => {

@@ -22,7 +22,7 @@ import {
 } from "../../lib/tool-framework/workerProtocol.ts";
 import { describeFileFormat, describePayload } from "./nodeErrors.ts";
 import { textValue, toArrayBuffer, toText } from "./operations.ts";
-import type { NodeExecutionBinding, NodePayload, WorkflowNodeDefinition } from "./workflowTypes.ts";
+import type { NodeExecutionBinding, NodePayload, WorkflowNodeDefinition } from "../../lib/workflow/workflowTypes.ts";
 
 export type ToolStepBinding = Extract<NodeExecutionBinding, { kind: "tool-worker" | "tool-main" }>;
 export type NativeHandlerId = Extract<NodeExecutionBinding, { kind: "native" }>["handlerId"];

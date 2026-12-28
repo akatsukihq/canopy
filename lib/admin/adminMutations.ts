@@ -53,7 +53,7 @@ import {
 import { AuthorizationError, type FeatureApp, type FeatureManifestEntry } from "./index.ts";
 import { z } from "zod";
 import { Cache, CACHE_NAMESPACES } from "../cache/index.ts";
-import { catalogCache } from "../tool-framework/catalogCache.ts";
+import { invalidateToolCatalogCache } from "../tool-framework/catalogCache.ts";
 import { isCategoryKey, TOOL_CATEGORIES, type CategoryKey } from "../tool-framework/categories.ts";
 import { resolveContent, TOOL_CONTENT_DOC_VERSION, type ToolContentRow } from "../tool-framework/content.ts";
 import { uploadToolIcon } from "../tool-framework/cloudinary.ts";
@@ -76,7 +76,7 @@ import type { ToolSpec } from "../tool-framework/spec.ts";
 import { toolIconUrl } from "../tool-framework/icons.ts";
 
 export async function invalidateAfterCommit<T>(namespace: string, result: T): Promise<T> {
-  if (namespace === CACHE_NAMESPACES.CATALOG) catalogCache.clear();
+  if (namespace === CACHE_NAMESPACES.CATALOG) invalidateToolCatalogCache();
   else await new Cache(namespace).delete("all");
   return result;
 }

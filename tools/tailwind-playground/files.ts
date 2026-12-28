@@ -3,7 +3,7 @@
  * starter templates for Tailwind Playground.
  */
 
-export const TAILWIND_BROWSER_CDN = "https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4";
+import { TAILWIND_BROWSER_CDN } from "../../lib/code-execution/webPreview.ts";
 
 export type TailwindFiles = {
   readonly html: string;

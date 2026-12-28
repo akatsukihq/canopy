@@ -1,15 +1,11 @@
-import {
-  isSafeUpstreamUrl,
-  type TeraBoxFileItem,
-  type TeraBoxResolveResponse,
-} from "../../lib/downloaders/terabox/contracts.ts";
+import { isSafeUpstreamUrl, type TeraBoxFileItem, type TeraBoxResolveResponse } from "./contracts.ts";
 import type { ToolNoneRender, ToolResult } from "../../lib/tool-framework/result.ts";
 
 /** The resolved share rides on a `none` render: the workspace, not a shared renderer, presents it. */
 export type TeraBoxResult = ToolNoneRender & { readonly teraBox: TeraBoxResolveResponse };
 
 const MEDIA_PATH = "/api/downloads/terabox/media/";
-const FILE_KINDS = new Set(["video", "audio", "image", "pdf", "other"]);
+const FILE_KINDS = new Set(["video", "audio", "image", "pdf", "text", "other"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

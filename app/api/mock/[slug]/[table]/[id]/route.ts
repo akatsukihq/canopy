@@ -14,7 +14,7 @@ import {
   simulateCreateRecord,
   simulateDeleteRecord,
   simulateUpdateRecord,
-} from "@/lib/mock-api/engine.ts";
+} from "@/tools/mock-data-generator/mockApi.ts";
 import {
   applySimulatedControls,
   buildCacheControlHeader,
@@ -25,7 +25,7 @@ import {
   mockOptionsResponse,
   mockRateLimitResponse,
   readJsonBodySafe,
-} from "@/lib/mock-api/http.ts";
+} from "@/tools/mock-data-generator/mockApiHttp.ts";
 import { logError } from "@/lib/observability/logger.ts";
 import { generateDataset } from "@/tools/mock-data-generator/generator.ts";
 

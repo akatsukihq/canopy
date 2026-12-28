@@ -65,18 +65,18 @@ export function InkColorPicker({
           return (
             <Tooltip key={swatch.value}>
               <TooltipTrigger asChild>
-                <button
+                <Button
+                  variant="outline"
+                  size="icon-sm"
                   aria-label={swatch.label}
                   aria-pressed={active}
-                  className={`relative flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 ${
-                    active ? "border-primary/45 bg-accent" : "border-border hover:border-primary/35"
-                  }`}
+                  className="shrink-0"
                   disabled={disabled}
                   type="button"
                   onClick={() => handlePresetOrPicker(swatch.value)}
                 >
                   <ColorSwatch className="size-5 rounded-sm" color={swatch.value} label={swatch.label} />
-                </button>
+                </Button>
               </TooltipTrigger>
               <TooltipContent>{swatch.label}</TooltipContent>
             </Tooltip>
@@ -440,12 +440,13 @@ export function SignaturePad({
           const Icon = tab.icon;
           const active = mode === tab.key;
           return (
-            <button
+            <Button
+              variant="ghost"
+              size="xs"
+              data-state={active ? "on" : "off"}
               key={tab.key}
               aria-selected={active}
-              className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                active ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-              }`}
+              className="gap-1.5"
               disabled={disabled}
               role="tab"
               type="button"
@@ -453,7 +454,7 @@ export function SignaturePad({
             >
               <Icon aria-hidden="true" className="size-3.5" />
               <span>{tab.label}</span>
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -515,14 +516,11 @@ export function SignaturePad({
             {TYPED_FONTS.map((font) => {
               const active = font.id === fontId;
               return (
-                <button
+                <Button
+                  variant="outline"
                   key={font.id}
                   aria-pressed={active}
-                  className={`flex h-11 items-center justify-center overflow-hidden rounded-lg border px-2 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    active
-                      ? "border-primary/35 bg-accent"
-                      : "border-border bg-card hover:border-primary/35 hover:bg-accent/50"
-                  }`}
+                  className="h-11 overflow-hidden px-2 text-center"
                   disabled={disabled}
                   type="button"
                   onClick={() => setFontId(font.id)}
@@ -537,7 +535,7 @@ export function SignaturePad({
                   >
                     {typedName.trim() || toolText(font.labelKey)}
                   </span>
-                </button>
+                </Button>
               );
             })}
           </div>

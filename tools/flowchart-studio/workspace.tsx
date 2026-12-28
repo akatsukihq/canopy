@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/components/ui/lib/utils.ts";
 import "@xyflow/react/dist/style.css";
 
 import {
@@ -62,7 +63,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { DesignRange } from "@/app/devtools/components/color-design/DesignWorkspace";
+import { DesignRange } from "@/components/color-design/DesignWorkspace";
 import { downloadResultContent } from "@/components/ResultView";
 import { SettingsStack } from "@/components/Stacks";
 import { WorkspaceSurface } from "@/components/Surfaces";
@@ -880,9 +881,11 @@ function FlowchartStudioInner(props: WorkspaceProps) {
       <SettingsStack className="h-full" collapsible defaultSize={78} minSize={66}>
         <div className="relative flex h-full min-h-0 min-w-0 overflow-hidden">
           {mobilePaletteOpen ? (
-            <button
+            <Button
+              variant="ghost"
+              className="absolute inset-0 z-20 h-auto w-full rounded-none bg-foreground/20 hover:bg-foreground/20 md:hidden"
               aria-label="Close shape library"
-              className="absolute inset-0 z-20 bg-foreground/20 backdrop-blur-[1px] md:hidden"
+
               onClick={() => setMobilePaletteOpen(false)}
               type="button"
             />
@@ -910,14 +913,17 @@ function FlowchartStudioInner(props: WorkspaceProps) {
                   value={paletteQuery}
                 />
                 {paletteQuery ? (
-                  <button
+                  <Button
+                    variant="input-icon"
+                    size="icon-xs"
+                    className="absolute top-1/2 right-1 -translate-y-1/2"
                     aria-label="Clear shape search"
-                    className="absolute inset-y-0 right-1.5 flex items-center text-muted-foreground hover:text-foreground"
+
                     onClick={() => setPaletteQuery("")}
                     type="button"
                   >
                     <X aria-hidden="true" className="size-3" />
-                  </button>
+                  </Button>
                 ) : null}
               </div>
               <Button
@@ -943,9 +949,12 @@ function FlowchartStudioInner(props: WorkspaceProps) {
                     const isOpen = trimmedQuery.length > 0 || openSections[section.id];
                     return (
                       <div key={section.id}>
-                        <button
+                        <Button
+                          variant="card-action"
+                          size="xs"
+                          className="mb-1 h-auto w-full justify-between px-1 py-1"
                           aria-expanded={isOpen}
-                          className="mb-1 flex w-full items-center justify-between rounded-md px-1 py-1 text-left transition hover:bg-muted/60"
+
                           onClick={() =>
                             setOpenSections((current) => ({
                               ...current,
@@ -965,7 +974,7 @@ function FlowchartStudioInner(props: WorkspaceProps) {
                           <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
                             {section.items.length}
                           </span>
-                        </button>
+                        </Button>
 
                         {isOpen ? (
                           <div className="grid grid-cols-2 gap-1.5 pb-1">
@@ -974,8 +983,10 @@ function FlowchartStudioInner(props: WorkspaceProps) {
                               const IconComp = item.icon !== "none" ? DIAGRAM_ICONS[item.icon]?.icon : null;
                               const showIconTile = item.previewMode === "icon" && IconComp !== null;
                               return (
-                                <button
-                                  className="flex min-h-[58px] cursor-grab flex-col items-center justify-center gap-1 rounded-lg border border-border/75 bg-card px-1.5 py-2 text-center shadow-2xs transition hover:border-primary/45 hover:bg-accent/45 active:scale-[0.97] active:cursor-grabbing"
+                                <Button
+                                  variant="outline"
+                                  className="h-auto min-h-[58px] cursor-grab flex-col gap-1 px-1.5 py-2 active:cursor-grabbing"
+
                                   disabled={props.disabled}
                                   draggable={!props.disabled}
                                   key={item.id}
@@ -999,7 +1010,7 @@ function FlowchartStudioInner(props: WorkspaceProps) {
                                   <span className="w-full truncate text-[11px] leading-tight font-medium text-foreground">
                                     {item.label}
                                   </span>
-                                </button>
+                                </Button>
                               );
                             })}
                           </div>
@@ -1418,15 +1429,17 @@ function FlowchartStudioInner(props: WorkspaceProps) {
                     return (
                       <Tooltip key={colorKey}>
                         <TooltipTrigger asChild>
-                          <button
+                          <Button
+                            variant="outline"
+                            size="icon-xs"
                             aria-label={theme.label}
-                            className="flex size-7 items-center justify-center rounded-lg border border-border bg-card transition outline-none hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring"
+
                             disabled={props.disabled}
                             onClick={() => updateSelectedNodesColor(colorKey)}
                             type="button"
                           >
                             <ColorSwatch className="size-4 rounded-full" color={theme.accent} />
-                          </button>
+                          </Button>
                         </TooltipTrigger>
                         <TooltipContent side="top">{theme.label}</TooltipContent>
                       </Tooltip>
@@ -1603,14 +1616,13 @@ function FlowchartStudioInner(props: WorkspaceProps) {
                     return (
                       <Tooltip key={colorKey}>
                         <TooltipTrigger asChild>
-                          <button
+                          <Button
+                            variant="outline"
+                            size="icon-xs"
+                            className={cn(active && "border-primary ring-2 ring-primary/30")}
                             aria-checked={active}
                             aria-label={theme.label}
-                            className={`flex size-7 items-center justify-center rounded-lg border transition outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                              active
-                                ? "scale-105 border-primary bg-accent ring-2 ring-primary/30"
-                                : "border-border bg-card hover:scale-105"
-                            }`}
+
                             disabled={props.disabled}
                             onClick={() =>
                               updateNodeData(selectedNode.id, {
@@ -1623,7 +1635,7 @@ function FlowchartStudioInner(props: WorkspaceProps) {
                             type="button"
                           >
                             <ColorSwatch className="size-4 rounded-full" color={theme.accent} />
-                          </button>
+                          </Button>
                         </TooltipTrigger>
                         <TooltipContent side="top">{theme.label}</TooltipContent>
                       </Tooltip>
@@ -1707,21 +1719,20 @@ function FlowchartStudioInner(props: WorkspaceProps) {
                     return (
                       <Tooltip key={iconKey}>
                         <TooltipTrigger asChild>
-                          <button
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className={cn("w-full", active && "border-primary bg-accent text-accent-foreground")}
                             aria-checked={active}
                             aria-label={label}
-                            className={`flex h-8 items-center justify-center rounded-lg border transition outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                              active
-                                ? "border-primary bg-accent text-accent-foreground"
-                                : "border-border bg-card text-muted-foreground hover:border-primary/35 hover:text-foreground"
-                            }`}
+
                             disabled={props.disabled}
                             onClick={() => updateNodeData(selectedNode.id, { icon: iconKey })}
                             role="radio"
                             type="button"
                           >
                             <IconComp aria-hidden="true" className="size-3.5" />
-                          </button>
+                          </Button>
                         </TooltipTrigger>
                         <TooltipContent side="top">{label}</TooltipContent>
                       </Tooltip>
@@ -1870,21 +1881,20 @@ function FlowchartStudioInner(props: WorkspaceProps) {
                     return (
                       <Tooltip key={colorKey}>
                         <TooltipTrigger asChild>
-                          <button
+                          <Button
+                            variant="outline"
+                            size="icon-xs"
+                            className={cn(active && "border-primary ring-2 ring-primary/30")}
                             aria-checked={active}
                             aria-label={theme.label}
-                            className={`flex size-7 items-center justify-center rounded-lg border transition outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                              active
-                                ? "scale-105 border-primary bg-accent ring-2 ring-primary/30"
-                                : "border-border bg-card hover:scale-105"
-                            }`}
+
                             disabled={props.disabled}
                             onClick={() => updateEdgeData(selectedEdge.id, { color: colorKey })}
                             role="radio"
                             type="button"
                           >
                             <ColorSwatch className="size-4 rounded-full" color={theme.accent} />
-                          </button>
+                          </Button>
                         </TooltipTrigger>
                         <TooltipContent side="top">{theme.label}</TooltipContent>
                       </Tooltip>

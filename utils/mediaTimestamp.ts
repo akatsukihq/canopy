@@ -1,8 +1,8 @@
 /**
- * Parses a non-negative media timestamp in `SS`, `MM:SS`, or `HH:MM:SS` format
+ * Parses a non-negative timestamp in `SS`, `MM:SS`, or `HH:MM:SS` format
  * (with optional fractional seconds) into seconds. Returns `null` when invalid.
  */
-export function parseMediaTimestamp(raw: string): number | null {
+export function parseTimelineTimestamp(raw: string): number | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
 

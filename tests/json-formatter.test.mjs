@@ -7,13 +7,7 @@ import { run as runFormatter } from "../tools/json-formatter/run.worker.ts";
 // helpers are consumed directly by the JSON viewer workspace and by several
 // run files, so they are asserted here at their own boundary.
 import { convertCsvToJson, convertJsonToCsv } from "../lib/devtools/shared/csv.ts";
-import {
-  MAX_JSON_INPUT_CHARS,
-  getJsonNodeMetadata,
-  repairJson,
-  summarizeJson,
-  transformJson,
-} from "../lib/devtools/shared/json.ts";
+import { MAX_JSON_INPUT_CHARS, repairJson, transformJson } from "../lib/devtools/shared/json.ts";
 
 const requireFromDevtools = createRequire(new URL("../package.json", import.meta.url));
 
@@ -136,78 +130,6 @@ test("the editor stack understands JSON and its automatic closing pairs", () => 
 
   expect(jsonLanguage.parser.parse(state.doc.toString()).toString()).toMatch(/PropertyName.*True/);
   expect(state.languageDataAt("closeBrackets", 1)).toEqual([{ brackets: ["[", "{", '"'] }]);
-});
-
-test("summarizes document-level JSON facts without selected node state", () => {
-  const value = {
-    id: "12345",
-    name: "Project Apollo",
-    status: "active",
-    details: {
-      tasks: [
-        { id: 1, title: "Design System", completed: true },
-        { id: 2, title: "API Integration", completed: false },
-      ],
-      metadata: '{"created":"2024-01-01"}',
-    },
-  };
-  const output = JSON.stringify(value, null, 2);
-
-  expect(summarizeJson(value, output)).toEqual({
-    arrayCount: 1,
-    byteSize: 348,
-    depth: 3,
-    keyCount: 12,
-    lineCount: 20,
-  });
-});
-
-test("describes object and array nodes with key/value preview rows", () => {
-  expect(getJsonNodeMetadata("details", { tasks: [{ id: 1 }], active: true }, 2)).toEqual({
-    selectedKey: "details",
-    selectedType: "Object {2}",
-    preview: [
-      { key: "tasks", value: "[…]" },
-      { key: "active", value: "true" },
-    ],
-  });
-  expect(getJsonNodeMetadata("tasks", [{ id: 1 }, "done", null], 2)).toEqual({
-    selectedKey: "tasks",
-    selectedType: "Array [3]",
-    preview: [
-      { key: "0", value: "{…}" },
-      { key: "1", value: '"done"' },
-    ],
-  });
-});
-
-test("describes primitive and null nodes with their exact value", () => {
-  expect(getJsonNodeMetadata("title", "Design System")).toEqual({
-    selectedKey: "title",
-    selectedType: "string",
-    preview: [{ key: "value", value: '"Design System"' }],
-  });
-  expect(getJsonNodeMetadata("completed", true)).toEqual({
-    selectedKey: "completed",
-    selectedType: "boolean",
-    preview: [{ key: "value", value: "true" }],
-  });
-  expect(getJsonNodeMetadata("missing", null)).toEqual({
-    selectedKey: "missing",
-    selectedType: "Null",
-    preview: [{ key: "value", value: "null" }],
-  });
-});
-
-test("limits node metadata previews without changing the selected node", () => {
-  expect(getJsonNodeMetadata("root", { a: 1, b: 2, c: 3 }, 2)).toEqual({
-    selectedKey: "root",
-    selectedType: "Object {3}",
-    preview: [
-      { key: "a", value: "1" },
-      { key: "b", value: "2" },
-    ],
-  });
 });
 
 test("converts JSON objects to CSV with a stable union of columns", () => {

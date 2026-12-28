@@ -13,7 +13,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/index.tsx";
-import { DesignWorkspace } from "@/app/devtools/components/color-design/DesignWorkspace";
+import { DesignWorkspace } from "@/components/color-design/DesignWorkspace";
 import { contrast, suggestForeground, CONTRAST_CHECKS } from "./model";
 import type { ToolResult } from "@/lib/tool-framework/result";
 

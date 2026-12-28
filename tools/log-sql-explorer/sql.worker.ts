@@ -5,7 +5,8 @@
  */
 
 import { executeSqlQuery, loadTablesIntoDb, type SqliteApi, type SqliteDb } from "./sqlEngine.ts";
-import { SQLITE_VENDOR_URL, type SqlWorkerRequest, type SqlWorkerResponse } from "./types.ts";
+import { SQLITE_VENDOR_URL } from "@/lib/browser-sql/vendor.ts";
+import { type SqlWorkerRequest, type SqlWorkerResponse } from "./types.ts";
 
 type WorkerScope = {
   onmessage: ((event: MessageEvent<SqlWorkerRequest>) => void) | null;

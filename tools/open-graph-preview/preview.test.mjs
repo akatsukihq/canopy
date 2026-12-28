@@ -6,7 +6,8 @@ import { EventEmitter } from "node:events";
 import { syncBuiltinESMExports } from "node:module";
 import dns from "node:dns/promises";
 
-import { fetchPublicResource, isPublicAddress, parsePublicUrl } from "./fetchPage.ts";
+import { fetchPublicResource, parsePublicUrl } from "./fetchPage.ts";
+import { isPublicAddress } from "../../lib/net/publicAddress.ts";
 import { parseMetadata } from "./metadata.ts";
 import { inspectPage } from "./run.server.ts";
 

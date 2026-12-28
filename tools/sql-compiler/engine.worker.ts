@@ -7,15 +7,8 @@
  * `canopy-sql-postgres`, SQLite otherwise): run.ts keeps one spare loading in
  * the background so the next run finds it ready.
  */
-import {
-  PGLITE_VENDOR_URL,
-  SQLITE_VENDOR_URL,
-  executePostgres,
-  executeScript,
-  type PgliteDb,
-  type SqlOutcome,
-  type SqliteApi,
-} from "./script.ts";
+import { PGLITE_VENDOR_URL, SQLITE_VENDOR_URL } from "@/lib/browser-sql/vendor.ts";
+import { executePostgres, executeScript, type PgliteDb, type SqlOutcome, type SqliteApi } from "./script.ts";
 
 export type EngineMessage =
   | { readonly type: "loading" }

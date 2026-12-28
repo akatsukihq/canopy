@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import { useEffect, useId, useRef, useState } from "react";
 import { CircleCheck, CloudUpload, CornerUpLeft, ImageUp, LoaderCircle, RotateCw, Trash2, X } from "lucide-react";
 import type { BlogImage } from "@/lib/blog/document";
@@ -20,12 +21,6 @@ import type {
 import { WorkflowRecipeForm } from "./BlogWorkflowView";
 
 const ACCEPTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-
-function formatImageSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
-}
 
 function BlogImageInsertPanel({
   editor,
@@ -277,10 +272,10 @@ function BlogImageInsertPanel({
                   ) : uploadedImage ? (
                     <>
                       <CircleCheck className="size-3.5 shrink-0 text-primary" strokeWidth={2} aria-hidden="true" />
-                      <span>Uploaded · {formatImageSize(file.size)}</span>
+                      <span>Uploaded · {formatBytes(file.size)}</span>
                     </>
                   ) : (
-                    <span className="text-destructive">Upload failed · {formatImageSize(file.size)}</span>
+                    <span className="text-destructive">Upload failed · {formatBytes(file.size)}</span>
                   )}
                 </p>
               </div>
@@ -339,13 +334,11 @@ function BlogImageInsertPanel({
               </div>
             </div>
           ) : (
-            <button
-              type="button"
+            <Button
+              variant="outline"
               disabled={busy}
-              className={`flex w-full items-center gap-3 rounded-lg border border-dashed px-3 py-3 text-left transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60 ${
-                draggingFile
-                  ? "border-primary bg-primary/5"
-                  : "border-border bg-muted/30 hover:border-primary/50 hover:bg-muted/60"
+              className={`h-auto w-full justify-start gap-3 border-dashed px-3 py-3 text-start font-normal whitespace-normal ${
+                draggingFile ? "border-primary" : ""
               }`}
               onClick={() => fileInput.current?.click()}
               onDragOver={(event) => {
@@ -366,7 +359,7 @@ function BlogImageInsertPanel({
                 <span className="block text-[13px] font-medium text-foreground">Choose or drop an image</span>
                 <span className="block text-xs text-muted-foreground">JPEG, PNG or WebP · Up to 5 MiB</span>
               </span>
-            </button>
+            </Button>
           )}
         </div>
       )}

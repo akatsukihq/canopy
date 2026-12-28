@@ -568,13 +568,11 @@ export function SuiteBentoShowcase({
                 const active = index === activeFlowIndex;
                 const isLastOdd = index === INFOGRAPHIC_FLOWS.length - 1 && INFOGRAPHIC_FLOWS.length % 2 === 1;
                 return (
-                  <button
+                  <Button
                     key={flow.id}
-                    className={`group flex min-w-0 w-full cursor-pointer items-center gap-2.5 rounded-2xl px-2.5 py-2 text-left transition-[transform,background-color,box-shadow] duration-200 outline-none focus-visible:ring-2 focus-visible:ring-primary lg:h-[52px] lg:gap-3 lg:px-3.5 lg:py-0 ${
-                      isLastOdd ? "col-span-2 sm:col-span-1" : ""
-                    } ${active ? `${styles.glassSurface} lg:scale-[1.02]` : "bg-white/60 hover:bg-white/90"}`}
                     onClick={() => setActiveFlowIndex(index)}
-                    type="button"
+                    className={`group h-auto w-full min-w-0 justify-start gap-2.5 px-2.5 py-2 text-start font-normal lg:h-[52px] lg:gap-3 lg:px-3.5 lg:py-0 ${isLastOdd ? "col-span-2 sm:col-span-1" : ""} ${active ? `${styles.glassSurface} lg:scale-[1.02]` : ""}`}
+                    variant="card-action"
                   >
                     <span
                       className="flex size-8 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-105"
@@ -591,7 +589,7 @@ export function SuiteBentoShowcase({
                       <span className="block truncate font-mono text-xs font-bold text-foreground">{flow.label}</span>
                       <span className="block truncate text-[11px] text-muted-foreground">{flow.sub}</span>
                     </div>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -794,17 +792,18 @@ export function SuiteBentoShowcase({
                         initial={reduced ? false : { opacity: 0, x: 6 }}
                         transition={{ duration: 0.16, delay: reduced ? 0 : itemIndex * 0.025, ease: EASE }}
                       >
-                        <button
-                          className="group flex w-full cursor-pointer items-center justify-between rounded-xl bg-white/85 px-3 py-2 text-xs font-semibold text-foreground shadow-[0_2px_8px_-4px_rgba(0,102,255,0.1)] transition-colors hover:bg-accent/70 hover:text-primary"
+                        <Button
                           onClick={() => onTrySample(activeFlow.id)}
-                          type="button"
+                          className="w-full justify-between"
+                          size="sm"
+                          variant="outline"
                         >
                           <span>{toolName}</span>
                           <ArrowRight
                             aria-hidden="true"
                             className="size-3.5 text-primary transition-transform group-hover:translate-x-0.5"
                           />
-                        </button>
+                        </Button>
                       </motion.li>
                     ))}
                   </ul>
@@ -1043,14 +1042,10 @@ export function SuiteBentoShowcase({
                     })}
                   </div>
 
-                  <button
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-primary/[0.06] px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/12 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-                    onClick={() => onTrySample(devPreset.sampleId)}
-                    type="button"
-                  >
+                  <Button onClick={() => onTrySample(devPreset.sampleId)} size="sm" variant="secondary">
                     <Sparkles aria-hidden="true" className="size-3.5" />
                     Load sample in Smart Unlock
-                  </button>
+                  </Button>
                 </div>
 
                 {/* Split dual-pane grid */}
@@ -1119,11 +1114,11 @@ export function SuiteBentoShowcase({
                         <span className="font-mono text-xs font-semibold text-foreground">{devPreset.outputLabel}</span>
                       </div>
 
-                      <button
+                      <Button
                         aria-label={`Copy ${devPreset.outputLabel}`}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-foreground shadow-xs ring-1 ring-black/[0.08] transition-colors hover:bg-accent/70 hover:text-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
                         onClick={handleCopyOutput}
-                        type="button"
+                        size="xs"
+                        variant="outline"
                       >
                         {copiedPresetId === devPreset.id ? (
                           <>
@@ -1136,7 +1131,7 @@ export function SuiteBentoShowcase({
                             <span>Copy</span>
                           </>
                         )}
-                      </button>
+                      </Button>
                     </div>
 
                     <div className="flex-1 overflow-hidden rounded-2xl bg-white/95 text-foreground shadow-[0_8px_24px_-16px_rgba(0,102,255,0.2)] ring-1 ring-primary/15">
@@ -1480,15 +1475,11 @@ export function SuiteBentoShowcase({
                 {/* Interactive quick-composer control pills on top of the invoice desk */}
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-primary/[0.04] p-2 ring-1 ring-primary/10">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <button
+                    <Button
                       aria-pressed={includeRush}
-                      className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-all outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                        includeRush
-                          ? "bg-primary text-white shadow-xs"
-                          : "bg-white/95 text-foreground ring-1 ring-black/[0.07] hover:bg-accent/60 hover:text-primary"
-                      }`}
                       onClick={() => setIncludeRush((v) => !v)}
-                      type="button"
+                      size="xs"
+                      variant="outline"
                     >
                       {includeRush ? (
                         <Check aria-hidden="true" className="size-3.5" />
@@ -1496,17 +1487,13 @@ export function SuiteBentoShowcase({
                         <Plus aria-hidden="true" className="size-3.5 text-primary" />
                       )}
                       {includeRush ? "Rush delivery" : "Rush delivery ($450)"}
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button
                       aria-pressed={includeTax}
-                      className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-all outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                        includeTax
-                          ? "bg-primary text-white shadow-xs"
-                          : "bg-white/95 text-foreground ring-1 ring-black/[0.07] hover:bg-accent/60 hover:text-primary"
-                      }`}
                       onClick={() => setIncludeTax((v) => !v)}
-                      type="button"
+                      size="xs"
+                      variant="outline"
                     >
                       {includeTax ? (
                         <Check aria-hidden="true" className="size-3.5" />
@@ -1514,21 +1501,18 @@ export function SuiteBentoShowcase({
                         <Plus aria-hidden="true" className="size-3.5 text-primary" />
                       )}
                       10% Tax
-                    </button>
+                    </Button>
                   </div>
 
-                  <button
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[11px] font-bold uppercase transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                      invoicePaid
-                        ? "bg-success-soft text-success hover:bg-success/15"
-                        : "bg-accent text-accent-foreground hover:bg-primary/15"
-                    }`}
+                  <Button
                     onClick={() => setInvoicePaid((v) => !v)}
-                    type="button"
+                    className={`${invoicePaid ? "text-success" : ""}`}
+                    size="xs"
+                    variant="outline"
                   >
                     <FileCheck2 aria-hidden="true" className="size-3.5" />
                     {invoicePaid ? "Paid" : "Due"}
-                  </button>
+                  </Button>
                 </div>
 
                 {/* Invoice Title Block */}
@@ -1605,10 +1589,10 @@ export function SuiteBentoShowcase({
                 {/* Bottom Row: Handwritten Script Hint + Clickable SVG Settlement Ring */}
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
                   <span className="font-script text-lg text-primary">toggle invoice status →</span>
-                  <button
-                    className="flex cursor-pointer items-center gap-2.5 rounded-full bg-white/95 py-1.5 pr-3.5 pl-2 shadow-xs ring-1 ring-primary/12 transition-all hover:bg-accent/50 hover:ring-primary/30 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                  <Button
                     onClick={() => setInvoicePaid((v) => !v)}
-                    type="button"
+                    className="h-auto gap-2.5 py-1.5 pr-3.5 pl-2"
+                    variant="outline"
                   >
                     <svg aria-hidden="true" className="size-7 -rotate-90" viewBox="0 0 36 36">
                       <circle cx="18" cy="18" fill="none" r="14" stroke="#E8F0FF" strokeWidth="4" />
@@ -1637,7 +1621,7 @@ export function SuiteBentoShowcase({
                         {invoicePaid ? "100% Settled · PDF" : "56% Deposit · PDF"}
                       </motion.span>
                     </AnimatePresence>
-                  </button>
+                  </Button>
                 </div>
               </motion.div>
             </motion.div>

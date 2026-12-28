@@ -12,9 +12,9 @@ import {
   normalizeErrorFingerprint,
   rowsToCsv,
   rowsToJson,
-  splitStatements,
   validateRegexPattern,
 } from "../tools/log-sql-explorer/analytics.ts";
+import { splitStatements } from "../lib/browser-sql/statements.ts";
 import { STARTER_DATASETS } from "../tools/log-sql-explorer/datasets.ts";
 import { detectLogFormat, parseLogFile, sanitizeTableName } from "../tools/log-sql-explorer/parser.ts";
 import run from "../tools/log-sql-explorer/run.ts";

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import { CodeEditor } from "@/components/content/CodeEditor";
 import {
   AlertBanner,
@@ -41,12 +42,6 @@ const rekey = (key: string, from: string, to: string) =>
 function detectSpecLanguage(source: string): "json" | "yaml" {
   const trimmed = source.trimStart();
   return trimmed.startsWith("{") || trimmed.startsWith("[") ? "json" : "yaml";
-}
-
-function formatByteSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 export function OpenApiImport() {
@@ -277,7 +272,7 @@ export function OpenApiImport() {
                 <span className="font-medium text-status-warning">Document changed. Run Preview to refresh.</span>
               ) : hasSource ? (
                 <span className="font-mono text-[11px]">
-                  {lineCount.toLocaleString()} {lineCount === 1 ? "line" : "lines"} · {formatByteSize(byteSize)}
+                  {lineCount.toLocaleString()} {lineCount === 1 ? "line" : "lines"} · {formatBytes(byteSize)}
                 </span>
               ) : (
                 "Paste a spec or drop a JSON/YAML file here (5 MB max)."

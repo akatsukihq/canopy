@@ -3,7 +3,7 @@ import React, { act, useState } from "react";
 import { expect, test, vi } from "vitest";
 import { createTranslator } from "next-intl";
 import { ResultActions } from "../components/ResultView.tsx";
-import { ColorChipInput } from "../app/devtools/components/color-design/ColorChipInput.tsx";
+import { ColorChipInput } from "../components/color-design/ColorChipInput.tsx";
 import { locales } from "../lib/i18n/config.ts";
 import { getCommonMessages } from "../lib/i18n/messages.ts";
 import { setupReactTools, mountTool, fill, click, button } from "./helpers/react-tools.mjs";

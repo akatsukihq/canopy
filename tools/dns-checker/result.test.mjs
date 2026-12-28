@@ -9,7 +9,7 @@ import { withToolIntl } from "../../tests/helpers/react-tools.mjs";
 const definition = await toolSpec("dns-checker");
 
 vi.mock("@/components/FileProcessorWorkspace", () => ({ FileProcessorWorkspace: () => null }));
-vi.mock("@/app/media/components/ImageConversionWorkspace", () => ({ ImageConversionWorkspace: () => null }));
+vi.mock("@/components/ImageConversionWorkspace", () => ({ ImageConversionWorkspace: () => null }));
 vi.mock("@/components/content/CodeEditor", () => ({
   CodeEditor: ({ value, "aria-label": label }) =>
     React.createElement("textarea", { "aria-label": label, value, readOnly: true }),

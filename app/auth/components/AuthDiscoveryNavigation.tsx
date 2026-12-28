@@ -1,5 +1,5 @@
 "use client";
-import { Caption, P, Small, Strong, Text, TextLink } from "@/components/ui/index.tsx";
+import { Button, Caption, P, Small, Strong, Text, TextLink } from "@/components/ui/index.tsx";
 
 import { searchTools, type ToolApp } from "@/lib/tool-catalog/index.ts";
 import type { CatalogTool } from "@/lib/tool-framework/catalog";
@@ -208,18 +208,18 @@ export function AuthDiscoveryNavigation({
             value={query}
           />
           {query ? (
-            <button
+            <Button
               aria-label="Clear search"
-              className="auth-search-clear"
               onClick={() => {
                 setQuery("");
                 setActiveResult(0);
                 searchRef.current?.focus();
               }}
-              type="button"
+              size="icon-xs"
+              variant="ghost"
             >
               <X aria-hidden="true" />
-            </button>
+            </Button>
           ) : (
             <kbd aria-label="Keyboard shortcut: slash">
               <Caption>/</Caption>
@@ -244,9 +244,9 @@ export function AuthDiscoveryNavigation({
                 <AlertTriangle aria-hidden="true" />
                 <Strong>Search is temporarily unavailable</Strong>
                 <Text>Try again, or clear your search and use a category.</Text>
-                <button onClick={() => setSearchAttempt((attempt) => attempt + 1)} type="button">
+                <Button onClick={() => setSearchAttempt((attempt) => attempt + 1)} size="sm" variant="secondary">
                   <Caption>Try again</Caption>
-                </button>
+                </Button>
               </div>
             ) : results.length > 0 ? (
               <>
@@ -277,9 +277,9 @@ export function AuthDiscoveryNavigation({
                 <SearchX aria-hidden="true" />
                 <Strong>No tools match “{stableQuery}”</Strong>
                 <Text>Check spelling, try “invoice”, or clear the query.</Text>
-                <button onClick={() => searchRef.current?.select()} type="button">
+                <Button onClick={() => searchRef.current?.select()} size="sm" variant="secondary">
                   <Caption>Edit search</Caption>
-                </button>
+                </Button>
               </div>
             )}
           </div>

@@ -1,4 +1,5 @@
 import { ToolError } from "../../lib/tool-framework/run.ts";
+import { bytesToBase64, bytesToBase64Url } from "../../lib/devtools/shared/encoding.ts";
 
 export const JWT_ALGORITHMS = ["HS256", "HS384", "HS512", "RS256", "ES256"] as const;
 export type JwtAlgorithm = (typeof JWT_ALGORITHMS)[number];
@@ -46,19 +47,6 @@ function getSubtle(): SubtleCrypto {
     );
   }
   return subtle;
-}
-
-export function bytesToBase64(bytes: Uint8Array): string {
-  const chunks: string[] = [];
-  const step = 0x8000;
-  for (let index = 0; index < bytes.length; index += step) {
-    chunks.push(String.fromCharCode(...bytes.subarray(index, index + step)));
-  }
-  return btoa(chunks.join(""));
-}
-
-export function bytesToBase64Url(bytes: Uint8Array): string {
-  return bytesToBase64(bytes).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
 
 export function utf8ToBase64Url(value: string): string {

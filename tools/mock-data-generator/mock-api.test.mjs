@@ -23,7 +23,7 @@ import {
   simulateCreateRecord,
   simulateDeleteRecord,
   simulateUpdateRecord,
-} from "../lib/mock-api/engine.ts";
+} from "./mockApi.ts";
 import {
   buildCacheControlHeader,
   MOCK_API_CORS_HEADERS,
@@ -32,9 +32,9 @@ import {
   mockOptionsResponse,
   mockRateLimitResponse,
   readJsonBodySafe,
-} from "../lib/mock-api/http.ts";
-import { createPrng, generateDataset, generateFromRegex } from "../tools/mock-data-generator/generator.ts";
-import { getPresetById } from "../tools/mock-data-generator/presets.ts";
+} from "./mockApiHttp.ts";
+import { createPrng, generateDataset, generateFromRegex } from "./generator.ts";
+import { getPresetById } from "./presets.ts";
 
 describe("Live Mock REST API — Schema Parsing & Caps", () => {
   it("prefers JSON parsed.seed over payload.settings.seed and falls back cleanly when omitted", () => {

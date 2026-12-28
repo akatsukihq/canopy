@@ -387,7 +387,9 @@ function SplitStack({
               inputHidden || (!dockHandlesCollapse && collapsed === "primary")
                 ? "hidden"
                 : previewHidden || secondaryInSheet || collapsed === "secondary"
-                  ? "flex min-h-0 flex-1 flex-col [&>*]:min-h-0 [&>*]:flex-1"
+                  ? // flex-auto, not flex-1: a child's own height stays a definite flex basis, so its
+                    // h-full descendants still resolve when the mobile shell is content-sized.
+                    "flex min-h-0 flex-1 flex-col [&>*]:min-h-0 [&>*]:flex-auto"
                   : "min-h-[260px] shrink-0",
             )}
             inert={inputHidden || undefined}
@@ -413,7 +415,7 @@ function SplitStack({
               previewHidden || (!dockHandlesCollapse && collapsed === "secondary")
                 ? "hidden"
                 : inputHidden || primaryInSheet || collapsed === "primary"
-                  ? "flex min-h-0 flex-1 flex-col [&>*]:min-h-0 [&>*]:flex-1"
+                  ? "flex min-h-0 flex-1 flex-col [&>*]:min-h-0 [&>*]:flex-auto"
                   : "min-h-[260px] shrink-0",
             )}
             inert={previewHidden || undefined}
@@ -657,7 +659,7 @@ function ScrollRegion({ accessibleName, children, className, tabIndex, ...props 
     <ScrollArea
       className={cn("min-h-0 min-w-0", className)}
       data-stack="scroll-region"
-      viewportClassName="overscroll-contain"
+      viewportClassName="min-[64rem]:overscroll-contain"
       viewportProps={{
         ...props,
         "aria-label": accessibleName,

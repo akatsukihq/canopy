@@ -1,8 +1,9 @@
+import { formatBytes } from "../../utils/bytes.ts";
 import { runFfmpegJob } from "../../lib/tool-framework/media/ffmpeg.ts";
 import { createOutputFilename } from "../../lib/tool-framework/media/validation.ts";
 import type { ToolResult } from "../../lib/tool-framework/result.ts";
 import { ToolError, type ToolRun } from "../../lib/tool-framework/run.ts";
-import { formatClockTimestamp, formatSecondsArg, parseTrimTimestamp } from "./timestamp.ts";
+import { formatSecondsArg, parseTimelineTimestamp } from "../../utils/mediaTimestamp.ts";
 
 type Settings = {
   readonly startTime: string;
@@ -16,6 +17,17 @@ const MIME_TO_EXT: Readonly<Record<string, string>> = {
   "video/quicktime": "mov",
 };
 
+function formatClockTimestamp(seconds: number): string {
+  const whole = Math.floor(seconds);
+  const fraction = seconds - whole;
+  const hrs = Math.floor(whole / 3600);
+  const mins = Math.floor((whole % 3600) / 60);
+  const secs = whole % 60;
+  const suffix = fraction >= 0.005 ? fraction.toFixed(2).slice(1).replace(/0+$/, "") : "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}${suffix}` : `${pad(mins)}:${pad(secs)}${suffix}`;
+}
+
 function resolveInputExt(name: string, mime: string): string {
   const dot = name.lastIndexOf(".");
   if (dot > 0 && dot < name.length - 1) {
@@ -26,18 +38,6 @@ function resolveInputExt(name: string, mime: string): string {
     if (ext) return ext;
   }
   return MIME_TO_EXT[mime.trim().toLowerCase()] ?? "mp4";
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
-  let value = bytes / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value.toFixed(value >= 100 ? 0 : 1).replace(/\.0$/, "")} ${units[unit]}`;
 }
 
 function formatDuration(seconds: number): string {
@@ -66,7 +66,7 @@ export const run: ToolRun<Settings> = async (ctx): Promise<ToolResult> => {
     });
   }
 
-  const startSeconds = parseTrimTimestamp(ctx.settings.startTime);
+  const startSeconds = parseTimelineTimestamp(ctx.settings.startTime);
   if (startSeconds === null) {
     throw new ToolError(
       "invalid-start-time",
@@ -79,7 +79,7 @@ export const run: ToolRun<Settings> = async (ctx): Promise<ToolResult> => {
     );
   }
 
-  const endSeconds = parseTrimTimestamp(ctx.settings.endTime);
+  const endSeconds = parseTimelineTimestamp(ctx.settings.endTime);
   if (endSeconds === null) {
     throw new ToolError(
       "invalid-end-time",

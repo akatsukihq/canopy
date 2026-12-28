@@ -3,14 +3,12 @@ import { describe, expect, test } from "vitest";
 
 import {
   browserPrefsStorage,
-  canFormatCodeLanguage,
-  canFormatLanguage,
   DEFAULT_EDITOR_PREFS,
   EDITOR_FONT_SIZES,
-  formatCodeSnippet,
   loadEditorPrefs,
   saveEditorPrefs,
 } from "@/lib/code-execution/editorPrefs.ts";
+import { canFormatCodeLanguage, formatCodeSnippet } from "@/lib/devtools/shared/code-format.ts";
 import { createProjectZip, toZipFileName } from "@/lib/code-execution/projectZip.ts";
 
 function createMemoryStorage(initial = {}) {
@@ -102,11 +100,11 @@ describe("canFormatCodeLanguage and formatCodeSnippet", () => {
       "sql",
     ]) {
       expect(canFormatCodeLanguage(lang)).toBe(true);
-      expect(canFormatLanguage(lang)).toBe(true);
+      expect(canFormatCodeLanguage(lang)).toBe(true);
     }
     for (const lang of ["python", "ruby", "bash", "plaintext", "c", "cpp", "rust", "go", ""]) {
       expect(canFormatCodeLanguage(lang)).toBe(false);
-      expect(canFormatLanguage(lang)).toBe(false);
+      expect(canFormatCodeLanguage(lang)).toBe(false);
     }
   });
 

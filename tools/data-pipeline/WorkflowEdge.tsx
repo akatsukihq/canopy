@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/components/button.tsx";
 import { BaseEdge, EdgeLabelRenderer, getSmoothStepPath, type Edge, type EdgeProps } from "@xyflow/react";
 import { X } from "lucide-react";
 import { memo, useState } from "react";
@@ -66,12 +67,15 @@ export const WorkflowEdge = memo(function WorkflowEdge({
           >
             <Tooltip>
               <TooltipTrigger asChild>
-                <button
-                  aria-label="Disconnect nodes"
+                <Button
+                  variant="outline"
+                  size="icon-xs"
                   className={cn(
-                    "flex size-5 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-[0_1px_3px_rgba(15,23,42,0.14)] ring-2 ring-white transition-colors hover:border-red-300 hover:bg-red-50 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35",
+                    "size-5 rounded-full hover:text-destructive",
                     selected && "border-primary/40 text-primary",
                   )}
+                  aria-label="Disconnect nodes"
+
                   onClick={(event) => {
                     event.stopPropagation();
                     data?.onDeleteEdge?.(id);
@@ -79,7 +83,7 @@ export const WorkflowEdge = memo(function WorkflowEdge({
                   type="button"
                 >
                   <X aria-hidden="true" className="size-3" strokeWidth={2.25} />
-                </button>
+                </Button>
               </TooltipTrigger>
               <TooltipContent>Disconnect</TooltipContent>
             </Tooltip>

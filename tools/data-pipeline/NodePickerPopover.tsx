@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/components/button.tsx";
 import { Plus, Search } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
@@ -7,7 +8,12 @@ import { Input, Popover, Tabs, TabsList, TabsTrigger } from "@/components/ui/ind
 import { cn } from "@/components/ui/lib/utils.ts";
 import { getCompatibleNextNodes, WORKFLOW_NODE_DEFINITIONS } from "./nodeCatalog.ts";
 import { getIconBadgeTone, WorkflowNodeIcon } from "./WorkflowNode.tsx";
-import { PORT_KIND_LABELS, type NodeFamily, type PortKind, type WorkflowNodeDefinition } from "./workflowTypes.ts";
+import {
+  PORT_KIND_LABELS,
+  type NodeFamily,
+  type PortKind,
+  type WorkflowNodeDefinition,
+} from "../../lib/workflow/workflowTypes.ts";
 
 const FAMILY_TABS: readonly { readonly id: "all" | NodeFamily; readonly label: string }[] = [
   { id: "all", label: "All" },
@@ -112,11 +118,13 @@ export function NodePickerContent({ className, contextSourceKind, onSelect, onCl
     const highlighted = flatIndex === safeActiveIndex;
     const outputKind = def.outputs[0]?.kind;
     return (
-      <button
+      <Button
+        variant="card-action"
         className={cn(
-          "flex w-full items-center gap-2.5 px-3 py-1.5 text-left transition-colors focus-visible:outline-none",
-          highlighted ? "bg-slate-100" : "hover:bg-slate-50",
+          "h-auto w-full justify-start gap-2.5 px-3 py-1.5 text-start font-normal whitespace-normal",
+          highlighted && "bg-accent",
         )}
+
         key={def.typeId}
         onClick={() => {
           onSelect(def.typeId);
@@ -145,7 +153,7 @@ export function NodePickerContent({ className, contextSourceKind, onSelect, onCl
             className={cn("size-3.5 shrink-0 transition-colors", highlighted ? "text-primary" : "text-slate-300")}
           />
         )}
-      </button>
+      </Button>
     );
   }
 
@@ -159,8 +167,11 @@ export function NodePickerContent({ className, contextSourceKind, onSelect, onCl
           <span className="truncate text-slate-500">
             Connect after <span className="font-medium text-slate-800">{PORT_KIND_LABELS[contextSourceKind]}</span>
           </span>
-          <button
-            className="shrink-0 font-medium text-primary transition-colors hover:text-primary/80"
+          <Button
+            variant="link"
+            size="xs"
+            className="shrink-0"
+
             onClick={() => {
               setShowAllInContext((prev) => !prev);
               setActiveIndex(0);
@@ -168,7 +179,7 @@ export function NodePickerContent({ className, contextSourceKind, onSelect, onCl
             type="button"
           >
             {showAllInContext ? "Compatible only" : "Show all"}
-          </button>
+          </Button>
         </div>
       ) : null}
 

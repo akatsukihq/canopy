@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import { useTranslations } from "next-intl";
 import {
   Alert,
@@ -108,18 +109,6 @@ function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
-  let value = bytes / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value.toFixed(value >= 100 ? 0 : 1).replace(/\.0$/, "")} ${units[unit]}`;
 }
 
 async function decodeBlobToTrack(blob: Blob, signal: AbortSignal): Promise<DecodedAudioTrack> {
@@ -1006,7 +995,7 @@ export default function AudioPodcastEditorWorkspace(props: WorkspaceProps) {
           ) : null}
           {primaryOutput && !props.running ? (
             <Badge className="shrink-0 text-[11px] font-medium" variant="secondary">
-              {formatConfig.label} · {formatFileSize(primaryOutput.size)}
+              {formatConfig.label} · {formatBytes(primaryOutput.size)}
             </Badge>
           ) : null}
         </div>
@@ -1356,15 +1345,18 @@ export default function AudioPodcastEditorWorkspace(props: WorkspaceProps) {
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <button
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  className="font-mono tabular-nums"
                   aria-label={`Waveform zoom ${zoom}x${zoom > 1 ? ", click to reset to 1x" : ""}`}
-                  className="inline-flex h-8 min-w-6 items-center justify-center rounded-md px-0.5 font-mono text-[11px] font-medium text-muted-foreground tabular-nums transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+
                   disabled={!activeTrack || zoom === 1}
                   onClick={() => setZoom(1)}
                   type="button"
                 >
                   {zoom}x
-                </button>
+                </Button>
               </TooltipTrigger>
               <TooltipContent>{zoom > 1 ? "Reset zoom to 1x" : "Zoom level (1x–16x)"}</TooltipContent>
             </Tooltip>
@@ -1708,13 +1700,16 @@ export default function AudioPodcastEditorWorkspace(props: WorkspaceProps) {
                       </FieldLabel>
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          <button
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            className="size-4"
                             aria-label="About playback speed"
-                            className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+
                             type="button"
                           >
                             <HelpCircle aria-hidden="true" className="size-3" />
-                          </button>
+                          </Button>
                         </TooltipTrigger>
                         <TooltipContent className="max-w-52">
                           Preserves natural voice pitch across 0.5x–2.0x.
@@ -1762,13 +1757,16 @@ export default function AudioPodcastEditorWorkspace(props: WorkspaceProps) {
                   <Overline className="block text-muted-foreground">Loudness</Overline>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        className="size-4"
                         aria-label="About loudness normalization"
-                        className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+
                         type="button"
                       >
                         <HelpCircle aria-hidden="true" className="size-3" />
-                      </button>
+                      </Button>
                     </TooltipTrigger>
                     <TooltipContent className="max-w-56">
                       Balances episode volume to industry loudness targets with true-peak limiting.

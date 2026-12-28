@@ -1,5 +1,5 @@
 import ts from "typescript-browser";
-import { CONSOLE_BRIDGE } from "../../lib/code-execution/webPreview.ts";
+import { CONSOLE_BRIDGE, TAILWIND_BROWSER_CDN } from "../../lib/code-execution/webPreview.ts";
 import {
   findEntryFile,
   isJsonFile,
@@ -8,7 +8,6 @@ import {
   parsePackageJsonDependencies,
   REACT_CORE_IMPORT_MAP,
   resolvePackageSpecifier,
-  TAILWIND_BROWSER_CDN,
   type ReactProject,
   type ReactProjectFile,
 } from "./files.ts";

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import { useTranslations } from "next-intl";
 import { ToolError, translateToolError } from "@/lib/tool-framework/run";
 
@@ -268,11 +269,7 @@ export function PdfFileWorkspace({
       className="h-full min-h-0 w-full"
       currentPage={currentPage}
       fileName={file?.name ?? t("mediaSourcePdf")}
-      fileSize={
-        file
-          ? `${(file.size / (file.size < 1_048_576 ? 1024 : 1_048_576)).toFixed(2)} ${file.size < 1_048_576 ? "KiB" : "MiB"}`
-          : undefined
-      }
+      fileSize={file ? formatBytes(file.size) : undefined}
       fit="page"
       onClose={fullScreen ? () => setExpanded(false) : undefined}
       onExpand={fullScreen ? undefined : () => setExpanded(true)}
@@ -545,7 +542,7 @@ export function PdfFileWorkspace({
                   <P>{pdfCount > 1 ? t("mediaPdfsReady", { count: pdfCount }) : t("mediaDownloadReady")}</P>
                   {primaryOutput && (
                     <Muted className="break-words">
-                      {primaryOutput.name} · {(primaryOutput.size / 1024).toFixed(1)} KiB
+                      {primaryOutput.name} · {formatBytes(primaryOutput.size)}
                     </Muted>
                   )}
                   <Muted>{t("mediaYourOriginalPdfIsUnchanged")}</Muted>
@@ -564,7 +561,7 @@ export function PdfFileWorkspace({
                   <Muted>{t("mediaYourPreviousOutputIsStillAvailableTo")}</Muted>
                   {primaryOutput && (
                     <Muted className="break-words">
-                      {primaryOutput.name} · {(primaryOutput.size / 1024).toFixed(1)} KiB
+                      {primaryOutput.name} · {formatBytes(primaryOutput.size)}
                     </Muted>
                   )}
                 </>
@@ -583,7 +580,7 @@ export function PdfFileWorkspace({
                       key={output.id}
                       icon={<FileText aria-hidden="true" />}
                       name={output.name}
-                      metadata={`${output.mime === "application/zip" ? t("mediaZipArchive") : "PDF"} · ${(output.size / 1024).toFixed(1)} KiB`}
+                      metadata={`${output.mime === "application/zip" ? t("mediaZipArchive") : "PDF"} · ${formatBytes(output.size)}`}
                       action={<ArtifactDownloadButton file={output} variant="toolbar" />}
                     />
                   ))}

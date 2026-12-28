@@ -10,7 +10,7 @@ import {
   type TeraBoxFileItem,
   type TeraBoxResolveResponse,
 } from "./contracts.ts";
-import { issueMediaCapability, tokenTtlMs } from "./tokens.ts";
+import { issueMediaCapability, tokenTtlMs } from "../../lib/downloaders/mediaTokens.ts";
 
 /**
  * Server-only TeraBox public share resolver.
@@ -197,6 +197,7 @@ async function fetchWithAllowedRedirects(
   headers: Record<string, string>,
   fetchImpl: FetchLike,
   signal?: AbortSignal,
+  formBody?: URLSearchParams,
 ): Promise<{ response: Response; finalUrl: string; cookieHeader: string }> {
   const { Cookie: initialCookie = "", ...baseHeaders } = headers;
   const cookieJar = parseCookieMap(initialCookie);
@@ -239,8 +240,9 @@ async function fetchWithAllowedRedirects(
     let response: Response;
     try {
       response = await fetchImpl(currentUrl, {
-        method: "GET",
-        headers: requestHeaders,
+        method: formBody ? "POST" : "GET",
+        headers: formBody ? { ...requestHeaders, "Content-Type": "application/x-www-form-urlencoded" } : requestHeaders,
+        body: formBody,
         redirect: "manual",
         signal: controller.signal,
       });
@@ -302,6 +304,18 @@ interface UpstreamShortUrlInfoPayload extends UpstreamListPayload {
   readonly shareid?: string | number;
   readonly uk?: string | number;
   readonly uk_str?: string;
+  readonly sign?: string;
+  readonly timestamp?: string | number;
+  readonly randsk?: string;
+}
+
+/** Share identity plus the short-lived sign/timestamp/randsk that /api/sharedownload accepts with it. */
+interface ShareDownloadAuth {
+  readonly shareId: string;
+  readonly uk: string;
+  readonly sign: string;
+  readonly timestamp: string;
+  readonly randsk: string | null;
 }
 
 function mapUpstreamErrno(errno: number, errmsg: string): TeraBoxResolverError {
@@ -376,11 +390,12 @@ function shareApiParams(context: ShareApiContext): URLSearchParams {
   return params;
 }
 
-/** GET a TeraBox share JSON API with the page session cookie and map non-zero errno/code to a resolver error. */
+/** Call a TeraBox share JSON API (GET, or POST with a form body) and map non-zero errno/code to a resolver error. */
 async function fetchShareApiJson<T extends UpstreamListPayload>(
   context: ShareApiContext,
   path: string,
   params: URLSearchParams,
+  formBody?: URLSearchParams,
 ): Promise<T> {
   if (context.password) params.set("pwd", context.password);
   const { response } = await fetchWithAllowedRedirects(
@@ -393,6 +408,7 @@ async function fetchShareApiJson<T extends UpstreamListPayload>(
     },
     context.fetchImpl,
     context.signal,
+    formBody,
   );
 
   if (!response.ok) {
@@ -424,20 +440,66 @@ async function fetchShareApiJson<T extends UpstreamListPayload>(
 }
 
 /** Root listing plus share identity (shareid/uk) the way TeraBox's own share page loads it. */
-async function fetchShortUrlInfo(
-  context: ShareApiContext,
-): Promise<{ entries: UpstreamListEntry[]; shareId: string | null; uk: string | null }> {
+async function fetchShortUrlInfo(context: ShareApiContext): Promise<{
+  entries: UpstreamListEntry[];
+  shareId: string | null;
+  uk: string | null;
+  downloadAuth: ShareDownloadAuth | null;
+}> {
   const params = shareApiParams(context);
   params.set("shorturl", `1${context.surl}`);
   params.set("root", "1");
   params.set("scene", "");
   const data = await fetchShareApiJson<UpstreamShortUrlInfoPayload>(context, "/api/shorturlinfo", params);
   const digits = (value: unknown) => (/^\d{1,32}$/.test(String(value ?? "")) ? String(value) : null);
+  const shareId = digits(data.shareid);
+  const uk = digits(data.uk_str) ?? digits(data.uk);
+  const sign = typeof data.sign === "string" && /^[A-Za-z0-9]{8,128}$/.test(data.sign) ? data.sign : null;
+  const timestamp = digits(data.timestamp);
+  const randsk = typeof data.randsk === "string" && data.randsk.length <= 512 ? data.randsk : null;
   return {
     entries: Array.isArray(data.list) ? data.list : [],
-    shareId: digits(data.shareid),
-    uk: digits(data.uk_str) ?? digits(data.uk),
+    shareId,
+    uk,
+    downloadAuth: shareId && uk && sign && timestamp ? { shareId, uk, sign, timestamp, randsk } : null,
   };
+}
+
+/**
+ * Per-file download links for a share in one POST /api/sharedownload, signed with shorturlinfo's sign/timestamp
+ * (the listing itself omits dlink). Best effort: any failure leaves the files without a dlink.
+ */
+async function fetchShareDownloadLinks(
+  context: ShareApiContext,
+  auth: ShareDownloadAuth,
+  fsIds: readonly string[],
+): Promise<Map<string, string>> {
+  const params = shareApiParams(context);
+  params.set("sign", auth.sign);
+  params.set("timestamp", auth.timestamp);
+  const body = new URLSearchParams({
+    encrypt: "0",
+    product: "share",
+    uk: auth.uk,
+    primaryid: auth.shareId,
+    fid_list: `[${fsIds.join(",")}]`,
+  });
+
+  const links = new Map<string, string>();
+  try {
+    // randsk proves an entered share password; decodeURIComponent throws on malformed input, so it stays in the try.
+    if (auth.randsk) body.set("extra", JSON.stringify({ sekey: decodeURIComponent(auth.randsk) }));
+    const data = await fetchShareApiJson<UpstreamListPayload>(context, "/api/sharedownload", params, body);
+    for (const entry of data.list ?? []) {
+      if (typeof entry.dlink === "string" && isSafeUpstreamUrl(entry.dlink))
+        links.set(String(entry.fs_id), entry.dlink);
+    }
+  } catch (error) {
+    if (context.signal?.aborted) throw error;
+    const code = error instanceof TeraBoxResolverError ? error.code : "network";
+    console.warn(`[terabox] sharedownload failed (${code}) for ${fsIds.length} file(s); files stay without dlink`);
+  }
+  return links;
 }
 
 /** Subfolder listing; /share/list now answers "need verify" for the share root, so it is only used with dir=. */
@@ -717,7 +779,19 @@ async function listShare(
     );
   }
 
-  return { session, surl, entries: collectedFiles, shareId: shareInfo.shareId, uk: shareInfo.uk };
+  const missingDlink = collectedFiles
+    .filter((entry) => !entry.dlink && /^\d{1,32}$/.test(String(entry.fs_id ?? "")))
+    .map((entry) => String(entry.fs_id));
+  const dlinks =
+    shareInfo.downloadAuth && missingDlink.length > 0
+      ? await fetchShareDownloadLinks(apiContext, shareInfo.downloadAuth, missingDlink)
+      : new Map<string, string>();
+  const entries = collectedFiles.map((entry) => {
+    const dlink = dlinks.get(String(entry.fs_id));
+    return dlink ? { ...entry, dlink } : entry;
+  });
+
+  return { session, surl, entries, shareId: shareInfo.shareId, uk: shareInfo.uk };
 }
 
 /** Start (and register) the one in-flight bootstrap for a cookie; only a successful bootstrap is cached. */

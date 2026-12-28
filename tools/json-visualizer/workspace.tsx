@@ -846,14 +846,17 @@ export default function JsonVisualizerWorkspace(props: WorkspaceProps) {
                             value={searchQuery}
                           />
                           {searchQuery ? (
-                            <button
+                            <Button
+                              variant="input-icon"
+                              size="icon-xs"
+                              className="absolute top-1/2 right-1 z-10 -translate-y-1/2"
                               aria-label="Clear graph search"
-                              className="absolute top-1/2 right-2 z-10 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+
                               onClick={() => setSearchQuery("")}
                               type="button"
                             >
                               <X aria-hidden="true" className="size-3.5" />
-                            </button>
+                            </Button>
                           ) : null}
                         </div>
 

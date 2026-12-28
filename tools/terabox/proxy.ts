@@ -1,18 +1,28 @@
 import { createHmac } from "node:crypto";
-import { isAllowedUpstreamHost, isSafeUpstreamUrl } from "./contracts.ts";
+import {
+  fetchFollowingSafeRedirects as fetchSafely,
+  fileStreamResponse,
+  jsonError,
+  MEDIA_CSP,
+  readBodyWithLimit,
+  safeRangeHeader,
+  streamThroughResponse,
+  type FetchLike,
+} from "../../lib/downloaders/mediaProxy.ts";
+import {
+  signSegmentUrl,
+  verifyMediaCapability,
+  verifySegmentSignature,
+  type StoredMediaRecord,
+} from "../../lib/downloaders/mediaTokens.ts";
+import { isSafeUpstreamUrl } from "./contracts.ts";
 import { isFirstPartyTeraBoxHost } from "./resolver.ts";
-import { signSegmentUrl, verifyMediaCapability, verifySegmentSignature, type StoredMediaRecord } from "./tokens.ts";
 
 /**
  * Streaming media proxy for signed TeraBox capability tokens.
  * Pipes bytes directly from TeraBox CDN to the browser (supports HTTP Range for video seeking)
  * without buffering or saving files to local disk.
  */
-
-const MAX_REDIRECTS = 8;
-const SAFE_RANGE_PATTERN = /^bytes=\d*-\d*$/;
-// Media is served from our origin, so sandbox it; PDFs are exempt because Chrome's viewer breaks under sandbox.
-const MEDIA_CSP = "sandbox; default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'";
 
 const MEDIA_UPSTREAM_HEADERS = {
   "User-Agent":
@@ -28,7 +38,6 @@ const SEGMENT_ROUTE = "/api/downloads/terabox/segment";
 // Public key embedded in TeraBox's web player; /share/streaming expects sign = HMAC(key, clienttype + channel + browserid + ts).
 const TERABOX_STREAM_SIGN_KEY = "iuuPc64E4Fhn0rTXEzrnbLph0o5qyEEa";
 
-type FetchLike = typeof fetch;
 export type HlsQuality = "360" | "480";
 
 const PREVIEW_MAX_SECONDS = 60;
@@ -51,10 +60,6 @@ function finishedPlaylistSeconds(playlist: string): number | null {
   return total;
 }
 
-function jsonError(code: string, error: string, status: number): Response {
-  return Response.json({ code, error }, { status, headers: { "Cache-Control": "no-store" } });
-}
-
 function upstreamStatusError(status: number): Response {
   return status === 403 || status === 410
     ? jsonError(
@@ -65,18 +70,9 @@ function upstreamStatusError(status: number): Response {
     : jsonError("UPSTREAM_FAILED", `TeraBox returned HTTP ${status} while streaming this file.`, 502);
 }
 
-function sanitizeDownloadFilename(name: string): { ascii: string; encoded: string } {
-  const cleaned = name.replace(/[\r\n"/\\]/g, "_").trim() || "download";
-  const ascii = cleaned.replace(/[^\x20-\x7e]/g, "_");
-  return { ascii: ascii || "download", encoded: encodeURIComponent(cleaned) };
-}
-
-/**
- * Fetch an allowlisted upstream URL, following redirects manually (http→https upgrade for allowlisted hosts,
- * every hop re-checked). The cookie, when given, is only ever sent to first-party TeraBox hosts.
- */
-async function fetchFollowingSafeRedirects(
-  initialUrl: string,
+/** Redirect-following fetch with TeraBox host policy and browser-like upstream headers. */
+function fetchFollowingSafeRedirects(
+  url: string,
   options: {
     readonly method: "GET" | "HEAD";
     readonly cookieHeader: string | null;
@@ -84,47 +80,13 @@ async function fetchFollowingSafeRedirects(
     readonly fetchImpl: FetchLike;
     readonly signal: AbortSignal;
   },
-): Promise<{ response: Response; finalUrl: string }> {
-  let currentUrl = initialUrl;
-
-  for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-    if (!isSafeUpstreamUrl(currentUrl)) {
-      throw new Error("Blocked redirect to an untrusted host.");
-    }
-
-    const headers = new Headers(MEDIA_UPSTREAM_HEADERS);
-    if (options.cookieHeader && isFirstPartyTeraBoxHost(new URL(currentUrl).hostname)) {
-      headers.set("Cookie", options.cookieHeader);
-    }
-    if (options.rangeHeader) headers.set("Range", options.rangeHeader);
-
-    const response = await options.fetchImpl(currentUrl, {
-      method: options.method,
-      headers,
-      redirect: "manual",
-      signal: options.signal,
-    });
-
-    if (response.status >= 300 && response.status < 400) {
-      const location = response.headers.get("location");
-      if (!location) return { response, finalUrl: currentUrl };
-      const nextUrl = new URL(location, currentUrl);
-      if (nextUrl.protocol === "http:" && isAllowedUpstreamHost(nextUrl.hostname)) {
-        nextUrl.protocol = "https:";
-      }
-      currentUrl = nextUrl.toString();
-      continue;
-    }
-
-    return { response, finalUrl: currentUrl };
-  }
-
-  throw new Error("Too many upstream redirects.");
-}
-
-function safeRangeHeader(rangeHeader: string | null): string | null {
-  const trimmed = rangeHeader?.trim();
-  return trimmed && SAFE_RANGE_PATTERN.test(trimmed) ? trimmed : null;
+) {
+  return fetchSafely(url, {
+    ...options,
+    upstreamHeaders: MEDIA_UPSTREAM_HEADERS,
+    isAllowedUrl: isSafeUpstreamUrl,
+    isCookieHost: isFirstPartyTeraBoxHost,
+  });
 }
 
 /** Append TeraBox's time-bound sign/timestamp to a stored /share/streaming URL. */
@@ -142,24 +104,6 @@ export function signStreamingUrl(
   url.searchParams.set("sign", sign);
   url.searchParams.set("timestamp", timestamp);
   return url.toString();
-}
-
-async function readBodyWithLimit(response: Response, maxBytes: number): Promise<string | null> {
-  if (!response.body) return "";
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
 /**
@@ -307,32 +251,11 @@ export async function handleTeraBoxMediaRequest(options: {
 
   if (!upstream.ok && upstream.status !== 206) return upstreamStatusError(upstream.status);
 
-  const headers = new Headers({
-    "Cache-Control": "private, no-store",
-    "X-Content-Type-Options": "nosniff",
-    "Accept-Ranges": "bytes",
-  });
-
   // Never trust upstream Content-Type for stream/download: record.mime comes from the extension allowlist.
-  headers.set("Content-Type", record.mime);
-  if (record.mime !== "application/pdf") headers.set("Content-Security-Policy", MEDIA_CSP);
-
-  const { ascii, encoded } = sanitizeDownloadFilename(record.fileName);
-  if (record.mode === "download") {
-    headers.set("Content-Disposition", `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`);
-  } else {
-    headers.set("Content-Disposition", `inline; filename="${ascii}"; filename*=UTF-8''${encoded}`);
-  }
-
-  const contentRange = upstream.headers.get("content-range");
-  if (contentRange) headers.set("Content-Range", contentRange);
-
-  const contentLength = upstream.headers.get("content-length");
-  if (contentLength) headers.set("Content-Length", contentLength);
-
-  return new Response(options.method === "HEAD" ? null : upstream.body, {
-    status: upstream.status,
-    headers,
+  return fileStreamResponse(upstream, options.method, {
+    mime: record.mime,
+    fileName: record.fileName,
+    download: record.mode === "download",
   });
 }
 
@@ -396,10 +319,5 @@ export async function handleTeraBoxSegmentRequest(options: {
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": MEDIA_CSP,
   });
-  const contentLength = upstream.headers.get("content-length");
-  if (contentLength) headers.set("Content-Length", contentLength);
-  const contentRange = upstream.headers.get("content-range");
-  if (contentRange) headers.set("Content-Range", contentRange);
-
-  return new Response(options.method === "HEAD" ? null : upstream.body, { status: upstream.status, headers });
+  return streamThroughResponse(upstream, options.method, headers);
 }

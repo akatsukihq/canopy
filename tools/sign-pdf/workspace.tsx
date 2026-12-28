@@ -302,8 +302,9 @@ function SignSettings({
                       isSelected ? "bg-accent" : "hover:bg-muted/50"
                     }`}
                   >
-                    <button
-                      className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    <Button
+                      variant="card-action"
+                      className="h-auto min-w-0 flex-1 justify-start text-start font-normal"
                       type="button"
                       onClick={() => {
                         helpers.goToPage(item.pageIndex + 1);
@@ -317,7 +318,7 @@ function SignSettings({
                         {toolText(kindLabelKey(item.kind))}
                       </span>
                       <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{snippet}</span>
-                    </button>
+                    </Button>
                     <div className="flex shrink-0 items-center gap-0.5">
                       {pages.length > 1 && (
                         <Tooltip>

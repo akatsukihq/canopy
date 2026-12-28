@@ -464,11 +464,11 @@ function ToolGroup({
         return (
           <div className="border-b border-border last:border-b-0" key={category}>
             {showCategoryHeader ? (
-              <button
+              <Button
                 aria-expanded={!collapsed}
-                className="flex min-h-9 w-full items-center gap-2 border-b border-border bg-card px-4 text-left outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                className="w-full justify-start px-4 text-start font-normal"
                 onClick={() => toggleCategory(category)}
-                type="button"
+                variant="card-action"
               >
                 <ChevronDown
                   aria-hidden="true"
@@ -476,7 +476,7 @@ function ToolGroup({
                 />
                 <Caption className="text-foreground">{category}</Caption>
                 <Caption className="text-muted-foreground">{categoryItems.length}</Caption>
-              </button>
+              </Button>
             ) : null}
             {!collapsed ? (
               <OrderableList
@@ -512,18 +512,16 @@ function RailItem({
   onClick: () => void;
 }) {
   return (
-    <button
+    <Button
       aria-pressed={active}
-      className={`flex h-9 w-full items-center gap-2 rounded-md px-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
-        active ? "bg-accent text-primary" : "text-foreground hover:bg-card"
-      }`}
+      className="w-full justify-start text-start font-normal"
       onClick={onClick}
-      type="button"
+      variant="card-action"
     >
       <Icon aria-hidden="true" className="size-4 shrink-0" />
       <Text className="truncate">{label}</Text>
       <Caption className="ml-auto text-current opacity-70">{count}</Caption>
-    </button>
+    </Button>
   );
 }
 

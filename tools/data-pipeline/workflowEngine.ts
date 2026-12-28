@@ -1,3 +1,4 @@
+import { formatBytes } from "../../utils/bytes.ts";
 import { ArtifactStorageError, cleanupArtifactJobWithRetry } from "../../lib/tool-framework/artifacts.ts";
 import { ToolError } from "../../lib/tool-framework/run.ts";
 import { detectValueSummary } from "./detect.ts";
@@ -6,7 +7,6 @@ import { buildMissingInputError, buildWrongKindError, formatNodeError, isLikelyB
 import { getNodeDefinition } from "./nodeCatalog.ts";
 import {
   bytesValue,
-  formatBytes,
   getDefaultParams,
   getOperation,
   PipelineOperationError,
@@ -38,7 +38,7 @@ import {
   type WorkflowNodeDefinition,
   type WorkflowNodeRecord,
   type WorkflowRunSnapshot,
-} from "./workflowTypes.ts";
+} from "../../lib/workflow/workflowTypes.ts";
 
 export { buildBundleZip } from "./toolAdapter.ts";
 

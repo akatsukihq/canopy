@@ -246,9 +246,12 @@ function ErdTableNode(props: NodeProps<ErdTableNodeType>) {
           <span className="rounded-full border border-border/70 bg-card px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
             {table.columns.length}
           </span>
-          <button
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="nodrag size-5 opacity-0 group-hover/node:opacity-100 focus-visible:opacity-100"
             aria-label={`Add column to ${table.name}`}
-            className="nodrag inline-flex size-5 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-foreground group-hover/node:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+
             onClick={(event) => {
               event.stopPropagation();
               openAddColumn(table.name);
@@ -256,7 +259,7 @@ function ErdTableNode(props: NodeProps<ErdTableNodeType>) {
             type="button"
           >
             <Plus className="size-3" />
-          </button>
+          </Button>
         </span>
       </div>
 
@@ -417,9 +420,12 @@ function ErdRelationEdge(props: EdgeProps<ErdRelationEdgeType>) {
               {relation.cardinality}
             </span>
             <span>{`${relation.fromColumn} → ${relation.toTable}.${relation.toColumn}`}</span>
-            <button
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="ml-0.5 size-4"
               aria-label={`Remove relationship ${relation.fromTable}.${relation.fromColumn} to ${relation.toTable}.${relation.toColumn}`}
-              className="ml-0.5 inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+
               onClick={(event) => {
                 event.stopPropagation();
                 removeRelation(relation.id);
@@ -427,7 +433,7 @@ function ErdRelationEdge(props: EdgeProps<ErdRelationEdgeType>) {
               type="button"
             >
               <X className="size-2.5" />
-            </button>
+            </Button>
           </div>
         </EdgeLabelRenderer>
       ) : null}
@@ -1466,46 +1472,43 @@ export default function ErdStudioWorkspace(props: WorkspaceProps) {
                                 className="flex h-7 shrink-0 items-center rounded-md bg-muted/70 p-0.5"
                                 role="group"
                               >
-                                <button
+                                <Button
+                                  variant="card-action"
+                                  size="xs"
+                                  className="h-6 font-mono"
                                   aria-label={`Toggle primary key for column ${idx + 1}`}
                                   aria-pressed={col.primaryKey}
-                                  className={`h-6 rounded-[4px] px-1.5 font-mono text-[11px] font-medium transition-colors ${
-                                    col.primaryKey
-                                      ? "bg-card text-primary shadow-2xs ring-1 ring-border"
-                                      : "text-muted-foreground hover:text-foreground"
-                                  }`}
+
                                   onClick={() => updateDraftColumn(col.id, { primaryKey: !col.primaryKey })}
                                   type="button"
                                 >
                                   PK
-                                </button>
-                                <button
+                                </Button>
+                                <Button
+                                  variant="card-action"
+                                  size="xs"
+                                  className="h-6 font-mono"
                                   aria-label={`Toggle not null for column ${idx + 1}`}
                                   aria-pressed={col.notNull || col.primaryKey}
-                                  className={`h-6 rounded-[4px] px-1.5 font-mono text-[11px] font-medium transition-colors ${
-                                    col.notNull || col.primaryKey
-                                      ? "bg-card text-foreground shadow-2xs ring-1 ring-border"
-                                      : "text-muted-foreground hover:text-foreground"
-                                  }`}
+
                                   disabled={col.primaryKey}
                                   onClick={() => updateDraftColumn(col.id, { notNull: !col.notNull })}
                                   type="button"
                                 >
                                   NN
-                                </button>
-                                <button
+                                </Button>
+                                <Button
+                                  variant="card-action"
+                                  size="xs"
+                                  className="h-6 font-mono"
                                   aria-label={`Toggle unique for column ${idx + 1}`}
                                   aria-pressed={col.unique}
-                                  className={`h-6 rounded-[4px] px-1.5 font-mono text-[11px] font-medium transition-colors ${
-                                    col.unique
-                                      ? "bg-card text-foreground shadow-2xs ring-1 ring-border"
-                                      : "text-muted-foreground hover:text-foreground"
-                                  }`}
+
                                   onClick={() => updateDraftColumn(col.id, { unique: !col.unique })}
                                   type="button"
                                 >
                                   UQ
-                                </button>
+                                </Button>
                               </div>
 
                               <Button
@@ -1645,15 +1648,12 @@ export default function ErdStudioWorkspace(props: WorkspaceProps) {
                       ) : null}
                     </div>
 
-                    <button
+                    <Button
+                      variant={lintErrorCount > 0 ? "danger-subtle" : "outline"}
+                      size="xs"
+                      className="h-6 rounded-full"
                       aria-expanded={showLintDrawer}
-                      className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 font-caption text-[11px] font-semibold transition-colors ${
-                        lintIssues.length === 0
-                          ? "border-success/30 bg-success/10 text-success"
-                          : lintErrorCount > 0
-                            ? "border-destructive/30 bg-destructive/10 text-destructive"
-                            : "border-warning/40 bg-warning/15 text-foreground"
-                      }`}
+
                       onClick={() => setShowLintDrawer((prev) => !prev)}
                       type="button"
                     >
@@ -1667,7 +1667,7 @@ export default function ErdStudioWorkspace(props: WorkspaceProps) {
                           ? "0 lint issues"
                           : `${lintIssues.length} lint ${lintIssues.length === 1 ? "issue" : "issues"}`}
                       </span>
-                    </button>
+                    </Button>
                   </div>
 
                   {/* Collapsible Schema Lint Panel */}
@@ -1687,13 +1687,16 @@ export default function ErdStudioWorkspace(props: WorkspaceProps) {
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <span className="font-medium text-foreground">{issue.message}</span>
-                                <button
-                                  className="shrink-0 font-mono text-[10px] font-semibold text-primary hover:underline"
+                                <Button
+                                  variant="link"
+                                  size="xs"
+                                  className="shrink-0 font-mono"
+
                                   onClick={() => setSelectedTableName(issue.table)}
                                   type="button"
                                 >
                                   Focus
-                                </button>
+                                </Button>
                               </div>
                               <Muted className="mt-0.5 block text-[11px]">{issue.suggestion}</Muted>
                             </li>
@@ -1736,9 +1739,11 @@ export default function ErdStudioWorkspace(props: WorkspaceProps) {
                 {/* Table Inspector Drawer (slides over right side of canvas when a table is selected) */}
                 {selectedTableObj ? (
                   <>
-                    <button
+                    <Button
+                      variant="ghost"
+                      className="absolute inset-0 z-20 h-auto w-full rounded-none bg-foreground/20 hover:bg-foreground/20 md:hidden"
                       aria-label="Close table inspector"
-                      className="absolute inset-0 z-20 bg-foreground/20 backdrop-blur-[1px] md:hidden"
+
                       onClick={() => setSelectedTableName(null)}
                       type="button"
                     />
@@ -1789,52 +1794,52 @@ export default function ErdStudioWorkspace(props: WorkspaceProps) {
                                 </div>
                                 <div className="mt-1.5 flex items-center justify-between gap-1">
                                   <div className="flex items-center gap-1">
-                                    <button
-                                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                                        col.primaryKey
-                                          ? "bg-primary text-primary-foreground"
-                                          : "bg-muted text-muted-foreground hover:text-foreground"
-                                      }`}
+                                    <Button
+                                      variant={col.primaryKey ? "default" : "secondary"}
+                                      size="xs"
+                                      className="h-5 px-1.5 font-mono text-[10px]"
+
                                       onClick={() =>
                                         handleToggleColumnFlag(selectedTableObj.name, col.name, "primaryKey")
                                       }
                                       type="button"
                                     >
                                       PK
-                                    </button>
-                                    <button
-                                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                                        !col.nullable
-                                          ? "bg-foreground text-background"
-                                          : "bg-muted text-muted-foreground hover:text-foreground"
-                                      }`}
+                                    </Button>
+                                    <Button
+                                      variant={!col.nullable ? "default" : "secondary"}
+                                      size="xs"
+                                      className="h-5 px-1.5 font-mono text-[10px]"
+
                                       onClick={() =>
                                         handleToggleColumnFlag(selectedTableObj.name, col.name, "nullable")
                                       }
                                       type="button"
                                     >
                                       NN
-                                    </button>
-                                    <button
-                                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                                        col.unique
-                                          ? "bg-primary/15 text-primary"
-                                          : "bg-muted text-muted-foreground hover:text-foreground"
-                                      }`}
+                                    </Button>
+                                    <Button
+                                      variant={col.unique ? "default" : "secondary"}
+                                      size="xs"
+                                      className="h-5 px-1.5 font-mono text-[10px]"
+
                                       onClick={() => handleToggleColumnFlag(selectedTableObj.name, col.name, "unique")}
                                       type="button"
                                     >
                                       UQ
-                                    </button>
+                                    </Button>
                                   </div>
-                                  <button
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    className="size-5"
                                     aria-label={`Remove column ${col.name}`}
-                                    className="rounded p-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+
                                     onClick={() => handleRemoveColumn(selectedTableObj.name, col.name)}
                                     type="button"
                                   >
                                     <Trash2 className="size-3" />
-                                  </button>
+                                  </Button>
                                 </div>
                                 {col.references ? (
                                   <div className="mt-1 flex items-center gap-1 font-mono text-[10px] text-success">
@@ -2084,13 +2089,15 @@ export default function ErdStudioWorkspace(props: WorkspaceProps) {
                         ⌘/Ctrl+Enter
                       </span>
                     </span>
-                    <button
-                      className="text-[11px] font-medium text-primary hover:underline"
+                    <Button
+                      variant="link"
+                      size="xs"
+
                       onClick={() => updateSandboxQuery(generateDefaultSampleQuery(graph))}
                       type="button"
                     >
                       Generate JOIN query
-                    </button>
+                    </Button>
                   </div>
                   <div className="min-h-0 flex-1 overflow-hidden">
                     <CodeEditor

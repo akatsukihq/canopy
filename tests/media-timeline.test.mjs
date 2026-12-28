@@ -5,11 +5,11 @@ import {
   detectTimelineRangeMode,
   formatSettingTimestamp,
   formatTimecode,
-  parseTimelineTimestamp,
   readTimelineRange,
   resolveMediaKind,
   slideTimelineRange,
 } from "../lib/tool-framework/media/timeline.ts";
+import { parseTimelineTimestamp } from "../utils/mediaTimestamp.ts";
 
 test("resolveMediaKind detects video, audio, and image from MIME and filename", () => {
   expect(resolveMediaKind({ type: "video/quicktime", name: "Screen Recording.mov" })).toBe("video");

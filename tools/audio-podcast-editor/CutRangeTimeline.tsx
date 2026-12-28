@@ -282,15 +282,12 @@ export function CutRangeTimeline({
                 return (
                   <Tooltip key={cut.id}>
                     <TooltipTrigger asChild>
-                      <button
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        className={cn("shrink-0", !cut.enabled && "line-through opacity-55")}
                         aria-pressed={isSelected}
-                        className={cn(
-                          "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-[11.5px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
-                          isSelected
-                            ? "border-primary/50 bg-primary/10 text-primary shadow-[0_1px_2px_rgba(0,102,255,0.08)]"
-                            : "border-border bg-card text-foreground/80 hover:border-primary/35 hover:bg-primary/5 hover:text-foreground",
-                          !cut.enabled && "opacity-55 line-through",
-                        )}
+
                         disabled={disabled}
                         onClick={() => {
                           onSelectCut(cut.id);
@@ -314,7 +311,7 @@ export function CutRangeTimeline({
                         >
                           −{spanSec.toFixed(1)}s
                         </span>
-                      </button>
+                      </Button>
                     </TooltipTrigger>
                     <TooltipContent side="top">
                       {cutName} ({sourceLabel}) · {formatTimecode(cut.start)} – {formatTimecode(cut.end)} (−
@@ -470,14 +467,15 @@ export function CutRangeTimeline({
                   return (
                     <Tooltip key={cut.id}>
                       <TooltipTrigger asChild>
-                        <button
-                          aria-label={`Select ${cutName} (${formatTimecode(cut.start)} to ${formatTimecode(cut.end)})`}
+                        <Button
+                          variant="outline"
+                          size="xs"
                           className={cn(
-                            "absolute inset-y-1 z-[6] flex cursor-pointer items-center justify-center overflow-hidden rounded-md px-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                            cut.enabled
-                              ? "border border-primary/40 bg-primary/15 text-primary/90 hover:border-primary/70 hover:bg-primary/22"
-                              : "border border-dashed border-muted-foreground/55 bg-muted/60 text-muted-foreground opacity-70 hover:opacity-95",
+                            "absolute inset-y-1 z-[6] h-auto overflow-hidden px-1.5",
+                            !cut.enabled && "border-dashed opacity-70",
                           )}
+                          aria-label={`Select ${cutName} (${formatTimecode(cut.start)} to ${formatTimecode(cut.end)})`}
+
                           disabled={disabled}
                           onClick={(event) => {
                             event.stopPropagation();
@@ -499,7 +497,7 @@ export function CutRangeTimeline({
                               {chipPx >= 88 ? `${cutName} · −${spanSec.toFixed(1)}s` : `−${spanSec.toFixed(1)}s`}
                             </span>
                           ) : null}
-                        </button>
+                        </Button>
                       </TooltipTrigger>
                       <TooltipContent side="top">
                         {cutName} ({sourceLabel}) · {formatTimecode(cut.start)} – {formatTimecode(cut.end)} (−

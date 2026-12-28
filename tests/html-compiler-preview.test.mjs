@@ -6,7 +6,7 @@ import vm from "node:vm";
 const { test } = await import(process.env.VITEST ? "vitest" : "node:test");
 
 import { buildDocument, parseWebFiles, stringifyWebFiles, WEB_STARTER } from "../tools/html-compiler/files.ts";
-import { resolvePreviewOrigin } from "../tools/html-compiler/previewOrigin.ts";
+import { resolvePreviewOrigin } from "../lib/code-execution/webPreview.ts";
 
 function extractConsoleBridge(doc) {
   const match = doc.match(/<head>[\s\S]*?<script>([\s\S]*?)<\/script>/i);

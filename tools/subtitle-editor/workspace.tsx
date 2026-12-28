@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import {
   Alert,
   AlertDescription,
@@ -160,18 +161,6 @@ function resolveVideoExt(file: File): string {
   if (file.type === "video/webm") return "webm";
   if (file.type === "video/quicktime") return "mov";
   return "mp4";
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
-  let value = bytes / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value.toFixed(value >= 100 ? 0 : 1).replace(/\.0$/, "")} ${units[unit]}`;
 }
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -1364,14 +1353,16 @@ export default function SubtitleEditorWorkspace(props: WorkspaceProps) {
                   />
                   <CaptionPreviewOverlay cue={activeCue} stageHeight={stageHeight} style={style} />
                   {!playing && !exportRunning && videoDuration > 0 ? (
-                    <button
+                    <Button
+                      variant="strong"
+                      size="icon-lg"
                       aria-label="Play video"
-                      className="pointer-events-auto absolute grid size-12 place-items-center rounded-full bg-black/55 text-white shadow-lg ring-1 ring-white/20 backdrop-blur-xs transition-transform hover:scale-105 hover:bg-black/75 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      className="pointer-events-auto absolute rounded-full"
                       onClick={togglePlay}
                       type="button"
                     >
                       <Play aria-hidden="true" className="ml-0.5 size-5 fill-current" />
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
               ) : (

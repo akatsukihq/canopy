@@ -4,7 +4,7 @@
  * `describeCron` validation pass, and the same optional trailing `Label:` line.
  */
 
-import { describeCron } from "../../lib/devtools/shared/datetime.ts";
+import { describeCron } from "../../lib/devtools/shared/cron.ts";
 import type { ToolResult } from "../../lib/tool-framework/result.ts";
 import type { ToolRun } from "../../lib/tool-framework/run.ts";
 

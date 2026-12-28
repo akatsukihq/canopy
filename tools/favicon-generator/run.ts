@@ -1,3 +1,4 @@
+import { formatBytes } from "../../utils/bytes.ts";
 import { validateDecodedImageDimensions, validateImageSelection } from "../../lib/tool-framework/media/validation.ts";
 import type { ToolResult } from "../../lib/tool-framework/result.ts";
 import { ToolError, type ToolRun } from "../../lib/tool-framework/run.ts";
@@ -31,14 +32,6 @@ function sanitizeColor(value: string, fallback: string): string {
 
 function escapeHtmlAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1_000) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
-  const unit = Math.min(Math.floor(Math.log(bytes) / Math.log(1_000)), units.length);
-  const value = bytes / 1_000 ** unit;
-  return `${value.toFixed(1).replace(/\.0$/, "")} ${units[unit - 1]}`;
 }
 
 async function decodeImageFile(file: File): Promise<DecodedSource> {

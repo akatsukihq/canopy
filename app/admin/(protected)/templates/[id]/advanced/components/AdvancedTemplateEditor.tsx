@@ -1575,13 +1575,13 @@ export default function AdvancedTemplateEditor({ template }: { template: Advance
                       {visibleTools.map((tool) => {
                         const Icon = tool.icon;
                         return (
-                          <button
+                          <Button
                             aria-label={`Add ${tool.label}`}
-                            className="group flex h-10 w-full items-center gap-2 rounded-lg px-1.5 text-left outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                             disabled={!designerReady}
                             key={tool.pluginKey}
                             onClick={() => addElement(tool)}
-                            type="button"
+                            className="group h-10 w-full justify-start gap-2 px-1.5 text-start font-normal"
+                            variant="card-action"
                           >
                             <span className="grid size-7 shrink-0 place-items-center rounded text-foreground group-hover:text-accent-foreground">
                               <Icon aria-hidden="true" size={15} />
@@ -1599,7 +1599,7 @@ export default function AdvancedTemplateEditor({ template }: { template: Advance
                               className="shrink-0 text-muted-foreground group-hover:text-accent-foreground"
                               size={13}
                             />
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>
@@ -1631,24 +1631,26 @@ export default function AdvancedTemplateEditor({ template }: { template: Advance
                       state.isDragging ? "border-primary bg-primary/5 shadow-md" : "border-border bg-card"
                     }`}
                   >
-                    <button
+                    <Button
                       {...state.attributes}
                       {...state.listeners}
                       aria-label={`Reorder ${item.schema.name}`}
-                      className="grid size-4 shrink-0 touch-none place-items-center text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       ref={state.setActivatorNodeRef}
-                      type="button"
+                      className="size-4 shrink-0 touch-none"
+                      size="icon-xs"
+                      variant="ghost"
                     >
                       <GripVertical aria-hidden="true" size={12} />
-                    </button>
+                    </Button>
                     <Type aria-hidden="true" className="shrink-0" size={13} />
-                    <button
-                      className="min-w-0 flex-1 truncate text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    <Button
                       onClick={() => selectLayer(item)}
-                      type="button"
+                      className="min-w-0 flex-1 justify-start truncate text-start font-normal"
+                      size="xs"
+                      variant="card-action"
                     >
                       <Caption>{item.schema.name}</Caption>
-                    </button>
+                    </Button>
                     <Overline className="mr-1 max-w-20 shrink-0 truncate text-muted-foreground">
                       {item.schema.type}
                     </Overline>
@@ -1690,15 +1692,15 @@ export default function AdvancedTemplateEditor({ template }: { template: Advance
                       return (
                         <div className="min-w-0 w-full rounded-lg border border-border bg-card p-2" key={field.key}>
                           <div className="flex items-center gap-2">
-                            <button
+                            <Button
                               aria-expanded={expandedBindingKey === field.key}
-                              className="min-w-0 flex-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               onClick={() => setExpandedBindingKey((key) => (key === field.key ? null : field.key))}
-                              type="button"
+                              className="h-auto min-w-0 flex-1 flex-col items-start text-start font-normal"
+                              variant="card-action"
                             >
                               <Caption className="block truncate text-foreground">{field.label}</Caption>
                               <Caption className="block mt-0.5 truncate text-muted-foreground">{field.key}</Caption>
-                            </button>
+                            </Button>
                             <Button
                               className="h-6 px-2"
                               disabled={!selectedSchema || !compatible}
@@ -2215,13 +2217,9 @@ export default function AdvancedTemplateEditor({ template }: { template: Advance
           <div className="min-h-0 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-3 pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
               <Overline>Document pages</Overline>
-              <button
-                className="text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={addPage}
-                type="button"
-              >
+              <Button onClick={addPage} className="h-auto p-0" size="xs" variant="link">
                 <Caption>+ Add</Caption>
-              </button>
+              </Button>
             </div>
             <div className="mt-2 flex h-9 items-center rounded-lg border border-border bg-muted/60 p-1">
               <Button
@@ -2235,16 +2233,17 @@ export default function AdvancedTemplateEditor({ template }: { template: Advance
               >
                 <ChevronDown aria-hidden="true" className="rotate-90" size={13} strokeWidth={1.75} />
               </Button>
-              <button
-                className="min-w-0 flex-1 truncate text-center outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              <Button
                 onClick={() => goToPage(currentPage)}
-                type="button"
+                className="min-w-0 flex-1 truncate font-normal"
+                size="xs"
+                variant="card-action"
               >
                 <Caption>Page </Caption>
                 <Caption>{currentPage + 1}</Caption>
                 <Caption> of </Caption>
                 <Caption>{pageCount}</Caption>
-              </button>
+              </Button>
               <Button
                 aria-label="Next document page"
                 className="size-7 shrink-0"
@@ -2276,11 +2275,11 @@ export default function AdvancedTemplateEditor({ template }: { template: Advance
                   }`}
                   key={`page-${index}`}
                 >
-                  <button
+                  <Button
                     aria-current={currentPage === index ? "page" : undefined}
-                    className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     onClick={() => goToPage(index)}
-                    type="button"
+                    className="h-auto min-w-0 flex-1 justify-start gap-2 text-start font-normal"
+                    variant="card-action"
                   >
                     <Text
                       className={`grid h-8 w-7 shrink-0 place-items-center rounded border bg-card ${
@@ -2293,25 +2292,26 @@ export default function AdvancedTemplateEditor({ template }: { template: Advance
                       <Caption className="block truncate">Page {index + 1}</Caption>
                       <Caption className="block truncate text-muted-foreground">{page.length} elements</Caption>
                     </span>
-                  </button>
+                  </Button>
                   <div className="flex shrink-0 items-center gap-0.5">
-                    <button
+                    <Button
                       aria-label={`Duplicate page ${index + 1}`}
-                      className="grid size-6 place-items-center rounded text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
                       onClick={() => duplicatePage(index)}
-                      type="button"
+                      className="size-6"
+                      size="icon-xs"
+                      variant="ghost"
                     >
                       <FilePlus2 aria-hidden="true" size={12} strokeWidth={1.75} />
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       aria-label={`Remove page ${index + 1}`}
-                      className="grid size-8 place-items-center rounded-lg text-muted-foreground outline-none hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
                       disabled={pageCount === 1}
                       onClick={() => setPendingPageRemoval(index)}
-                      type="button"
+                      size="icon-xs"
+                      variant="ghost"
                     >
                       <X aria-hidden="true" size={12} strokeWidth={1.75} />
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ))}
@@ -2931,12 +2931,12 @@ export default function AdvancedTemplateEditor({ template }: { template: Advance
             }`}
           >
             <div className="flex h-full min-w-0 items-center gap-3 px-4">
-              <button
+              <Button
                 aria-controls="advanced-editor-document-strip"
                 aria-expanded={documentStripOpen}
-                className="flex h-full w-28 shrink-0 items-center justify-between border-r border-border pr-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 onClick={() => setStripQuery(documentStripOpen ? "closed" : "open")}
-                type="button"
+                className="h-full w-28 shrink-0 justify-between border-r pr-3 text-start font-normal"
+                variant="card-action"
               >
                 <Caption>Document</Caption>
                 {documentStripOpen ? (
@@ -2944,21 +2944,19 @@ export default function AdvancedTemplateEditor({ template }: { template: Advance
                 ) : (
                   <ChevronUp aria-hidden="true" size={15} />
                 )}
-              </button>
+              </Button>
 
               {documentStripOpen ? (
                 <div className="contents" id="advanced-editor-document-strip">
                   <div className="flex max-w-44 shrink-0 items-center gap-2 overflow-x-auto overscroll-contain">
                     {currentTemplateRef.current.schemas.map((_page, index) => (
-                      <button
+                      <Button
                         aria-current={currentPage === index ? "page" : undefined}
                         aria-label={`Go to page ${index + 1}`}
-                        className={`relative h-[66px] w-12 shrink-0 rounded-md border bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                          currentPage === index ? "border-2 border-primary" : "border-input"
-                        }`}
                         key={`strip-page-${index}`}
                         onClick={() => goToPage(index)}
-                        type="button"
+                        className={`h-[66px] w-12 shrink-0 p-0 ${currentPage === index ? "border-2 border-primary" : ""}`}
+                        variant="outline"
                       >
                         <span className="absolute left-2 top-1.5 flex h-[43px] w-[30px] flex-col gap-[3px] rounded-sm bg-muted p-1">
                           <span className="h-[3px] w-full rounded-[1px] bg-muted-foreground" />
@@ -2972,31 +2970,24 @@ export default function AdvancedTemplateEditor({ template }: { template: Advance
                         >
                           {index + 1}
                         </Text>
-                      </button>
+                      </Button>
                     ))}
-                    <button
+                    <Button
                       aria-label="Add page"
-                      className="grid h-[66px] w-12 shrink-0 place-items-center rounded-md border border-input bg-card text-muted-foreground outline-none hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
                       onClick={addPage}
-                      type="button"
+                      className="h-[66px] w-12 shrink-0 p-0"
+                      variant="outline"
                     >
                       <Plus aria-hidden="true" size={18} />
-                    </button>
+                    </Button>
                   </div>
 
                   <div className="flex min-w-0 items-center gap-2">
-                    <button
-                      className={`flex h-[34px] min-w-0 w-auto max-w-56 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                        editingRegion === "header" && activePanel === "pages"
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : repeatingHeaderCount
-                            ? "border-primary/30 bg-primary/10 text-primary"
-                            : selection?.schemas.length
-                              ? "border-primary/30 bg-card text-primary"
-                              : "border-border bg-muted text-muted-foreground"
-                      }`}
+                    <Button
                       onClick={openRegionPanel}
-                      type="button"
+                      className="w-auto min-w-0 max-w-56 shrink-0 gap-1.5 px-2.5"
+                      size="sm"
+                      variant={editingRegion === "header" && activePanel === "pages" ? "default" : "outline"}
                     >
                       <PanelTop aria-hidden="true" className="shrink-0" size={13} strokeWidth={1.75} />
                       <Text className="truncate">
@@ -3009,19 +3000,12 @@ export default function AdvancedTemplateEditor({ template }: { template: Advance
                               ? "ready"
                               : "not set"}
                       </Text>
-                    </button>
-                    <button
-                      className={`flex h-[34px] min-w-0 w-auto max-w-56 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                        editingRegion === "footer" && activePanel === "pages"
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : repeatingFooterCount
-                            ? "border-primary/30 bg-primary/10 text-primary"
-                            : selection?.schemas.length
-                              ? "border-primary/30 bg-card text-primary"
-                              : "border-border bg-muted text-muted-foreground"
-                      }`}
+                    </Button>
+                    <Button
                       onClick={openRegionPanel}
-                      type="button"
+                      className="w-auto min-w-0 max-w-56 shrink-0 gap-1.5 px-2.5"
+                      size="sm"
+                      variant={editingRegion === "footer" && activePanel === "pages" ? "default" : "outline"}
                     >
                       <PanelBottom aria-hidden="true" className="shrink-0" size={13} strokeWidth={1.75} />
                       <Text className="truncate">
@@ -3034,7 +3018,7 @@ export default function AdvancedTemplateEditor({ template }: { template: Advance
                               ? "ready"
                               : "not set"}
                       </Text>
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ) : (

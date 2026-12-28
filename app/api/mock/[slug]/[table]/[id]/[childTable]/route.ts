@@ -9,7 +9,7 @@ import {
   MAX_API_ROWS_PER_TABLE,
   parseSavedMockSchema,
   queryCollectionRows,
-} from "@/lib/mock-api/engine.ts";
+} from "@/tools/mock-data-generator/mockApi.ts";
 import {
   applySimulatedControls,
   buildCacheControlHeader,
@@ -19,7 +19,7 @@ import {
   mockJsonResponse,
   mockOptionsResponse,
   mockRateLimitResponse,
-} from "@/lib/mock-api/http.ts";
+} from "@/tools/mock-data-generator/mockApiHttp.ts";
 import { logError } from "@/lib/observability/logger.ts";
 import { generateDataset } from "@/tools/mock-data-generator/generator.ts";
 

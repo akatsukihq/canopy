@@ -668,10 +668,10 @@ export function LiveApiPanel({ schema, dataset, saveContext }: LiveApiPanelProps
                     const isSelected = ep.id === selectedEndpointId;
                     return (
                       <li key={ep.id}>
-                        <button
-                          className={`flex w-full items-center gap-1.5 rounded-md px-1.5 py-1.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                            isSelected ? "bg-accent/80 text-foreground" : "text-foreground hover:bg-muted/50"
-                          }`}
+                        <Button
+                          variant="card-action"
+                          aria-pressed={isSelected}
+                          className="h-auto w-full h-auto justify-start text-start font-normal"
                           onClick={() => selectEndpoint(ep)}
                           type="button"
                         >
@@ -687,7 +687,7 @@ export function LiveApiPanel({ schema, dataset, saveContext }: LiveApiPanelProps
                           >
                             {ep.displayPath}
                           </span>
-                        </button>
+                        </Button>
                       </li>
                     );
                   })}
@@ -765,19 +765,18 @@ export function LiveApiPanel({ schema, dataset, saveContext }: LiveApiPanelProps
                     helper.params.map(([k]) => k),
                   );
                   return (
-                    <button
-                      className={`rounded-md border px-1.5 py-0.5 font-mono text-[10px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                        active
-                          ? "border-primary/40 bg-accent font-medium text-primary"
-                          : "border-border bg-card text-muted-foreground hover:border-primary/30 hover:text-foreground"
-                      }`}
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      aria-pressed={active}
+                      className="font-mono"
                       key={helper.label}
                       onClick={() => setReqPath((prev) => toggleQueryParams(prev, helper.params))}
                       type="button"
                     >
                       {active ? "✓ " : "+ "}
                       {helper.label}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -802,20 +801,18 @@ export function LiveApiPanel({ schema, dataset, saveContext }: LiveApiPanelProps
               ).map((tab) => {
                 const isSelected = effectiveRunnerTab === tab.id;
                 return (
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    data-state={isSelected ? "on" : "off"}
                     aria-selected={isSelected}
-                    className={`rounded-md px-2 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      isSelected
-                        ? "bg-accent text-primary"
-                        : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                    }`}
                     key={tab.id}
                     onClick={() => setRunnerTab(tab.id as RunnerTab)}
                     role="tab"
                     type="button"
                   >
                     {tab.label}
-                  </button>
+                  </Button>
                 );
               })}
             </div>

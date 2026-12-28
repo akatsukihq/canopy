@@ -1,4 +1,5 @@
 import { parseColor, rgbToHex, type RgbColor } from "../../lib/devtools/shared/color.ts";
+import { relativeLuminance } from "../../lib/devtools/shared/color-science.ts";
 import { ToolError } from "../../lib/tool-framework/run.ts";
 
 function composite(front: RgbColor, back: RgbColor): RgbColor {
@@ -8,14 +9,6 @@ function composite(front: RgbColor, back: RgbColor): RgbColor {
     blue: front.blue * front.alpha + back.blue * (1 - front.alpha),
     alpha: 1,
   };
-}
-
-function luminance(color: RgbColor) {
-  const channels = [color.red, color.green, color.blue].map((value) => {
-    const channel = value / 255;
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
 }
 
 function displayedColor(color: RgbColor) {
@@ -31,8 +24,8 @@ export function contrast(foreground: string, background: string, canvas = "white
     });
   const back = composite(parseColor(background), base);
   const front = composite(parseColor(foreground), back);
-  const a = luminance(front),
-    b = luminance(back);
+  const a = relativeLuminance(front),
+    b = relativeLuminance(back);
   return {
     ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
     foreground: displayedColor(front),

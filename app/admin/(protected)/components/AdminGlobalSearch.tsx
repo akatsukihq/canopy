@@ -600,28 +600,29 @@ export function AdminGlobalSearch() {
         else closeDialog(restoreFocusOnCloseRef.current);
       }}
     >
-      <button
+      <Button
         ref={triggerRef}
-        type="button"
         aria-label="Search admin"
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-keyshortcuts="Meta+K Control+K"
-        className="flex size-9 shrink-0 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 text-on-ink-muted outline-none transition-colors hover:bg-white/15 hover:text-on-ink focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-ink sm:h-9 sm:w-56 sm:justify-start sm:px-3 lg:w-72"
+        className="sm:w-56 sm:justify-start sm:px-3 lg:w-72"
         onClick={(event) => {
           if (open) closeDialog();
           else openDialog(event.currentTarget);
         }}
+        size="icon"
+        variant="outline"
       >
         <Search aria-hidden="true" className="size-4 shrink-0" />
-        <span className="hidden min-w-0 flex-1 truncate text-start text-[13px] sm:inline">Search admin…</span>
+        <span className="hidden min-w-0 flex-1 truncate text-start font-normal sm:inline">Search admin…</span>
         <kbd
           aria-hidden="true"
-          className="ml-auto hidden h-5 shrink-0 items-center rounded border border-white/15 bg-white/10 px-1.5 font-caption text-[11px] font-medium text-on-ink-muted sm:inline-flex"
+          className="ml-auto hidden h-5 shrink-0 items-center rounded border border-border bg-muted px-1.5 font-caption text-[11px] font-medium text-muted-foreground sm:inline-flex"
         >
           {shortcut}
         </kbd>
-      </button>
+      </Button>
 
       <AnimatePresence>
         {open ? (
@@ -747,9 +748,8 @@ export function AdminGlobalSearch() {
                       const scopeCount = activeScopeCounts?.[entry.id];
                       const isZeroCount = scopeCount !== undefined && scopeCount.count === 0;
                       return (
-                        <button
+                        <Button
                           key={entry.id}
-                          type="button"
                           aria-pressed={active}
                           onClick={() => {
                             setScope(entry.id);
@@ -757,12 +757,13 @@ export function AdminGlobalSearch() {
                             inputRef.current?.focus({ preventScroll: true });
                           }}
                           className={cn(
-                            "relative inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                            active
-                              ? "text-primary-foreground"
-                              : "border border-border bg-card text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                            "relative rounded-full",
+                            active &&
+                              "border-transparent bg-transparent text-primary-foreground hover:text-primary-foreground",
                             !active && isZeroCount && "opacity-50",
                           )}
+                          size="xs"
+                          variant="outline"
                         >
                           {active ? (
                             <motion.span
@@ -784,7 +785,7 @@ export function AdminGlobalSearch() {
                               {scopeCount.hasMore ? "+" : ""}
                             </span>
                           ) : null}
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
@@ -810,9 +811,10 @@ export function AdminGlobalSearch() {
                             key={term}
                             className="inline-flex max-w-full items-center rounded-full border border-border bg-muted/40 text-xs"
                           >
-                            <button
-                              type="button"
-                              className="inline-flex max-w-[200px] items-center gap-1.5 truncate rounded-l-full py-1 pl-2.5 pr-1.5 text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                            <Button
+                              className="max-w-[200px] truncate"
+                              size="xs"
+                              variant="ghost"
                               onClick={() => {
                                 setQuery(term);
                                 setActiveIndex(0);
@@ -821,15 +823,15 @@ export function AdminGlobalSearch() {
                             >
                               <History aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
                               <span className="truncate">{term}</span>
-                            </button>
-                            <button
-                              type="button"
+                            </Button>
+                            <Button
                               aria-label={`Remove recent search ${term}`}
-                              className="grid size-6 shrink-0 place-items-center rounded-r-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                               onClick={() => handleRemoveRecentSearch(term)}
+                              size="icon-xs"
+                              variant="ghost"
                             >
                               <X aria-hidden="true" className="size-3" />
-                            </button>
+                            </Button>
                           </span>
                         ))}
                       </div>
@@ -912,13 +914,14 @@ export function AdminGlobalSearch() {
                                   {group.label.toUpperCase()}
                                 </Caption>
                                 {group.isRecent ? (
-                                  <button
-                                    type="button"
+                                  <Button
+                                    className="h-auto p-0"
                                     onClick={handleClearRecentItems}
-                                    className="text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:underline"
+                                    size="xs"
+                                    variant="link"
                                   >
                                     Clear
-                                  </button>
+                                  </Button>
                                 ) : group.hasMore && group.viewAllHref ? (
                                   <Link
                                     href={group.viewAllHref}

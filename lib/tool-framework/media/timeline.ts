@@ -1,3 +1,4 @@
+import { parseTimelineTimestamp } from "../../../utils/mediaTimestamp.ts";
 import type { SettingsSpec } from "@/lib/tool-framework/settings";
 
 export type TimelineRangeMode =
@@ -54,48 +55,6 @@ export function detectTimelineRangeMode(spec: SettingsSpec): TimelineRangeMode {
     };
   }
   return { kind: "none" };
-}
-
-/**
- * Parses a non-negative timestamp in `SS`, `MM:SS`, or `HH:MM:SS` format
- * (with optional fractional seconds) into seconds. Returns `null` when invalid.
- */
-export function parseTimelineTimestamp(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-
-  const secondsOnly = /^(\d+(?:\.\d+)?)$/.exec(trimmed);
-  if (secondsOnly) {
-    const value = Number(secondsOnly[1]);
-    return Number.isFinite(value) && value >= 0 ? value : null;
-  }
-
-  const mmss = /^(\d+):([0-5]?\d(?:\.\d+)?)$/.exec(trimmed);
-  if (mmss) {
-    const minutes = Number(mmss[1]);
-    const seconds = Number(mmss[2]);
-    if (!Number.isFinite(minutes) || !Number.isFinite(seconds) || seconds >= 60) return null;
-    return minutes * 60 + seconds;
-  }
-
-  const hhmmss = /^(\d+):([0-5]?\d):([0-5]?\d(?:\.\d+)?)$/.exec(trimmed);
-  if (hhmmss) {
-    const hours = Number(hhmmss[1]);
-    const minutes = Number(hhmmss[2]);
-    const seconds = Number(hhmmss[3]);
-    if (
-      !Number.isFinite(hours) ||
-      !Number.isFinite(minutes) ||
-      !Number.isFinite(seconds) ||
-      minutes >= 60 ||
-      seconds >= 60
-    ) {
-      return null;
-    }
-    return hours * 3600 + minutes * 60 + seconds;
-  }
-
-  return null;
 }
 
 /** Formats seconds for timeline transport display (e.g. `00:04.2` or `01:02:15.0`). */

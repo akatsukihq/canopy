@@ -1,3 +1,4 @@
+import { formatBytes } from "../../utils/bytes.ts";
 import type { ToolResult } from "../../lib/tool-framework/result.ts";
 import { ToolError, type ToolRun } from "../../lib/tool-framework/run.ts";
 
@@ -22,14 +23,6 @@ const MIME_EXTENSIONS: Readonly<Record<string, string>> = {
   "image/x-icon": "ico",
   "image/vnd.microsoft.icon": "ico",
 };
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1_000) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
-  const unit = Math.min(Math.floor(Math.log(bytes) / Math.log(1_000)), units.length);
-  const value = bytes / 1_000 ** unit;
-  return `${value.toFixed(1).replace(/\.0$/, "")} ${units[unit - 1]}`;
-}
 
 function normalizeBase64(raw: string): string {
   const compact = raw.replace(/\s+/g, "").replaceAll("-", "+").replaceAll("_", "/");

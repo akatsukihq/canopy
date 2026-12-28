@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import { useEffect, useRef, useState } from "react";
 import { Camera, CameraOff, ExternalLink, Mail, QrCode, Trash2, Upload, Wifi } from "lucide-react";
 import { validateFileSelection, workspaceFileId } from "@/components/FileInput";
@@ -31,14 +32,6 @@ type CameraScanHit = {
   readonly data: string;
   readonly version: number;
 };
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1_000) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
-  const unit = Math.min(Math.floor(Math.log(bytes) / Math.log(1_000)), units.length);
-  const value = bytes / 1_000 ** unit;
-  return `${value.toFixed(1).replace(/\.0$/, "")} ${units[unit - 1]}`;
-}
 
 function useImagePreviewUrl(file: File | undefined): string | null {
   const [url, setUrl] = useState<string | null>(null);
@@ -434,7 +427,7 @@ export default function QrCodeScannerWorkspace(props: WorkspaceProps) {
                   }
                   className="h-full min-h-0 flex-1"
                   contentClassName="gap-3 p-4"
-                  meta={formatFileSize(activeFile.size)}
+                  meta={formatBytes(activeFile.size)}
                   purpose="source"
                   scroll="content"
                   title="QR code image"

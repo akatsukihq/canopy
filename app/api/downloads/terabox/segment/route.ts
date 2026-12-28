@@ -1,6 +1,6 @@
-import { TERABOX_TOOL_ID } from "@/lib/downloaders/terabox/contracts";
+import { TERABOX_TOOL_ID } from "@/tools/terabox/contracts";
 import { extractClientIp } from "@/lib/rateLimit";
-import { handleTeraBoxSegmentRequest } from "@/lib/downloaders/terabox/proxy";
+import { handleTeraBoxSegmentRequest } from "@/tools/terabox/proxy";
 import { downloaderUnavailableResponse, isDownloaderToolAvailable } from "@/lib/downloaders/toolAccess";
 
 export const runtime = "nodejs";

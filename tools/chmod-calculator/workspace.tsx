@@ -219,13 +219,11 @@ export default function ChmodCalculatorWorkspace(props: WorkspaceProps) {
                 const parsedPreset = parseChmodMode(preset.octal);
                 const symbolic = parsedPreset ? formatSymbolic(parsedPreset, false) : "";
                 return (
-                  <button
+                  <Button
+                    variant="outline"
+                    className="group h-auto flex-col items-start gap-1 py-2.5 text-start whitespace-normal"
                     aria-pressed={isSelected}
-                    className={`group flex flex-col items-start gap-1 rounded-xl border px-3 py-2.5 text-left transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 ${
-                      isSelected
-                        ? "border-primary/35 bg-accent"
-                        : "border-border bg-card hover:border-primary/35 hover:bg-accent/50"
-                    }`}
+
                     disabled={props.disabled}
                     key={preset.octal}
                     onClick={() => {
@@ -246,7 +244,7 @@ export default function ChmodCalculatorWorkspace(props: WorkspaceProps) {
                     <span className="truncate text-xs font-medium text-muted-foreground group-hover:text-foreground">
                       {preset.label}
                     </span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBytes } from "@/utils/bytes";
 import { useTranslations, useTranslations as useToolTranslations } from "next-intl";
 import {
   ArrowRight,
@@ -732,11 +733,7 @@ export default function PdfEditorWorkspace(props: WorkspaceProps) {
       className="h-full min-h-0 w-full"
       currentPage={currentPage}
       fileName={file?.name ?? t("mediaSourcePdf")}
-      fileSize={
-        file
-          ? `${(file.size / (file.size < 1_048_576 ? 1024 : 1_048_576)).toFixed(2)} ${file.size < 1_048_576 ? "KiB" : "MiB"}`
-          : undefined
-      }
+      fileSize={file ? formatBytes(file.size) : undefined}
       fit="page"
       onClose={fullScreen ? () => setExpanded(false) : undefined}
       onExpand={fullScreen ? undefined : () => setExpanded(true)}
@@ -1212,21 +1209,19 @@ export default function PdfEditorWorkspace(props: WorkspaceProps) {
                         return (
                           <Tooltip key={tool.id}>
                             <TooltipTrigger asChild>
-                              <button
+                              <Button
+                                variant="outline"
+                                size="sm"
                                 aria-label={fullLabel}
                                 aria-pressed={active}
-                                className={`flex flex-col items-center justify-center gap-1 rounded-md border px-1 py-1.5 text-[10px] font-medium leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 ${
-                                  active
-                                    ? "border-primary bg-accent text-primary"
-                                    : "border-input bg-card text-foreground hover:border-primary/40 hover:bg-accent/50"
-                                }`}
+                                className="h-auto flex-col gap-1 px-1 py-1.5 leading-tight"
                                 disabled={props.disabled || !file}
                                 type="button"
                                 onClick={() => setActiveAnnotateTool(tool.id)}
                               >
                                 <Icon aria-hidden="true" className="size-3.5 shrink-0" />
                                 <span className="max-w-full truncate">{tool.shortLabel}</span>
-                              </button>
+                              </Button>
                             </TooltipTrigger>
                             <TooltipContent>{hint}</TooltipContent>
                           </Tooltip>
@@ -1257,14 +1252,12 @@ export default function PdfEditorWorkspace(props: WorkspaceProps) {
                           return (
                             <Tooltip key={swatch.value}>
                               <TooltipTrigger asChild>
-                                <button
+                                <Button
+                                  variant="outline"
+                                  size="icon-sm"
                                   aria-label={swatch.label}
                                   aria-pressed={selected}
-                                  className={`size-6 rounded-md border transition-transform ${
-                                    selected
-                                      ? "border-foreground ring-2 ring-primary ring-offset-1"
-                                      : "border-border hover:scale-105"
-                                  }`}
+                                  className={`size-6 ${selected ? "ring-2 ring-primary ring-offset-1" : ""}`}
                                   disabled={props.disabled}
                                   style={{ backgroundColor: swatch.value }}
                                   type="button"
@@ -1372,13 +1365,11 @@ export default function PdfEditorWorkspace(props: WorkspaceProps) {
                         {(selectedAnnotation.kind === "highlight" ? HIGHLIGHT_SWATCHES : INK_SWATCHES).map((swatch) => (
                           <Tooltip key={swatch.value}>
                             <TooltipTrigger asChild>
-                              <button
+                              <Button
+                                variant="outline"
+                                size="icon-sm"
                                 aria-label={swatch.label}
-                                className={`size-6 rounded-md border ${
-                                  selectedAnnotation.color === swatch.value
-                                    ? "border-foreground ring-2 ring-primary ring-offset-1"
-                                    : "border-border"
-                                }`}
+                                className={`size-6 ${selectedAnnotation.color === swatch.value ? "ring-2 ring-primary ring-offset-1" : ""}`}
                                 disabled={props.disabled}
                                 style={{ backgroundColor: swatch.value }}
                                 type="button"
@@ -1433,8 +1424,9 @@ export default function PdfEditorWorkspace(props: WorkspaceProps) {
                                   isSelected ? "bg-accent" : "hover:bg-muted/40"
                                 }`}
                               >
-                                <button
-                                  className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                <Button
+                                  variant="card-action"
+                                  className="h-auto min-w-0 flex-1 justify-start text-start font-normal"
                                   type="button"
                                   onClick={() => {
                                     setCurrentPage(item.pageIndex + 1);
@@ -1450,18 +1442,20 @@ export default function PdfEditorWorkspace(props: WorkspaceProps) {
                                     {toolText("workspace.pageBadge", { page: item.pageIndex + 1 })}
                                   </span>
                                   <span className="min-w-0 flex-1 truncate text-xs text-foreground">{snippet}</span>
-                                </button>
+                                </Button>
                                 <Tooltip>
                                   <TooltipTrigger asChild>
-                                    <button
+                                    <Button
+                                      variant="ghost"
+                                      size="icon-xs"
                                       aria-label={toolText("workspace.deleteAnnotation")}
-                                      className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
+                                      className="shrink-0 text-muted-foreground hover:text-destructive"
                                       disabled={props.disabled}
                                       type="button"
                                       onClick={() => handleDeleteAnnotation(item.id)}
                                     >
                                       <Trash2 aria-hidden="true" className="size-3.5" />
-                                    </button>
+                                    </Button>
                                   </TooltipTrigger>
                                   <TooltipContent>{toolText("workspace.deleteAnnotation")}</TooltipContent>
                                 </Tooltip>

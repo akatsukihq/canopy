@@ -18,7 +18,7 @@ import {
   SquarePen,
   X,
 } from "lucide-react";
-import { Tooltip, TooltipContent, TooltipTrigger, toast } from "@/components/ui/index.tsx";
+import { Button, Tooltip, TooltipContent, TooltipTrigger, toast } from "@/components/ui/index.tsx";
 import { cn } from "@/components/ui/lib/utils.ts";
 import { appHref } from "@/lib/routing/subdomains.ts";
 import { humanizeToolName } from "@/components/assistant/ApprovalCard";
@@ -77,9 +77,6 @@ const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
 const GLASS_PILL_SURFACE =
   "border border-border bg-card text-foreground shadow-[0_8px_28px_rgba(17,18,20,0.14),0_2px_6px_rgba(17,18,20,0.08)]";
-
-const ICON_BUTTON_CLASS =
-  "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40";
 
 function stripInlineMarkdown(text: string): string {
   return text
@@ -649,8 +646,7 @@ export function AdminCompanionPetTray({
       {/* Top-left hover × button (hides the bubble without cancelling active/pending runs; clears completed/error cards) */}
       <Tooltip>
         <TooltipTrigger asChild>
-          <button
-            type="button"
+          <Button
             aria-label={isStreaming || hasPendingApproval ? "Hide" : "Dismiss"}
             onClick={() => {
               if (isStreaming || hasPendingApproval) {
@@ -659,10 +655,12 @@ export function AdminCompanionPetTray({
               }
               onDismissActivity();
             }}
-            className="absolute -top-2 -left-2 z-10 inline-flex h-5 w-5 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 shadow-sm transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100"
+            className="absolute -top-2 -left-2 z-10 size-5 rounded-full opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+            size="icon-xs"
+            variant="outline"
           >
             <X className="size-3" aria-hidden="true" />
-          </button>
+          </Button>
         </TooltipTrigger>
         <TooltipContent side="top">{isStreaming || hasPendingApproval ? "Hide" : "Dismiss"}</TooltipContent>
       </Tooltip>
@@ -679,29 +677,24 @@ export function AdminCompanionPetTray({
           </div>
           <p className="truncate pl-6 text-xs text-muted-foreground">{approvalArgsPreview}</p>
           <div className="mt-1 flex items-center gap-1.5 pl-6">
-            <button
-              type="button"
+            <Button
               disabled={assistant.submitting}
               onClick={() => void assistant.respondToApproval(pendingApprovalRun!, true)}
-              className="rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:bg-border disabled:text-muted-foreground"
+              size="xs"
             >
               Approve
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               disabled={assistant.submitting}
               onClick={() => void assistant.respondToApproval(pendingApprovalRun!, false)}
-              className="rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-border/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              size="xs"
+              variant="secondary"
             >
               Reject
-            </button>
-            <button
-              type="button"
-              onClick={onExpand}
-              className="ml-auto rounded text-xs font-medium text-muted-foreground underline-offset-2 transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
+            </Button>
+            <Button onClick={onExpand} className="ml-auto" size="xs" variant="link">
               Details
-            </button>
+            </Button>
           </div>
         </div>
       ) : isStreaming ? (
@@ -714,27 +707,22 @@ export function AdminCompanionPetTray({
           <div className="pointer-events-none flex shrink-0 items-center gap-1.5 opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
             <Tooltip>
               <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Open full chat"
-                  onClick={onExpand}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-muted text-foreground transition-colors hover:bg-border/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
+                <Button aria-label="Open full chat" onClick={onExpand} size="icon-xs" variant="outline">
                   <CornerDownLeft className="size-[14px]" aria-hidden="true" />
-                </button>
+                </Button>
               </TooltipTrigger>
               <TooltipContent side={tooltipSide}>Open full chat</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
-                <button
-                  type="button"
+                <Button
                   aria-label="Stop"
                   onClick={() => void assistant.stop(assistant.stream?.run)}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-destructive/25 bg-destructive-soft text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  size="icon-xs"
+                  variant="danger-subtle"
                 >
                   <Square className="size-3 fill-current" aria-hidden="true" />
-                </button>
+                </Button>
               </TooltipTrigger>
               <TooltipContent side={tooltipSide}>Stop</TooltipContent>
             </Tooltip>
@@ -750,31 +738,27 @@ export function AdminCompanionPetTray({
               <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden="true" />
             )}
 
-            <button
-              type="button"
+            <Button
               onClick={onExpand}
-              className="min-w-0 flex-1 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-auto min-w-0 flex-1 flex-col items-start text-start font-normal whitespace-normal"
+              variant="card-action"
             >
               <p className="truncate text-[13px] font-semibold leading-tight text-foreground">{taskTitle}</p>
               <p className="mt-0.5 truncate text-xs leading-tight text-muted-foreground">{statusPreviewText}</p>
-            </button>
+            </Button>
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <button
-                  type="button"
+                <Button
                   aria-label={replyOpen ? "Hide reply input" : "Reply"}
                   aria-expanded={replyOpen}
                   onClick={() => setReplyOpen((open) => !open)}
-                  className={cn(
-                    "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    replyOpen
-                      ? "border-border bg-muted text-foreground"
-                      : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
+                  size="icon-xs"
+                  variant="outline"
+                  data-state={replyOpen ? "on" : "off"}
                 >
                   <CornerDownLeft className="size-[14px]" aria-hidden="true" />
-                </button>
+                </Button>
               </TooltipTrigger>
               <TooltipContent side={tooltipSide}>{replyOpen ? "Hide reply" : "Reply"}</TooltipContent>
             </Tooltip>
@@ -812,15 +796,14 @@ export function AdminCompanionPetTray({
                   />
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <button
-                        type="button"
+                      <Button
                         aria-label="Send follow-up"
                         disabled={!canSendFollowUp}
                         onClick={() => dispatchPrompt(followUpText, { clearFollowUp: true })}
-                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:bg-border disabled:text-muted-foreground"
+                        size="icon-xs"
                       >
                         <ArrowUp className="size-[14px]" aria-hidden="true" />
-                      </button>
+                      </Button>
                     </TooltipTrigger>
                     <TooltipContent side={tooltipSide}>Send follow-up</TooltipContent>
                   </Tooltip>
@@ -881,14 +864,9 @@ export function AdminCompanionPetTray({
                   {unavailableInlineNotice}
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        aria-label="Dismiss"
-                        onClick={onDismissTray}
-                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
+                      <Button aria-label="Dismiss" onClick={onDismissTray} size="icon-xs" variant="ghost">
                         <X className="size-3.5" aria-hidden="true" />
-                      </button>
+                      </Button>
                     </TooltipTrigger>
                     <TooltipContent side={tooltipSide}>Dismiss</TooltipContent>
                   </Tooltip>
@@ -897,15 +875,15 @@ export function AdminCompanionPetTray({
                 <>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <button
-                        type="button"
+                      <Button
                         aria-label={`New chat · Context: ${screen.label}`}
                         disabled={assistant.loading}
                         onClick={handleStartFreshThread}
-                        className={ICON_BUTTON_CLASS}
+                        size="icon-xs"
+                        variant="ghost"
                       >
                         <Plus className="size-[15px]" aria-hidden="true" />
-                      </button>
+                      </Button>
                     </TooltipTrigger>
                     <TooltipContent side={tooltipSide}>New chat · Context: {screen.label}</TooltipContent>
                   </Tooltip>
@@ -936,15 +914,14 @@ export function AdminCompanionPetTray({
 
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <button
-                        type="button"
+                      <Button
                         aria-label="Send message"
                         disabled={!canSendCompose}
                         onClick={() => dispatchPrompt(assistant.message, { switchToStatus: true })}
-                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:bg-muted disabled:text-muted-foreground"
+                        size="icon-xs"
                       >
                         <ArrowUp className="size-[15px]" aria-hidden="true" />
-                      </button>
+                      </Button>
                     </TooltipTrigger>
                     <TooltipContent side={tooltipSide}>Send (Enter)</TooltipContent>
                   </Tooltip>
@@ -989,14 +966,9 @@ export function AdminCompanionPetTray({
             >
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Start new chat"
-                    onClick={onOpenCompose}
-                    className={ICON_BUTTON_CLASS}
-                  >
+                  <Button aria-label="Start new chat" onClick={onOpenCompose} size="icon-xs" variant="ghost">
                     <SquarePen className="size-[15px]" aria-hidden="true" />
-                  </button>
+                  </Button>
                 </TooltipTrigger>
                 <TooltipContent side={tooltipSide}>Start new chat (⌥Space)</TooltipContent>
               </Tooltip>
@@ -1005,14 +977,9 @@ export function AdminCompanionPetTray({
 
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Open full assistant"
-                    onClick={onExpand}
-                    className={ICON_BUTTON_CLASS}
-                  >
+                  <Button aria-label="Open full assistant" onClick={onExpand} size="icon-xs" variant="ghost">
                     <PanelRight className="size-[15px]" aria-hidden="true" />
-                  </button>
+                  </Button>
                 </TooltipTrigger>
                 <TooltipContent side={tooltipSide}>Open full assistant</TooltipContent>
               </Tooltip>
@@ -1022,14 +989,14 @@ export function AdminCompanionPetTray({
                   <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border" />
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <button
-                        type="button"
+                      <Button
                         aria-label="Switch to pet mode"
                         onClick={onToggleDisplayMode}
-                        className={ICON_BUTTON_CLASS}
+                        size="icon-xs"
+                        variant="ghost"
                       >
                         <Sparkles className="size-[15px]" aria-hidden="true" />
-                      </button>
+                      </Button>
                     </TooltipTrigger>
                     <TooltipContent side={tooltipSide}>Switch to pet mode</TooltipContent>
                   </Tooltip>
@@ -1042,30 +1009,27 @@ export function AdminCompanionPetTray({
                   {trayMode === "status" ? (
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <button
-                          type="button"
-                          aria-label="Hide activity"
-                          onClick={onToggleStatus}
-                          className={ICON_BUTTON_CLASS}
-                        >
+                        <Button aria-label="Hide activity" onClick={onToggleStatus} size="icon-xs" variant="ghost">
                           <ChevronDown
                             className={cn("size-[15px] transition-transform", flipAbove && "rotate-180")}
                             aria-hidden="true"
                           />
-                        </button>
+                        </Button>
                       </TooltipTrigger>
                       <TooltipContent side={tooltipSide}>Hide activity</TooltipContent>
                     </Tooltip>
                   ) : (
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <button
-                          type="button"
+                        <Button
                           aria-label={
                             hasPendingApproval ? "Approval needed" : isErrorState ? "View error" : "View activity"
                           }
                           onClick={onToggleStatus}
-                          className={cn(ICON_BUTTON_CLASS, "relative", showBellBadge && "bg-muted text-foreground")}
+                          className="relative"
+                          size="icon-xs"
+                          variant="ghost"
+                          data-state={showBellBadge ? "on" : "off"}
                         >
                           <Bell className="size-[15px]" aria-hidden="true" />
                           {showBellBadge && (
@@ -1085,7 +1049,7 @@ export function AdminCompanionPetTray({
                               {formatBadgeCount(badgeCount)}
                             </span>
                           )}
-                        </button>
+                        </Button>
                       </TooltipTrigger>
                       <TooltipContent side={tooltipSide}>
                         {hasPendingApproval ? "Approval needed" : isErrorState ? "View error" : "View activity"}
@@ -1117,14 +1081,14 @@ export function AdminCompanionPetTray({
                     entry.kind === "primary" ? (
                       <div key="primary">{primaryStatusPill}</div>
                     ) : (
-                      <button
+                      <Button
                         key={entry.key}
-                        type="button"
                         onClick={() => handleSelectSecondaryThread(entry.item!.threadId)}
                         className={cn(
-                          "flex w-[min(316px,calc(100vw-24px))] items-center gap-2.5 rounded-full px-3.5 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          "h-auto w-[min(316px,calc(100vw-24px))] justify-start gap-2.5 rounded-full px-3.5 py-2 text-start font-normal whitespace-normal",
                           GLASS_PILL_SURFACE,
                         )}
+                        variant="outline"
                       >
                         {entry.item!.kind === "running" ? (
                           <Loader2
@@ -1139,7 +1103,7 @@ export function AdminCompanionPetTray({
                           <span className="text-muted-foreground/60"> · </span>
                           <span>{entry.item!.kind === "running" ? "Running…" : "Ready"}</span>
                         </span>
-                      </button>
+                      </Button>
                     ),
                   )
                 : primaryStatusPill}

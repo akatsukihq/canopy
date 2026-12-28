@@ -4,16 +4,12 @@ import {
   isSafeUpstreamUrl,
   normalizeTeraBoxShareUrl,
   validateTeraBoxShareUrl,
-} from "../lib/downloaders/terabox/contracts.ts";
-import { checkIpRateLimit, resetIpRateLimiter } from "../lib/downloaders/terabox/rateLimit.ts";
-import { extractClientIp } from "../lib/rateLimit.ts";
+} from "./contracts.ts";
 import {
   clearMediaCapabilityStore,
   issueMediaCapability,
-  signSegmentUrl,
   verifyMediaCapability,
-  verifySegmentSignature,
-} from "../lib/downloaders/terabox/tokens.ts";
+} from "../../lib/downloaders/mediaTokens.ts";
 import {
   clearTeraBoxResolverCaches,
   extractPageTokens,
@@ -21,26 +17,25 @@ import {
   parseConfiguredCookies,
   resolveTeraBoxShare,
   TeraBoxResolverError,
-} from "../lib/downloaders/terabox/resolver.ts";
-import { handleTeraBoxMediaRequest, handleTeraBoxSegmentRequest } from "../lib/downloaders/terabox/proxy.ts";
+} from "./resolver.ts";
+import { handleTeraBoxMediaRequest, handleTeraBoxSegmentRequest } from "./proxy.ts";
 
 const toolAccess = vi.hoisted(() => ({ available: true }));
-vi.mock("../lib/downloaders/toolAccess.ts", async (importOriginal) => ({
+vi.mock("../../lib/downloaders/toolAccess.ts", async (importOriginal) => ({
   ...(await importOriginal()),
   isDownloaderToolAvailable: async (toolId) => toolId === "downloaders.terabox" && toolAccess.available,
 }));
 
 beforeEach(() => {
   toolAccess.available = true;
-  resetIpRateLimiter();
   clearMediaCapabilityStore();
   clearTeraBoxResolverCaches();
 });
 
 test("TeraBox streaming routes return the TeraBox-shaped 404 when the tool is disabled", async () => {
   toolAccess.available = false;
-  const media = await import("../app/api/downloads/terabox/media/[token]/route.ts");
-  const segment = await import("../app/api/downloads/terabox/segment/route.ts");
+  const media = await import("../../app/api/downloads/terabox/media/[token]/route.ts");
+  const segment = await import("../../app/api/downloads/terabox/segment/route.ts");
   const responses = [
     await media.GET(new Request("https://app.test/api/downloads/terabox/media/x"), {
       params: Promise.resolve({ token: "x" }),
@@ -93,63 +88,33 @@ describe("TeraBox URL validation and file classification", () => {
       playableInline: false,
     });
   });
-});
 
-describe("Cloudflare IP rate limiting", () => {
-  test("prefers CF-Connecting-IP over forwarded headers", () => {
-    const headers = new Headers({
-      "cf-connecting-ip": "203.0.113.42",
-      "x-forwarded-for": "198.51.100.7, 10.0.0.1",
-    });
-    expect(extractClientIp(headers)).toBe("203.0.113.42");
-  });
-
-  test("enforces sliding window per IP and resets after window passes", () => {
-    const first = checkIpRateLimit("203.0.113.10", { maxRequests: 2, windowMs: 10_000 }, 1_000);
-    const second = checkIpRateLimit("203.0.113.10", { maxRequests: 2, windowMs: 10_000 }, 2_000);
-    const blocked = checkIpRateLimit("203.0.113.10", { maxRequests: 2, windowMs: 10_000 }, 3_000);
-    const otherIp = checkIpRateLimit("203.0.113.11", { maxRequests: 2, windowMs: 10_000 }, 3_000);
-    const afterWindow = checkIpRateLimit("203.0.113.10", { maxRequests: 2, windowMs: 10_000 }, 12_000);
-
-    expect(first.allowed).toBe(true);
-    expect(second.allowed).toBe(true);
-    expect(second.remaining).toBe(0);
-    expect(blocked.allowed).toBe(false);
-    expect(blocked.retryAfterSeconds).toBe(8);
-    expect(otherIp.allowed).toBe(true);
-    expect(afterWindow.allowed).toBe(true);
+  test("classifies text, subtitle, data and code files as plain-text previews", () => {
+    for (const name of [
+      "notes.txt",
+      "README.md",
+      "data.json",
+      "table.csv",
+      "app.log",
+      "subs.srt",
+      "page.html",
+      "main.py",
+    ]) {
+      expect(classifyTeraBoxFile(name)).toMatchObject({
+        kind: "text",
+        mime: "text/plain; charset=utf-8",
+        playableInline: true,
+        inlineHint: null,
+      });
+    }
+    expect(classifyTeraBoxFile("song.mp3")).toMatchObject({ kind: "audio", playableInline: true });
+    expect(classifyTeraBoxFile("photo.JPG")).toMatchObject({ kind: "image", extension: "jpg", playableInline: true });
+    expect(classifyTeraBoxFile("logo.svg")).toMatchObject({ kind: "other", playableInline: false });
   });
 });
 
 describe("HMAC capability tokens and upstream safety", () => {
-  const env = { TERABOX_SIGNING_SECRET: "test-signing-secret-at-least-32-chars" };
-
-  test("verifies valid IP-bound tokens and rejects tampering, wrong IP, or expiry", () => {
-    const { token } = issueMediaCapability(
-      {
-        upstreamUrl: "https://d.terabox.com/file/sample.mp4",
-        cookieHeader: "ndus=testcookievalue123456",
-        fileName: "sample.mp4",
-        mime: "video/mp4",
-        sizeBytes: 1024,
-        clientIp: "203.0.113.5",
-        mode: "stream",
-      },
-      { now: 1_000, ttlMs: 60_000, env },
-    );
-
-    const valid = verifyMediaCapability(token, "203.0.113.5", { now: 10_000, env });
-    expect(valid.ok).toBe(true);
-
-    const wrongIp = verifyMediaCapability(token, "203.0.113.99", { now: 10_000, env });
-    expect(wrongIp).toMatchObject({ ok: false, code: "INVALID_TOKEN" });
-
-    const tampered = verifyMediaCapability(`${token}x`, "203.0.113.5", { now: 10_000, env });
-    expect(tampered).toMatchObject({ ok: false, code: "INVALID_TOKEN" });
-
-    const expired = verifyMediaCapability(token, "203.0.113.5", { now: 62_000, env });
-    expect(expired).toMatchObject({ ok: false, code: "TOKEN_EXPIRED" });
-  });
+  const env = { DOWNLOADER_SIGNING_SECRET: "test-signing-secret-at-least-32-chars" };
 
   test("blocks private IPs, localhost, HTTP, and non-TeraBox hosts", () => {
     expect(isSafeUpstreamUrl("https://d.terabox.com/file/1")).toBe(true);
@@ -164,7 +129,7 @@ describe("HMAC capability tokens and upstream safety", () => {
 describe("TeraBox resolver and streaming proxy", () => {
   const env = {
     TERABOX_COOKIES: "ndus=demo_cookie_token_1\nndus=demo_cookie_token_2",
-    TERABOX_SIGNING_SECRET: "test-signing-secret-at-least-32-chars",
+    DOWNLOADER_SIGNING_SECRET: "test-signing-secret-at-least-32-chars",
   };
 
   test("parses full browser Cookie headers, multiple cookies, and bare values", () => {
@@ -455,7 +420,7 @@ describe("TeraBox resolver and streaming proxy", () => {
 describe("TeraBox hardening", () => {
   const env = {
     TERABOX_COOKIE: "ndus=operator_ndus_value",
-    TERABOX_SIGNING_SECRET: "test-signing-secret-at-least-32-chars",
+    DOWNLOADER_SIGNING_SECRET: "test-signing-secret-at-least-32-chars",
   };
   const PAGE_HTML = `fn%28%22JSTOKEN9876543210ABCDEF%22%29 dp-logid=1234567890&`;
   const fileEntry = (id, name = `file-${id}.mp4`) => ({
@@ -705,7 +670,7 @@ describe("TeraBox hardening", () => {
 describe("TeraBox shorturlinfo listing and HLS playback", () => {
   const env = {
     TERABOX_COOKIE: "ndus=operator_ndus_value",
-    TERABOX_SIGNING_SECRET: "test-signing-secret-at-least-32-chars",
+    DOWNLOADER_SIGNING_SECRET: "test-signing-secret-at-least-32-chars",
   };
   const PAGE_HTML = `fn%28%22JSTOKEN9876543210ABCDEF%22%29 dp-logid=1234567890&`;
   const IP = "203.0.113.5";
@@ -913,7 +878,7 @@ describe("TeraBox shorturlinfo listing and HLS playback", () => {
     expect(premium.status).toBe(422);
     expect(await premium.json()).toMatchObject({ code: "QUALITY_UNAVAILABLE" });
 
-    const route = await import("../app/api/downloads/terabox/media/[token]/route.ts");
+    const route = await import("../../app/api/downloads/terabox/media/[token]/route.ts");
     const bad = await route.GET(new Request(`https://app.test/api/downloads/terabox/media/${hlsToken}?quality=1080`), {
       params: Promise.resolve({ token: hlsToken }),
     });
@@ -950,26 +915,104 @@ describe("TeraBox shorturlinfo listing and HLS playback", () => {
     expect(head.headers.get("x-terabox-preview-seconds")).toBe("30");
   });
 
-  test("segment signatures are bound to URL, client IP, and expiry", () => {
-    const url = "https://v4.freeterabox.com/seg/0.ts";
-    const { s, e } = signSegmentUrl(url, IP, 60_000, { env });
-    expect(verifySegmentSignature(url, IP, e, s, { now: 1_000, env })).toEqual({ ok: true });
-    expect(verifySegmentSignature(`${url}?x=1`, IP, e, s, { now: 1_000, env })).toMatchObject({
-      ok: false,
-      code: "INVALID_TOKEN",
+  test("fetches missing dlinks in one signed sharedownload call and mints a preview stream for every viewable kind", async () => {
+    const calls = [];
+    const list = [
+      { fs_id: 11, server_filename: "clip.webm", path: "/clip.webm", size: "100", isdir: 0, category: 1 },
+      { fs_id: 12, server_filename: "photo.jpg", path: "/photo.jpg", size: "50", isdir: 0, category: 3 },
+      { fs_id: 13, server_filename: "notes.txt", path: "/notes.txt", size: "5", isdir: 0, category: 4 },
+      { fs_id: 14, server_filename: "song.mp3", path: "/song.mp3", size: "9", isdir: 0, category: 2 },
+      { fs_id: 15, server_filename: "pack.zip", path: "/pack.zip", size: "7", isdir: 0, category: 6 },
+    ];
+    const fetchImpl = async (input, init) => {
+      const target = String(input);
+      calls.push({ target, method: init?.method ?? "GET", body: init?.body ? String(init.body) : null });
+      if (target.includes("/api/shorturlinfo")) {
+        return Response.json({
+          errno: 0,
+          shareid: 4455,
+          uk: 1122,
+          sign: "abcdef0123456789abcdef0123456789abcdef01",
+          timestamp: 1766900000,
+          randsk: "sek%2Bey",
+          list,
+        });
+      }
+      if (target.includes("/api/sharedownload")) {
+        return Response.json({
+          errno: 0,
+          list: list.map((entry) => ({ fs_id: entry.fs_id, dlink: `https://d.terabox.app/file/${entry.fs_id}` })),
+        });
+      }
+      return new Response(PAGE_HTML, { status: 200 });
+    };
+
+    const resolved = await resolveTeraBoxShare({
+      url: "https://1024terabox.com/s/1dlinkKey1",
+      clientIp: IP,
+      env,
+      fetchImpl,
     });
-    expect(verifySegmentSignature(url, "198.51.100.1", e, s, { now: 1_000, env })).toMatchObject({
-      ok: false,
-      code: "INVALID_TOKEN",
+
+    const downloadCalls = calls.filter((call) => call.target.includes("/api/sharedownload"));
+    expect(downloadCalls).toHaveLength(1);
+    expect(downloadCalls[0].method).toBe("POST");
+    const query = new URL(downloadCalls[0].target).searchParams;
+    expect(query.get("sign")).toBe("abcdef0123456789abcdef0123456789abcdef01");
+    expect(query.get("timestamp")).toBe("1766900000");
+    const body = new URLSearchParams(downloadCalls[0].body);
+    expect(body.get("fid_list")).toBe("[11,12,13,14,15]");
+    expect(body.get("primaryid")).toBe("4455");
+    expect(body.get("uk")).toBe("1122");
+    expect(JSON.parse(body.get("extra"))).toEqual({ sekey: "sek+ey" });
+
+    const byName = Object.fromEntries(resolved.files.map((file) => [file.name, file]));
+    for (const name of ["clip.webm", "photo.jpg", "notes.txt", "song.mp3"]) {
+      expect(byName[name].streamUrl, name).toMatch(/^\/api\/downloads\/terabox\/media\//);
+      expect(byName[name].downloadUrl, name).toMatch(/^\/api\/downloads\/terabox\/media\//);
+    }
+    expect(byName["clip.webm"].hlsUrl).toMatch(/^\/api\/downloads\/terabox\/media\//);
+    expect(byName["pack.zip"]).toMatchObject({ streamUrl: null, hlsUrl: null });
+    expect(byName["pack.zip"].downloadUrl).toMatch(/^\/api\/downloads\/terabox\/media\//);
+
+    // The text stream is served as sandboxed UTF-8 plain text with the requested range.
+    const textFetch = async () =>
+      new Response("hello", { status: 206, headers: { "Content-Type": "text/html", "Content-Range": "bytes 0-4/5" } });
+    const textResponse = await mediaRequest(tokenOf(byName["notes.txt"].streamUrl), textFetch, {
+      rangeHeader: "bytes=0-1048575",
     });
-    expect(verifySegmentSignature(url, IP, e + 1, s, { now: 1_000, env })).toMatchObject({
-      ok: false,
-      code: "INVALID_TOKEN",
+    expect(textResponse.status).toBe(206);
+    expect(textResponse.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(textResponse.headers.get("content-security-policy")).toContain("sandbox");
+    expect(await textResponse.text()).toBe("hello");
+  });
+
+  test("a failed sharedownload keeps the listing: files resolve without dlinks and videos keep HLS", async () => {
+    const fetchImpl = async (input) => {
+      const target = String(input);
+      if (target.includes("/api/shorturlinfo")) {
+        return Response.json({
+          errno: 0,
+          shareid: 4455,
+          uk: 1122,
+          sign: "abcdef0123456789abcdef0123456789abcdef01",
+          timestamp: 1766900000,
+          list: [{ fs_id: 21, server_filename: "a.mp4", path: "/a.mp4", size: "1", isdir: 0 }],
+        });
+      }
+      if (target.includes("/api/sharedownload")) return Response.json({ errno: 113 });
+      return new Response(PAGE_HTML, { status: 200 });
+    };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const resolved = await resolveTeraBoxShare({
+      url: "https://1024terabox.com/s/1dlinkKey2",
+      clientIp: IP,
+      env,
+      fetchImpl,
     });
-    expect(verifySegmentSignature(url, IP, e, s, { now: 60_000, env })).toMatchObject({
-      ok: false,
-      code: "TOKEN_EXPIRED",
-    });
+    warn.mockRestore();
+    expect(resolved.files[0]).toMatchObject({ streamUrl: null, downloadUrl: null });
+    expect(resolved.files[0].hlsUrl).toMatch(/^\/api\/downloads\/terabox\/media\//);
   });
 
   test("maps shorturlinfo dragdrop (460030) to verification required", async () => {
@@ -1015,7 +1058,7 @@ describe("TeraBox shorturlinfo listing and HLS playback", () => {
 describe("TeraBox session and listing caches", () => {
   const env = {
     TERABOX_COOKIE: "ndus=operator_ndus_value",
-    TERABOX_SIGNING_SECRET: "test-signing-secret-at-least-32-chars",
+    DOWNLOADER_SIGNING_SECRET: "test-signing-secret-at-least-32-chars",
   };
   const PAGE_HTML = `fn%28%22JSTOKEN9876543210ABCDEF%22%29 dp-logid=1234567890&`;
   const IP = "203.0.113.5";

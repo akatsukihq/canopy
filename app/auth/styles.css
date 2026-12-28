@@ -182,35 +182,6 @@
   background: var(--card);
 }
 
-.auth-search-clear {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
-  padding: 0;
-  place-items: center;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted-foreground);
-  cursor: pointer;
-}
-
-.auth-search-clear:hover {
-  background: var(--muted);
-  color: var(--foreground);
-}
-
-.auth-search-clear:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
-}
-
-.auth-search-clear svg {
-  width: 15px;
-  height: 15px;
-}
-
 .auth-search-spinner {
   color: var(--primary);
   animation: auth-spin 700ms linear infinite;
@@ -333,8 +304,8 @@
   color: var(--muted-foreground);
 }
 
-.auth-search-empty button,
-.auth-search-error button {
+.auth-search-empty button:not([data-slot="button"]),
+.auth-search-error button:not([data-slot="button"]) {
   margin-top: 4px;
   padding: 6px 11px;
   border: 0;
