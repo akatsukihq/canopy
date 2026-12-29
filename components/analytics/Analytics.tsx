@@ -5,7 +5,7 @@ import { localizeHref, unlocalizedPathname, type Locale } from "@/lib/i18n/confi
 import { Button, H2, Muted } from "@/components/ui/index.tsx";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, startTransition, useContext, useEffect, useState, type ReactNode } from "react";
 import { CONSENT_KEY, initializeAnalytics, publicPath, type AnalyticsConsent } from "@/lib/analytics/ga4";
 
 const AnalyticsContext = createContext<{
@@ -35,8 +35,12 @@ export function Analytics({ measurementId, children }: { measurementId: string |
 
   useEffect(() => {
     const client = initializeAnalytics(window, measurementId);
-    setConsent(client.consent());
-    setReady(true);
+    // Non-urgent: a context change while a lazy tool workspace is still dehydrated would
+    // make React discard its server HTML and client-render it (React #421).
+    startTransition(() => {
+      setConsent(client.consent());
+      setReady(true);
+    });
     const sync = (event: StorageEvent) => {
       if (event.key !== CONSENT_KEY && event.key !== null) return;
       const next = event.newValue === "accepted" || event.newValue === "declined" ? event.newValue : null;

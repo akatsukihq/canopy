@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import type { WorkspaceInputState } from "@/components/ToolWorkspace";
 import type { ToolLifecycle } from "@/lib/tool-runtime/types";
 import type { ToolSpec } from "./spec";
@@ -105,7 +105,10 @@ export function useToolShare(options: Options) {
       }
       const state = decoded && "state" in decoded ? decoded.state : null;
       restoring.current = state ? { state, shared: true } : initial ? null : { state: defaults(), shared: false };
-      current.current.initialize(state);
+      // The initial read runs before the lazily loaded workspace has hydrated. An urgent
+      // update would make React discard its server HTML and client-render it (React #421).
+      if (initial) startTransition(() => current.current.initialize(state));
+      else current.current.initialize(state);
     };
     readLocation(true);
     const navigate = () => readLocation();

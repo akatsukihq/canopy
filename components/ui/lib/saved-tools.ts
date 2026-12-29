@@ -22,6 +22,15 @@ const initial = (): Snapshot => ({
   pending: false,
   error: "",
 });
+// Resets to an identical snapshot must not notify: the first ones run while the page hydrates,
+// and a new SavedContext value then client-renders a still-dehydrated tool workspace (React #421).
+const isInitial = (snapshot: Snapshot): boolean =>
+  snapshot.status === "loading" &&
+  !snapshot.pending &&
+  !snapshot.error &&
+  snapshot.ids.length === 0 &&
+  snapshot.tools.length === 0 &&
+  snapshot.userId === undefined;
 const isIds = (value: unknown): value is string[] =>
   Array.isArray(value) &&
   value.length <= 500 &&
@@ -138,18 +147,8 @@ export class SavedToolsStore {
     this.storage.setItem(STORAGE_KEY, JSON.stringify(value));
   }
   invalidate = () => {
-    if (
-      !this.busy &&
-      !this.inFlight &&
-      !this.queuedRefresh &&
-      this.loadedAt === 0 &&
-      this.snapshot.status === "loading" &&
-      !this.snapshot.pending &&
-      !this.snapshot.error &&
-      this.snapshot.ids.length === 0 &&
-      this.snapshot.tools.length === 0 &&
-      this.snapshot.userId === undefined
-    ) {
+    const unchanged = isInitial(this.snapshot);
+    if (!this.busy && !this.inFlight && !this.queuedRefresh && this.loadedAt === 0 && unchanged) {
       return;
     }
     this.epoch++;
@@ -157,6 +156,7 @@ export class SavedToolsStore {
     this.loadedAt = 0;
     this.inFlight = null;
     this.queuedRefresh = false;
+    if (unchanged) return;
     this.snapshot = initial();
     this.listeners.forEach((listener) => listener());
   };
@@ -187,7 +187,7 @@ export class SavedToolsStore {
       try {
         do {
           this.queuedRefresh = false;
-          this.set({ status: "loading", error: "", ids: [], userId: undefined });
+          if (!isInitial(this.snapshot)) this.set({ status: "loading", error: "", ids: [], userId: undefined });
           try {
             let response = await this.request();
             if (epoch !== this.epoch) return;

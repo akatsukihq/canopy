@@ -33,6 +33,12 @@ function sameValues(left: object | undefined, right: object | undefined): boolea
   );
 }
 
+// A fresh `[]` for an already empty list re-renders every runtime consumer; on mount it also
+// makes React discard a still-dehydrated workspace and client-render it (React #421).
+function keepEmpty<List extends readonly unknown[] | undefined>(current: List, next: List): List {
+  return next?.length === 0 && current?.length === 0 ? current : next;
+}
+
 export function ToolRuntimeProvider<Input, Settings extends ToolSettings, Result>({
   analyticsToolKey,
   children,
@@ -215,12 +221,12 @@ export function ToolRuntimeProvider<Input, Settings extends ToolSettings, Result
     timeoutRef.current = null;
     setProgress(null);
     setError("");
-    setIssues(nextIssues);
+    setIssues((current) => keepEmpty(current, nextIssues));
     setProgress(null);
     if (!retainOutput) {
       setResult(null);
-      setArtifacts([]);
-      setFacts([]);
+      setArtifacts((current) => keepEmpty(current, []));
+      setFacts((current) => keepEmpty(current, []));
     }
 
     if (isEmpty) {
